@@ -1,3 +1,5 @@
+mod jsx;
+
 use memchr::{memchr, memchr2, memchr3, memmem};
 
 use crate::{Block, Grammar, Quote, Syntax};
@@ -40,6 +42,9 @@ impl Scanner {
         if syntax.grammar == Grammar::Rust {
             starts.push(b'\'');
         }
+        if syntax.grammar.has_jsx() {
+            starts.push(b'<');
+        }
         starts.sort_unstable();
         starts.dedup();
         let mut is_start = [false; 256];
@@ -60,6 +65,7 @@ impl Scanner {
             visit,
             unclosed: Unclosed::default(),
             string_start: 0,
+            jsx_depth: 0,
         };
         let mut at = 0;
         while let Some(start) = run.next_start(at) {
@@ -91,6 +97,7 @@ struct Run<'a, V> {
     visit: V,
     unclosed: Unclosed,
     string_start: usize,
+    jsx_depth: usize,
 }
 
 impl<V: FnMut(Span)> Run<'_, V> {
@@ -127,12 +134,15 @@ impl<V: FnMut(Span)> Run<'_, V> {
         if depth == 0 {
             self.string_start = start;
         }
+        if self.source[start] == b'<' && syntax.grammar.has_jsx() {
+            return self.jsx_end(start, depth).unwrap_or(start + 1);
+        }
         let string_end = match (syntax.grammar, self.source[start]) {
             (Grammar::Rust, b'\'') => self.rust_char_end(start),
             (Grammar::Rust, b'"') => self.rust_raw_end(start),
             (Grammar::C, b'"') => self.cpp_raw_end(start),
             (Grammar::C, b'\'') if self.is_digit_separator(start) => return start + 1,
-            (Grammar::EcmaScript, b'/') => self.regex_end(start),
+            (Grammar::EcmaScript(_), b'/') => self.regex_end(start),
             _ => None,
         };
         let string_end = string_end.or_else(|| {
@@ -265,7 +275,7 @@ impl<V: FnMut(Span)> Run<'_, V> {
     }
 
     fn unclosed_line(&mut self, opener: u8, line_end: usize) -> Option<usize> {
-        if self.scanner.syntax.grammar != Grammar::EcmaScript {
+        if !matches!(self.scanner.syntax.grammar, Grammar::EcmaScript(_)) {
             return Some(line_end);
         }
         *self.unclosed.until(opener) = line_end;
@@ -277,7 +287,7 @@ impl<V: FnMut(Span)> Run<'_, V> {
             return None;
         }
         match self.scanner.syntax.grammar {
-            Grammar::EcmaScript if quote.delimiter == "`" => Some("${"),
+            Grammar::EcmaScript(_) if quote.delimiter == "`" => Some("${"),
             Grammar::Python => self
                 .word_before(start)
                 .iter()

@@ -11,7 +11,24 @@ pub enum Grammar {
     Python,
     Rust,
     C,
-    EcmaScript,
+    EcmaScript(Dialect),
+}
+
+impl Grammar {
+    pub fn has_jsx(self) -> bool {
+        matches!(self, Self::EcmaScript(Dialect::Tsx | Dialect::JavaScript))
+    }
+}
+
+/// Which extensions to ECMAScript a file can use.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Dialect {
+    /// Types, and `<T>value` casts instead of JSX.
+    TypeScript,
+    /// Types and JSX.
+    Tsx,
+    /// JSX.
+    JavaScript,
 }
 
 #[derive(Debug)]

@@ -106,3 +106,30 @@ fn hostile_input_scans_in_linear_time() {
         }
     }
 }
+
+#[test]
+fn jsx_text_is_not_code() {
+    let source = r#"
+const a = <p title='it"s'>http://x don't {/* one */} <b /> // no {x /* two */}</p>; // three
+const b = cond && <A<() => void> /* four */ x={"//"} {...y}><>/* no */</></A>; // five
+const c = a < b; // six
+"#;
+    let expected = [
+        "/* one */",
+        "/* two */",
+        "// three",
+        "/* four */",
+        "// five",
+        "// six",
+    ];
+    assert_eq!(comments("a.tsx", source), expected);
+    assert_eq!(comments("a.js", source), expected);
+}
+
+#[test]
+fn type_parameters_and_casts_are_not_jsx() {
+    let source = "const f = <T,>(x: T) => x; // one\nconst g = <T extends U>(x: T) => x; // two\n";
+    assert_eq!(comments("a.tsx", source), ["// one", "// two"]);
+    let source = "const h = <T>x; // three\n";
+    assert_eq!(comments("a.ts", source), ["// three"]);
+}

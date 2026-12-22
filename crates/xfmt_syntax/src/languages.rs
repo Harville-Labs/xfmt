@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::{Block, Grammar, Quote, Syntax};
+use crate::{Block, Dialect, Grammar, Quote, Syntax};
 
 const fn line(delimiter: &'static str) -> Quote {
     Quote {
@@ -46,6 +46,7 @@ const C_BLOCK: &[Block] = &[block("/*", "*/")];
 const C_NESTED: &[Block] = &[nested("/*", "*/")];
 const C_QUOTES: &[Quote] = &[line("\""), line("'")];
 const TRIPLE_QUOTES: &[Quote] = &[multiline("\"\"\""), line("\""), line("'")];
+const SCRIPT_QUOTES: &[Quote] = &[line("\""), line("'"), multiline("`")];
 const SHELL_QUOTES: &[Quote] = &[multiline("\""), raw("'")];
 
 const BASE: Syntax = Syntax {
@@ -76,6 +77,13 @@ const fn c_like(
     }
 }
 
+const fn ecmascript(extensions: &'static [&'static str], dialect: Dialect) -> Syntax {
+    Syntax {
+        quotes: SCRIPT_QUOTES,
+        ..c_like("TypeScript", extensions, Grammar::EcmaScript(dialect))
+    }
+}
+
 pub static LANGUAGES: &[Syntax] = &[
     Syntax {
         name: "Python",
@@ -100,14 +108,9 @@ pub static LANGUAGES: &[Syntax] = &[
         &["cc", "cpp", "cxx", "hh", "hpp", "hxx", "ipp"],
         Grammar::C,
     ),
-    Syntax {
-        quotes: &[line("\""), line("'"), multiline("`")],
-        ..c_like(
-            "TypeScript",
-            &["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"],
-            Grammar::EcmaScript,
-        )
-    },
+    ecmascript(&["ts", "mts", "cts"], Dialect::TypeScript),
+    ecmascript(&["tsx"], Dialect::Tsx),
+    ecmascript(&["js", "jsx", "mjs", "cjs"], Dialect::JavaScript),
     Syntax {
         quotes: &[line("\""), line("'"), raw("`")],
         ..c_like("Go", &["go"], Grammar::Plain)

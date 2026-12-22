@@ -33,7 +33,7 @@ fn braces(syntax: &Syntax, tokens: &[Token], findings: &mut Vec<Finding>) {
             let is_key = tokens
                 .get(index + 1)
                 .is_some_and(|next| next.code().is(b':'))
-                && syntax.grammar == Grammar::EcmaScript;
+                && matches!(syntax.grammar, Grammar::EcmaScript(_));
             if !is_member && !is_key {
                 pending = Some((token.start(), is_continuation));
             }
