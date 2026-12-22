@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 592" width="820" height="592" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-label="How many times faster xfmt is">
+<rect width="820" height="592" fill="#ffffff"/>
+<text x="20.0" y="32.0" fill="#191919" font-size="18" font-weight="600">How many times faster xfmt is</text>
+<text x="20.0" y="54.0" fill="#666666" font-size="13" >Whole command, same files. xfmt also lints in its time; the others only format.</text>
+<rect x="20" y="75" width="12" height="12" rx="3" fill="#257de0"/>
+<text x="38.0" y="86.0" fill="#666666" font-size="13" >Code that is already formatted</text>
+<rect x="255" y="75" width="12" height="12" rx="3" fill="#f47230"/>
+<text x="273.0" y="86.0" fill="#666666" font-size="13" >Formatting code for the first time</text>
+<path stroke="#e6e6e6" d="M130.0 118V532"/>
+<text x="130.0" y="550.0" fill="#666666" font-size="12" text-anchor="middle">0.5×</text>
+<path stroke="#666666" d="M197.2 118V532"/>
+<text x="197.2" y="550.0" fill="#666666" font-size="12" text-anchor="middle">1×</text>
+<path stroke="#e6e6e6" d="M303.7 118V532"/>
+<text x="303.7" y="550.0" fill="#666666" font-size="12" text-anchor="middle">3×</text>
+<path stroke="#e6e6e6" d="M420.4 118V532"/>
+<text x="420.4" y="550.0" fill="#666666" font-size="12" text-anchor="middle">10×</text>
+<path stroke="#e6e6e6" d="M526.8 118V532"/>
+<text x="526.8" y="550.0" fill="#666666" font-size="12" text-anchor="middle">30×</text>
+<path stroke="#e6e6e6" d="M643.5 118V532"/>
+<text x="643.5" y="550.0" fill="#666666" font-size="12" text-anchor="middle">100×</text>
+<path stroke="#e6e6e6" d="M750.0 118V532"/>
+<text x="750.0" y="550.0" fill="#666666" font-size="12" text-anchor="middle">300×</text>
+<rect y="118" width="820" height="30" fill="#ffffff"/>
+<text x="20.0" y="138.0" fill="#191919" font-size="14" font-weight="600">Python</text>
+<text x="118.0" y="170.0" fill="#191919" font-size="13" text-anchor="end">Ruff</text>
+<path fill="#257de0" d="M197.2 150H242.9q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H197.2z"/>
+<text x="253.9" y="161.0" fill="#191919" font-size="12" >1.7×</text>
+<path fill="#f47230" d="M197.2 166H182.9q-4.0 0 -4.0 4.0v6.0q0 4.0 4.0 4.0H197.2z"/>
+<text x="204.2" y="177.0" fill="#191919" font-size="12" >0.8×</text>
+<text x="118.0" y="216.0" fill="#191919" font-size="13" text-anchor="end">Black</text>
+<path fill="#257de0" d="M197.2 196H672.6q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H197.2z"/>
+<text x="683.6" y="207.0" fill="#191919" font-size="12" >141×</text>
+<path fill="#f47230" d="M197.2 212H653.8q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H197.2z"/>
+<text x="664.8" y="223.0" fill="#191919" font-size="12" >116×</text>
+<rect y="256" width="820" height="30" fill="#ffffff"/>
+<text x="20.0" y="276.0" fill="#191919" font-size="14" font-weight="600">TypeScript and JavaScript</text>
+<text x="118.0" y="308.0" fill="#191919" font-size="13" text-anchor="end">oxfmt</text>
+<path fill="#257de0" d="M197.2 288H275.9q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H197.2z"/>
+<text x="286.9" y="299.0" fill="#191919" font-size="12" >2.3×</text>
+<path fill="#f47230" d="M197.2 304H206.4q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H197.2z"/>
+<text x="217.4" y="315.0" fill="#191919" font-size="12" >1.1×</text>
+<text x="118.0" y="354.0" fill="#191919" font-size="13" text-anchor="end">Biome</text>
+<path fill="#257de0" d="M197.2 334H335.4q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H197.2z"/>
+<text x="346.4" y="345.0" fill="#191919" font-size="12" >4.3×</text>
+<path fill="#f47230" d="M197.2 350H222.3q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H197.2z"/>
+<text x="233.3" y="361.0" fill="#191919" font-size="12" >1.4×</text>
+<text x="118.0" y="400.0" fill="#191919" font-size="13" text-anchor="end">Prettier</text>
+<path fill="#257de0" d="M197.2 380H703.9q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H197.2z"/>
+<text x="714.9" y="391.0" fill="#191919" font-size="12" >194×</text>
+<path fill="#f47230" d="M197.2 396H553.6q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H197.2z"/>
+<text x="564.6" y="407.0" fill="#191919" font-size="12" >41×</text>
+<rect y="440" width="820" height="30" fill="#ffffff"/>
+<text x="20.0" y="460.0" fill="#191919" font-size="14" font-weight="600">Rust</text>
+<text x="118.0" y="492.0" fill="#191919" font-size="13" text-anchor="end">rustfmt</text>
+<path fill="#257de0" d="M197.2 472H414.2q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H197.2z"/>
+<text x="425.2" y="483.0" fill="#191919" font-size="12" >9.8×</text>
+<path fill="#f47230" d="M197.2 488H334.1q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H197.2z"/>
+<text x="345.1" y="499.0" fill="#191919" font-size="12" >4.3×</text>
+<text x="20.0" y="576.0" fill="#666666" font-size="12" >1× is the same speed as xfmt, and a bar to its left means xfmt is slower. Log scale. Apple M5 Pro, 15 cores.</text>
+</svg>
