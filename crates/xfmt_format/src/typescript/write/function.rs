@@ -116,8 +116,17 @@ impl Writer<'_> {
             Place::Hugged(id) => Group::FlatInHug(id),
             _ => Group::Fits,
         };
+        let is_apart = matches!(
+            self.path.last().and_then(|&function| self.kind(function)),
+            Some(Kind::Function | Kind::Method | Kind::MethodSignature)
+        );
+        if is_apart {
+            self.node(node.a);
+        }
         self.group(group, |w| {
-            w.node(node.a);
+            if !is_apart {
+                w.node(node.a);
+            }
             let parameters = w.get(node.b);
             let is_grouped = w.groups_parameters(node, &parameters);
             if is_grouped {

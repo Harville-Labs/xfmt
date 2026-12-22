@@ -136,9 +136,7 @@ impl Writer<'_> {
                     w.node(item);
                     if child.next == NONE {
                         w.trailing_last(child.end, node.end - 1);
-                        if child.kind != Kind::RestType && !child.has(flag::REST) {
-                            w.doc.word_when(",", When::BROKEN);
-                        }
+                        w.doc.word_when(",", When::BROKEN);
                         return;
                     }
                     let next = w.get(child.next).start;

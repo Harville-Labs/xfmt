@@ -174,6 +174,7 @@ impl Printer {
                 if fits { FLAT } else { BROKEN }
             }
             kind::SEPARATOR => self.separator(doc, at),
+            kind::FILL if outer == BROKEN => BROKEN,
             _ if is_flat || group.value == kind::TARGET && outer == HUG => {
                 settled(doc, group, FLAT, outer)
             }
@@ -245,6 +246,7 @@ impl Printer {
             return self.measure(doc, at + 1, self.column);
         }
         let column = self.column + doc.width_of_group(at);
+        set_mode(doc, at, FLAT);
         column <= self.limit && self.measure(doc, group.b as usize + 1, column)
     }
 

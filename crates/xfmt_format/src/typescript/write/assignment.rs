@@ -189,7 +189,15 @@ impl Writer<'_> {
             return Layout::AfterOperator;
         }
         if self.never_breaks_after_operator(right, side.right, has_short_key) {
+            let is_text = matches!(right.kind, Kind::Template | Kind::Tagged);
+            let is_indexed = is_text && node.kind == Kind::Assignment && self.has_index(node.a);
+            if is_indexed && !self.has_newline(right.start, right.end) {
+                return Layout::AfterOperator;
+            }
             return Layout::Never;
+        }
+        if self.has_complex_left(node) {
+            return Layout::LeftSide;
         }
         if right.kind == Kind::ConditionalType {
             let has_arguments = [right.a, right.b].into_iter().any(|part| {
@@ -201,9 +209,6 @@ impl Writer<'_> {
             } else {
                 Layout::Fluid
             };
-        }
-        if self.has_complex_left(node) {
-            return Layout::LeftSide;
         }
         let is_text = right.kind == Kind::String || self.is_member_chain(side.right);
         if is_text || self.is_poorly_breakable(side.right) {
@@ -284,6 +289,16 @@ impl Writer<'_> {
         }
     }
 
+    /// Whether a target is reached through an index, as in `a[b].c`.
+    fn has_index(&self, id: u32) -> bool {
+        let node = self.tree.get(id);
+        match node.kind {
+            Kind::Index => true,
+            Kind::Member | Kind::NonNull => self.has_index(node.a),
+            _ => false,
+        }
+    }
+
     fn never_breaks_after_operator(&self, right: &Node, id: u32, has_short_key: bool) -> bool {
         match right.kind {
             Kind::Template | Kind::Tagged => return true,
@@ -304,6 +319,7 @@ impl Writer<'_> {
             }
             Kind::TypeAlias => {
                 node.b != NONE
+                    && self.tree.count(self.tree.get(node.b).a) > 1
                     && self.tree.list(self.tree.get(node.b).a).any(|parameter| {
                         let parameter = self.tree.get(parameter);
                         parameter.b != NONE || parameter.c != NONE

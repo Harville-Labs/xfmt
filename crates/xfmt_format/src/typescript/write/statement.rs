@@ -81,13 +81,13 @@ impl Writer<'_> {
     }
 
     fn expression_statement(&mut self, node: &Node) {
-        if self.is(node.a, Kind::String) {
+        let is_default = self.parent_kind() == Some(Kind::ExportDefault);
+        if self.is(node.a, Kind::String) && !is_default {
             self.word("(");
             self.node(node.a);
             return self.word(");");
         }
         let head = self.leftmost(node.a);
-        let is_default = self.parent_kind() == Some(Kind::ExportDefault);
         let needs_wrap = match self.kind(head) {
             Some(Kind::Function | Kind::Class) => true,
             Some(Kind::Object | Kind::Assignment) => !is_default && !self.is_plain_head(head),
@@ -263,7 +263,11 @@ impl Writer<'_> {
                 w.word(";");
                 w.for_part(node.b);
                 w.word(";");
-                w.for_part(node.c);
+                if node.c == NONE {
+                    w.doc.word_when(" ", When::FLAT);
+                } else {
+                    w.for_part(node.c);
+                }
             });
         });
         self.word(")");

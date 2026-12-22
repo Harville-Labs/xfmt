@@ -94,6 +94,14 @@ function operands(node, operator) {
     : [inner];
 }
 
+/** Lists what is in a node. The order of `declare`, `private` and other modifiers means nothing. */
+function children(node) {
+  const found = [];
+  ts.forEachChild(node, (child) => void found.push(child));
+  const modifiers = found.filter(ts.isModifier).sort((left, right) => left.kind - right.kind);
+  return [...modifiers, ...found.filter((child) => !ts.isModifier(child))];
+}
+
 function shape(root, rootParent, source) {
   const out = [];
   const visit = (node, parent) => {
@@ -141,7 +149,7 @@ function shape(root, rootParent, source) {
       }
       out.push(...jsxChildren(node, source));
     } else {
-      ts.forEachChild(node, (child) => visit(child, node));
+      children(node).forEach((child) => visit(child, node));
     }
     out.push("end");
   };

@@ -103,7 +103,7 @@ impl Writer<'_> {
                 self.doc
                     .word_when(" ", When::group(outer, super::super::layout::FLAT));
                 if is_leading && index != last {
-                    self.doc.line(false, When::ALWAYS);
+                    self.doc.line(false, When::group(outer, BROKEN));
                 }
                 continue;
             }
@@ -254,7 +254,8 @@ fn simplify(parts: &[Part], has_text: bool) -> Vec<Part> {
             let is_space_before_line = first == Part::Space && is_gap && third.is_break();
             let is_mixed = first.is_break() && is_gap && third.is_break() && first != third;
             let length = kept.len();
-            if is_pair_of_hard || is_line_before_space || is_double_space {
+            let is_hard_last = is_mixed && third == Part::Hard;
+            if is_pair_of_hard || is_line_before_space || is_double_space || is_hard_last {
                 kept.truncate(length - 2);
             } else if is_space_before_line || is_mixed {
                 kept.drain(length - 3..length - 1);

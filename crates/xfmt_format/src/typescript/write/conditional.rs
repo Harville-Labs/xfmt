@@ -31,7 +31,9 @@ impl Writer<'_> {
         self.group(Group::Fits, |w| {
             if place == ObjectPlace::Indented || is_test {
                 w.bracketed(When::ALWAYS, |w| {
-                    w.conditional_chain(id, node, has_jsx, false);
+                    w.group(Group::Fits, |w| {
+                        w.conditional_chain(id, node, has_jsx, false);
+                    });
                 });
             } else {
                 w.conditional_chain(id, node, has_jsx, false);
@@ -152,7 +154,12 @@ impl Writer<'_> {
     }
 
     fn conditional_test(&mut self, node: &Node, test: u32, is_alternate: bool) {
-        if is_alternate {
+        let indents = match (is_alternate, self.style.hug) {
+            (false, _) => 0,
+            (true, true) => 1,
+            (true, false) => 2,
+        };
+        for _ in 0..indents {
             self.doc.indent(When::ALWAYS);
         }
         self.node(test);
@@ -160,7 +167,7 @@ impl Writer<'_> {
             self.word(" extends ");
             self.node(node.b);
         }
-        if is_alternate {
+        for _ in 0..indents {
             self.doc.dedent(When::ALWAYS);
         }
     }

@@ -30,7 +30,11 @@ impl Writer<'_> {
         }
         let heritage = self.get(node.c);
         let implements = heritage.c != NONE;
-        let is_grouped = implements || self.has_comment_in(node.start, self.get(node.d).start);
+        let is_grouped = implements || {
+            let last = [node.b, node.a].into_iter().find(|&id| id != NONE);
+            let from = last.map_or(node.start, |id| self.get(id).end);
+            self.has_comment_in(from, self.get(node.d).start)
+        };
         if !is_grouped {
             self.class_name(node);
             self.word(" ");

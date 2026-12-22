@@ -53,6 +53,15 @@ impl Script {
             let end = memchr::memchr(b'\n', source).unwrap_or(source.len());
             out.extend_from_slice(source[..end].trim_ascii_end());
             out.push(b'\n');
+            if source[end..]
+                .iter()
+                .take_while(|byte| byte.is_ascii_whitespace())
+                .filter(|&&byte| byte == b'\n')
+                .count()
+                > 1
+            {
+                out.push(b'\n');
+            }
         }
         let mut writer = Writer::new(
             source,

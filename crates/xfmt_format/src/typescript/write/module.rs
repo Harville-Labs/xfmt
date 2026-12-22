@@ -1,6 +1,6 @@
 use super::{
     super::{
-        layout::{Group, When},
+        layout::{FLAT, Group, When},
         node::{Kind, NONE, Node, flag},
     },
     Writer,
@@ -249,9 +249,14 @@ impl Writer<'_> {
         } else {
             self.group(Group::Fits, |w| {
                 w.node(node.a);
+                let types = w.doc.next_id();
                 w.node(node.b);
                 w.indented(|w| {
-                    w.doc.line(true, When::ALWAYS);
+                    if node.b == NONE {
+                        w.doc.line(true, When::ALWAYS);
+                    } else {
+                        w.doc.line(true, When::group(types, FLAT));
+                    }
                     w.word("extends ");
                     let has_several = w.get(node.c).next != NONE;
                     if has_several {
