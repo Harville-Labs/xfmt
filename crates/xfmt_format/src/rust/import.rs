@@ -18,7 +18,7 @@ impl<'a> Writer<'a> {
         let mut count = 1;
         for &id in &items[1..] {
             let node = self.tree_node(id);
-            let is_joined = self.token(node.first).lines == 1
+            let is_joined = self.token(node.first).lines <= 1
                 && self.comments_before(node.first).iter().all(|comment| {
                     comment.lines == 0 && !comment.text(self.source).contains(&b'\n')
                 });

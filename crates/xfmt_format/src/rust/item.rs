@@ -149,11 +149,8 @@ impl Writer<'_> {
             self.flat(node.head, node.end);
             return Ok(());
         }
-        if !self.comments_before(node.op).is_empty() {
-            return Err(TooWide);
-        }
         self.qualifiers(node.head, node.op);
-        self.put(b" ");
+        self.before_body(node.op, false, false, indent);
         self.module_body(id, indent)
     }
 

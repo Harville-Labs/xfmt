@@ -180,6 +180,9 @@ impl Walk<'_, '_> {
     fn same(&mut self, index: usize, until: usize) -> Option<usize> {
         let mut index = index;
         let tokens = self.v.tokens;
+        if self.comment != tokens[index].comments as usize {
+            return Some(index);
+        }
         let from = tokens[index].start as usize;
         let at = self.at;
         let end = from + common_length(&self.v.source[from..], &self.v.text[at..]);
@@ -189,7 +192,12 @@ impl Walk<'_, '_> {
             let is_nested = token.kind == next.kind && token.kind.is_open();
             let closes_change =
                 token.kind.is_close() && self.open.last().is_none_or(|top| top.side != Side::Both);
-            if next.start as usize >= end || is_nested || closes_change {
+            let known = if next.kind.is_doc() || next.kind == Kind::Slash {
+                next.end
+            } else {
+                next.start + 1
+            };
+            if known as usize > end || is_nested || closes_change {
                 break;
             }
             self.at = at + token.start as usize - from;

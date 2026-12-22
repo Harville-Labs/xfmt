@@ -93,6 +93,11 @@ fn imports_and_modules_are_sorted_within_their_group() {
 }
 
 #[test]
+fn imports_that_share_a_line_are_sorted_too() {
+    formats("use b; use a;\nuse c;\n", "use a;\nuse b;\nuse c;\n");
+}
+
+#[test]
 fn sorted_imports_take_their_comments_along() {
     formats(
         "use c;\nuse b; // beside b\nuse a; // beside a\n",
@@ -162,6 +167,22 @@ fn comments_keep_their_order_and_place() {
     formats(
         "fn a( // one\n b:u8, // two\n /* three */ c:u8)\n{ // four\n  d( ); // five\n   // six\n}\n// seven",
         "fn a(\n    // one\n    b: u8, // two\n    /* three */ c: u8,\n) {\n    // four\n    d(); // five\n    // six\n}\n// seven\n",
+    );
+}
+
+#[test]
+fn comments_between_a_head_and_its_body_stay_there() {
+    formats(
+        "fn a() // one\n{ b }\nimpl C for D\n// two\n{ }\nstruct E where F: G // three\n{ h: u8 }",
+        "fn a() // one\n{\n    b\n}\nimpl C for D\n// two\n{}\nstruct E\nwhere\n    F: G, // three\n{\n    h: u8,\n}\n",
+    );
+}
+
+#[test]
+fn comments_between_items_in_a_row_stay_on_their_side_of_the_comma() {
+    formats_statement(
+        "a(b /* one */, /* two */ c);",
+        "    a(b /* one */, /* two */ c);\n",
     );
 }
 

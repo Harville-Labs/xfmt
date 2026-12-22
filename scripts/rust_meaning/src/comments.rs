@@ -8,11 +8,12 @@ struct Comment {
 
 pub fn compare(before: &str, after: &str) -> &'static str {
     let (before, after) = (comments(before), comments(after));
+    let texts = |comments: &[Comment]| -> Vec<String> {
+        let texts = comments.iter().map(|comment| comment.text.clone());
+        texts.collect()
+    };
     let sorted = |comments: &[Comment]| {
-        let mut texts: Vec<_> = comments
-            .iter()
-            .map(|comment| comment.text.clone())
-            .collect();
+        let mut texts = texts(comments);
         texts.sort();
         texts
     };
@@ -22,7 +23,7 @@ pub fn compare(before: &str, after: &str) -> &'static str {
     };
     if sorted(&before) != sorted(&after) {
         "comments lost"
-    } else if fixed(&before) != fixed(&after) {
+    } else if texts(&before) != texts(&after) && fixed(&before) != fixed(&after) {
         "comments reordered"
     } else {
         "same"
@@ -48,7 +49,8 @@ fn comments(source: &str) -> Vec<Comment> {
             };
             let line = source[..at].rsplit('\n').next().unwrap_or("").trim();
             let follows_attribute = source[attribute_end..at].trim().is_empty();
-            let same_line = !line.is_empty() && !follows_attribute;
+            let is_doc = rest.starts_with("///") || rest.starts_with("/**");
+            let same_line = !line.is_empty() && !follows_attribute && !is_doc;
             if starts_item && !same_line {
                 waiting.push(found.len());
             }

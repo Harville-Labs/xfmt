@@ -68,6 +68,7 @@ impl Walk<'_, '_> {
         let top = self.open.last().copied();
         let ends_head = matches!(next, Kind::OpenBrace | Kind::Semi | Kind::Eq | Kind::Where);
         match kind {
+            Kind::Comma if next == Kind::Or && self.peek() != b'|' => None,
             Kind::Comma if self.may_change_comma(next, false) => Some(self.drops(kind)),
             Kind::Semi
                 if matches!(
@@ -206,8 +207,10 @@ impl Walk<'_, '_> {
             }
             b'}' if top.is_some_and(|top| top.side == Side::Added) => {
                 self.open.pop();
+                let starts_arm = matches!(next, Kind::OpenParen | Kind::OpenBracket)
+                    && self.previous == Kind::Comma;
                 self.previous = Kind::CloseBrace;
-                ends_body(next)
+                starts_arm || ends_body(next)
             }
             b';' => top.is_some_and(|top| {
                 let leaves = matches!(top.statement, Kind::Return | Kind::Break | Kind::Continue);

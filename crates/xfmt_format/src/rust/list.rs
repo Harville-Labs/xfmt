@@ -143,15 +143,15 @@ impl<'a> Writer<'a> {
                 }
             }
             self.inline_node(id, notes, list.area)?;
-            if index + 1 < count || trails {
-                self.put(b",");
-            }
             for &comment in notes.after {
                 if !comment.is_block {
                     return Err(TooWide);
                 }
                 self.put(b" ");
                 self.comment(comment, list.area.margin());
+            }
+            if index + 1 < count || trails {
+                self.put(b",");
             }
         }
         Ok(())
@@ -364,7 +364,7 @@ impl<'a> Writer<'a> {
             ..
         } = notes;
         for next in index + 1..list.items.len() {
-            if blank {
+            if blank && list.keeps_blanks {
                 break;
             }
             let notes = self.notes(list, next, start);

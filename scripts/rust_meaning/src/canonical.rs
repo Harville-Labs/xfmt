@@ -3,8 +3,8 @@ use std::mem;
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
 use quote::ToTokens;
 use syn::{
-    Arm, Attribute, Block, Expr, ExprClosure, File, Item, Lit, Meta, Pat, Path, PathArguments,
-    Stmt, Type, UseTree, Visibility, parse_quote,
+    Arm, Attribute, Block, Expr, ExprClosure, ExprMacro, File, Item, Lit, Meta, Pat, Path,
+    PathArguments, Stmt, Type, UseTree, Visibility, parse_quote,
     visit_mut::{self, VisitMut},
 };
 
@@ -99,6 +99,10 @@ struct Canonical;
 fn sole_expression(block: &mut Block) -> Option<Expr> {
     match block.stmts.as_mut_slice() {
         [Stmt::Expr(inner, None)] => Some(mem::replace(inner, Expr::Verbatim(TokenStream::new()))),
+        [Stmt::Macro(call)] if call.semi_token.is_none() => Some(Expr::Macro(ExprMacro {
+            attrs: call.attrs.clone(),
+            mac: call.mac.clone(),
+        })),
         _ => None,
     }
 }

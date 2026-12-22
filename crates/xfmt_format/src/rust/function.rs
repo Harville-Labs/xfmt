@@ -99,30 +99,22 @@ impl Writer<'_> {
             };
             self.output(output, start, indent, moves)?;
         }
-        if let Some(clause) = parts.clause.filter(|&clause| !self.kids(clause).is_empty()) {
+        let clause = self.full_clause(parts.clause);
+        if let Some(clause) = clause {
             let place = if in_block && parts.output.is_none() {
                 Clause::Beside
             } else {
                 Clause::Below
             };
             self.where_clause(clause, start, indent, place, has_body)?;
-            if has_body {
-                self.new_line(indent);
-            }
-        } else if has_body {
-            if self.last_width(start) + indent + 2 > MAX_WIDTH {
-                self.new_line(indent)
-            } else {
-                self.put(b" ")
-            }
         }
         let Some(body) = parts.body else {
             self.put(b";");
             return Ok(());
         };
-        if !self.comments_before(self.tree_node(body).first).is_empty() {
-            return Err(TooWide);
-        }
+        let first = self.tree_node(body).first;
+        let breaks = clause.is_some() || self.last_width(start) + indent + 2 > MAX_WIDTH;
+        self.before_body(first, clause.is_some(), breaks, indent);
         let open = self.tree_node(body).op;
         let is_bare = self.kids(body).is_empty() && !self.has_comments(open, open + 1);
         if is_bare && (self.is_multiline(start) || self.last_width(start) + indent + 2 > MAX_WIDTH)
@@ -250,12 +242,12 @@ impl Writer<'_> {
         let node = self.tree_node(id);
         let kids = self.kids(id);
         let first = self.tree_node(kids[0]);
-        if !self.comments_before(node.first).is_empty()
-            || !self.comments_before(first.first).is_empty()
-        {
+        if !self.comments_before(first.first).is_empty() {
             return Err(TooWide);
         }
-        if place == Clause::Whole && kids.len() == 1 {
+        let comments = self.comments_before(node.first);
+        self.comments_in_lines(comments, indent, false);
+        if place == Clause::Whole && kids.len() == 1 && comments.is_empty() {
             let is_row = self.attempt(|writer| {
                 writer.put(b" where ");
                 let area = Area::line(indent + STEP).before(1)?;
@@ -268,7 +260,7 @@ impl Writer<'_> {
                 return Ok(());
             }
         }
-        if place != Clause::Below {
+        if place != Clause::Below && comments.is_empty() {
             self.put(b" ")
         } else {
             self.new_line(indent)

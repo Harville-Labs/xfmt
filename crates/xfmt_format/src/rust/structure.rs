@@ -31,9 +31,6 @@ impl Writer<'_> {
         let clause = self.take(&mut kids, Shape::Where);
         let clause = self.full_clause(clause);
         self.named_head(node.head, end, generics, indent, 0)?;
-        if !self.comments_before(open).is_empty() {
-            return Err(TooWide);
-        }
         let snuggles = self.trimmed_last_width(start) == 1;
         if let Some(clause) = clause {
             let place = if snuggles {
@@ -50,11 +47,7 @@ impl Writer<'_> {
         let brace = if kids.is_empty() { 3 } else { 2 };
         let used = self.last_width(start) + if self.is_multiline(start) { 0 } else { indent };
         let is_below = clause.is_some() && !kids.is_empty() || used + brace > MAX_WIDTH;
-        if is_below {
-            self.new_line(indent)
-        } else {
-            self.put(b" ")
-        }
+        self.before_body(open, clause.is_some(), is_below, indent);
         self.fields(kids, node.op, node.end - 1, indent)
     }
 
@@ -146,9 +139,6 @@ impl Writer<'_> {
         let clause = self.take(&mut kids, Shape::Where);
         let clause = self.full_clause(clause);
         self.named_head(node.head, end, generics, indent, 0)?;
-        if !self.comments_before(node.op).is_empty() {
-            return Err(TooWide);
-        }
         let snuggles = self.trimmed_last_width(start) == 1;
         if let Some(clause) = clause {
             let place = if snuggles {
@@ -159,11 +149,7 @@ impl Writer<'_> {
             self.where_clause(clause, start, indent, place, true)?;
         }
         let is_below = clause.is_some() && !kids.is_empty();
-        if is_below {
-            self.new_line(indent)
-        } else {
-            self.put(b" ")
-        }
+        self.before_body(node.op, clause.is_some(), is_below, indent);
         if kids.is_empty() {
             return self.fields(kids, node.op, node.end - 1, indent);
         }

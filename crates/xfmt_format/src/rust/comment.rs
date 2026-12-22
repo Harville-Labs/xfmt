@@ -44,7 +44,7 @@ impl Writer<'_> {
                 let ends = strings.partition_point(|string| string.1 <= end);
                 let ends_in = strings.get(ends).is_some_and(|string| string.0 < end);
                 start = end + 1;
-                (line, starts_in, ends_in && !line.ends_with(b"\\"))
+                (line, starts_in, ends_in)
             })
         };
         let is_movable = |&(line, starts_in, ends_in): &(&[u8], bool, bool)| {
@@ -106,6 +106,22 @@ impl Writer<'_> {
                 self.new_line(indent);
             }
             self.comment(comment, indent);
+        }
+    }
+
+    /// Writes the space or the line break before the body of an item, and any comments there
+    /// that a `where` clause did not take.
+    pub(super) fn before_body(&mut self, open: u32, has_clause: bool, breaks: bool, indent: usize) {
+        let comments = if has_clause {
+            &[][..]
+        } else {
+            self.comments_before(open)
+        };
+        self.comments_in_lines(comments, indent, false);
+        if breaks || !comments.is_empty() && self.token(open).lines > 0 {
+            self.new_line(indent);
+        } else {
+            self.put(b" ");
         }
     }
 

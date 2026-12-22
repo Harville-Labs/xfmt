@@ -173,15 +173,8 @@ impl Writer<'_> {
             };
             self.where_clause(clause, start, indent, place, true)?;
         }
-        if !self.comments_before(node.op).is_empty() {
-            return Err(TooWide);
-        }
         let breaks = self.is_multiline(start);
-        if breaks {
-            self.new_line(indent)
-        } else {
-            self.put(b" ")
-        }
+        self.before_body(node.op, clause.is_some(), breaks, indent);
         if is_empty && breaks {
             self.put(b"{");
             self.new_line(indent);
@@ -229,17 +222,10 @@ impl Writer<'_> {
             };
             self.where_clause(clause, start, indent, place, true)?;
         }
-        if !self.comments_before(node.op).is_empty() {
-            return Err(TooWide);
-        }
         let is_empty = kids.is_empty() && !self.has_comments(node.op, close);
         let breaks = self.is_multiline(start);
         let is_wide = self.last_width(start) + 2 + if breaks { 0 } else { indent } > MAX_WIDTH;
-        if breaks || is_wide {
-            self.new_line(indent)
-        } else {
-            self.put(b" ")
-        }
+        self.before_body(node.op, clause.is_some(), breaks || is_wide, indent);
         if is_empty && breaks {
             self.put(b"{");
             self.new_line(indent);
