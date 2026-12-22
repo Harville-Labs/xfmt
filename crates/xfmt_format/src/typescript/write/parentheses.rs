@@ -181,7 +181,7 @@ impl Writer<'_> {
                 is_element || is_member || is_first && parent.kind == Kind::ConditionalType
             }
             Kind::ConditionalType => is_element || is_member || is_checked,
-            Kind::Union => is_element || parent.kind == Kind::Intersection,
+            Kind::Union => is_element || is_member,
             Kind::Intersection => is_element || parent.kind == Kind::Union,
             Kind::Infer | Kind::TypeOperator => {
                 is_element && parent.kind != Kind::TypeOperator
@@ -239,36 +239,48 @@ impl Writer<'_> {
     /// The first piece of an expression, unless parentheses already come before it.
     pub(super) fn leftmost(&self, id: u32) -> u32 {
         let mut at = id;
-        loop {
-            let node = self.tree.get(at);
-            let goes_on = match node.kind {
-                Kind::Update => !node.has(flag::PREFIX),
-                Kind::Binary
-                | Kind::Assignment
-                | Kind::Cast
-                | Kind::Member
-                | Kind::Index
-                | Kind::Call
-                | Kind::NonNull
-                | Kind::Tagged
-                | Kind::Instantiation
-                | Kind::Conditional
-                | Kind::Sequence => true,
-                _ => false,
-            };
-            if !goes_on || node.a == NONE {
-                return at;
-            }
-            let child = self.tree.get(node.a);
+        while let Some(first) = self.first_piece(at) {
+            let child = self.tree.get(first);
             let is_wrapped = !matches!(child.kind, Kind::Function | Kind::Class)
-                && self.needs_parentheses_in(node.a, child, at);
+                && self.needs_parentheses_in(first, child, at);
             if is_wrapped {
                 return NONE;
             }
-            if child.kind == Kind::Object && node.kind == Kind::Assignment {
+            if child.kind == Kind::Object && self.is(at, Kind::Assignment) {
                 return at;
             }
-            at = node.a;
+            at = first;
         }
+        at
+    }
+
+    /// Where the first piece of an expression starts, past any parentheses.
+    pub(super) fn first_piece_start(&self, id: u32) -> u32 {
+        let mut at = id;
+        while let Some(first) = self.first_piece(at) {
+            at = first;
+        }
+        self.tree.get(at).start
+    }
+
+    /// The part that an expression starts with.
+    fn first_piece(&self, id: u32) -> Option<u32> {
+        let node = self.tree.get(id);
+        let has_piece = match node.kind {
+            Kind::Update => !node.has(flag::PREFIX),
+            Kind::Binary
+            | Kind::Assignment
+            | Kind::Cast
+            | Kind::Member
+            | Kind::Index
+            | Kind::Call
+            | Kind::NonNull
+            | Kind::Tagged
+            | Kind::Instantiation
+            | Kind::Conditional
+            | Kind::Sequence => true,
+            _ => false,
+        };
+        (has_piece && node.a != NONE).then_some(node.a)
     }
 }

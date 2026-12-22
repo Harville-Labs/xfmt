@@ -95,6 +95,15 @@ impl Writer<'_> {
         };
         self.wrapped_head = if needs_wrap { head } else { NONE };
         self.node(node.a);
+        self.semicolon(node);
+    }
+
+    /// Ends a statement, after the comments that come before its semicolon.
+    pub(super) fn semicolon(&mut self, node: &Node) {
+        let start = self.next_comment_start;
+        if start < node.end && !self.starts_line(start) {
+            self.trailing_last(start, node.end);
+        }
         self.word(";");
     }
 
@@ -292,13 +301,12 @@ impl Writer<'_> {
             self.word(" ");
             self.jump_value(node.a, node.end);
         }
-        self.word(";");
+        self.semicolon(node);
     }
 
     fn jump_value(&mut self, id: u32, end: u32) {
         let node = self.get(id);
-        let head = self.leftmost_or_self(id);
-        let start = self.get(head).start.min(node.start);
+        let start = self.first_piece_start(id);
         let breaks_line = self.has_comment_before(start)
             && self
                 .comments_until(start)
@@ -307,8 +315,9 @@ impl Writer<'_> {
             self.word("(");
             self.indented(|w| {
                 w.doc.hard_line(false);
-                w.leading_on_own_line(node.start);
+                w.leading_on_own_line(start);
                 w.node(id);
+                w.trailing_last(node.end, end);
             });
             self.doc.hard_line(false);
             return self.word(")");
@@ -324,13 +333,6 @@ impl Writer<'_> {
             });
             w.doc.word_when(")", When::BROKEN);
         });
-    }
-
-    fn leftmost_or_self(&self, id: u32) -> u32 {
-        match self.leftmost(id) {
-            NONE => id,
-            head => head,
-        }
     }
 
     fn switch(&mut self, node: &Node) {

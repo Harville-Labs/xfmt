@@ -159,10 +159,13 @@ impl Writer<'_> {
     fn operand(&mut self, operand: &Operand, parent: &Node, previous_end: u32, is_condition: bool) {
         let right = self.get(operand.id);
         let operator = operand.operator;
-        let breaks_after = self.has_comment_before(right.start);
-        if breaks_after {
-            let at = self.operator_position(previous_end, operator);
-            self.trailing(previous_end, right.start.min(at + 1));
+        let mut from = previous_end;
+        if self.has_comment_before(right.start) {
+            let at = self.find_after(previous_end, operator.text().as_bytes());
+            if !self.has_line_ending_comment(at) {
+                self.trailing_last(previous_end, at);
+                from = at;
+            }
         }
         self.word(" ");
         let is_logical = operator.is_logical();
@@ -185,7 +188,7 @@ impl Writer<'_> {
         }
         self.token(operator);
         if self.has_comment_before(right.start) {
-            self.trailing(previous_end, right.start);
+            self.trailing(from, right.start);
         }
         if self.is_inlined_logical(parent) {
             self.word(" ");
@@ -209,22 +212,4 @@ impl Writer<'_> {
             self.node(operand.id);
         }
     }
-
-    fn operator_position(&self, from: u32, operator: Token) -> u32 {
-        let mut at = from;
-        let first = self
-            .comments
-            .partition_point(|comment| comment.start < from);
-        for comment in &self.comments[first..] {
-            if let Some(found) = find(self.slice(at, comment.start), operator) {
-                return at + found;
-            }
-            at = comment.end;
-        }
-        find(&self.source[at as usize..], operator).map_or(at, |found| at + found)
-    }
-}
-
-fn find(text: &[u8], operator: Token) -> Option<u32> {
-    memchr::memmem::find(text, operator.text().as_bytes()).map(|at| at as u32)
 }

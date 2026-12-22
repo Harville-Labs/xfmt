@@ -194,6 +194,6 @@ impl Writer<'_> {
             w.optional_mark(node);
             w.annotation(node.b);
         });
-        self.word(";");
+        self.semicolon(node);
     }
 }

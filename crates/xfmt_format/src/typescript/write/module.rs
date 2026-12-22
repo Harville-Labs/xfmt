@@ -131,7 +131,7 @@ impl Writer<'_> {
             });
         });
         if is_statement {
-            self.word(";");
+            self.semicolon(node);
         }
     }
 
@@ -237,7 +237,7 @@ impl Writer<'_> {
             w.node(node.a);
             w.node(node.b);
         });
-        self.word(";");
+        self.semicolon(node);
     }
 
     fn interface(&mut self, node: &Node) {
