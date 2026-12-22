@@ -7,34 +7,6 @@ Prettier 3.10.3 with prettier-plugin-svelte 4.2.0 writes at a line width of 100,
 are indented by one level, and scripts in Vue files are not. `scripts/oracle_component.py` makes the
 comparison.
 
-## A typed pattern stays on one line
-
-When `let { ... }: Type = ...` is too long, xfmt opens the type. Prettier and Biome open the pattern
-first. This affects 321 of 4,845 Svelte scripts (7%). `.ts` files have the same difference, but
-none of the 15,498 files that the TypeScript page counts contains such a pattern.
-
-Prettier:
-
-```ts
-let {
-  id,
-  value = $bindable(""),
-}: { id: string; value?: string; available: string[] | undefined } = $props();
-```
-
-xfmt:
-
-```ts
-let { id, value = $bindable("") }: {
-  id: string;
-  value?: string;
-  available: string[] | undefined;
-} = $props();
-```
-
-Reason: this is how xfmt already formats TypeScript, and the same code gets the same layout in every
-file.
-
 ## Windows line endings are kept
 
 xfmt doesn't change the markup, so a script with `\r\n` keeps it. The file would otherwise mix two

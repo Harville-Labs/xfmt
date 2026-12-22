@@ -16,7 +16,8 @@ impl Writer<'_> {
         } else {
             node.has(flag::OPENED)
         };
-        let is_open = is_parameter && self.parent_kind() == Some(Kind::Parameter);
+        let is_open = is_parameter && self.parent_kind() == Some(Kind::Parameter)
+            || is_pattern && self.parent_kind() == Some(Kind::Declarator);
         self.members(node, is_broken, is_open, |w, is_last| {
             if !is_last || !(is_pattern && w.is_last_a_rest(node.a)) {
                 w.word_or_break(",", is_last);

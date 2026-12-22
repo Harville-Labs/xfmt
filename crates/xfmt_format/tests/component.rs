@@ -40,6 +40,15 @@ fn the_line_width_includes_the_indentation() {
 }
 
 #[test]
+fn a_long_typed_pattern_breaks_before_its_type() {
+    let pattern = "let {\n  id,\n  value = $bindable(\"\"),\n}: { id: string; value?: string; available: string[] | undefined; b: 1 } = $props();\n";
+    stays(
+        "a.vue",
+        &format!("<script lang=\"ts\">\n{pattern}</script>\n"),
+    );
+}
+
+#[test]
 fn a_script_on_one_line_gets_lines_of_its_own() {
     file_formats(
         "a.svelte",
