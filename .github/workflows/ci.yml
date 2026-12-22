@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-latest, macos-latest]
+        runner: [ubuntu-latest, macos-15]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
@@ -34,8 +34,8 @@ jobs:
     strategy:
       matrix:
         include:
-          - {target: aarch64-apple-darwin, runner: macos-latest}
-          - {target: x86_64-apple-darwin, runner: macos-latest}
+          - {target: aarch64-apple-darwin, runner: macos-15}
+          - {target: x86_64-apple-darwin, runner: macos-15-intel}
           - {target: aarch64-unknown-linux-musl, runner: ubuntu-24.04-arm}
           - {target: x86_64-unknown-linux-musl, runner: ubuntu-latest}
     runs-on: ${{ matrix.runner }}
