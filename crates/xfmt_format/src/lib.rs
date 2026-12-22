@@ -1,3 +1,4 @@
+mod c;
 mod component;
 mod mistakes;
 mod python;
@@ -52,6 +53,7 @@ impl Unformattable {
 impl std::error::Error for Unformattable {}
 
 enum Language {
+    C(Box<c::Unit>),
     Component(Box<component::Component>),
     Python(Box<python::Suite>),
     Rust(Box<rust::File>),
@@ -73,6 +75,7 @@ impl Formatter {
     /// Returns a formatter, or `None` for a language that has no layout rules yet.
     pub fn new(syntax: &'static Syntax) -> Option<Self> {
         let language = match syntax.grammar {
+            Grammar::C => Language::C(Box::new(c::Unit::new(syntax.name != "C"))),
             Grammar::Component(framework) => {
                 Language::Component(Box::new(component::Component::new(framework)))
             }
@@ -132,6 +135,7 @@ impl Formatter {
         out: &mut Vec<u8>,
     ) -> Result<(), Unformattable> {
         match &mut self.language {
+            Language::C(unit) => unit.format(source, self.style, out),
             Language::Component(component) => component.format(source, self.style, out),
             Language::Python(suite) => suite.format(&self.scanner, source, spans, self.style, out),
             Language::Rust(file) => file.format(source, out),

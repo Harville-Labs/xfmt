@@ -166,7 +166,7 @@ fn agent_shortcuts_are_reported_in_every_language() {
             "var x = os.Getenv(\"A\")\n",
             "scattered-environment:",
         ),
-        ("a.c", "<<<<<<< HEAD\n", "merge-conflict:"),
+        ("a.go", "<<<<<<< HEAD\n", "merge-conflict:"),
     ];
     for (name, source, rule) in cases {
         let (_, stdout, code) = xfmt(&[(name, source)], &["."]);
