@@ -34,6 +34,9 @@ fn push(stream: TokenStream, words: &mut Vec<String>) {
                     Delimiter::Bracket => ("[", "]"),
                     Delimiter::None => ("", ""),
                 };
+                if open == "{" && words.last().is_some_and(|word| word == ",") {
+                    words.pop();
+                }
                 words.push(open.to_owned());
                 push(group.stream(), words);
                 if words.last().is_some_and(|word| word == ",") {
@@ -47,9 +50,41 @@ fn push(stream: TokenStream, words: &mut Vec<String>) {
                 if ends && words.last().is_some_and(|word| word == ",") {
                     words.pop();
                 }
+                if text.starts_with(|first: char| first.is_ascii_digit()) && text.contains('.') {
+                    for part in text.split('.') {
+                        words.extend([part.to_owned(), ".".to_owned()]);
+                    }
+                    words.pop();
+                    continue;
+                }
+                let is_end = text == ";";
                 words.push(text);
+                if is_end {
+                    sort_import(words);
+                }
             }
         }
+    }
+}
+
+/// Imports inside a macro are plain tokens, and formatting may sort them.
+fn sort_import(words: &mut Vec<String>) {
+    let is_break = |word: &String| matches!(word.as_str(), ";" | "" | "(" | "[");
+    let mut start = words.len() - 1;
+    loop {
+        let from = words[..start].iter().rposition(is_break).map_or(0, |at| at + 1);
+        let from = words[from..start].iter().position(|word| word == "use").map(|at| from + at);
+        match from {
+            Some(from) if from < start => start = from,
+            _ => break,
+        }
+        if start == 0 || words[start - 1] != ";" {
+            break;
+        }
+        start -= 1;
+    }
+    if words[start] == "use" || words[start] == ";" {
+        words[start..].sort();
     }
 }
 
@@ -263,6 +298,11 @@ impl VisitMut for Canonical {
 
     fn visit_macro_mut(&mut self, call: &mut syn::Macro) {
         visit_mut::visit_macro_mut(self, call);
+        if call.path.is_ident("macro_rules")
+            && flat(call.tokens.clone()).last().is_some_and(|word| word != ";")
+        {
+            call.tokens.extend(quote::quote!(;));
+        }
         if call.path.is_ident("vec") {
             call.delimiter = syn::MacroDelimiter::Bracket(Default::default());
         }
