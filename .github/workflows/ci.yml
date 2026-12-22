@@ -41,7 +41,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
-      - run: uv tool install cargo-zigbuild==0.25.1 --with ziglang==0.17.1
+      - run: |
+          uv venv "$RUNNER_TEMP/zig"
+          uv pip install --python "$RUNNER_TEMP/zig" cargo-zigbuild==0.25.1 ziglang==0.17.1
+          echo "$RUNNER_TEMP/zig/bin" >> "$GITHUB_PATH"
       - run: scripts/package.sh "$TARGET" dist
         env:
           TARGET: ${{ matrix.target }}
