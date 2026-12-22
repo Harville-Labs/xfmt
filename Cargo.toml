@@ -32,7 +32,13 @@ license = "MIT"
 repository = "https://github.com/Harville-Labs/xfmt"
 
 [workspace.dependencies]
-clap = { version = "4", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
+clap = { version = "4", default-features = false, features = [
+  "std",
+  "derive",
+  "help",
+  "usage",
+  "error-context",
+] }
 ignore = "0.4.35"
 memchr = "2.8.4"
 serde = { version = "1.0.230", features = ["derive"] }

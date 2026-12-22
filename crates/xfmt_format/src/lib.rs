@@ -1,5 +1,6 @@
 mod python;
 mod rust;
+mod toml;
 mod typescript;
 
 use std::fmt;
@@ -38,6 +39,7 @@ impl std::error::Error for Unformattable {}
 enum Language {
     Python(Box<python::Suite>),
     Rust(Box<rust::File>),
+    Toml(Box<toml::Document>),
     TypeScript(Box<typescript::Script>),
 }
 
@@ -59,6 +61,7 @@ impl Formatter {
             Grammar::EcmaScript(dialect) => {
                 Language::TypeScript(Box::new(typescript::Script::new(dialect)))
             }
+            _ if syntax.name == "TOML" => Language::Toml(Box::default()),
             _ => return None,
         };
         Some(Self {
@@ -109,6 +112,7 @@ impl Formatter {
         match &mut self.language {
             Language::Python(suite) => suite.format(&self.scanner, source, spans, self.style, out),
             Language::Rust(file) => file.format(source, out),
+            Language::Toml(document) => document.format(source, self.style, out),
             Language::TypeScript(script) => script.format(source, self.style, out),
         }
     }
