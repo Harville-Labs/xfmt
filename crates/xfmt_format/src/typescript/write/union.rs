@@ -68,7 +68,11 @@ impl Writer<'_> {
             } else if is_indented {
                 w.indented(|w| {
                     w.doc.line(false, When::ALWAYS);
-                    w.group(Group::Fits, |w| w.union_members(node));
+                    if parent_kind == Some(Kind::TypeAlias) {
+                        w.group(Group::Fits, |w| w.union_members(node));
+                    } else {
+                        w.union_members(node);
+                    }
                 });
             } else {
                 w.union_members(node);

@@ -70,7 +70,7 @@ impl Parser<'_, '_> {
             self.fail("expected `=>` after these parameters");
             return NONE;
         }
-        self.covered_expression(first_cover)
+        self.covered_expression(first_cover, start)
     }
 
     fn joined_default(&mut self, binding: u32, default: u32) -> u32 {
@@ -81,7 +81,7 @@ impl Parser<'_, '_> {
         self.tree.add(node)
     }
 
-    fn covered_expression(&mut self, first_cover: usize) -> u32 {
+    fn covered_expression(&mut self, first_cover: usize, open: u32) -> u32 {
         let covers = self.covers.split_off(first_cover);
         let id = if let [only] = covers.as_slice() {
             only.value
@@ -100,7 +100,30 @@ impl Parser<'_, '_> {
             self.tree.add(node)
         };
         self.flag(id, flag::PARENTHESIZED);
-        id
+        if self.lexer.comments.is_empty() || id == NONE || !self.is_type_cast(open) {
+            return id;
+        }
+        let mut node = self.node(Shape::Parenthesized, open);
+        node.a = id;
+        self.tree.add(node)
+    }
+
+    /// Whether a JSDoc comment right before `open` gives the parenthesized expression a type.
+    fn is_type_cast(&self, open: u32) -> bool {
+        let comments = &self.lexer.comments;
+        let index = comments.partition_point(|comment| comment.start < open);
+        let Some(comment) = index.checked_sub(1).map(|index| comments[index]) else {
+            return false;
+        };
+        let source = self.lexer.source;
+        let text = &source[comment.start as usize..comment.end as usize];
+        source[comment.end as usize..open as usize]
+            .trim_ascii()
+            .is_empty()
+            && text.starts_with(b"/**")
+            && [&b"@type"[..], b"@satisfies"]
+                .iter()
+                .any(|tag| memchr::memmem::find(text, tag).is_some())
     }
 
     fn covered_parameters(&mut self, first_cover: usize, start: u32, end: u32) -> u32 {

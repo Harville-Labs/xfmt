@@ -14,7 +14,9 @@ impl Writer<'_> {
             return;
         }
         let node = self.get(id);
-        let is_off = self.has_comment_before(node.start) && self.leading(node.start);
+        let is_off = node.kind != Kind::Block
+            && self.has_comment_before(node.start)
+            && self.leading(node.start);
         let needs_parentheses = self.needs_parentheses(id, &node);
         if needs_parentheses {
             self.word("(");
@@ -83,6 +85,7 @@ impl Writer<'_> {
             Kind::Assignment => self.assignment(id, node),
             Kind::Conditional | Kind::ConditionalType => self.conditional(id, node),
             Kind::Sequence => self.sequence(node),
+            Kind::Parenthesized => self.parenthesized(node),
             Kind::Call => self.call(id, node),
             Kind::New => self.construct(id, node),
             Kind::Member | Kind::Index | Kind::NonNull | Kind::Tagged | Kind::Instantiation => {
@@ -127,6 +130,21 @@ impl Writer<'_> {
             kind if kind as u8 >= Kind::ExpressionStatement as u8 => self.statement(id, node),
             _ => self.type_(id, node),
         }
+    }
+
+    fn parenthesized(&mut self, node: &Node) {
+        self.word("(");
+        if matches!(self.kind(node.a), Some(Kind::Object | Kind::Array)) {
+            self.node(node.a);
+        } else {
+            self.group(Group::Fits, |w| {
+                w.bracketed(When::ALWAYS, |w| {
+                    w.node(node.a);
+                    w.trailing_last(w.get(node.a).end, node.end - 1);
+                });
+            });
+        }
+        self.word(")");
     }
 
     fn unary(&mut self, node: &Node) {

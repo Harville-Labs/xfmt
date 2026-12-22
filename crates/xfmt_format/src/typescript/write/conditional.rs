@@ -111,13 +111,16 @@ impl Writer<'_> {
 
     fn branch(&mut self, id: u32, has_jsx: bool, kind: Kind) {
         let node = self.get(id);
-        self.leading_on_own_line_indented(node.start);
         if has_jsx && !self.is_nothing(id) {
             self.doc.word_when("(", When::BROKEN);
-            self.bracketed(When::ALWAYS, |w| w.node(id));
+            self.bracketed(When::ALWAYS, |w| {
+                w.leading_on_own_line(node.start);
+                w.node(id);
+            });
             self.doc.word_when(")", When::BROKEN);
             return;
         }
+        self.leading_on_own_line_indented(node.start);
         if node.kind == kind && !has_jsx {
             self.doc.word_when("(", When::FLAT);
         }

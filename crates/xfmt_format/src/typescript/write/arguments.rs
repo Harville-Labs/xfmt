@@ -27,6 +27,9 @@ impl Writer<'_> {
         if !has_comments && self.is_effect_call(node.a) {
             return self.effect(node.a);
         }
+        if self.has_lone_template(call) {
+            return self.flat_arguments(call);
+        }
         let is_import = self.is_import(call.a);
         if self.composes_functions(node.a) || self.has_blank_line(node.a) {
             return self.plain_arguments(&node, Group::Broken, is_import);

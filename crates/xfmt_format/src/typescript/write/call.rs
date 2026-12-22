@@ -107,7 +107,7 @@ impl Writer<'_> {
         }
     }
 
-    fn has_lone_template(&self, node: &Node) -> bool {
+    pub(super) fn has_lone_template(&self, node: &Node) -> bool {
         let first = self.tree.get(node.c).a;
         if !matches!(self.kind(first), Some(Kind::Template | Kind::Tagged)) {
             return false;
@@ -115,20 +115,8 @@ impl Writer<'_> {
         let argument = self.tree.get(first);
         argument.next == NONE
             && self.has_newline(argument.start, argument.end)
-            && self.starts_first_on_line(argument.start)
+            && !self.has_newline(self.tree.get(node.c).start, argument.start)
             && !self.has_comment_in(self.tree.get(node.c).start, node.end)
-    }
-
-    /// Whether the line of `position` holds nothing before the call it belongs to breaks.
-    fn starts_first_on_line(&self, position: u32) -> bool {
-        let before = &self.source[..position as usize];
-        let line = memchr::memrchr(b'\n', before).map_or(0, |newline| newline + 1);
-        self.path.last().is_some_and(|&call| {
-            let start = self.tree.get(call).start as usize;
-            self.source[line..start.max(line)]
-                .iter()
-                .all(|byte| matches!(byte, b' ' | b'\t'))
-        })
     }
 
     pub(super) fn is_test_call(&self, node: &Node) -> bool {
@@ -183,7 +171,7 @@ impl Writer<'_> {
             )
     }
 
-    fn flat_arguments(&mut self, node: &Node) {
+    pub(super) fn flat_arguments(&mut self, node: &Node) {
         let is_test = self.is_test_call(node);
         self.word("(");
         self.list(self.get(node.c).a, |w, item, child| {

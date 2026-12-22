@@ -62,6 +62,8 @@ pub(crate) enum Kind {
     Conditional,
     /// items
     Sequence,
+    /// expression, in parentheses that carry a JSDoc type
+    Parenthesized,
     /// callee, type arguments, arguments
     Call,
     New,
@@ -269,7 +271,7 @@ pub(crate) struct Node {
 }
 
 impl Node {
-    pub(crate) fn new(kind: Kind, start: u32, end: u32) -> Self {
+    pub(crate) const fn new(kind: Kind, start: u32, end: u32) -> Self {
         Self {
             kind,
             op: Operator::End,
@@ -331,7 +333,7 @@ impl Tree {
 
     #[inline]
     pub(crate) fn get(&self, id: u32) -> &Node {
-        &self.nodes[id as usize]
+        self.nodes.get(id as usize).unwrap_or(&NOTHING)
     }
 
     pub(crate) fn node(&mut self, id: u32) -> &mut Node {
@@ -376,3 +378,6 @@ impl Iterator for List<'_> {
         Some(id)
     }
 }
+
+/// What `Tree::get` finds for `NONE`.
+static NOTHING: Node = Node::new(Kind::Hole, 0, 0);

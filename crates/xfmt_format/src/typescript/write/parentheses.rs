@@ -18,7 +18,7 @@ pub(super) fn should_flatten(parent: Token, child: Token) -> bool {
 
 impl Writer<'_> {
     pub(super) fn needs_parentheses(&self, id: u32, node: &Node) -> bool {
-        if id == self.wrapped_head || node.has(flag::PARENTHESIZED) && self.is_type_cast(node) {
+        if id == self.wrapped_head {
             return true;
         }
         self.path
@@ -26,29 +26,11 @@ impl Writer<'_> {
             .is_some_and(|&parent| self.needs_parentheses_in(id, node, parent))
     }
 
-    /// Whether a JSDoc comment gives the parenthesized expression a type.
-    fn is_type_cast(&self, node: &Node) -> bool {
-        let before = self.source[..node.start as usize].trim_ascii_end();
-        let Some(before) = before.strip_suffix(b"(") else {
-            return false;
-        };
-        let end = before.trim_ascii_end().len();
-        let index = self
-            .comments
-            .partition_point(|comment| comment.start < end as u32);
-        let Some(comment) = index.checked_sub(1).map(|index| self.comments[index]) else {
-            return false;
-        };
-        let text = self.slice(comment.start, comment.end);
-        comment.end as usize == end
-            && text.starts_with(b"/**")
-            && [&b"@type"[..], b"@satisfies"]
-                .iter()
-                .any(|tag| memchr::memmem::find(text, tag).is_some())
-    }
-
     fn needs_parentheses_in(&self, id: u32, node: &Node, parent_id: u32) -> bool {
         let parent = self.tree.get(parent_id);
+        if parent.kind == Kind::Parenthesized {
+            return node.kind == Kind::Sequence;
+        }
         let is_first = parent.a == id;
         if is_first && parent.has(flag::CUT_CHAIN) {
             return true;

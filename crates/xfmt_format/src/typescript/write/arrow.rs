@@ -1,6 +1,6 @@
 use super::{
     super::{
-        layout::{BROKEN, Group, When},
+        layout::{BROKEN, Group, HUG, When},
         node::{Kind, NONE, Node, flag},
     },
     Place, Writer,
@@ -80,10 +80,14 @@ impl Writer<'_> {
                 }
             });
             if has_soft_line {
-                if matches!(place, Place::Hugged(_)) {
+                if let Place::Hugged(arguments) = place {
+                    w.doc.only(When::group(arguments, HUG));
                     w.doc.word_when(",", When::BROKEN);
+                    w.doc.line(false, When::ALWAYS);
+                    w.doc.end_only();
+                } else {
+                    w.doc.line(false, When::ALWAYS);
                 }
-                w.doc.line(false, When::ALWAYS);
             }
         };
         if is_chained {

@@ -204,6 +204,13 @@ impl Doc {
         let tag = if space { Tag::Space } else { Tag::Line };
         self.push(tag, when.modes, when.group, 0);
         self.width = self.width.saturating_add(u32::from(space));
+        let is_broken = |group: &u32| self.elements[*group as usize].flags & FORCED != 0;
+        if when.modes & BROKEN != 0
+            && when.group == ENCLOSING
+            && self.open.last().is_none_or(is_broken)
+        {
+            self.has_suffix = false;
+        }
     }
 
     pub(crate) fn hard_line(&mut self, is_blank: bool) {
