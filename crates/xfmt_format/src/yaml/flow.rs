@@ -131,6 +131,9 @@ impl FlowWriter<'_, '_> {
         let close = if is_mapping { b'}' } else { b']' };
         self.out.push(self.source[self.at]);
         self.at += 1;
+        self.skip_gap();
+        let would_open_template = self.peek() == Some(b'{');
+        let is_spaced = is_mapping && (self.follows_oracle || would_open_template);
         let mut is_first = true;
         loop {
             self.skip_gap();
@@ -138,7 +141,7 @@ impl FlowWriter<'_, '_> {
                 return Ok(Flat::HasComment);
             }
             if self.eat(close) {
-                if is_mapping && !is_first {
+                if is_spaced && !is_first {
                     self.out.push(b' ');
                 }
                 self.out.push(close);
@@ -146,7 +149,7 @@ impl FlowWriter<'_, '_> {
             }
             if !is_first {
                 self.out.extend_from_slice(b", ");
-            } else if is_mapping {
+            } else if is_spaced {
                 self.out.push(b' ');
             }
             is_first = false;

@@ -13,6 +13,15 @@ replicas: 3  # one for each node
 
 Reason: yamllint asks for two by default, so Prettier's single space fails its `comments` rule.
 
+## No spaces inside braces
+
+```yaml
+limits: {cpu: "1", memory: 2Gi}
+```
+
+Reason: yamllint allows none by default, so Prettier's `{ cpu: "1" }` fails its `braces` rule. A space
+stays between two opening braces, because `{{` opens a template.
+
 ## Comments lined up on purpose stay lined up
 
 Comments that share a column on neighbouring lines stay in one column, as close as the longest line

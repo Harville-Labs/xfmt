@@ -127,8 +127,9 @@ fn comments_lined_up_on_purpose_stay_lined_up() {
 fn a_collection_in_brackets_breaks_only_when_it_is_too_long() {
     formats(
         "a: [ 1,2 ,3 ]\nb: {x: 1,y: [ ]}\nc: [\n  1\n]\n",
-        "a: [1, 2, 3]\nb: { x: 1, y: [] }\nc: [1]\n",
+        "a: [1, 2, 3]\nb: {x: 1, y: []}\nc: [1]\n",
     );
+    formats("a: { { b: 1 }: 2 }\n", "a: { {b: 1}: 2 }\n");
     let long = "x".repeat(60);
     formats(
         &format!("a: [{long}, {long}]\n"),
