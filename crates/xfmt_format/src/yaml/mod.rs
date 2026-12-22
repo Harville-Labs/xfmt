@@ -4,6 +4,7 @@ mod parse;
 mod reader;
 mod scalar;
 mod stream;
+mod value;
 mod verify;
 mod write;
 

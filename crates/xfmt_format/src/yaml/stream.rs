@@ -43,10 +43,10 @@ impl Stream {
         style: Style,
         out: &mut Vec<u8>,
     ) -> Result<(), Unformattable> {
-        if let Some(offset) = unusual_line_break(source) {
+        if let Some(offset) = disputed_character(source) {
             return Err(Unformattable {
                 offset,
-                reason: "a character counts as a line break only in some versions of YAML",
+                reason: "it has a character that YAML parsers read in different ways",
             });
         }
         let start = out.len();
@@ -85,12 +85,12 @@ impl Stream {
     }
 }
 
-/// Finds U+0085, U+2028 or U+2029.
-fn unusual_line_break(source: &[u8]) -> Option<usize> {
-    memchr::memchr2_iter(0xC2, 0xE2, source).find(|&at| {
+/// Finds a line break that only some versions of YAML know, or a byte order mark inside the file.
+fn disputed_character(source: &[u8]) -> Option<usize> {
+    memchr::memchr3_iter(0xC2, 0xE2, 0xEF, source).find(|&at| {
         matches!(
             source[at..],
-            [0xC2, 0x85, ..] | [0xE2, 0x80, 0xA8 | 0xA9, ..]
+            [0xC2, 0x85, ..] | [0xE2, 0x80, 0xA8 | 0xA9, ..] | [0xEF, 0xBB, 0xBF, ..]
         )
     })
 }

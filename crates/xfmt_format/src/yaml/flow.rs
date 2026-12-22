@@ -202,7 +202,8 @@ impl FlowWriter<'_, '_> {
         self.skip_gap();
         match self.peek() {
             Some(b'#') => self.fail("a comment is between a key and its value in brackets"),
-            Some(b',' | b']' | b'}') => Ok(Flat::Fits),
+            Some(b']') => self.fail("a key in `[` brackets has no value"),
+            Some(b',' | b'}') => Ok(Flat::Fits),
             _ => {
                 self.out.push(b' ');
                 self.part(indent, depth, true)
@@ -257,7 +258,8 @@ impl FlowWriter<'_, '_> {
         let start = self.at;
         let is_indicator = match self.peek() {
             None | Some(b',' | b']' | b'}' | b'#' | b'%' | b'@' | b'`' | b'|' | b'>') => true,
-            Some(b'-' | b'?' | b':') => is_blank(self.source.get(start + 1)),
+            Some(b'?' | b':') => true,
+            Some(b'-') => is_blank(self.source.get(start + 1)),
             _ => false,
         };
         if is_indicator {
@@ -366,12 +368,20 @@ impl FlowWriter<'_, '_> {
             newlines = self.skip_gap();
         }
         let mut is_first = true;
+        let mut follows_number = false;
         while self.peek() != Some(close) {
-            if newlines > 1 && !is_first {
-                self.newline(0);
+            let number = self.number();
+            let joins_row = follows_number && newlines == 0 && number > 0;
+            follows_number = number > 0;
+            if joins_row && self.width_so_far(number + 2) == Flat::Fits {
+                self.out.push(b' ');
+            } else {
+                if newlines > 1 && !is_first {
+                    self.newline(0);
+                }
+                self.newline(inner);
             }
             is_first = false;
-            self.newline(inner);
             if self.peek() == Some(b'#') {
                 self.comment();
             } else {
@@ -385,6 +395,17 @@ impl FlowWriter<'_, '_> {
         self.newline(indent);
         self.out.push(close);
         Ok(())
+    }
+
+    /// Returns the length of the number that is the next item, or 0. Numbers in a row stay in it.
+    fn number(&self) -> usize {
+        let rest = &self.source[self.at..];
+        let is_part = |byte: &&u8| byte.is_ascii_digit() || b"+-._eE".contains(byte);
+        let length = rest.iter().take_while(is_part).count();
+        let is_number = !self.follows_oracle
+            && rest[..length].iter().any(u8::is_ascii_digit)
+            && matches!(rest.get(length), Some(b',' | b']' | b' ' | b'\n'));
+        if is_number { length } else { 0 }
     }
 
     /// Reads the comma after an item, and the comment on its line.

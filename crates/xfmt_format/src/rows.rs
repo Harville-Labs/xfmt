@@ -56,11 +56,14 @@ fn line_end(at: usize, out: &[u8]) -> usize {
 
 /// Pads the lines, unless that would push a comment past the end of the page.
 fn pad(rows: &[Row], padded: &mut Vec<u8>, follows_oracle: bool, out: &mut Vec<u8>) {
-    let text_end = |row: &Row| match row.comment {
-        Some(comment) => out[..comment].trim_ascii_end().len(),
-        None => line_end(row.start, out),
+    let gap = rows
+        .iter()
+        .find_map(|row| row.comment)
+        .map_or(0, |comment| comment - out[..comment].trim_ascii_end().len());
+    let width = |row: &Row| match row.comment {
+        Some(comment) => display_width(&out[row.start..comment]).saturating_sub(gap),
+        None => display_width(&out[row.start..line_end(row.start, out)]),
     };
-    let width = |row: &Row| display_width(&out[row.start..text_end(row)]);
     let widest = rows.iter().map(width).max().unwrap_or(0);
     let is_aligned = |row: &Row| row.comment.is_none() || width(row) == widest;
     let comment_width = |at: usize| display_width(&out[at..line_end(at, out)]);
@@ -69,8 +72,6 @@ fn pad(rows: &[Row], padded: &mut Vec<u8>, follows_oracle: bool, out: &mut Vec<u
         .filter_map(|row| row.comment)
         .map(comment_width)
         .max();
-    let gap = |row: &Row| row.comment.map(|comment| comment - text_end(row));
-    let gap = rows.iter().find_map(gap).unwrap_or(0);
     let is_too_wide = !follows_oracle && widest + gap + longest.unwrap_or(0) > WIDTH;
     if is_too_wide || rows.iter().all(is_aligned) {
         return;

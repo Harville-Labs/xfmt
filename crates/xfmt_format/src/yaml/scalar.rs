@@ -3,8 +3,8 @@ use xfmt_layout::write_spaces;
 
 use super::{
     INDENT,
-    parse::has_template,
     reader::{fail, line_end, skip_spaces},
+    value::has_template,
 };
 use crate::Unformattable;
 

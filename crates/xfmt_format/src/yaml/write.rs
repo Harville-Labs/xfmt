@@ -23,8 +23,16 @@ pub(super) struct Writer<'a> {
 #[derive(Debug, Clone, Copy)]
 struct Column {
     in_source: u32,
+    in_output: usize,
     /// Where the line of the last one ends in the output.
     end: usize,
+}
+
+impl Column {
+    /// Whether the comment is below the last one, whose line ends just before this one.
+    fn has(self, comment: &Event, line: usize) -> bool {
+        self.in_source == comment.column && self.end + 1 == line
+    }
 }
 
 impl Writer<'_> {
@@ -39,27 +47,25 @@ impl Writer<'_> {
             let indent = event.depth as usize * INDENT;
             if event.kind == Kind::Trailing {
                 write_spaces(self.out, self.comment_gap());
-                let is_lined_up = column.is_some_and(|column| {
-                    column.in_source == event.column && column.end + 1 == line
-                });
-                if !is_lined_up {
+                if !column.is_some_and(|column| column.has(event, line)) {
                     self.rows.finish(0, false, self.out);
                     line = line_start(self.out);
                 }
-                let comment = self.out.len();
-                self.out.extend_from_slice(text);
-                let row = Row {
-                    start: line,
-                    comment: Some(comment),
-                    has_line_break: false,
-                };
-                if !self.follows_oracle {
-                    self.rows.push(0, row, false, self.out);
-                }
-                column = Some(Column {
-                    in_source: event.column,
-                    end: self.out.len(),
-                });
+                column = Some(self.lined_up(event, line));
+                previous = Some(event.kind);
+                continue;
+            }
+            let next_line = self.out.len() + 1;
+            if let Some(above) = column.filter(|column| {
+                event.kind == Kind::Comment
+                    && !event.has_blank
+                    && !self.follows_oracle
+                    && column.has(event, next_line)
+            }) {
+                self.out.push(b'\n');
+                write_spaces(self.out, above.in_output);
+                line = next_line;
+                column = Some(self.lined_up(event, line));
                 previous = Some(event.kind);
                 continue;
             }
@@ -98,6 +104,25 @@ impl Writer<'_> {
         }
         self.rows.finish(0, false, self.out);
         Ok(())
+    }
+
+    /// Writes a comment that stays in the column of the comments next to it.
+    fn lined_up(&mut self, event: &Event, line: usize) -> Column {
+        let comment = self.out.len();
+        self.out.extend_from_slice(event.text(self.source));
+        if !self.follows_oracle {
+            let row = Row {
+                start: line,
+                comment: Some(comment),
+                has_line_break: false,
+            };
+            self.rows.push(0, row, false, self.out);
+        }
+        Column {
+            in_source: event.column,
+            in_output: display_width(&self.out[line..comment]),
+            end: self.out.len(),
+        }
     }
 
     /// Writes the value of a key. One of several lines starts on its own line if it is too wide.
