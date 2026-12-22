@@ -101,6 +101,7 @@ fn escape(body: &[u8], at: usize, kinds: Prefix, out: &mut Vec<u8>) -> usize {
 fn field(text: &[u8], out: &mut Vec<u8>) {
     let is_word = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'_' || byte >= 0x80;
     let mut has_gap = false;
+    let mut in_number = false;
     for &byte in text {
         if byte.is_ascii_whitespace() {
             has_gap = true;
@@ -111,8 +112,19 @@ fn field(text: &[u8], out: &mut Vec<u8>) {
         if splits_words {
             out.push(b' ');
         }
+        let starts_word = has_gap || !out.last().is_some_and(|&last| is_word(last));
+        in_number = is_word(byte)
+            && if starts_word {
+                byte.is_ascii_digit()
+            } else {
+                in_number
+            };
         has_gap = false;
-        out.push(if byte == b'\'' { b'"' } else { byte });
+        out.push(match byte {
+            b'\'' => b'"',
+            _ if in_number => byte.to_ascii_lowercase(),
+            _ => byte,
+        });
     }
 }
 

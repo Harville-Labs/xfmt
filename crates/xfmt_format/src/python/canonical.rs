@@ -16,6 +16,8 @@ pub(super) struct Canonical {
     pub(super) end_kind: End,
     /// Where the statement and any comment after it end, without the line break.
     pub(super) end: usize,
+    /// The body is `...` on the header's own line.
+    pub(super) is_stub: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,14 +33,37 @@ enum Place {
     Index,
 }
 
+/// How the colons of a slice are spaced.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Slice {
+    None,
+    /// Nothing before the colon tells yet.
+    Open,
+    Tight,
+    Loose,
+}
+
 #[derive(Debug, Clone, Copy)]
 struct Bracket {
     place: Place,
     close: Kind,
     /// Every element is on a line of its own.
     exploded: bool,
+    /// Bytes on the line that an exploded bracket starts on, up to the bracket.
+    header: usize,
+    has_lines: bool,
+    /// Several elements share the line after the bracket.
+    is_shared: bool,
+    /// Its closing bracket is on a line of its own after contents without a last comma.
+    is_left: bool,
+    /// The parentheses are needed only around a tuple or part of an expression.
+    is_doubtful: bool,
+    /// The operand being read follows a unary operator.
+    after_unary: bool,
     annotated: bool,
-    sliced: bool,
+    slice: Slice,
+    /// A bound in this slice is more than one token.
+    has_long_bound: bool,
     lambdas: u8,
     commas: u32,
     /// Tokens since the last comma or colon.
@@ -53,8 +78,15 @@ impl Bracket {
             place,
             close,
             exploded: false,
+            header: 0,
+            has_lines: false,
+            is_shared: false,
+            is_left: false,
+            is_doubtful: false,
+            after_unary: false,
             annotated: false,
-            sliced: false,
+            slice: Slice::None,
+            has_long_bound: false,
             lambdas: 0,
             commas: 0,
             tokens: 0,
@@ -67,6 +99,8 @@ struct Reader<'a> {
     source: &'a [u8],
     at: usize,
     line_start: usize,
+    /// The first byte on the line after its indentation.
+    first: usize,
     indent: usize,
     outer: [Bracket; MAX_DEPTH],
     depth: usize,
@@ -78,6 +112,15 @@ struct Reader<'a> {
     count: u32,
     /// An exploded bracket has just closed, so little may follow it.
     after_explosion: bool,
+    /// The parentheses just closed are redundant unless an operator follows.
+    needs_operator: bool,
+    /// The operand being read is a number or a dotted name.
+    is_simple_operand: bool,
+    /// The operand being read is the right side of a `**` without spaces.
+    is_exponent: bool,
+    /// Bytes before this line in a bracket whose whole contents took one line of their own.
+    /// They have to be too long to share a line.
+    joined: Option<usize>,
     hug: bool,
 }
 
@@ -88,6 +131,7 @@ pub(super) fn read(source: &[u8], start: usize, indent: usize, hug: bool) -> Opt
         source,
         at: start,
         line_start: start - indent,
+        first: start,
         indent,
         outer: [Bracket::at(Place::Statement, Kind::End); MAX_DEPTH],
         depth: 0,
@@ -98,6 +142,10 @@ pub(super) fn read(source: &[u8], start: usize, indent: usize, hug: bool) -> Opt
         assign_spaced: false,
         count: 0,
         after_explosion: false,
+        needs_operator: false,
+        is_simple_operand: false,
+        is_exponent: false,
+        joined: None,
         hug,
     };
     reader.statement()
@@ -118,10 +166,13 @@ impl Reader<'_> {
                 byte = self.byte(start);
                 if CLASS[usize::from(byte)] == BLANK {
                     let end = self.comment_after(start - 1)?;
+                    if self.joined.is_some() {
+                        return None;
+                    }
                     if self.depth == 0 {
                         return self.end(end);
                     }
-                    if self.previous.opens() {
+                    if self.previous != Kind::Comma {
                         return None;
                     }
                     self.newline(end)?;
@@ -156,7 +207,8 @@ impl Reader<'_> {
                     kind
                 }
             };
-            if self.space_before(kind)? != spaced && self.count > 0 {
+            let starts_line = start == self.first;
+            if self.space_before(kind, spaced)? != spaced && !starts_line {
                 return None;
             }
             self.count += 1;
@@ -196,10 +248,16 @@ impl Reader<'_> {
 
     /// Whether a token has a space before it, or nothing where the quick check gives up. It
     /// must agree with `spacing::annotate`.
-    fn space_before(&mut self, kind: Kind) -> Option<bool> {
+    fn space_before(&mut self, kind: Kind, is_spaced: bool) -> Option<bool> {
         let previous = self.previous;
         let after_operand = previous.ends_operand();
         let is_first = self.count == 0;
+        if self.needs_operator {
+            if kind.ends_operand() || matches!(kind, Kind::Comma | Kind::Colon | Kind::Assign) {
+                return None;
+            }
+            self.needs_operator = false;
+        }
         if self.after_explosion
             && !(kind.closes()
                 || kind == Kind::Comma
@@ -208,11 +266,24 @@ impl Reader<'_> {
         {
             return None;
         }
+        if self.previous == Kind::Colon && self.current.slice == Slice::Open && kind != Kind::Colon
+        {
+            self.current.slice = if is_spaced {
+                Slice::Loose
+            } else {
+                Slice::Tight
+            };
+        }
         let mut unary = false;
         let spaced = match kind {
+            Kind::Name if previous == Kind::Ellipsis && self.head == Head::From => false,
             Kind::Name | Kind::Number | Kind::String | Kind::Ellipsis => {
-                if after_operand {
+                if after_operand || self.is_exponent && kind == Kind::String {
                     return None;
+                }
+                if previous != Kind::Dot {
+                    self.current.after_unary = self.previous_unary;
+                    self.is_simple_operand = matches!(kind, Kind::Name | Kind::Number);
                 }
                 self.spaced_after()
             }
@@ -224,10 +295,13 @@ impl Reader<'_> {
             }
             Kind::Comma => {
                 self.current.annotated = false;
-                self.current.sliced = false;
+                self.end_slice()?;
                 self.current.commas += 1;
+                let is_lost = self.after_explosion && !self.current.exploded;
                 self.after_explosion = false;
-                if self.current.exploded && !self.ends_line() {
+                let is_shared = self.current.exploded && !self.ends_line();
+                self.current.is_shared |= is_shared;
+                if is_lost || is_shared && self.current.has_lines {
                     return None;
                 }
                 false
@@ -237,7 +311,7 @@ impl Reader<'_> {
                 false
             }
             Kind::OpenParen | Kind::OpenBracket | Kind::OpenBrace => return self.open(kind),
-            Kind::Colon => self.colon()?,
+            Kind::Colon => self.colon(is_spaced)?,
             Kind::Assign => {
                 if previous == Kind::Comma {
                     return None;
@@ -257,7 +331,13 @@ impl Reader<'_> {
                 unary = true;
                 self.spaced_after()
             }
-            Kind::DoubleStar | Kind::Await => return None,
+            Kind::DoubleStar => self.power(is_spaced)?,
+            Kind::Await => {
+                if self.source.get(self.at + 1) == Some(&b'(') {
+                    return None;
+                }
+                self.spaced_after()
+            }
             Kind::Lambda => {
                 self.current.lambdas += 1;
                 self.current.simple = false;
@@ -308,11 +388,22 @@ impl Reader<'_> {
             Kind::Assign => self.current.simple = true,
             _ => self.current.tokens += u32::from(!unary),
         }
-        if self.current.sliced && self.current.tokens > 1 {
-            return None;
-        }
+        self.is_exponent &= unary
+            || matches!(
+                kind,
+                Kind::Name | Kind::Number | Kind::Dot | Kind::DoubleStar
+            );
         self.previous = kind;
         self.previous_unary = unary;
+        Some(spaced)
+    }
+
+    /// Whether `**` has spaces, which it loses between two simple operands.
+    fn power(&mut self, spaced: bool) -> Option<bool> {
+        if self.current.after_unary || self.is_exponent || spaced == self.is_simple_operand {
+            return None;
+        }
+        self.is_exponent = !spaced;
         Some(spaced)
     }
 
@@ -322,7 +413,8 @@ impl Reader<'_> {
     }
 
     fn spaced_after(&self) -> bool {
-        let starts_bound = self.previous == Kind::Colon && self.current.sliced;
+        let starts_bound = self.previous == Kind::Colon && self.current.slice == Slice::Tight
+            || self.previous == Kind::DoubleStar && self.is_exponent;
         !self.previous_unary
             && !starts_bound
             && !matches!(
@@ -340,7 +432,7 @@ impl Reader<'_> {
             }
     }
 
-    fn colon(&mut self) -> Option<bool> {
+    fn colon(&mut self, is_spaced: bool) -> Option<bool> {
         let previous = self.previous;
         let bracket = &mut self.current;
         if bracket.lambdas > 0 {
@@ -351,11 +443,36 @@ impl Reader<'_> {
         if bracket.place != Place::Index {
             return (previous != Kind::Comma || self.depth > 0).then_some(false);
         }
-        if bracket.tokens > 1 {
-            return None;
+        bracket.has_long_bound |= bracket.tokens > 1;
+        if bracket.tokens == 0 {
+            if bracket.slice == Slice::None {
+                bracket.slice = Slice::Open;
+            }
+            return Some(previous == Kind::Comma);
         }
-        bracket.sliced = true;
-        Some(previous == Kind::Comma)
+        let slice = if is_spaced {
+            Slice::Loose
+        } else {
+            Slice::Tight
+        };
+        if matches!(bracket.slice, Slice::None | Slice::Open) {
+            bracket.slice = slice;
+        }
+        (bracket.slice == slice).then_some(is_spaced)
+    }
+
+    /// Checks that a slice has spaces around its colons only for a bound of several tokens.
+    fn end_slice(&mut self) -> Option<()> {
+        let bracket = &mut self.current;
+        let has_long_bound = bracket.has_long_bound || bracket.tokens > 1;
+        let slice = std::mem::replace(&mut bracket.slice, Slice::None);
+        bracket.has_long_bound = false;
+        let is_right = match slice {
+            Slice::None | Slice::Open => true,
+            Slice::Tight => !has_long_bound,
+            Slice::Loose => has_long_bound,
+        };
+        is_right.then_some(())
     }
 
     fn open(&mut self, kind: Kind) -> Option<bool> {
@@ -376,39 +493,69 @@ impl Reader<'_> {
             Kind::OpenBracket => (Place::Collection, Kind::CloseBracket),
             Kind::OpenBrace if after_operand => return None,
             Kind::OpenBrace => (Place::Collection, Kind::CloseBrace),
-            _ if self.head == Head::Def && is_statement => (Place::Parameters, Kind::CloseParen),
+            _ if self.head == Head::Def && is_statement && after_operand => {
+                (Place::Parameters, Kind::CloseParen)
+            }
             _ if after_operand => (Place::Arguments, Kind::CloseParen),
             _ => (Place::Group, Kind::CloseParen),
         };
+        if self.is_exponent {
+            return None;
+        }
+        self.is_simple_operand = false;
+        if !after_operand {
+            self.current.after_unary = self.previous_unary;
+        }
+        let mut is_doubtful = false;
         if place == Place::Group {
             let imports = self.previous == Kind::Import && self.head == Head::From;
             let explodes = self.byte(self.at) == b'\n';
             let is_redundant = is_statement || self.previous == Kind::OpenParen;
-            if is_redundant && !(imports && explodes) {
+            if is_redundant && !imports {
+                let is_target = self.head == Head::For && self.previous != Kind::In;
+                if is_target || matches!(self.head, Head::Del | Head::With | Head::Raise) {
+                    return None;
+                }
+                is_doubtful = !self.follows_operator();
+                if self.previous == Kind::End || explodes && !is_doubtful {
+                    return None;
+                }
+            } else if imports && !explodes {
                 return None;
             }
             self.current.simple |= imports;
         }
         self.current.tokens += 2;
-        if self.current.sliced || self.depth == MAX_DEPTH {
+        if self.depth == MAX_DEPTH {
             return None;
         }
         self.outer[self.depth] = self.current;
         self.depth += 1;
-        self.current = Bracket::at(place, close);
+        self.current = Bracket {
+            is_doubtful,
+            ..Bracket::at(place, close)
+        };
         self.previous = kind;
         self.previous_unary = false;
         Some(spaced)
     }
 
     fn close(&mut self, kind: Kind) -> Option<()> {
+        self.end_slice()?;
         let closed = self.current;
         if closed.close != kind {
             return None;
         }
         let trails_comma = self.previous == Kind::Comma;
         let is_single_tuple = closed.place == Place::Group && closed.commas == 1;
-        if trails_comma != (closed.exploded || is_single_tuple && trails_comma) {
+        let is_right = if closed.exploded && is_single_tuple {
+            false
+        } else if closed.exploded {
+            trails_comma && closed.has_lines || closed.is_left
+        } else {
+            !trails_comma || is_single_tuple
+        };
+        if !is_right {
             return None;
         }
         if self.head == Head::Class && self.previous == Kind::OpenParen {
@@ -417,23 +564,33 @@ impl Reader<'_> {
         if self.after_explosion && closed.commas > 0 {
             return None;
         }
+        self.needs_operator = closed.is_doubtful && closed.commas == 0;
+        self.is_simple_operand = false;
         self.depth -= 1;
         self.current = self.outer[self.depth];
         self.after_explosion |= closed.exploded;
-        self.current.simple = false;
+        self.current.simple &= self.previous == Kind::OpenParen;
         Some(())
     }
 
     /// Moves to the next line inside brackets. Only a bracket with one element per line, each
     /// followed by a comma, is covered.
     fn newline(&mut self, end: usize) -> Option<()> {
-        if end - self.line_start > LIMIT {
+        if self.needs_operator || !self.line_fits(end) {
             return None;
         }
         if self.previous.opens() && !self.current.exploded {
+            self.current.header = end - self.line_start;
             self.explode()?;
-        } else if self.previous != Kind::Comma || !self.current.exploded {
+        } else if !self.current.exploded {
             return None;
+        } else if self.previous == Kind::Comma {
+            if self.current.is_shared {
+                return None;
+            }
+            self.current.has_lines = true;
+        } else {
+            self.leave_contents(end)?;
         }
         self.next_line(end)
     }
@@ -463,6 +620,33 @@ impl Reader<'_> {
         Some(())
     }
 
+    /// Accepts contents that take one line of their own and have no comma after them.
+    fn leave_contents(&mut self, end: usize) -> Option<()> {
+        let bracket = self.current;
+        let shares_line = match bracket.place {
+            Place::Arguments => true,
+            Place::Collection => bracket.commas == 0,
+            _ => false,
+        };
+        let outer = self.outer[self.depth - 1];
+        let stands_alone = outer.place == Place::Statement || outer.exploded;
+        if !shares_line || !stands_alone || bracket.has_lines || self.after_explosion {
+            return None;
+        }
+        self.current.is_left = true;
+        self.joined = Some(bracket.header + end - self.line_start - self.indent);
+        Some(())
+    }
+
+    fn line_fits(&mut self, end: usize) -> bool {
+        let length = end - self.line_start;
+        let had_to_break = self.joined.take().is_none_or(|before| {
+            let lines = &self.source[self.line_start.saturating_sub(before + 2 * LIMIT)..end];
+            before + length - self.indent > LIMIT && lines.is_ascii()
+        });
+        length <= LIMIT && had_to_break
+    }
+
     fn next_line(&mut self, end: usize) -> Option<()> {
         let mut start = end + 1;
         loop {
@@ -470,9 +654,10 @@ impl Reader<'_> {
             let blanks = rest.iter().position(|&byte| byte != b' ')?;
             self.line_start = start;
             self.at = start + blanks;
+            self.first = self.at;
             let byte = rest[blanks];
             if byte == b'#' {
-                if blanks != self.indent || self.previous.opens() {
+                if blanks != self.indent || self.previous != Kind::Comma {
                     return None;
                 }
                 let end = self.comment_end(self.at)?;
@@ -484,9 +669,11 @@ impl Reader<'_> {
             }
             if matches!(byte, b')' | b']' | b'}') {
                 self.indent -= INDENT;
-                if self.previous != Kind::Comma {
+                if self.previous != Kind::Comma && !self.current.is_left {
                     return None;
                 }
+            } else if self.current.is_left {
+                return None;
             }
             return (blanks == self.indent && byte != b'\n').then_some(());
         }
@@ -512,34 +699,62 @@ impl Reader<'_> {
 
     fn header_end(&mut self) -> Option<Canonical> {
         let mut end = self.at;
+        let is_definition = matches!(self.head, Head::Def | Head::Class);
+        if is_definition && self.source[end..].starts_with(b" ...\n") {
+            return self.finish(end + 4, End::Header, true);
+        }
         if self.byte(end) == b' ' {
+            if self.joined.is_some() {
+                return None;
+            }
             end = self.comment_after(end)?;
         } else if self.byte(end) != b'\n' {
             return None;
         }
-        if matches!(self.head, Head::Def | Head::Class) {
+        if is_definition {
             let rest = &self.source[end..];
             let next = rest.iter().find(|byte| !byte.is_ascii_whitespace());
             if next == Some(&b'.') {
                 return None;
             }
         }
-        self.finish(end, End::Header)
+        self.finish(end, End::Header, false)
     }
 
     fn end(&mut self, end: usize) -> Option<Canonical> {
-        if self.head.is_compound() || self.previous == Kind::Comma {
+        if self.head.is_compound() || self.previous == Kind::Comma || self.needs_operator {
             return None;
         }
-        self.finish(end, End::Newline)
+        self.finish(end, End::Newline, false)
     }
 
-    fn finish(&self, end: usize, end_kind: End) -> Option<Canonical> {
+    fn finish(&mut self, end: usize, end_kind: End, is_stub: bool) -> Option<Canonical> {
         let is_string = self.count == 1 && self.previous == Kind::String;
-        (end - self.line_start <= LIMIT && !is_string).then_some(Canonical {
+        (self.line_fits(end) && !is_string).then_some(Canonical {
             head: self.head,
             end_kind,
             end,
+            is_stub,
         })
+    }
+
+    fn follows_operator(&self) -> bool {
+        matches!(
+            self.previous,
+            Kind::Plus
+                | Kind::Minus
+                | Kind::Star
+                | Kind::Slash
+                | Kind::DoubleSlash
+                | Kind::Percent
+                | Kind::Shift
+                | Kind::Ampersand
+                | Kind::Caret
+                | Kind::Pipe
+                | Kind::Compare
+                | Kind::And
+                | Kind::Or
+                | Kind::Not
+        )
     }
 }

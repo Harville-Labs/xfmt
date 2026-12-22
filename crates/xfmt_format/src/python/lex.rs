@@ -265,6 +265,15 @@ impl<'a> Lexer<'a> {
         }
     }
 
+    /// Returns where the string whose prefix or quote is at `at` ends, without moving past it.
+    pub(crate) fn string_at(&mut self, at: usize) -> Option<usize> {
+        while self.spans.first()?.start < at {
+            self.spans = &self.spans[1..];
+        }
+        let span = self.spans[0];
+        (span.start <= at + 1 && span.kind == SpanKind::String).then_some(span.end)
+    }
+
     pub(super) fn span_at(&mut self, at: usize) -> Option<Span> {
         while let Some((first, rest)) = self.spans.split_first() {
             if first.start == at {

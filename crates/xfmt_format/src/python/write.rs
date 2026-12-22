@@ -22,7 +22,7 @@ const MAX_ROUNDS: usize = 4;
 /// A body that is only `...` and stays on its header's line.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Stub {
-    comment: Option<Comment>,
+    pub(super) comment: Option<Comment>,
 }
 
 impl Suite {
@@ -79,10 +79,13 @@ impl Suite {
         Ok(())
     }
 
-    pub(super) fn is_docstring(&mut self, source: &[u8], unit: &Unit) -> bool {
+    pub(super) fn is_docstring_place(&mut self) -> bool {
         let block = *self.block();
-        !block.has_statement
-            && !matches!(block.scope, Scope::Clause | Scope::Match)
+        !block.has_statement && !matches!(block.scope, Scope::Clause | Scope::Match)
+    }
+
+    pub(super) fn is_docstring(&mut self, source: &[u8], unit: &Unit) -> bool {
+        self.is_docstring_place()
             && unit.tokens.len() == 1
             && unit.tokens[0].kind == Kind::String
             && !matches!(

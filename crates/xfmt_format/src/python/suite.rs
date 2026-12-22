@@ -3,7 +3,7 @@ use xfmt_syntax::{Scanner, Span};
 
 use super::{
     blanks::{self, Next, Previous, Scope},
-    canonical,
+    canonical, docstring,
     head::Head,
     layout::comment_text,
     lex::{End, Lexer, Unit},
@@ -11,7 +11,7 @@ use super::{
     spacing,
     token::Comment,
     verify::Verifier,
-    write::settle_head,
+    write::{Stub, settle_head},
 };
 use crate::{Style, Unformattable};
 
@@ -172,6 +172,31 @@ impl Suite {
         if indent != depth * INDENT {
             return Ok(false);
         }
+        let is_docstring = self.is_docstring_place();
+        if source[start] == b'"' || source[start] == b'r' && is_docstring {
+            let Some(span) = lexer.string_at(start) else {
+                return Ok(false);
+            };
+            let is_tidy = if is_docstring {
+                docstring::is_tidy(source, start, span, indent)
+            } else {
+                docstring::is_tidy_statement(source, start, span)
+            };
+            if !is_tidy {
+                return Ok(false);
+            }
+            unit.head = Head::Expression;
+            unit.end = End::Newline;
+            self.space_out(source, unit, depth, is_docstring, out);
+            write_spaces(out, indent);
+            out.extend_from_slice(&source[start..=span]);
+            if is_docstring {
+                self.block().previous = Previous::Docstring;
+            }
+            self.finish(unit);
+            lexer.at = span + 1;
+            return Ok(true);
+        }
         let Some(found) = canonical::read(source, start, indent, style.hug) else {
             return Ok(false);
         };
@@ -180,7 +205,8 @@ impl Suite {
         self.space_out(source, unit, depth, false, out);
         write_spaces(out, indent);
         out.extend_from_slice(&source[start..found.end]);
-        self.end_unit(unit, None, out);
+        let stub = found.is_stub.then_some(Stub { comment: None });
+        self.end_unit(unit, stub, out);
         self.finish(unit);
         lexer.at = (found.end + 1).min(source.len());
         Ok(true)

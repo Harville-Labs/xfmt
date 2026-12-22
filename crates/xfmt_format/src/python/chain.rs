@@ -197,8 +197,8 @@ impl Layout<'_> {
         self.doc.dedent(breaks);
         self.doc.line(false, breaks);
         self.level = outer;
-        self.text(close);
         self.doc.close();
+        self.text(close);
         self.doc.close();
     }
 }
