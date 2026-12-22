@@ -86,10 +86,14 @@ class Digest:
     def __init__(self) -> None:
         self.code, self.comments, self.places = (hashlib.sha256() for _ in range(3))
         self.count = self.directive_start = 0
-        self.in_directive = False
+        self.in_directive = self.in_macro = False
         self.previous = b""
 
     def add(self, kind: bytes, text: bytes, flags: bytes) -> None:
+        if b"StartOfLine" in flags and (self.in_directive or kind == b"hash"):
+            self.code.update(b"boundary\n")
+            self.in_directive = kind == b"hash"
+            self.directive_start = self.count
         if kind == b"comment":
             self.comments.update(SPACE.sub(b"", CONTINUED.sub(b"", text)) + b"\n")
             self.places.update(b"%d\n" % self.count)
@@ -98,11 +102,9 @@ class Digest:
         if kind == b"unknown" and not text.strip():
             self.previous = b" "
             return
-        if b"StartOfLine" in flags and (self.in_directive or kind == b"hash"):
-            self.code.update(b"boundary\n")
-            self.in_directive = kind == b"hash"
-            self.directive_start = self.count
-        follows_name = self.in_directive and self.count == self.directive_start + 3
+        if self.count == self.directive_start + 1:
+            self.in_macro = self.in_directive and text == b"define"
+        follows_name = self.in_macro and self.count == self.directive_start + 3
         touches = follows_name and self.previous != b" "
         self.code.update(text + (b"\ntouching\n" if touches else b"\n"))
         self.previous = text
