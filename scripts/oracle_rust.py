@@ -74,7 +74,7 @@ def format_all(corpus: pathlib.Path, output: pathlib.Path, files: list[str]) -> 
     build = ["cargo", "build", "--quiet", "-j2", "--profile", "oracle", "--example", "format_tree"]
     subprocess.run([*build, "-p", "xfmt_format"], cwd=ROOT, check=True)
     shutil.rmtree(output, ignore_errors=True)
-    command = [ROOT / "target/oracle/examples/format_tree", corpus, output, "ruff"]
+    command = [ROOT / "target/oracle/examples/format_tree", corpus, output, "oracle", "2"]
     return run_guarded(command, files, BATCH)
 
 
