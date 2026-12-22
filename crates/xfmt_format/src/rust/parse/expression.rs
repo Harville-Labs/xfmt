@@ -92,6 +92,9 @@ impl Parser<'_> {
             let right = self.operation(OR)?;
             self.waiting.push(right);
         }
+        if self.operator().is_some_and(|next| next.level == RANGE) {
+            return self.unexpected();
+        }
         let has_left = self.waiting.len() > mark.waiting
             && self.tree.node(self.waiting[mark.waiting]).first < op;
         Ok(self.close(

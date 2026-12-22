@@ -13,6 +13,9 @@ impl Parser<'_> {
     pub(super) fn pattern(&mut self) -> Parsed {
         let mut mark = self.mark();
         if matches!(self.kind(), Kind::Or) {
+            if self.macro_depth > 0 {
+                return self.unexpected();
+            }
             self.bump_dropped();
             mark = self.mark();
         }

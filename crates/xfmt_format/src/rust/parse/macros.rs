@@ -173,11 +173,7 @@ impl Parser<'_> {
             return Ok(None);
         }
         let start = self.checkpoint();
-        let attempts: [fn(&mut Self) -> Parsed; 3] = [
-            Self::expression,
-            Self::type_,
-            Self::pattern_without_alternatives,
-        ];
+        let attempts: [fn(&mut Self) -> Parsed; 3] = [Self::expression, Self::type_, Self::pattern];
         for attempt in attempts {
             if self.retries == 0 {
                 break;
