@@ -30,7 +30,6 @@ const BYTE_ORDER_MARK: &[u8] = b"\xEF\xBB\xBF";
 pub(crate) struct Setting {
     pub(crate) dialect: Dialect,
     pub(crate) style: Style,
-    pub(crate) indent: usize,
 }
 
 pub(crate) struct Script {
@@ -78,7 +77,6 @@ impl Script {
         let setting = Setting {
             dialect: self.dialect,
             style,
-            indent: 0,
         };
         self.statements(source, start, setting, out)
     }
@@ -127,7 +125,7 @@ impl Script {
                     reason: "this code is nested too deeply",
                 });
             }
-            self.printer.print(writer.doc, source, setting.indent, out);
+            self.printer.print(writer.doc, source, 0, out);
             let statement = Parsed {
                 source,
                 tree,
@@ -196,8 +194,7 @@ impl Check {
                 return Err(fault("this code is nested too deeply"));
             }
             self.text.clear();
-            self.printer
-                .print(writer.doc, text, setting.indent, &mut self.text);
+            self.printer.print(writer.doc, text, 0, &mut self.text);
             if self.text == text {
                 return Ok(());
             }

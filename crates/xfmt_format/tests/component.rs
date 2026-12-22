@@ -12,11 +12,11 @@ fn stays(file: &str, source: &str) {
 }
 
 #[test]
-fn svelte_scripts_are_indented_one_level() {
+fn svelte_scripts_are_not_indented() {
     file_formats(
         "a.svelte",
         "<script module>\n\texport const   prerender=true\n</script>\n\n<script lang=\"ts\">\n/**\n * Doc.\n */\nlet {a}:{a:number}=$props()\n\n\n$: double = a*2\nif (a) {\nf()\n}\n</script>\n<p   >{ a }</p>\n",
-        "<script module>\n  export const prerender = true;\n</script>\n\n<script lang=\"ts\">\n  /**\n   * Doc.\n   */\n  let { a }: { a: number } = $props();\n\n  $: double = a * 2;\n  if (a) {\n    f();\n  }\n</script>\n<p   >{ a }</p>\n",
+        "<script module>\nexport const prerender = true;\n</script>\n\n<script lang=\"ts\">\n/**\n * Doc.\n */\nlet { a }: { a: number } = $props();\n\n$: double = a * 2;\nif (a) {\n  f();\n}\n</script>\n<p   >{ a }</p>\n",
     );
 }
 
@@ -27,16 +27,6 @@ fn vue_scripts_are_not_indented() {
         "<script>\n  export default {name:'a'}\n</script>\n\n<script setup lang=\"tsx\">\n  const a = <b   >x</b>\n</script>\n\n<template>\n  <p   >{{ a }}</p>\n</template>\n",
         "<script>\nexport default { name: \"a\" };\n</script>\n\n<script setup lang=\"tsx\">\nconst a = <b>x</b>;\n</script>\n\n<template>\n  <p   >{{ a }}</p>\n</template>\n",
     );
-}
-
-#[test]
-fn the_line_width_includes_the_indentation() {
-    let call = |length: usize| format!("call({}, second);", "a".repeat(length));
-    let fits = format!("  {}\n", call(100 - 2 - "call(, second);".len()));
-    stays("a.svelte", &format!("<script>\n{fits}</script>\n"));
-    let long = call(101 - 2 - "call(, second);".len());
-    let formatted = format_file("a.svelte", &format!("<script>\n{long}\n</script>\n")).unwrap();
-    assert!(formatted.contains("  call(\n    aaa"), "{formatted}");
 }
 
 #[test]
@@ -53,7 +43,7 @@ fn a_script_on_one_line_gets_lines_of_its_own() {
     file_formats(
         "a.svelte",
         "<script>let a=1</script><p>{a}</p>",
-        "<script>\n  let a = 1;\n</script><p>{a}</p>",
+        "<script>\nlet a = 1;\n</script><p>{a}</p>",
     );
 }
 
@@ -62,7 +52,7 @@ fn text_inside_templates_and_ignored_code_never_moves() {
     file_formats(
         "a.svelte",
         "<script>\nconst a = `x\n\ty ${ b }\n   z`\n// prettier-ignore\nconst m = [1,0,\n  0,1]\n</script>\n",
-        "<script>\n  const a = `x\n\ty ${b}\n   z`;\n  // prettier-ignore\n  const m = [1,0,\n  0,1]\n</script>\n",
+        "<script>\nconst a = `x\n\ty ${b}\n   z`;\n// prettier-ignore\nconst m = [1,0,\n  0,1]\n</script>\n",
     );
 }
 
@@ -122,7 +112,7 @@ fn markup_around_a_script_does_not_hide_it() {
         "{#each a as { b }, i (b)}{/* } */ b}{:else}{/each}\n",
         "{#snippet a(b)}<p>a < b</p>{/snippet}\n<!DOCTYPE html>\n",
     ] {
-        let expected = format!("{markup}<script>\n  a = 1;\n</script>\n");
+        let expected = format!("{markup}<script>\na = 1;\n</script>\n");
         file_formats("a.svelte", &format!("{markup}{script}"), &expected);
     }
     for markup in [
@@ -153,7 +143,7 @@ fn windows_line_endings_are_kept_in_the_whole_file() {
     file_formats(
         "a.svelte",
         "<script>\r\na  =  `b\r\nc`\r\n</script>\r\n<p>\r\n</p>\r\n",
-        "<script>\r\n  a = `b\r\nc`;\r\n</script>\r\n<p>\r\n</p>\r\n",
+        "<script>\r\na = `b\r\nc`;\r\n</script>\r\n<p>\r\n</p>\r\n",
     );
 }
 

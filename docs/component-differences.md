@@ -3,9 +3,9 @@
 xfmt formats and lints the top-level `<script>` elements of `.svelte` and `.vue` files with its
 TypeScript and JavaScript rules. It never changes a byte outside them. The layout is the one that
 Prettier 3.10.3 with prettier-plugin-svelte 4.2.0 writes at a line width of 100, apart from what
-[the TypeScript page](typescript-differences.md) lists and the cases below. Scripts in Svelte files
-are indented by one level, and scripts in Vue files are not. `scripts/oracle_component.py` makes the
-comparison.
+[the TypeScript page](typescript-differences.md) lists and the cases below. Scripts are never
+indented, which is `svelteIndentScriptAndStyle: false` in Prettier. `scripts/oracle_component.py`
+makes the comparison.
 
 ## Windows line endings are kept
 

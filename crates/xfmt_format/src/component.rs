@@ -9,7 +9,6 @@ use crate::{
 /// Formats the scripts in a file and copies everything else.
 pub(crate) struct Component {
     reader: ComponentReader,
-    indent: usize,
     script: Script,
     unix_source: Vec<u8>,
     formatted: Vec<u8>,
@@ -19,10 +18,6 @@ impl Component {
     pub(crate) fn new(framework: Framework) -> Self {
         Self {
             reader: ComponentReader::new(framework),
-            indent: match framework {
-                Framework::Svelte => 2,
-                Framework::Vue => 0,
-            },
             script: Script::new(Dialect::TypeScript),
             unix_source: Vec::new(),
             formatted: Vec::new(),
@@ -45,7 +40,6 @@ impl Component {
             let setting = Setting {
                 dialect: script.dialect,
                 style,
-                indent: self.indent,
             };
             self.script(&source[script.start..script.end], setting, out)
                 .map_err(|problem| Unformattable {

@@ -22,7 +22,6 @@ from oracle import ROOT, percent
 WORKERS = 2
 FAILED = b"\0failed"
 SCRIPTS = {"svelte": ("module", "instance"), "vue": ("script", "scriptSetup")}
-INDENT = {"svelte": 2, "vue": 0}
 WIDTH = 100
 
 
@@ -85,7 +84,7 @@ def scripts(options: argparse.Namespace, name: str, file: str) -> dict[str, byte
 
 def biome_agrees(options: argparse.Namespace, blocks: list[str]) -> set[str]:
     """Finds the scripts that Biome lays out as xfmt does, so that Prettier differs from both."""
-    typescript.BIOME["formatter"]["lineWidth"] = WIDTH - INDENT[options.framework]
+    typescript.BIOME["formatter"]["lineWidth"] = WIDTH
     settings = argparse.Namespace(**{**vars(options), "work": options.work / "biome"})
     settings.work.mkdir(exist_ok=True)
     source = options.work / "blocks/source"

@@ -64,7 +64,13 @@ function split(file, folder) {
 
 async function format(file, target) {
   const plugins = file.endsWith(".svelte") ? [load("prettier-plugin-svelte")] : [];
-  const options = { filepath: file, printWidth: 100, plugins, endOfLine: "lf" };
+  const options = {
+    filepath: file,
+    printWidth: 100,
+    svelteIndentScriptAndStyle: false,
+    plugins,
+    endOfLine: "lf",
+  };
   fs.writeFileSync(target, await load("prettier").format(fs.readFileSync(file, "utf8"), options));
 }
 
