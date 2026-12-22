@@ -30,6 +30,12 @@ CASES = {"again": "Code that is already formatted", "first": "Code formatted for
 TICKS = [1, 3, 10, 30, 100, 300, 1000]
 WIDTH, LEFT, RIGHT = 820, 165, 70
 TOP, HEADING, ROW, BAR, GAP = 118, 32, 46, 14, 14
+NOTES = [
+    "Linters check different things. All use their default rules, except ESLint, which has none and uses its recommended sets.",
+    "Clippy also checks types, which xfmt does not, so that comparison is not like for like.",
+    "Ruff prints one line per finding, as xfmt does. Its default output is slower.",
+    "Python and TypeScript: 1,500 real files each. Rust: xfmt&#8217;s own source, with dependencies already compiled.",
+]
 START, END = "<!-- benchmark table -->", "<!-- end of benchmark table -->"
 
 
@@ -114,8 +120,11 @@ def chart(results: dict, theme: dict) -> str:
             theme["muted"],
         ),
     ]
-    foot = text(20, y + 44, note, theme["muted"], 12)
-    height = y + 60
+    foot = [
+        text(20, y + 44 + 18 * line, words, theme["muted"], 12)
+        for line, words in enumerate([note, *NOTES])
+    ]
+    height = y + 60 + 18 * len(NOTES)
     font = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
     return "\n".join([
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {height}" width="{WIDTH}" '
@@ -125,7 +134,7 @@ def chart(results: dict, theme: dict) -> str:
         *legend,
         *grid,
         *rows,
-        foot,
+        *foot,
         "</svg>\n",
     ])
 

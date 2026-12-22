@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 592" width="820" height="592" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-label="How many times faster xfmt is">
-<rect width="820" height="592" fill="#0d1117"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 664" width="820" height="664" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-label="How many times faster xfmt is">
+<rect width="820" height="664" fill="#0d1117"/>
 <text x="20.0" y="32.0" fill="#efefef" font-size="18" font-weight="600">How many times faster xfmt is</text>
 <text x="20.0" y="54.0" fill="#9c9c9c" font-size="13" >Time to lint and format the same files, using each tool&#8217;s default rules.</text>
 <rect x="20" y="75" width="12" height="12" rx="3" fill="#338ced"/>
@@ -57,4 +57,8 @@
 <path fill="#e76624" d="M165.0 488H441.9q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H165.0z"/>
 <text x="452.9" y="499.0" fill="#efefef" font-size="12" >28×</text>
 <text x="20.0" y="576.0" fill="#9c9c9c" font-size="12" >1× is the same speed as xfmt. Log scale: each gridline is about 3 times the last. Apple M5 Pro, 15 cores.</text>
+<text x="20.0" y="594.0" fill="#9c9c9c" font-size="12" >Linters check different things. All use their default rules, except ESLint, which has none and uses its recommended sets.</text>
+<text x="20.0" y="612.0" fill="#9c9c9c" font-size="12" >Clippy also checks types, which xfmt does not, so that comparison is not like for like.</text>
+<text x="20.0" y="630.0" fill="#9c9c9c" font-size="12" >Ruff prints one line per finding, as xfmt does. Its default output is slower.</text>
+<text x="20.0" y="648.0" fill="#9c9c9c" font-size="12" >Python and TypeScript: 1,500 real files each. Rust: xfmt&#8217;s own source, with dependencies already compiled.</text>
 </svg>
