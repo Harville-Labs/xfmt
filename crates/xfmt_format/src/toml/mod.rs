@@ -1,4 +1,3 @@
-mod align;
 mod class;
 mod document;
 mod reader;

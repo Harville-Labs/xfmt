@@ -9,6 +9,9 @@ import re
 import sys
 import tomllib
 
+import yaml
+from ruamel.yaml import YAML
+
 TOML_TOKEN = re.compile(
     r'"""(?:\\.|[^\\])*?"{3,5}|\'\'\'.*?\'{3,5}|"(?:\\.|[^"\\\n])*"|\'[^\'\n]*\''
     r"|#[^\n]*|[\[\]{},=.]|\n|[^\s\[\]{},=.#\"']+",
@@ -45,7 +48,79 @@ def read_toml(text: str) -> tuple:
     return typed(tomllib.loads(text)), toml_comments(text)
 
 
-READERS = {"toml": read_toml}
+COMMENT = re.compile(r"(?:^|(?<=[ \t\n]))#[^\n]*")
+
+
+def yaml_comments(text: str) -> list[tuple]:
+    """Lists each comment with the values around it, and whether it has a line of its own."""
+    parts, end = [], 0
+    for token in yaml.scan(text, Loader=yaml.CSafeLoader):
+        start = token.start_mark.index
+        parts.extend(gap_comments(text, end, max(start, end)))
+        end = max(end, token.end_mark.index)
+        if isinstance(token, yaml.ScalarToken):
+            parts.append(token.value)
+            if token.style in ("|", ">"):
+                header = text[start:].split("\n", 1)[0]
+                parts.extend((found, False) for found in COMMENT.findall(header))
+        elif isinstance(token, yaml.AnchorToken | yaml.AliasToken):
+            parts.append(token.value)
+        elif isinstance(token, yaml.DocumentStartToken | yaml.DocumentEndToken):
+            parts.append(type(token).__name__)
+    parts.extend(gap_comments(text, end, len(text)))
+    found, previous = [], ""
+    for index, part in enumerate(parts):
+        if isinstance(part, tuple):
+            following = (part for part in parts[index + 1 :] if isinstance(part, str))
+            found.append((part[0].rstrip(), part[1], previous, next(following, "")))
+        else:
+            previous = part
+    return found
+
+
+def gap_comments(text: str, start: int, end: int) -> list[tuple[str, bool]]:
+    comments = (match for match in COMMENT.finditer(text, start, end))
+    return [
+        (match[0], not text[text.rfind("\n", 0, match.start()) + 1 : match.start()].strip())
+        for match in comments
+    ]
+
+
+def yaml_nodes(document: object) -> object:
+    """Lists the nodes of a document with their tags. A node met before is a number."""
+    seen = {}
+
+    def visit(node: object) -> object:
+        if node is None or id(node) in seen:
+            return seen.get(id(node))
+        seen[id(node)] = len(seen)
+        value = node.value
+        if isinstance(value, list):
+            children = (child for item in value for child in pair(item))
+            value = tuple(visit(child) for child in children)
+        return type(node).__name__, str(node.tag), value
+
+    def pair(item: object) -> tuple:
+        return item if isinstance(item, tuple) else (item,)
+
+    return visit(document)
+
+
+def read_yaml(text: str) -> tuple:
+    text = text.replace("\r\n", "\n").removeprefix("\ufeff")
+    nodes = [yaml_nodes(node) for node in yaml.compose_all(text, Loader=yaml.CSafeLoader)]
+    events = [
+        (type(event).__name__, getattr(event, "anchor", None))
+        for event in yaml.parse(text, Loader=yaml.CSafeLoader)
+    ]
+    try:
+        others = [yaml_nodes(node) for node in YAML(typ="safe", pure=True).compose_all(text)]
+    except Exception:
+        others = "refused by ruamel.yaml"
+    return (nodes, events, others), yaml_comments(text)
+
+
+READERS = {"toml": read_toml, "yaml": read_yaml}
 
 
 def compare(language: str, before: str, after: str) -> str:

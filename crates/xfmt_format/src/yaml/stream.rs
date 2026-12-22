@@ -1,0 +1,80 @@
+use super::{
+    event::{Event, Kind},
+    parse::{Buffers, Parser},
+    verify,
+    write::Writer,
+};
+use crate::{Style, Unformattable, rows::Rows};
+
+const BYTE_ORDER_MARK: &[u8] = "\u{feff}".as_bytes();
+
+#[derive(Default)]
+pub(crate) struct Stream {
+    events: Vec<Event>,
+    new_events: Vec<Event>,
+    buffers: Buffers,
+    rows: Rows,
+}
+
+impl Stream {
+    pub(crate) fn format(
+        &mut self,
+        source: &[u8],
+        style: Style,
+        out: &mut Vec<u8>,
+    ) -> Result<(), Unformattable> {
+        let source = match source.strip_prefix(BYTE_ORDER_MARK) {
+            Some(rest) => {
+                out.extend_from_slice(BYTE_ORDER_MARK);
+                rest
+            }
+            None => source,
+        };
+        let start = out.len();
+        self.lay_out(source, style, out).map_err(|mut problem| {
+            problem.offset += start;
+            problem
+        })
+    }
+
+    fn lay_out(
+        &mut self,
+        source: &[u8],
+        style: Style,
+        out: &mut Vec<u8>,
+    ) -> Result<(), Unformattable> {
+        let start = out.len();
+        Parser::new(source, &mut self.events, &mut self.buffers).parse()?;
+        let mut writer = Writer {
+            source,
+            out,
+            rows: &mut self.rows,
+            follows_oracle: !style.hug,
+        };
+        writer.write(&self.events)?;
+        if out.len() > start && !self.ends_inside_block(source) {
+            out.push(b'\n');
+        }
+        let result = &out[start..];
+        if result == source {
+            return Ok(());
+        }
+        Parser::new(result, &mut self.new_events, &mut self.buffers)
+            .parse()
+            .and_then(|()| verify::same_events(source, &self.events, result, &self.new_events))
+            .map_err(|problem| Unformattable {
+                offset: 0,
+                reason: problem.reason,
+            })
+    }
+
+    /// Whether adding a line break at the end would add it to the text of a scalar.
+    fn ends_inside_block(&self, source: &[u8]) -> bool {
+        !source.ends_with(b"\n")
+            && self.events.last().is_some_and(|event| {
+                event.kind == Kind::Block
+                    && event.end as usize == source.len()
+                    && !matches!(source.get(event.start as usize + 1), Some(b'-'))
+            })
+    }
+}

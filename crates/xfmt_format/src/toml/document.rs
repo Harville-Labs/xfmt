@@ -1,13 +1,10 @@
 use xfmt_layout::{display_width, write_spaces};
 
-use super::{
-    align::{Row, Rows},
-    reader::Reader,
-    settled,
-    value::Writer,
-    verify,
+use super::{reader::Reader, settled, value::Writer, verify};
+use crate::{
+    Style, Unformattable,
+    rows::{Row, Rows},
 };
-use crate::{Style, Unformattable};
 
 const BYTE_ORDER_MARK: &[u8] = "\u{feff}".as_bytes();
 const MAX_BLANK_LINES: usize = 2;

@@ -13,6 +13,7 @@ import hashlib
 import os
 import pathlib
 import random
+import re
 import shutil
 import subprocess
 from collections import Counter
@@ -23,7 +24,7 @@ from oracle_typescript import FAILED, LARGEST, WORKERS, batches, guarded, key, r
 
 SUFFIXES = {"toml": {".toml"}, "yaml": {".yaml", ".yml"}}
 ORACLES = {"toml": "Taplo", "yaml": "Prettier"}
-PRETTIER = ["--parser", "yaml", "--print-width", "100", "--log-level", "silent", "--write"]
+PRETTIER = ["--parser", "yaml", "--print-width", "100", "--log-level", "error", "--write"]
 MARKER = b"\n\n\n\n"
 
 
@@ -38,12 +39,17 @@ def oracle_command(options: argparse.Namespace, folder: pathlib.Path) -> list:
 
 
 def fill_cache(options: argparse.Namespace, files: list[pathlib.Path]) -> None:
-    """Formats sources the cache lacks. A file the oracle leaves as it was has failed."""
+    """Formats sources the cache lacks.
+
+    Taplo reports a failure by leaving the file as it was, so each gets blank lines to remove.
+    Prettier names the file. Blank lines would change how it ends a `|` scalar.
+    """
     folder = options.work / "scratch" / files[0].name
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
+    marker = MARKER if options.language == "toml" else b""
     for index, file in enumerate(files):
-        (folder / f"{index}{file.suffix}").write_bytes(file.read_bytes() + MARKER)
+        (folder / f"{index}{file.suffix}").write_bytes(file.read_bytes() + marker)
     result = guarded(options, oracle_command(options, folder), cwd=folder)
     if result.returncode in (124, 137):
         if len(files) == 1:
@@ -53,9 +59,12 @@ def fill_cache(options: argparse.Namespace, files: list[pathlib.Path]) -> None:
         fill_cache(options, files[:middle])
         fill_cache(options, files[middle:])
         return
+    failed = set(re.findall(r"^\[error\] (\S+): ", result.stderr, re.MULTILINE))
     for index, file in enumerate(files):
-        output = (folder / f"{index}{file.suffix}").read_bytes()
-        output = FAILED if output.endswith(MARKER) else output
+        name = f"{index}{file.suffix}"
+        output = (folder / name).read_bytes()
+        has_failed = name in failed or (marker and output.endswith(marker))
+        output = FAILED if has_failed else output
         (options.work / "oracle" / file.name).write_bytes(output)
     shutil.rmtree(folder)
 

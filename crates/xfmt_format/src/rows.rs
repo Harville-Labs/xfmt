@@ -1,34 +1,34 @@
 use memchr::memchr;
 use xfmt_layout::{display_width, write_spaces};
 
-use super::WIDTH;
+const WIDTH: usize = 100;
 
 /// A line of output that can end in a comment.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Row {
-    pub(super) start: usize,
-    pub(super) comment: Option<usize>,
-    pub(super) has_line_break: bool,
+pub(crate) struct Row {
+    pub(crate) start: usize,
+    pub(crate) comment: Option<usize>,
+    pub(crate) has_line_break: bool,
 }
 
 /// Lines up the comments that end neighbouring lines.
 #[derive(Default)]
-pub(super) struct Rows {
+pub(crate) struct Rows {
     list: Vec<Row>,
     padded: Vec<u8>,
 }
 
 impl Rows {
-    pub(super) fn clear(&mut self) {
+    pub(crate) fn clear(&mut self) {
         self.list.clear();
     }
 
-    pub(super) fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         self.list.len()
     }
 
     /// Adds a line. Without `follows_oracle`, only lines that end in a comment stay together.
-    pub(super) fn push(&mut self, base: usize, row: Row, follows_oracle: bool, out: &mut Vec<u8>) {
+    pub(crate) fn push(&mut self, base: usize, row: Row, follows_oracle: bool, out: &mut Vec<u8>) {
         if !follows_oracle && (row.comment.is_none() || row.has_line_break) {
             self.finish(base, follows_oracle, out);
             return;
@@ -37,7 +37,7 @@ impl Rows {
     }
 
     /// Pads the lines added since `base` and forgets them.
-    pub(super) fn finish(&mut self, base: usize, follows_oracle: bool, out: &mut Vec<u8>) {
+    pub(crate) fn finish(&mut self, base: usize, follows_oracle: bool, out: &mut Vec<u8>) {
         let rows = &self.list[base..];
         let can_align = follows_oracle || rows.len() > 1;
         if can_align
@@ -57,7 +57,7 @@ fn line_end(at: usize, out: &[u8]) -> usize {
 /// Pads the lines, unless that would push a comment past the end of the page.
 fn pad(rows: &[Row], padded: &mut Vec<u8>, follows_oracle: bool, out: &mut Vec<u8>) {
     let text_end = |row: &Row| match row.comment {
-        Some(comment) => comment - 1,
+        Some(comment) => out[..comment].trim_ascii_end().len(),
         None => line_end(row.start, out),
     };
     let width = |row: &Row| display_width(&out[row.start..text_end(row)]);
@@ -69,7 +69,9 @@ fn pad(rows: &[Row], padded: &mut Vec<u8>, follows_oracle: bool, out: &mut Vec<u
         .filter_map(|row| row.comment)
         .map(comment_width)
         .max();
-    let is_too_wide = !follows_oracle && widest + 1 + longest.unwrap_or(0) > WIDTH;
+    let gap = |row: &Row| row.comment.map(|comment| comment - text_end(row));
+    let gap = rows.iter().find_map(gap).unwrap_or(0);
+    let is_too_wide = !follows_oracle && widest + gap + longest.unwrap_or(0) > WIDTH;
     if is_too_wide || rows.iter().all(is_aligned) {
         return;
     }

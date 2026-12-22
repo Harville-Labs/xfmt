@@ -1,0 +1,175 @@
+use memchr::memchr;
+use xfmt_layout::{display_width, write_spaces};
+
+use super::{
+    INDENT, WIDTH,
+    event::{Event, Kind},
+    flow::FlowWriter,
+    scalar::{write_block, write_scalar},
+};
+use crate::{
+    Unformattable,
+    rows::{Row, Rows},
+};
+
+pub(super) struct Writer<'a> {
+    pub(super) source: &'a [u8],
+    pub(super) out: &'a mut Vec<u8>,
+    pub(super) rows: &'a mut Rows,
+    pub(super) follows_oracle: bool,
+}
+
+/// The comments that share a column, from the first of them.
+#[derive(Debug, Clone, Copy)]
+struct Column {
+    in_source: u32,
+    /// Where the line of the last one ends in the output.
+    end: usize,
+}
+
+impl Writer<'_> {
+    pub(super) fn write(&mut self, events: &[Event]) -> Result<(), Unformattable> {
+        self.rows.clear();
+        let start = self.out.len();
+        let mut line = start;
+        let mut previous = None;
+        let mut column: Option<Column> = None;
+        for (index, event) in events.iter().enumerate() {
+            let text = event.text(self.source);
+            let indent = event.depth as usize * INDENT;
+            if event.kind == Kind::Trailing {
+                write_spaces(self.out, self.comment_gap());
+                let is_lined_up = column.is_some_and(|column| {
+                    column.in_source == event.column && column.end + 1 == line
+                });
+                if !is_lined_up {
+                    self.rows.finish(0, false, self.out);
+                    line = line_start(self.out);
+                }
+                let comment = self.out.len();
+                self.out.extend_from_slice(text);
+                let row = Row {
+                    start: line,
+                    comment: Some(comment),
+                    has_line_break: false,
+                };
+                if !self.follows_oracle {
+                    self.rows.push(0, row, false, self.out);
+                }
+                column = Some(Column {
+                    in_source: event.column,
+                    end: self.out.len(),
+                });
+                previous = Some(event.kind);
+                continue;
+            }
+            let shares_line = shares_line(event, previous)
+                && !(previous == Some(Kind::Key) && self.is_too_wide(event, text, line));
+            if !shares_line {
+                if self.out.len() > start {
+                    self.out.push(b'\n');
+                }
+                if event.has_blank {
+                    self.out.push(b'\n');
+                }
+                line = self.out.len();
+                write_spaces(self.out, indent);
+            } else {
+                self.out.push(b' ');
+            }
+            match event.kind {
+                Kind::Key => self.key(text),
+                Kind::Scalar => {
+                    write_scalar(text, indent, self.out);
+                    line = line_start(self.out).max(line);
+                }
+                Kind::Block => {
+                    let gap = self.comment_gap();
+                    write_block(text, event.column as usize, indent, gap, self.out)
+                        .map_err(|problem| moved(problem, event.start as usize))?;
+                }
+                Kind::Flow => {
+                    let is_value = previous == Some(Kind::Key)
+                        || (previous == Some(Kind::Property) && follows_key(&events[..index]));
+                    self.flow(event, indent, is_value, line)?;
+                    line = line_start(self.out).max(line);
+                }
+                _ => self.out.extend_from_slice(text),
+            }
+            previous = Some(event.kind);
+        }
+        self.rows.finish(0, false, self.out);
+        Ok(())
+    }
+
+    /// Whether the first line of a longer scalar would pass the page width next to its key.
+    fn is_too_wide(&self, event: &Event, text: &[u8], line: usize) -> bool {
+        event.kind == Kind::Scalar
+            && memchr(b'\n', text).is_some_and(|end| {
+                display_width(&self.out[line..]) + 1 + display_width(text[..end].trim_ascii_end())
+                    > WIDTH
+            })
+    }
+
+    fn comment_gap(&self) -> usize {
+        if self.follows_oracle { 1 } else { 2 }
+    }
+
+    fn key(&mut self, text: &[u8]) {
+        let mut rest = text;
+        while matches!(rest.first(), Some(b'&' | b'!')) {
+            let end = super::reader::word_end(rest, 0);
+            self.out.extend_from_slice(&rest[..end]);
+            self.out.push(b' ');
+            rest = rest[end..].trim_ascii_start();
+        }
+        write_scalar(rest, 0, self.out);
+        self.out
+            .extend_from_slice(if rest[0] == b'*' { b" :" } else { b":" });
+    }
+
+    fn flow(
+        &mut self,
+        event: &Event,
+        indent: usize,
+        is_value: bool,
+        line: usize,
+    ) -> Result<(), Unformattable> {
+        let is_value = is_value && !self.out[line..].trim_ascii().is_empty();
+        let mut writer = FlowWriter {
+            source: &self.source[..event.end as usize],
+            at: event.start as usize,
+            line,
+            out: self.out,
+            follows_oracle: self.follows_oracle,
+        };
+        writer.write(indent - if is_value { INDENT } else { 0 }, is_value)
+    }
+}
+
+fn moved(mut problem: Unformattable, by: usize) -> Unformattable {
+    problem.offset += by;
+    problem
+}
+
+fn line_start(out: &[u8]) -> usize {
+    memchr::memrchr(b'\n', out).map_or(0, |newline| newline + 1)
+}
+
+/// Whether something goes on the line of what comes before it.
+fn shares_line(event: &Event, previous: Option<Kind>) -> bool {
+    match event.kind {
+        Kind::Key | Kind::Dash => event.opens && previous == Some(Kind::Dash),
+        Kind::Property | Kind::Scalar | Kind::Block | Kind::Flow => {
+            matches!(previous, Some(Kind::Key | Kind::Dash | Kind::Property))
+        }
+        _ => false,
+    }
+}
+
+/// Whether the anchor and tag that end these events belong to the value of a key.
+fn follows_key(events: &[Event]) -> bool {
+    let mut before = events.iter().rev();
+    let first = before.find(|event| event.kind != Kind::Property);
+    first.is_some_and(|event| event.kind == Kind::Key)
+}

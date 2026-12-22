@@ -1,11 +1,10 @@
 use xfmt_layout::{display_width, write_spaces};
 
-use super::{
-    INDENT, MAX_DEPTH, WIDTH,
-    align::{Row, Rows},
-    reader::Reader,
+use super::{INDENT, MAX_DEPTH, WIDTH, reader::Reader};
+use crate::{
+    Unformattable,
+    rows::{Row, Rows},
 };
-use crate::Unformattable;
 
 /// Whether a value could be written on one line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

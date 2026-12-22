@@ -1,7 +1,9 @@
 mod python;
+mod rows;
 mod rust;
 mod toml;
 mod typescript;
+mod yaml;
 
 use std::fmt;
 
@@ -34,6 +36,15 @@ impl fmt::Display for Unformattable {
     }
 }
 
+const TEMPLATE: &str = "it is a template, which is not YAML until something fills it in";
+
+impl Unformattable {
+    /// Whether the file is a template, such as a Helm chart, that nobody needs to fix.
+    pub fn is_template(&self) -> bool {
+        self.reason == TEMPLATE
+    }
+}
+
 impl std::error::Error for Unformattable {}
 
 enum Language {
@@ -41,6 +52,7 @@ enum Language {
     Rust(Box<rust::File>),
     Toml(Box<toml::Document>),
     TypeScript(Box<typescript::Script>),
+    Yaml(Box<yaml::Stream>),
 }
 
 /// Formats files in one language, reusing its buffers between them.
@@ -62,6 +74,7 @@ impl Formatter {
                 Language::TypeScript(Box::new(typescript::Script::new(dialect)))
             }
             _ if syntax.name == "TOML" => Language::Toml(Box::default()),
+            _ if syntax.name == "YAML" => Language::Yaml(Box::default()),
             _ => return None,
         };
         Some(Self {
@@ -114,6 +127,7 @@ impl Formatter {
             Language::Rust(file) => file.format(source, out),
             Language::Toml(document) => document.format(source, self.style, out),
             Language::TypeScript(script) => script.format(source, self.style, out),
+            Language::Yaml(stream) => stream.format(source, self.style, out),
         }
     }
 }
