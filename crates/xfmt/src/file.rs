@@ -7,7 +7,7 @@ use std::{
 use memchr::memchr;
 use tempfile::NamedTempFile;
 use xfmt_format::{Formatter, Unformattable};
-use xfmt_lint::{Finding, Linter};
+use xfmt_lint::{Finding, Linter, Rule};
 use xfmt_syntax::{Scanner, Span, Syntax};
 
 use crate::{authored, position::Positions, whitespace};
@@ -36,6 +36,7 @@ impl Worker {
         syntax: &Syntax,
         scanner: &Scanner,
         formatter: Option<&mut Formatter>,
+        allowed: &[Rule],
         mode: Mode,
     ) -> io::Result<Vec<String>> {
         self.source.clear();
@@ -74,6 +75,8 @@ impl Worker {
         }
         self.linter
             .lint(path, syntax, &self.source, &self.spans, &mut self.findings);
+        self.findings
+            .retain(|finding| !allowed.contains(&finding.rule));
         if self.findings.is_empty() {
             return Ok(lines);
         }

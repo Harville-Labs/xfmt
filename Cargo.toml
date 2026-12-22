@@ -13,7 +13,9 @@ repository = "https://github.com/Harville-Labs/xfmt"
 clap = { version = "4", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
 ignore = "0.4.35"
 memchr = "2.8.4"
+serde = { version = "1.0.230", features = ["derive"] }
 tempfile = "3"
+toml = { version = "1.2.3", default-features = false, features = ["parse", "serde", "std"] }
 unicode-width = "0.2"
 xfmt_format = { path = "crates/xfmt_format" }
 xfmt_layout = { path = "crates/xfmt_layout" }

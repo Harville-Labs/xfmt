@@ -1,10 +1,13 @@
 #![allow(clippy::unwrap_used)]
 
-use std::{fs, process::Command};
+use std::{
+    fs,
+    process::{Command, Output},
+};
 
 use tempfile::TempDir;
 
-fn xfmt(files: &[(&str, &str)], arguments: &[&str]) -> (TempDir, String, i32) {
+fn run(files: &[(&str, &str)], arguments: &[&str]) -> (TempDir, Output) {
     let directory = TempDir::new().unwrap();
     for (name, contents) in files {
         let path = directory.path().join(name);
@@ -16,6 +19,11 @@ fn xfmt(files: &[(&str, &str)], arguments: &[&str]) -> (TempDir, String, i32) {
         .current_dir(directory.path())
         .output()
         .unwrap();
+    (directory, output)
+}
+
+fn xfmt(files: &[(&str, &str)], arguments: &[&str]) -> (TempDir, String, i32) {
+    let (directory, output) = run(files, arguments);
     assert!(
         output.stderr.is_empty(),
         "{}",
@@ -223,6 +231,62 @@ fn migrations_and_generated_files_are_never_touched() {
         assert_eq!(
             fs::read_to_string(directory.path().join(name)).unwrap(),
             source
+        );
+    }
+}
+
+const EXCEPTIONS: &str = "exclude = [\"gen/\"]\n\n[[allow]]\nrule = \"comment\"\npaths = [\"docs/**\"]\nreason = \"Examples explain themselves.\"\n";
+
+#[test]
+fn the_config_file_excludes_paths_and_allows_one_rule_in_one_place() {
+    let files = [
+        ("xfmt.toml", EXCEPTIONS),
+        ("gen/a.py", "x = 1   \n# why\n"),
+        ("docs/a.py", "# why\nx = 1  # noqa\n"),
+        ("src/a.py", "# why\nx = 1\n"),
+    ];
+    for arguments in [&["."][..], &["gen", "docs", "src"]] {
+        let (_, stdout, code) = xfmt(&files, arguments);
+        assert_eq!(
+            (rules(&stdout), code),
+            (vec!["suppression:", "comment:"], 1),
+            "{arguments:?}"
+        );
+    }
+    let (_, stdout, code) = xfmt(&files, &["gen/a.py"]);
+    assert_eq!((stdout.as_str(), code), ("", 0));
+}
+
+#[test]
+fn a_config_mistake_stops_the_run_before_any_file_changes() {
+    let cases = [
+        ("exclud = []\n", "unknown field `exclud`"),
+        (
+            "[[allow]]\nrule = \"coment\"\npaths = [\"a\"]\nreason = \"b\"\n",
+            "no rule called `coment`",
+        ),
+        (
+            "[[allow]]\nrule = \"comment\"\npaths = [\"a\"]\n",
+            "missing field `reason`",
+        ),
+        (
+            "[[allow]]\nrule = \"comment\"\npaths = [\"a\"]\nreason = \" \"\n",
+            "needs a reason",
+        ),
+        (
+            "[[allow]]\nrule = \"comment\"\npaths = []\nreason = \"b\"\n",
+            "needs at least one path",
+        ),
+        ("exclude = [\"a{\"]\n", "a{"),
+    ];
+    for (config, expected) in cases {
+        let (directory, output) = run(&[("xfmt.toml", config), ("a.py", "x = 1  \n")], &["."]);
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        assert!(stderr.contains(expected), "{expected}: {stderr}");
+        assert_eq!(output.status.code(), Some(2));
+        assert_eq!(
+            fs::read_to_string(directory.path().join("a.py")).unwrap(),
+            "x = 1  \n"
         );
     }
 }

@@ -1,4 +1,5 @@
 mod authored;
+mod config;
 mod file;
 mod position;
 mod whitespace;
@@ -7,7 +8,7 @@ use std::{
     io::{self, Write},
     path::PathBuf,
     process::ExitCode,
-    sync::{Mutex, PoisonError},
+    sync::{Arc, Mutex, PoisonError},
 };
 
 use clap::Parser;
@@ -15,7 +16,10 @@ use ignore::{WalkBuilder, WalkState};
 use xfmt_format::Formatter;
 use xfmt_syntax::{LANGUAGES, Scanner, for_path};
 
-use crate::file::{Mode, Worker};
+use crate::{
+    config::Config,
+    file::{Mode, Worker},
+};
 
 const CLEAN: u8 = 0;
 const FINDINGS: u8 = 1;
@@ -46,7 +50,14 @@ fn main() -> ExitCode {
     } else {
         Mode::Write
     };
-    let mut report = run(&arguments.paths, mode);
+    let config = match Config::load(&arguments.paths) {
+        Ok(config) => Arc::new(config),
+        Err(error) => {
+            eprintln!("xfmt: {error}");
+            return ExitCode::from(FAILED);
+        }
+    };
+    let mut report = run(&arguments.paths, mode, &config);
     report.lines.sort();
     report.errors.sort();
     let mut stdout = io::BufWriter::new(io::stdout().lock());
@@ -69,7 +80,7 @@ fn main() -> ExitCode {
     })
 }
 
-fn run(paths: &[PathBuf], mode: Mode) -> Report {
+fn run(paths: &[PathBuf], mode: Mode, config: &Arc<Config>) -> Report {
     let report = Mutex::new(Report::default());
     let scanners: Vec<Scanner> = LANGUAGES.iter().map(Scanner::new).collect();
     let Some((first, rest)) = paths.split_first() else {
@@ -80,9 +91,13 @@ fn run(paths: &[PathBuf], mode: Mode) -> Report {
         builder.add(path);
     }
     let threads = std::thread::available_parallelism().map_or(1, usize::from);
+    let visiting = Arc::clone(config);
     builder
         .hidden(false)
-        .filter_entry(authored::should_visit)
+        .filter_entry(move |entry| {
+            let is_folder = entry.file_type().is_some_and(|kind| kind.is_dir());
+            authored::should_visit(entry) && !visiting.excludes(entry.path(), is_folder)
+        })
         .threads(threads);
     builder.build_parallel().run(|| {
         let mut worker = Worker::default();
@@ -103,8 +118,12 @@ fn run(paths: &[PathBuf], mode: Mode) -> Report {
             let Some((index, syntax)) = for_path(path) else {
                 return WalkState::Continue;
             };
+            if entry.depth() == 0 && config.excludes(path, false) {
+                return WalkState::Continue;
+            }
+            let allowed = config.allowed_rules(path);
             let formatter = formatters[index].as_mut();
-            match worker.process(path, syntax, &scanners[index], formatter, mode) {
+            match worker.process(path, syntax, &scanners[index], formatter, &allowed, mode) {
                 Ok(lines) if lines.is_empty() => {}
                 Ok(lines) => lock(report).lines.push((path.to_owned(), lines)),
                 Err(error) => lock(report)

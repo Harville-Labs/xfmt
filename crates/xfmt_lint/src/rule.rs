@@ -4,8 +4,14 @@ macro_rules! rules {
         pub enum Rule { $($rule),* }
 
         impl Rule {
+            pub const ALL: &'static [Self] = &[$(Self::$rule),*];
+
             pub fn name(self) -> &'static str {
                 match self { $(Self::$rule => $name),* }
+            }
+
+            pub fn from_name(name: &str) -> Option<Self> {
+                Self::ALL.iter().copied().find(|rule| rule.name() == name)
             }
         }
     };
