@@ -1,0 +1,254 @@
+use super::{
+    super::{
+        layout::{Group, When},
+        node::{Kind, NONE, Node, flag},
+    },
+    Place, Writer,
+};
+
+const MODIFIERS: [(u32, &str); 12] = [
+    (flag::DECLARE, "declare "),
+    (flag::PUBLIC, "public "),
+    (flag::PRIVATE, "private "),
+    (flag::PROTECTED, "protected "),
+    (flag::STATIC, "static "),
+    (flag::ABSTRACT, "abstract "),
+    (flag::OVERRIDE, "override "),
+    (flag::READONLY, "readonly "),
+    (flag::ACCESSOR, "accessor "),
+    (flag::ASYNC, "async "),
+    (flag::GET, "get "),
+    (flag::SET, "set "),
+];
+
+impl Writer<'_> {
+    pub(super) fn modifiers(&mut self, node: &Node) {
+        for (flag, text) in MODIFIERS {
+            if node.has(flag) {
+                self.word(text);
+            }
+        }
+    }
+
+    pub(super) fn function(&mut self, node: &Node, place: Place) {
+        if node.has(flag::DECLARE) {
+            self.word("declare ");
+        }
+        if node.has(flag::ASYNC) {
+            self.word("async ");
+        }
+        self.word("function");
+        if node.has(flag::GENERATOR) {
+            self.word("*");
+        }
+        self.word(" ");
+        self.node(node.a);
+        self.signature_of(node.b, place);
+        if node.c == NONE {
+            return self.word(";");
+        }
+        self.word(" ");
+        self.function_body(node.b, node.c);
+    }
+
+    /// Writes a body, with the comments between it and the signature.
+    fn function_body(&mut self, signature: u32, body: u32) {
+        let start = self.get(body).start;
+        self.trailing(self.get(signature).end, start);
+        self.node(body);
+    }
+
+    pub(super) fn method(&mut self, node: &Node) {
+        self.member_decorators(node);
+        self.modifiers(node);
+        if node.has(flag::GENERATOR) {
+            self.word("*");
+        }
+        self.key(node.a, node.has(flag::COMPUTED));
+        self.optional_mark(node);
+        self.signature_of(node.b, Place::Elsewhere);
+        if node.c != NONE {
+            self.word(" ");
+            self.function_body(node.b, node.c);
+        } else if !self.is_in_object() {
+            self.word(";");
+        }
+    }
+
+    fn is_in_object(&self) -> bool {
+        self.parent_kind() == Some(Kind::Object)
+    }
+
+    pub(super) fn optional_mark(&mut self, node: &Node) {
+        if node.has(flag::OPTIONAL) {
+            self.word("?");
+        } else if node.has(flag::DEFINITE) {
+            self.word("!");
+        }
+    }
+
+    pub(super) fn signature_of(&mut self, id: u32, place: Place) {
+        let node = self.get(id);
+        self.signature(id, &node, place);
+    }
+
+    /// Writes type parameters, parameters and a return type.
+    pub(super) fn signature(&mut self, _id: u32, node: &Node, place: Place) {
+        let group = match place {
+            Place::Hugged(id) => Group::FlatInHug(id),
+            _ => Group::Fits,
+        };
+        self.group(group, |w| {
+            w.node(node.a);
+            let parameters = w.get(node.b);
+            let is_grouped = w.groups_parameters(node, &parameters);
+            if is_grouped {
+                w.doc.open(Group::Fits);
+            }
+            w.parameters(&parameters, node.b);
+            if is_grouped {
+                w.doc.close();
+            }
+            if node.c != NONE {
+                w.trailing(parameters.end, w.get(node.c).start);
+                w.word(": ");
+                w.node(node.c);
+            }
+        });
+    }
+
+    /// Whether the parameters should break only after the return type has.
+    fn groups_parameters(&self, node: &Node, parameters: &Node) -> bool {
+        let has_plain_types = node.a == NONE || {
+            let first = self.tree.get(self.tree.get(node.a).a);
+            first.next == NONE && first.b == NONE && first.c == NONE
+        };
+        has_plain_types
+            && parameters.a != NONE
+            && self.tree.get(parameters.a).next == NONE
+            && matches!(
+                self.kind(node.c),
+                Some(Kind::ObjectType | Kind::MappedType)
+            )
+    }
+
+    pub(super) fn parameters(&mut self, node: &Node, id: u32) {
+        let close = if node.has(flag::OPENED) {
+            node.end
+        } else {
+            node.end - 1
+        };
+        if node.a == NONE {
+            return self.empty("(", ")", node.end);
+        }
+        if self.is_test_argument || self.hugs_parameter(id) {
+            self.is_test_argument = false;
+            self.word("(");
+            self.list(node.a, |w, item, child| {
+                w.node(item);
+                if child.next != NONE {
+                    w.word(", ");
+                }
+            });
+            self.trailing_last(close, close);
+            return self.word(")");
+        }
+        if self.has_property_parameters(node.a) {
+            self.doc.break_parent();
+        }
+        self.word("(");
+        self.bracketed(When::BROKEN, |w| {
+            w.list(node.a, |w, item, child| {
+                w.node(item);
+                if child.next == NONE {
+                    if !child.has(flag::REST) {
+                        w.doc.word_when(",", When::BROKEN);
+                    }
+                    w.trailing_last(child.end, close);
+                    return;
+                }
+                w.trailing(child.end, w.get(child.next).start);
+                w.word(",");
+                w.doc.line(true, When::BROKEN);
+            });
+            w.closing(close);
+        });
+        self.word(")");
+    }
+
+    /// Whether a constructor declares fields among several parameters.
+    fn has_property_parameters(&self, first: u32) -> bool {
+        let modifiers =
+            flag::PUBLIC | flag::PRIVATE | flag::PROTECTED | flag::READONLY | flag::OVERRIDE;
+        self.tree.get(first).next != NONE
+            && self
+                .tree
+                .list(first)
+                .any(|parameter| self.tree.get(parameter).has(modifiers))
+    }
+
+    /// Whether the only parameter brings its own brackets, which then open with the list's.
+    pub(super) fn hugs_parameter(&self, parameters: u32) -> bool {
+        let list = self.tree.get(parameters);
+        if list.a == NONE {
+            return false;
+        }
+        let parameter = self.tree.get(list.a);
+        if parameter.next != NONE
+            || parameter.has(flag::REST)
+            || parameter.e != NONE
+            || self.has_comment_in(list.start, list.end) && self.has_edge_comment(list, parameter)
+        {
+            return false;
+        }
+        let is_plain_default = parameter.c == NONE || {
+            let default = self.tree.get(parameter.c);
+            default.kind == Kind::Name
+                || matches!(default.kind, Kind::Object | Kind::Array) && default.a == NONE
+        };
+        match self.kind(parameter.a) {
+            Some(Kind::Object) => is_plain_default,
+            Some(Kind::Array) => is_plain_default,
+            _ => {
+                parameter.c == NONE
+                    && matches!(
+                        self.kind(parameter.b),
+                        Some(Kind::ObjectType | Kind::MappedType)
+                    )
+            }
+        }
+    }
+
+    fn has_edge_comment(&self, list: &Node, parameter: &Node) -> bool {
+        self.has_comment_in(list.start, parameter.start)
+            || self.has_comment_in(parameter.end, list.end)
+    }
+
+    pub(super) fn parameter(&mut self, node: &Node) {
+        self.parameter_decorators(node.e);
+        self.modifiers(node);
+        if node.has(flag::REST) {
+            self.word("...");
+        }
+        self.node(node.a);
+        self.optional_mark(node);
+        self.annotation(node.b);
+        if node.c != NONE {
+            self.word(" = ");
+            self.node(node.c);
+        }
+    }
+
+    fn parameter_decorators(&mut self, first: u32) {
+        self.list(first, |w, item, child| {
+            w.node(item);
+            let rest = &w.source[child.end as usize..];
+            let spaces = rest.iter().take_while(|byte| byte.is_ascii_whitespace());
+            if spaces.clone().any(|&byte| byte == b'\n') {
+                w.doc.hard_line(false);
+            } else {
+                w.word(" ");
+            }
+        });
+    }
+}

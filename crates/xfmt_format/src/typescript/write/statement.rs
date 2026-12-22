@@ -1,0 +1,419 @@
+use super::{
+    super::{
+        layout::{Group, When},
+        node::{Kind, NONE, Node, flag},
+    },
+    Writer,
+};
+
+impl Writer<'_> {
+    pub(super) fn statement(&mut self, id: u32, node: &Node) {
+        match node.kind {
+            Kind::ExpressionStatement => self.expression_statement(node),
+            Kind::Directive => {
+                self.directive(node.a);
+                self.word(";");
+            }
+            Kind::Block => self.block(id, node, false),
+            Kind::Empty => self.word(";"),
+            Kind::If => self.if_statement(id, node),
+            Kind::For => self.for_statement(node),
+            Kind::ForIn | Kind::ForOf => self.for_each(node),
+            Kind::While => {
+                self.condition("while (", node.a);
+                self.loop_body(node.b, true);
+            }
+            Kind::DoWhile => {
+                self.word("do");
+                self.loop_body(node.a, true);
+                let body = self.get(node.a);
+                if body.kind == Kind::Block {
+                    self.word(" ");
+                } else {
+                    self.doc.hard_line(false);
+                }
+                self.condition("while (", node.b);
+                self.word(";");
+            }
+            Kind::With => {
+                self.condition("with (", node.a);
+                self.loop_body(node.b, true);
+            }
+            Kind::Return => self.jump("return", node.a),
+            Kind::Throw => self.jump("throw", node.a),
+            Kind::Break | Kind::Continue => {
+                self.word(if node.kind == Kind::Break {
+                    "break"
+                } else {
+                    "continue"
+                });
+                if node.a != NONE {
+                    self.word(" ");
+                    self.node(node.a);
+                }
+                self.word(";");
+            }
+            Kind::Labeled => {
+                self.node(node.a);
+                if self.is(node.b, Kind::Empty) {
+                    return self.word(":;");
+                }
+                self.word(": ");
+                self.node(node.b);
+            }
+            Kind::Switch => self.switch(node),
+            Kind::Case => self.case(node),
+            Kind::Try => self.try_statement(node),
+            Kind::Debugger => self.word("debugger;"),
+            _ => self.declaration(id, node),
+        }
+    }
+
+    fn expression_statement(&mut self, node: &Node) {
+        if self.is(node.a, Kind::String) {
+            self.word("(");
+            self.node(node.a);
+            return self.word(");");
+        }
+        let head = self.leftmost(node.a);
+        let is_default = self.parent_kind() == Some(Kind::ExportDefault);
+        let needs_wrap = match self.kind(head) {
+            Some(Kind::Function | Kind::Class) => true,
+            Some(Kind::Object | Kind::Assignment) => !is_default && !self.is_plain_head(head),
+            _ => false,
+        };
+        self.wrapped_head = if needs_wrap { head } else { NONE };
+        self.node(node.a);
+        self.word(";");
+    }
+
+    /// Whether an assignment starts without an object pattern.
+    fn is_plain_head(&self, head: u32) -> bool {
+        let node = self.tree.get(head);
+        node.kind == Kind::Assignment && !self.is(node.a, Kind::Object)
+    }
+
+    /// Writes the statements of a block or a file up to `end`, with what separates them.
+    pub(super) fn statements(&mut self, first: u32, end: u32) {
+        self.list(first, |w, item, node| {
+            w.node(item);
+            let statement_end = node.end;
+            w.leftovers(statement_end);
+            if node.next == NONE {
+                w.trailing_last(statement_end, end);
+                return;
+            }
+            let next = w.get(node.next).start;
+            w.trailing(statement_end, next);
+            let position = w.next_position(next);
+            w.doc.hard_line(w.is_blank_before(position));
+        });
+    }
+
+    pub(super) fn top_level_statement(&mut self, id: u32, node: &Node, next: u32) {
+        self.node(id);
+        self.leftovers(node.end);
+        if node.next == NONE {
+            self.trailing_last(node.end, next);
+        } else {
+            self.trailing(node.end, next);
+        }
+    }
+
+    /// Writes `{ ... }`. An empty block closes on the next line when `is_tight` is not set.
+    pub(super) fn block(&mut self, _id: u32, node: &Node, is_tight: bool) {
+        let is_tight = is_tight
+            || matches!(
+                self.parent_kind(),
+                Some(
+                    Kind::Function
+                        | Kind::ArrowFunction
+                        | Kind::Method
+                        | Kind::StaticBlock
+                        | Kind::Module
+                )
+            );
+        if node.a == NONE {
+            if is_tight || self.has_comment_before(node.end) {
+                return self.empty("{", "}", node.end);
+            }
+            self.word("{");
+            self.doc.hard_line(false);
+            return self.word("}");
+        }
+        self.word("{");
+        self.indented(|w| {
+            w.doc.hard_line(false);
+            w.statements(node.a, node.end - 1);
+            w.closing(node.end - 1);
+        });
+        self.doc.hard_line(false);
+        self.word("}");
+    }
+
+    fn block_of(&mut self, id: u32, is_tight: bool) {
+        let node = self.get(id);
+        if self.has_comment_before(node.start) {
+            self.leading(node.start);
+        }
+        self.path.push(id);
+        self.block(id, &node, is_tight);
+        self.path.pop();
+    }
+
+    fn condition(&mut self, open: &'static str, id: u32) {
+        self.word(open);
+        self.group(Group::Fits, |w| {
+            w.bracketed(When::ALWAYS, |w| {
+                w.node(id);
+                let end = w.get(id).end;
+                let close = memchr::memchr(b')', &w.source[end as usize..]).unwrap_or(0) as u32;
+                w.trailing_last(end, end + close);
+            });
+        });
+        self.word(")");
+    }
+
+    /// Writes the body of a loop or a branch, on its own line unless it is a block.
+    fn loop_body(&mut self, id: u32, is_tight: bool) {
+        let node = self.get(id);
+        match node.kind {
+            Kind::Block => {
+                self.word(" ");
+                self.block_of(id, is_tight);
+            }
+            Kind::Empty => self.word(";"),
+            _ => {
+                self.group(Group::Fits, |w| {
+                    w.indented(|w| {
+                        w.doc.line(true, When::ALWAYS);
+                        w.leading_on_own_line(node.start);
+                        w.node(id);
+                    });
+                });
+            }
+        }
+    }
+
+    fn if_statement(&mut self, id: u32, node: &Node) {
+        let depth = self.path.len();
+        let (mut at, mut current) = (id, *node);
+        loop {
+            if at != id {
+                self.path.push(at);
+            }
+            self.condition("if (", current.a);
+            self.loop_body(current.b, false);
+            if current.c == NONE {
+                break;
+            }
+            let consequent = self.get(current.b);
+            let next = self.get(current.c);
+            let else_at = self.else_position(consequent.end, next.start);
+            let has_comment = self.has_comment_before(else_at);
+            if has_comment {
+                self.trailing_last(consequent.end, else_at);
+                self.leftovers(else_at);
+            }
+            if consequent.kind == Kind::Block && !has_comment {
+                self.word(" ");
+            } else {
+                self.doc.hard_line(false);
+            }
+            self.word("else");
+            if next.kind != Kind::If {
+                self.loop_body(current.c, false);
+                break;
+            }
+            self.word(" ");
+            self.leading_on_own_line(next.start);
+            (at, current) = (current.c, next);
+        }
+        self.path.truncate(depth);
+    }
+
+    /// Where the `else` between two branches is.
+    fn else_position(&self, from: u32, until: u32) -> u32 {
+        if !self.has_comment_before(until) {
+            return until;
+        }
+        let mut at = from;
+        for comment in self.comments_until(until) {
+            if let Some(found) = memchr::memmem::find(self.slice(at, comment.start), b"else") {
+                return at + found as u32;
+            }
+            at = comment.end;
+        }
+        until
+    }
+
+    fn for_statement(&mut self, node: &Node) {
+        let parts = [node.a, node.b, node.c];
+        if parts.iter().all(|&part| part == NONE) {
+            self.word("for (;;)");
+            return self.loop_body(node.d, true);
+        }
+        self.word("for (");
+        self.group(Group::Fits, |w| {
+            w.bracketed(When::ALWAYS, |w| {
+                w.node(node.a);
+                w.word(";");
+                w.for_part(node.b);
+                w.word(";");
+                w.for_part(node.c);
+            });
+        });
+        self.word(")");
+        self.loop_body(node.d, true);
+    }
+
+    fn for_part(&mut self, id: u32) {
+        self.doc.line(true, When::ALWAYS);
+        self.node(id);
+    }
+
+    fn for_each(&mut self, node: &Node) {
+        self.word(if node.has(flag::ASYNC) {
+            "for await ("
+        } else {
+            "for ("
+        });
+        self.node(node.a);
+        self.word(if node.kind == Kind::ForOf {
+            " of "
+        } else {
+            " in "
+        });
+        self.node(node.b);
+        self.word(")");
+        self.loop_body(node.c, false);
+    }
+
+    fn jump(&mut self, word: &'static str, value: u32) {
+        self.word(word);
+        if value != NONE {
+            self.word(" ");
+            self.jump_value(value);
+        }
+        self.word(";");
+    }
+
+    fn jump_value(&mut self, id: u32) {
+        let node = self.get(id);
+        let head = self.leftmost_or_self(id);
+        let start = self.get(head).start.min(node.start);
+        let breaks_line = self.has_comment_before(start)
+            && self
+                .comments_until(start)
+                .any(|comment| !comment.is_block || self.has_newline(comment.start, start));
+        if breaks_line {
+            self.word("(");
+            self.indented(|w| {
+                w.doc.hard_line(false);
+                w.leading_on_own_line(node.start);
+                w.node(id);
+            });
+            self.doc.hard_line(false);
+            return self.word(")");
+        }
+        if !matches!(node.kind, Kind::Binary | Kind::Sequence) {
+            return self.node(id);
+        }
+        self.group(Group::Fits, |w| {
+            w.doc.word_when("(", When::BROKEN);
+            w.bracketed(When::ALWAYS, |w| w.node(id));
+            w.doc.word_when(")", When::BROKEN);
+        });
+    }
+
+    fn leftmost_or_self(&self, id: u32) -> u32 {
+        match self.leftmost(id) {
+            NONE => id,
+            head => head,
+        }
+    }
+
+    fn switch(&mut self, node: &Node) {
+        self.condition("switch (", node.a);
+        self.word(" {");
+        if node.b == NONE {
+            if self.has_comment_before(node.end) {
+                self.indented(|w| w.closing(node.end));
+            }
+        } else {
+            self.indented(|w| {
+                w.doc.hard_line(false);
+                w.list(node.b, |w, item, child| {
+                    w.node(item);
+                    if child.next != NONE {
+                        let next = w.get(child.next).start;
+                        let position = w.next_position(next);
+                        w.doc.hard_line(w.is_blank_before(position));
+                    }
+                });
+                w.closing(node.end - 1);
+            });
+        }
+        self.doc.hard_line(false);
+        self.word("}");
+    }
+
+    fn case(&mut self, node: &Node) {
+        if node.a == NONE {
+            self.word("default:");
+        } else {
+            self.word("case ");
+            self.node(node.a);
+            self.word(":");
+        }
+        if node.b == NONE {
+            let next = if node.next == NONE {
+                node.end
+            } else {
+                self.get(node.next).start
+            };
+            return self.trailing(node.end, next);
+        }
+        let first = self.get(node.b);
+        let is_block = first.kind == Kind::Block && first.next == NONE;
+        self.trailing(node.end, first.start);
+        if is_block && !self.has_comment_before(first.start) {
+            self.word(" ");
+            return self.node(node.b);
+        }
+        self.indented(|w| {
+            w.doc.hard_line(false);
+            let last = w.tree.list(node.b).last().unwrap_or(node.b);
+            let end = w.get(last).end;
+            let rest = &w.source[end as usize..];
+            let line = memchr::memchr(b'\n', rest).unwrap_or(rest.len()) as u32;
+            w.statements(node.b, end + line);
+        });
+    }
+
+    fn try_statement(&mut self, node: &Node) {
+        self.word("try ");
+        self.block_of(node.a, false);
+        if node.b != NONE {
+            let handler = self.get(node.b);
+            self.word(" ");
+            if self.has_comment_before(handler.start) {
+                self.leading_on_own_line(handler.start);
+            }
+            self.word("catch ");
+            self.path.push(node.b);
+            if handler.a != NONE {
+                self.word("(");
+                self.node(handler.a);
+                self.annotation(handler.b);
+                self.word(") ");
+            }
+            self.block_of(handler.c, node.c == NONE);
+            self.path.pop();
+        }
+        if node.c != NONE {
+            self.word(" finally ");
+            self.block_of(node.c, false);
+        }
+    }
+}
