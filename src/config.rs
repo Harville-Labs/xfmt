@@ -1,20 +1,22 @@
 use std::{
     collections::BTreeSet,
     fmt, fs, io,
+    ops::Range,
     path::{Path, PathBuf},
 };
 
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use serde::Deserialize;
+use toml::Spanned;
 use xfmt_lint::Rule;
 
-const FILE_NAME: &str = "xfmt.toml";
+pub(crate) const FILE_NAME: &str = "xfmt.toml";
 
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct Settings {
     #[serde(default)]
-    exclude: Vec<String>,
+    exclude: Vec<Spanned<String>>,
     #[serde(default)]
     allow: Vec<AllowSettings>,
 }
@@ -22,9 +24,9 @@ struct Settings {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AllowSettings {
-    rule: String,
-    paths: Vec<String>,
-    reason: String,
+    rule: Spanned<String>,
+    paths: Spanned<Vec<Spanned<String>>>,
+    reason: Spanned<String>,
 }
 
 struct Allowance {
@@ -49,7 +51,32 @@ pub(crate) struct Config {
 #[derive(Debug)]
 pub(crate) enum ConfigError {
     Unreadable(PathBuf, io::Error),
-    Invalid(PathBuf, String),
+    Invalid(PathBuf, Mistake),
+}
+
+/// What is wrong in an `xfmt.toml`, and where.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Mistake {
+    pub(crate) range: Range<usize>,
+    pub(crate) message: String,
+    /// The message with the lines around it, for a terminal.
+    excerpt: Option<String>,
+}
+
+impl Mistake {
+    fn at<T>(value: &Spanned<T>, message: String) -> Self {
+        Self {
+            range: value.span(),
+            message,
+            excerpt: None,
+        }
+    }
+}
+
+impl fmt::Display for Mistake {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.excerpt.as_ref().unwrap_or(&self.message))
+    }
 }
 
 impl fmt::Display for ConfigError {
@@ -80,7 +107,7 @@ impl Config {
         let text = fs::read_to_string(&file)
             .map_err(|error| ConfigError::Unreadable(file.clone(), error))?;
         let root = file.parent().unwrap_or(Path::new("/")).to_owned();
-        parse(&text, root, targets).map_err(|problem| ConfigError::Invalid(file, problem))
+        parse(&text, root, targets).map_err(|mistake| ConfigError::Invalid(file, mistake))
     }
 
     pub(crate) fn excludes(&self, path: &Path, is_folder: bool) -> bool {
@@ -127,32 +154,47 @@ fn find(from: &Path) -> Option<PathBuf> {
     None
 }
 
-fn parse(text: &str, root: PathBuf, targets: Vec<Target>) -> Result<Config, String> {
-    let settings: Settings = toml::from_str(text).map_err(|error| error.to_string())?;
+/// Returns what is wrong with the text of an `xfmt.toml`.
+pub(crate) fn mistake_in(text: &str) -> Option<Mistake> {
+    parse(text, PathBuf::new(), Vec::new()).err()
+}
+
+/// Returns the folder whose rules apply to a file: the nearest one with an `xfmt.toml`, or else
+/// the repository.
+pub(crate) fn project_folder(file: &Path) -> Option<&Path> {
+    file.ancestors()
+        .skip(1)
+        .find(|folder| folder.join(FILE_NAME).is_file() || folder.join(".git").exists())
+}
+
+fn parse(text: &str, root: PathBuf, targets: Vec<Target>) -> Result<Config, Mistake> {
+    let settings: Settings = toml::from_str(text).map_err(|error| Mistake {
+        range: error.span().unwrap_or_default(),
+        message: error.message().to_owned(),
+        excerpt: Some(error.to_string()),
+    })?;
     let exclude = globs(&settings.exclude)?;
     let allowances = settings
         .allow
         .iter()
         .map(|allow| {
-            let rule = Rule::from_name(&allow.rule).ok_or_else(|| unknown_rule(&allow.rule))?;
-            if allow.reason.trim().is_empty() {
-                return Err(format!(
-                    "The exception for `{}` needs a reason.",
-                    allow.rule
-                ));
+            let name = allow.rule.get_ref();
+            let rule = Rule::from_name(name)
+                .ok_or_else(|| Mistake::at(&allow.rule, unknown_rule(name)))?;
+            if allow.reason.get_ref().trim().is_empty() {
+                let message = format!("The exception for `{name}` needs a reason.");
+                return Err(Mistake::at(&allow.reason, message));
             }
-            if allow.paths.is_empty() {
-                return Err(format!(
-                    "The exception for `{}` needs at least one path.",
-                    allow.rule
-                ));
+            if allow.paths.get_ref().is_empty() {
+                let message = format!("The exception for `{name}` needs at least one path.");
+                return Err(Mistake::at(&allow.paths, message));
             }
             Ok(Allowance {
                 rule,
-                paths: globs(&allow.paths)?,
+                paths: globs(allow.paths.get_ref())?,
             })
         })
-        .collect::<Result<_, String>>()?;
+        .collect::<Result<_, Mistake>>()?;
     Ok(Config {
         root,
         targets,
@@ -161,14 +203,18 @@ fn parse(text: &str, root: PathBuf, targets: Vec<Target>) -> Result<Config, Stri
     })
 }
 
-fn globs(patterns: &[String]) -> Result<Gitignore, String> {
+fn globs(patterns: &[Spanned<String>]) -> Result<Gitignore, Mistake> {
     let mut builder = GitignoreBuilder::new("");
     for pattern in patterns {
         builder
-            .add_line(None, pattern)
-            .map_err(|error| error.to_string())?;
+            .add_line(None, pattern.get_ref())
+            .map_err(|error| Mistake::at(pattern, error.to_string()))?;
     }
-    builder.build().map_err(|error| error.to_string())
+    builder.build().map_err(|error| Mistake {
+        range: 0..0,
+        message: error.to_string(),
+        excerpt: None,
+    })
 }
 
 fn covers(globs: &Gitignore, path: &Path, is_folder: bool) -> bool {

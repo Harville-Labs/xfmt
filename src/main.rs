@@ -1,7 +1,9 @@
 mod authored;
 mod config;
 mod file;
+mod lsp;
 mod position;
+mod project;
 mod protected;
 mod select;
 mod whitespace;
@@ -37,6 +39,9 @@ struct Arguments {
     /// Report unformatted files instead of rewriting them, for CI
     #[arg(long)]
     check: bool,
+    /// Serve an editor over stdin and stdout with the Language Server Protocol
+    #[arg(long, conflicts_with_all = ["paths", "check"])]
+    lsp: bool,
 }
 
 #[derive(Default)]
@@ -47,6 +52,9 @@ struct Report {
 
 fn main() -> ExitCode {
     let arguments = Arguments::parse();
+    if arguments.lsp {
+        return lsp::serve();
+    }
     let mode = if arguments.check {
         Mode::Check
     } else {
