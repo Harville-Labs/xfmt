@@ -202,9 +202,8 @@ impl Writer<'_> {
         for id in self.tree.list(first) {
             let node = self.tree.get(id);
             match node.kind {
-                Kind::Function => functions += 1,
-                Kind::ArrowFunction if self.is(node.b, Kind::Block) => functions += 1,
-                Kind::Call | Kind::New => {
+                Kind::Function | Kind::ArrowFunction => functions += 1,
+                Kind::Call => {
                     let arguments = self.tree.get(node.c).a;
                     if self
                         .tree

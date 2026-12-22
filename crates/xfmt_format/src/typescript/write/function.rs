@@ -48,13 +48,15 @@ impl Writer<'_> {
             return self.word(";");
         }
         self.word(" ");
-        self.function_body(node.b, node.c);
+        self.function_body(node.c);
     }
 
     /// Writes a body, with the comments between it and the signature.
-    fn function_body(&mut self, signature: u32, body: u32) {
+    fn function_body(&mut self, body: u32) {
         let start = self.get(body).start;
-        self.trailing(self.get(signature).end, start);
+        if self.has_comment_before(start) && !self.has_line_ending_comment(start) {
+            self.leading(start);
+        }
         self.node(body);
     }
 
@@ -69,7 +71,7 @@ impl Writer<'_> {
         self.signature_of(node.b, Place::Elsewhere);
         if node.c != NONE {
             self.word(" ");
-            self.function_body(node.b, node.c);
+            self.function_body(node.c);
         } else if !self.is_in_object() {
             self.word(";");
         }
@@ -227,12 +229,19 @@ impl Writer<'_> {
         if node.has(flag::REST) {
             self.word("...");
         }
+        let is_pattern = self.is(node.a, Kind::Object);
+        if is_pattern {
+            self.doc.open(Group::Fits);
+        }
         self.node(node.a);
         self.optional_mark(node);
         self.annotation(node.b);
         if node.c != NONE {
             self.word(" = ");
             self.node(node.c);
+        }
+        if is_pattern {
+            self.doc.close();
         }
     }
 

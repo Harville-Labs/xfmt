@@ -18,13 +18,26 @@ impl Writer<'_> {
             let has_newline =
                 w.has_newline(previous, part.start) || w.has_newline(part.start, next);
             w.word("${");
-            if has_newline {
+            let is_wrapped = has_newline
+                && (w.has_comment_in(previous, next)
+                    || matches!(
+                        part.kind,
+                        Kind::Member
+                            | Kind::Index
+                            | Kind::Conditional
+                            | Kind::Sequence
+                            | Kind::Cast
+                            | Kind::Binary
+                    ));
+            if is_wrapped {
                 w.group(Group::Fits, |w| {
                     w.bracketed(When::ALWAYS, |w| {
                         w.node(item);
                         w.trailing_last(part.end, next - 1);
                     });
                 });
+            } else if has_newline {
+                w.node(item);
             } else {
                 w.doc.unlimited();
                 w.group(Group::Fits, |w| w.node(item));

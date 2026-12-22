@@ -125,6 +125,20 @@ impl Writer<'_> {
         self.path.pop();
     }
 
+    /// Whether an arrow in a chain has more than names and their types before it.
+    fn has_rich_signature(&self, node: &Node) -> bool {
+        let signature = self.tree.get(node.a);
+        let first = self.tree.get(signature.b).a;
+        first != NONE
+            && (signature.c != NONE
+                || self.tree.list(first).any(|parameter| {
+                    let parameter = self.tree.get(parameter);
+                    !self.is(parameter.a, Kind::Name)
+                        || parameter.c != NONE
+                        || parameter.has(flag::REST)
+                }))
+    }
+
     /// Writes `a => b => c => body` with all the heads together, in a loop.
     fn arrow_chain(&mut self, id: u32, node: &Node, place: Place) {
         let depth = self.path.len();
@@ -146,6 +160,7 @@ impl Writer<'_> {
         }
         self.doc.open(Group::Fits);
         let mut last = *node;
+        let mut is_broken = self.has_rich_signature(node);
         self.arrow_head(node, heads_place);
         while self.is(last.b, Kind::ArrowFunction) {
             let next = self.get(last.b);
@@ -156,7 +171,11 @@ impl Writer<'_> {
                 self.leading_on_own_line(next.start);
             }
             self.arrow_head(&next, heads_place);
+            is_broken |= self.has_rich_signature(&next);
             last = next;
+        }
+        if is_broken {
+            self.doc.break_parent();
         }
         self.doc.close();
         self.doc.dedent(When::ALWAYS);

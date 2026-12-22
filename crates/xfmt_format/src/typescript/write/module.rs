@@ -194,26 +194,35 @@ impl Writer<'_> {
             self.node(node.a);
             return self.word(" }");
         }
-        self.group(Group::Fits, |w| {
-            w.word("{");
-            w.doc.indent(When::ALWAYS);
-            w.doc.line(true, When::ALWAYS);
-            w.list(node.a, |w, item, child| {
-                w.node(item);
-                if child.next == NONE {
-                    w.trailing_last(child.end, node.end - 1);
-                    w.doc.word_when(",", When::BROKEN);
-                    w.closing(node.end - 1);
-                    return;
-                }
-                w.trailing(child.end, w.get(child.next).start);
-                w.word(",");
+        let is_broken = node.has(flag::OPENED)
+            && matches!(self.ancestor(0), Some((_, parent)) if parent.kind == Kind::ExportFrom && parent.b != NONE);
+        self.group(
+            if is_broken {
+                Group::Broken
+            } else {
+                Group::Fits
+            },
+            |w| {
+                w.word("{");
+                w.doc.indent(When::ALWAYS);
                 w.doc.line(true, When::ALWAYS);
-            });
-            w.doc.dedent(When::ALWAYS);
-            w.doc.line(true, When::ALWAYS);
-            w.word("}");
-        });
+                w.list(node.a, |w, item, child| {
+                    w.node(item);
+                    if child.next == NONE {
+                        w.trailing_last(child.end, node.end - 1);
+                        w.doc.word_when(",", When::BROKEN);
+                        w.closing(node.end - 1);
+                        return;
+                    }
+                    w.trailing(child.end, w.get(child.next).start);
+                    w.word(",");
+                    w.doc.line(true, When::ALWAYS);
+                });
+                w.doc.dedent(When::ALWAYS);
+                w.doc.line(true, When::ALWAYS);
+                w.word("}");
+            },
+        );
     }
 
     fn type_alias(&mut self, node: &Node) {

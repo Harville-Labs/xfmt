@@ -312,6 +312,11 @@ impl Doc {
         Id(id)
     }
 
+    /// The group that `open` would start now.
+    pub(crate) fn next_id(&self) -> Id {
+        Id(self.elements.len() as u32)
+    }
+
     pub(crate) fn close(&mut self) {
         let Some(id) = self.open.pop() else { return };
         let end = self.elements.len() as u32;

@@ -116,6 +116,7 @@ impl Parser<'_, '_> {
     fn specifiers(&mut self) -> u32 {
         let start = self.start();
         self.bump();
+        let opened = self.opened();
         let mut items = Links::new();
         while !matches!(self.kind(), Kind::CloseBrace | Kind::End) {
             let item = self.specifier();
@@ -127,6 +128,7 @@ impl Parser<'_, '_> {
         self.expect(Kind::CloseBrace);
         let mut node = self.node(Shape::Specifiers, start);
         node.a = items.first;
+        node.flags |= opened;
         self.tree.add(node)
     }
 

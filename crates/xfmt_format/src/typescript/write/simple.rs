@@ -57,7 +57,8 @@ impl Writer<'_> {
                 .all(|item| self.is_simple_argument(item, depth + 1)),
             Kind::Call | Kind::New => {
                 let arguments = self.tree.get(node.c).a;
-                self.is_simple_argument(node.a, depth)
+                !self.is(node.a, Kind::Call)
+                    && self.is_simple_argument(node.a, depth)
                     && self
                         .tree
                         .list(arguments)
@@ -130,6 +131,7 @@ impl Writer<'_> {
             let node = self.tree.get(at);
             match node.kind {
                 Kind::Member | Kind::Index | Kind::NonNull => {}
+                Kind::Await if at == id => {}
                 Kind::Call => {
                     calls += 1;
                     let first = self.tree.get(node.c).a;

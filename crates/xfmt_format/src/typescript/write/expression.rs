@@ -17,7 +17,30 @@ impl Writer<'_> {
         let is_off = node.kind != Kind::Block
             && self.has_comment_before(node.start)
             && self.leading(node.start);
-        let needs_parentheses = self.needs_parentheses(id, &node);
+        self.uncommented(id, &node, is_off);
+    }
+
+    /// Writes a node that starts a line of its own.
+    pub(super) fn line_node(&mut self, id: u32) {
+        let node = self.get(id);
+        let is_off = self.has_comment_before(node.start) && self.leading_on_own_line(node.start);
+        self.uncommented(id, &node, is_off);
+    }
+
+    fn uncommented(&mut self, id: u32, node: &Node, is_off: bool) {
+        let needs_parentheses = self.needs_parentheses(id, node);
+        if needs_parentheses && !is_off && self.is_used_at_once(id, node) {
+            self.word("(");
+            self.group(Group::Fits, |w| {
+                w.bracketed(When::ALWAYS, |w| {
+                    w.path.push(id);
+                    w.inner(id, node);
+                    w.path.pop();
+                    w.trailing_last(node.end, w.closing_parenthesis(node));
+                });
+            });
+            return self.word(")");
+        }
         if needs_parentheses {
             self.word("(");
         }
@@ -25,20 +48,31 @@ impl Writer<'_> {
             self.untouched(node.start, node.end);
         } else {
             self.path.push(id);
-            self.inner(id, &node);
+            self.inner(id, node);
             self.path.pop();
         }
         if needs_parentheses {
-            self.trailing_last(node.end, self.closing_parenthesis(&node));
+            self.trailing_last(node.end, self.closing_parenthesis(node));
             self.word(")");
         }
     }
 
+    /// Whether this is an `await` or a cast whose result is used at once, as in `(await a).b`.
+    fn is_used_at_once(&self, id: u32, node: &Node) -> bool {
+        matches!(node.kind, Kind::Await | Kind::Cast)
+            && self.path.last().is_some_and(|&parent| {
+                let parent = self.tree.get(parent);
+                parent.a == id
+                    && matches!(
+                        parent.kind,
+                        Kind::Member | Kind::Index | Kind::Call | Kind::New
+                    )
+            })
+    }
+
     fn closing_parenthesis(&self, node: &Node) -> u32 {
         if node.has(flag::PARENTHESIZED) {
-            let rest = &self.source[node.end as usize..];
-            let at = memchr::memchr(b')', rest).unwrap_or(0);
-            node.end + at as u32
+            self.find_after(node.end, b")")
         } else {
             node.end
         }
@@ -99,12 +133,7 @@ impl Writer<'_> {
                 self.word(" ");
                 self.node(node.b);
             }
-            Kind::TypeAssertion => {
-                self.word("<");
-                self.node(node.a);
-                self.word(">");
-                self.node(node.b);
-            }
+            Kind::TypeAssertion => self.type_assertion(node),
             Kind::Await => {
                 self.word("await ");
                 self.awaited(node.a);
@@ -130,6 +159,22 @@ impl Writer<'_> {
             kind if kind as u8 >= Kind::ExpressionStatement as u8 => self.statement(id, node),
             _ => self.type_(id, node),
         }
+    }
+
+    fn type_assertion(&mut self, node: &Node) {
+        self.word("<");
+        self.node(node.a);
+        self.word(">");
+        if matches!(self.kind(node.b), Some(Kind::Object | Kind::Array))
+            || self.needs_parentheses(node.b, &self.get(node.b))
+        {
+            return self.node(node.b);
+        }
+        self.group(Group::Fits, |w| {
+            w.doc.word_when("(", When::BROKEN);
+            w.bracketed(When::ALWAYS, |w| w.node(node.b));
+            w.doc.word_when(")", When::BROKEN);
+        });
     }
 
     fn parenthesized(&mut self, node: &Node) {

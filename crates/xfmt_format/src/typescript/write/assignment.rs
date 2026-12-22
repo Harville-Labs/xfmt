@@ -3,7 +3,7 @@ use super::{
         layout::{BROKEN, Group, When},
         node::{Kind, NONE, Node, flag},
     },
-    Place, WIDTH, Writer,
+    Place, Writer,
 };
 
 const LONGEST_SHORT_KEY: usize = 4;
@@ -194,6 +194,9 @@ impl Writer<'_> {
         if self.has_complex_left(node) {
             return Layout::LeftSide;
         }
+        if right.kind == Kind::ConditionalType {
+            return Layout::AfterOperator;
+        }
         let is_text = right.kind == Kind::String || self.is_member_chain(side.right);
         if is_text || self.is_poorly_breakable(side.right) {
             return Layout::AfterOperator;
@@ -202,10 +205,7 @@ impl Writer<'_> {
             node.kind,
             Kind::Declarator | Kind::Assignment | Kind::TypeAlias
         ) || !can_break_left;
-        let _ = WIDTH;
-        if can_break_left {
-            Layout::LeftSide
-        } else if is_fluid {
+        if is_fluid {
             Layout::Fluid
         } else {
             Layout::AfterOperator

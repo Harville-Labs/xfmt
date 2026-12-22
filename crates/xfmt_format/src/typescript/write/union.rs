@@ -18,13 +18,13 @@ impl Writer<'_> {
         }
     }
 
-    /// Whether a union is one object type and otherwise only `null`, `undefined` or `void`.
+    /// Whether a union is one object type and otherwise only `null` or `void`.
     fn is_object_or_nothing(&self, node: &Node) -> bool {
         let (mut objects, mut others) = (0, 0);
         for id in self.tree.list(node.a) {
             match self.kind(id) {
                 Some(Kind::ObjectType | Kind::MappedType) => objects += 1,
-                _ if matches!(self.text_of(id), b"null" | b"void" | b"undefined") => {}
+                _ if matches!(self.text_of(id), b"null" | b"void") => {}
                 _ => others += 1,
             }
         }

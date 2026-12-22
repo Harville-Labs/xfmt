@@ -16,7 +16,7 @@ impl Writer<'_> {
         } else {
             node.has(flag::OPENED)
         };
-        let is_open = is_parameter && self.is_hugged_parameter();
+        let is_open = is_parameter && self.parent_kind() == Some(Kind::Parameter);
         self.members(node, is_broken, is_open, |w, is_last| {
             if !is_last || !(is_pattern && w.is_last_a_rest(node.a)) {
                 w.word_or_break(",", is_last);
@@ -50,11 +50,10 @@ impl Writer<'_> {
             return self.empty("{", "}", node.end);
         }
         if !is_open {
-            self.doc.open(if is_broken {
-                Group::Broken
-            } else {
-                Group::Fits
-            });
+            self.doc.open(Group::Fits);
+        }
+        if is_broken {
+            self.doc.break_parent();
         }
         self.word("{");
         self.doc.indent(When::BROKEN);
@@ -121,14 +120,6 @@ impl Writer<'_> {
 
     fn is_whole_parameter(&self) -> bool {
         matches!(self.parent_kind(), Some(Kind::Parameter | Kind::Catch))
-    }
-
-    /// Whether this object is the one parameter that shares its brackets with the list.
-    fn is_hugged_parameter(&self) -> bool {
-        self.parent_kind() == Some(Kind::Parameter)
-            && self
-                .ancestor(1)
-                .is_some_and(|(_, function)| self.hugs_parameter(self.parameters_of(&function)))
     }
 
     fn has_nested_pattern(&self, first: u32) -> bool {

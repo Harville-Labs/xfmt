@@ -1,6 +1,6 @@
 use super::{
     super::{
-        layout::{BROKEN, Group, When},
+        layout::{BROKEN, FLAT, Group, Id, When},
         node::{Kind, NONE, Node, flag},
     },
     Writer,
@@ -31,26 +31,38 @@ impl Writer<'_> {
         let heritage = self.get(node.c);
         let implements = heritage.c != NONE;
         let is_grouped = implements || self.has_comment_in(node.start, self.get(node.d).start);
-        let group = self.doc.open(Group::Fits);
-        if node.a != NONE {
+        if !is_grouped {
+            self.class_name(node);
             self.word(" ");
-            self.node(node.a);
+            self.path.push(node.c);
+            self.superclass(&heritage);
+            self.path.pop();
+            self.word(" ");
+            return self.class_body(node.d);
         }
-        self.node(node.b);
+        let group = self.doc.open(Group::Fits);
+        let indents_name = implements && heritage.a != NONE;
+        if indents_name {
+            self.doc.indent(When::ALWAYS);
+        }
+        let types = self.class_name(node);
+        if !indents_name {
+            self.doc.indent(When::ALWAYS);
+        }
         self.path.push(node.c);
-        self.doc.indent(When::ALWAYS);
-        if heritage.a != NONE {
-            if is_grouped {
-                self.doc.line(true, When::ALWAYS);
+        let line = |w: &mut Self| {
+            if node.b == NONE || indents_name {
+                w.doc.line(true, When::ALWAYS);
             } else {
-                self.word(" ");
+                w.doc.line(true, When::group(types, FLAT));
             }
-            self.word("extends ");
-            self.node(heritage.a);
-            self.node(heritage.b);
+        };
+        if heritage.a != NONE {
+            line(self);
+            self.superclass(&heritage);
         }
         if implements {
-            self.doc.line(true, When::ALWAYS);
+            line(self);
             self.word("implements");
             self.group(Group::Fits, |w| {
                 w.indented(|w| {
@@ -62,13 +74,29 @@ impl Writer<'_> {
         self.doc.dedent(When::ALWAYS);
         self.path.pop();
         self.doc.close();
-        if is_grouped && self.get(node.d).a != NONE {
-            self.doc.line(true, When::group(group, BROKEN));
-            self.class_body(node.d);
-        } else {
+        if self.get(node.d).a == NONE {
             self.word(" ");
-            self.class_body(node.d);
+        } else {
+            self.doc.line(true, When::group(group, BROKEN));
         }
+        self.class_body(node.d);
+    }
+
+    /// Writes a class's name and type parameters. Returns the group of the latter.
+    fn class_name(&mut self, node: &Node) -> Id {
+        if node.a != NONE {
+            self.word(" ");
+            self.node(node.a);
+        }
+        let types = self.doc.next_id();
+        self.node(node.b);
+        types
+    }
+
+    fn superclass(&mut self, heritage: &Node) {
+        self.word("extends ");
+        self.node(heritage.a);
+        self.node(heritage.b);
     }
 
     /// Writes types separated by commas.
@@ -134,7 +162,7 @@ impl Writer<'_> {
         self.indented(|w| {
             w.doc.hard_line(false);
             w.list(node.a, |w, item, child| {
-                w.node(item);
+                w.line_node(item);
                 if child.next == NONE {
                     w.leftovers(child.end);
                     w.trailing_last(child.end, node.end - 1);

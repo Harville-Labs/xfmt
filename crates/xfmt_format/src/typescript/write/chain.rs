@@ -209,9 +209,14 @@ impl Writer<'_> {
             return;
         }
         let node = self.get(id);
-        self.path.push(id);
+        let is_whole = self.path.last() == Some(&id);
+        if !is_whole {
+            self.path.push(id);
+        }
         self.link_tail(&node);
-        self.path.pop();
+        if !is_whole {
+            self.path.pop();
+        }
     }
 
     /// Writes what a member, index, call or `!` adds to the expression before it.

@@ -1,4 +1,4 @@
-use memchr::memchr;
+use memchr::{memchr, memmem};
 
 use super::{
     super::{node::NONE, token::Comment},
@@ -281,6 +281,38 @@ impl Writer<'_> {
             self.advance();
         }
         self.doc.long_text(self.source, start, end);
+    }
+
+    /// Where `text` first comes after `from`, outside comments, or `from` if it does not.
+    pub(super) fn find_after(&self, from: u32, text: &[u8]) -> u32 {
+        let first = self
+            .comments
+            .partition_point(|comment| comment.start < from);
+        let mut at = from;
+        for comment in &self.comments[first..] {
+            if let Some(found) = memmem::find(self.slice(at, comment.start), text) {
+                return at + found as u32;
+            }
+            at = comment.end;
+        }
+        let rest = &self.source[at as usize..];
+        memmem::find(rest, text).map_or(from, |found| at + found as u32)
+    }
+
+    /// Runs `write` as if no comment were left, for code that comes after comments which move
+    /// past it.
+    pub(super) fn postponing(&mut self, write: impl FnOnce(&mut Self)) {
+        let next = std::mem::replace(&mut self.next_comment_start, NONE);
+        write(self);
+        self.next_comment_start = next;
+    }
+
+    /// Whether a comment before `position` ends its line.
+    pub(super) fn has_line_ending_comment(&self, position: u32) -> bool {
+        self.has_comment_before(position)
+            && self
+                .comments_until(position)
+                .any(|comment| !comment.is_block || self.newlines_after(comment.end) > 0)
     }
 
     /// Where the comments and code of the next item start.

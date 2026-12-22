@@ -31,7 +31,12 @@ impl Writer<'_> {
                     w.loop_body(node.a, true);
                 });
                 let body = self.get(node.a);
-                if body.kind == Kind::Block {
+                let has_comment = self.has_comment_before(self.get(node.b).start);
+                if has_comment {
+                    self.trailing_last(body.end, self.find_after(body.end, b"while"));
+                    self.leftovers(self.find_after(body.end, b"while"));
+                }
+                if body.kind == Kind::Block && !has_comment {
                     self.word(" ");
                 } else {
                     self.doc.hard_line(false);
@@ -102,7 +107,7 @@ impl Writer<'_> {
     /// Writes the statements of a block or a file up to `end`, with what separates them.
     pub(super) fn statements(&mut self, first: u32, end: u32) {
         self.list(first, |w, item, node| {
-            w.node(item);
+            w.line_node(item);
             let statement_end = node.end;
             w.leftovers(statement_end);
             if node.next == NONE {
@@ -159,9 +164,6 @@ impl Writer<'_> {
 
     fn block_of(&mut self, id: u32, is_tight: bool) {
         let node = self.get(id);
-        if self.has_comment_before(node.start) {
-            self.leading(node.start);
-        }
         self.path.push(id);
         self.block(id, &node, is_tight);
         self.path.pop();
@@ -173,8 +175,7 @@ impl Writer<'_> {
             w.bracketed(When::ALWAYS, |w| {
                 w.node(id);
                 let end = w.get(id).end;
-                let close = memchr::memchr(b')', &w.source[end as usize..]).unwrap_or(0) as u32;
-                w.trailing_last(end, end + close);
+                w.trailing_last(end, w.find_after(end, b")"));
             });
         });
         self.word(")");
@@ -215,16 +216,17 @@ impl Writer<'_> {
             }
             let consequent = self.get(current.b);
             let next = self.get(current.c);
-            let else_at = self.else_position(consequent.end, next.start);
-            let has_comment = self.has_comment_before(else_at);
-            if has_comment {
-                self.trailing_last(consequent.end, else_at);
+            let else_at = self.find_after(consequent.end, b"else");
+            let breaks = consequent.kind != Kind::Block || self.has_line_ending_comment(next.start);
+            if self.has_comment_before(next.start) {
+                let is_after = self.next_comment_start > else_at;
+                self.trailing_last(consequent.end, if is_after { next.start } else { else_at });
                 self.leftovers(else_at);
             }
-            if consequent.kind == Kind::Block && !has_comment {
-                self.word(" ");
-            } else {
+            if breaks {
                 self.doc.hard_line(false);
+            } else {
+                self.word(" ");
             }
             self.word("else");
             if next.kind != Kind::If {
@@ -236,21 +238,6 @@ impl Writer<'_> {
             (at, current) = (current.c, next);
         }
         self.path.truncate(depth);
-    }
-
-    /// Where the `else` between two branches is.
-    fn else_position(&self, from: u32, until: u32) -> u32 {
-        if !self.has_comment_before(until) {
-            return until;
-        }
-        let mut at = from;
-        for comment in self.comments_until(until) {
-            if let Some(found) = memchr::memmem::find(self.slice(at, comment.start), b"else") {
-                return at + found as u32;
-            }
-            at = comment.end;
-        }
-        until
     }
 
     fn for_statement(&mut self, node: &Node) {
@@ -357,7 +344,7 @@ impl Writer<'_> {
             self.indented(|w| {
                 w.doc.hard_line(false);
                 w.list(node.b, |w, item, child| {
-                    w.node(item);
+                    w.line_node(item);
                     if child.next != NONE {
                         let next = w.get(child.next).start;
                         let position = w.next_position(next);
@@ -377,6 +364,10 @@ impl Writer<'_> {
         } else {
             self.word("case ");
             self.node(node.a);
+            let end = self.get(node.a).end;
+            if self.has_comment_before(node.end) {
+                self.trailing_last(end, self.find_after(end, b":"));
+            }
             self.word(":");
         }
         if node.b == NONE {
@@ -389,18 +380,26 @@ impl Writer<'_> {
         }
         let first = self.get(node.b);
         let is_block = first.kind == Kind::Block && first.next == NONE;
-        self.trailing(node.end, first.start);
+        if self.has_line_ending_comment(first.start) {
+            self.trailing(node.end, first.start);
+        }
         if is_block && !self.has_comment_before(first.start) {
             self.word(" ");
             return self.node(node.b);
         }
+        let limit = if node.next == NONE {
+            self.ancestor(0)
+                .map_or(node.end, |(_, switch)| switch.end - 1)
+        } else {
+            self.get(node.next).start
+        };
         self.indented(|w| {
             w.doc.hard_line(false);
             let last = w.tree.list(node.b).last().unwrap_or(node.b);
             let end = w.get(last).end;
             let rest = &w.source[end as usize..];
             let line = memchr::memchr(b'\n', rest).unwrap_or(rest.len()) as u32;
-            w.statements(node.b, end + line);
+            w.statements(node.b, limit.min(end + line));
         });
     }
 
@@ -410,16 +409,26 @@ impl Writer<'_> {
         if node.b != NONE {
             let handler = self.get(node.b);
             self.word(" ");
-            if self.has_comment_before(handler.start) {
-                self.leading_on_own_line(handler.start);
+            if self.has_comment_before(handler.start)
+                && !self.has_line_ending_comment(handler.start)
+            {
+                self.leading(handler.start);
             }
             self.word("catch ");
             self.path.push(node.b);
             if handler.a != NONE {
-                self.word("(");
-                self.node(handler.a);
-                self.annotation(handler.b);
-                self.word(") ");
+                let body = self.get(handler.c).start;
+                let write = |w: &mut Self| {
+                    w.word("(");
+                    w.node(handler.a);
+                    w.annotation(handler.b);
+                    w.word(") ");
+                };
+                if self.has_comment_in(handler.start, body) {
+                    write(self);
+                } else {
+                    self.postponing(write);
+                }
             }
             self.block_of(handler.c, node.c == NONE);
             self.path.pop();

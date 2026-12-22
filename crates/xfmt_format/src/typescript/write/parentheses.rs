@@ -54,10 +54,13 @@ impl Writer<'_> {
             return !self.is_simple_decorator(id);
         }
         match node.kind {
-            Kind::Sequence => !matches!(
-                parent.kind,
-                Kind::ExpressionStatement | Kind::Return | Kind::Throw | Kind::For
-            ),
+            Kind::Sequence => {
+                self.is_default_export()
+                    || !matches!(
+                        parent.kind,
+                        Kind::ExpressionStatement | Kind::Return | Kind::Throw | Kind::For
+                    )
+            }
             Kind::Assignment => match parent.kind {
                 Kind::ExpressionStatement | Kind::For | Kind::Assignment => false,
                 Kind::Sequence => !self
@@ -76,7 +79,7 @@ impl Writer<'_> {
                 is_operand && !is_await || is_callee || is_test || is_superclass || is_spread
             }
             Kind::Conditional => {
-                let is_spread = matches!(parent.kind, Kind::Spread | Kind::ExportDefault);
+                let is_spread = parent.kind == Kind::Spread;
                 is_operand || is_callee || is_test || is_superclass || is_spread
             }
             Kind::ArrowFunction => is_operand || is_callee || is_test || is_superclass,
@@ -84,6 +87,7 @@ impl Writer<'_> {
             Kind::Class => node.e != NONE && !node.has(flag::STATEMENT),
             Kind::Binary | Kind::Cast | Kind::TypeAssertion => {
                 self.operator_needs_parentheses(node, parent, id)
+                    || node.kind == Kind::TypeAssertion && self.is_default_export()
                     || node.op == Token::In && self.is_in_for_initializer(id)
             }
             Kind::Unary => {
@@ -113,6 +117,14 @@ impl Writer<'_> {
             }
             _ => self.type_needs_parentheses(id, node, parent),
         }
+    }
+
+    fn is_default_export(&self) -> bool {
+        self.path
+            .iter()
+            .rev()
+            .nth(1)
+            .is_some_and(|&id| self.is(id, Kind::ExportDefault))
     }
 
     fn operator_needs_parentheses(&self, node: &Node, parent: &Node, id: u32) -> bool {
@@ -165,7 +177,10 @@ impl Writer<'_> {
         let is_member = matches!(parent.kind, Kind::Union | Kind::Intersection);
         let is_checked = parent.kind == Kind::ConditionalType && (is_first || parent.b == id);
         match node.kind {
-            Kind::FunctionType | Kind::ConditionalType => is_element || is_member || is_checked,
+            Kind::FunctionType => {
+                is_element || is_member || is_first && parent.kind == Kind::ConditionalType
+            }
+            Kind::ConditionalType => is_element || is_member || is_checked,
             Kind::Union => is_element || parent.kind == Kind::Intersection,
             Kind::Intersection => is_element || parent.kind == Kind::Union,
             Kind::Infer | Kind::TypeOperator => {

@@ -55,7 +55,11 @@ impl Writer<'_> {
                 self.doc.indent(When::ALWAYS);
                 indents += 1;
             }
-            self.trailing(self.test_end(&current), self.get(consequent).start);
+            let start = self.get(consequent).start;
+            if self.has_comment_before(start) {
+                let end = self.test_end(&current);
+                self.trailing_last(end, self.find_after(end, b"?"));
+            }
             self.branch_line(has_jsx);
             self.word("? ");
             self.branch(consequent, has_jsx, current.kind);
