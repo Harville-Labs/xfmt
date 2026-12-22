@@ -1,0 +1,33 @@
+BasedOnStyle: LLVM
+ColumnLimit: 100
+IndentWidth: 4
+SortIncludes: Never
+SortUsingDeclarations: Never
+FixNamespaceComments: false
+ReflowComments: IndentOnly
+BreakStringLiterals: false
+AccessModifierOffset: -4
+IndentExternBlock: NoIndent
+AlignAfterOpenBracket: false
+AlignOperands: DontAlign
+BreakAfterOpenBracketBracedList: true
+BreakAfterOpenBracketFunction: true
+BreakAfterOpenBracketIf: true
+BreakAfterOpenBracketLoop: true
+BreakAfterOpenBracketSwitch: true
+BreakBeforeCloseBracketBracedList: true
+BreakBeforeCloseBracketFunction: true
+BreakBeforeCloseBracketIf: true
+BreakBeforeCloseBracketLoop: true
+BreakBeforeCloseBracketSwitch: true
+BreakBinaryOperations: RespectPrecedence
+BreakBeforeBinaryOperators: NonAssignment
+PackArguments: {BinPack: OnePerLine}
+PackParameters: {BinPack: OnePerLine}
+PackConstructorInitializers: CurrentLine
+BreakTemplateDeclarations: Yes
+KeepEmptyLines: {AtEndOfFile: false, AtStartOfBlock: false, AtStartOfFile: false}
+InsertNewlineAtEOF: true
+SkipMacroDefinitionBody: true
+PenaltyReturnTypeOnItsOwnLine: 1000
+AlignEscapedNewlines: DontAlign
