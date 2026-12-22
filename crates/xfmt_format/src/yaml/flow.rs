@@ -228,9 +228,7 @@ impl FlowWriter<'_, '_> {
             self.skip_gap();
             let has_value = has_gap && !matches!(self.peek(), Some(b',' | b']' | b'}'));
             if rest[..length].starts_with(b"!<") || !has_value {
-                return self.fail(
-                    "a tag or an anchor in brackets has no value, or is written as `!<...>`",
-                );
+                return self.fail("a tag or an anchor in brackets has no plain value after it");
             }
             self.out.push(b' ');
         }

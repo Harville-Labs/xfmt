@@ -124,8 +124,7 @@ impl Statements<'_, '_> {
             }
             let rest = self.writer.reader;
             if !matches!(rest.peek(), None | Some(b'\n')) {
-                return rest
-                    .fail("something follows a finished line, or a value is not valid TOML");
+                return rest.fail("something follows a finished line, or a value is not TOML");
             }
         }
     }
