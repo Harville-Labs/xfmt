@@ -2,6 +2,7 @@ mod banned;
 mod code;
 mod comment;
 mod curly;
+mod data;
 mod fstring;
 mod interner;
 mod nesting;
@@ -16,6 +17,7 @@ pub use rule::Rule;
 use std::path::Path;
 
 use memchr::memchr_iter;
+use xfmt_format::MistakeFinder;
 use xfmt_syntax::{Kind, Span, Syntax};
 
 use crate::{
@@ -38,6 +40,7 @@ pub struct Linter {
     tokens: Tokens,
     python: Python,
     curly: Curly,
+    mistakes: MistakeFinder,
 }
 
 impl Linter {
@@ -66,6 +69,7 @@ impl Linter {
             };
             self.curly.check(&input, &mut self.tokens, findings);
         }
+        data::check(&mut self.mistakes, syntax, source, findings);
         findings.sort_by_key(|finding| finding.offset);
     }
 }

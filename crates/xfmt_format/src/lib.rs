@@ -1,9 +1,12 @@
+mod mistakes;
 mod python;
 mod rows;
 mod rust;
 mod toml;
 mod typescript;
 mod yaml;
+
+pub use mistakes::{Mistake, MistakeFinder};
 
 use std::fmt;
 

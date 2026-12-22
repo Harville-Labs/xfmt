@@ -74,4 +74,6 @@ rules! {
     MemsetLength "memset-length"
     CatchByValue "catch-by-value"
     IncludeGuard "include-guard"
+    UndefinedAlias "undefined-alias"
+    AmbiguousBoolean "ambiguous-boolean"
 }

@@ -1,5 +1,6 @@
 #![allow(clippy::unwrap_used)]
 
+mod data;
 mod hostile;
 mod native;
 mod python_names;

@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 memchr.workspace = true
+xfmt_format.workspace = true
 xfmt_syntax.workspace = true
 
 [lints]

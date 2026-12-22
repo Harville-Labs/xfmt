@@ -16,6 +16,16 @@ xfmt formats files in place and prints only the lint findings that are left. No 
 
 `xfmt --check` changes nothing and reports unformatted files as findings. Use it in CI.
 
+## Replacing yamllint and yamlfmt
+
+xfmt fixes most of what yamllint's default rules report, such as indentation, brackets, blank lines and spaces before comments. It also reports:
+
+- `duplicate-key`: a key set twice in one mapping. TOML keys and tables are checked too.
+- `undefined-alias`: an alias with no anchor above it.
+- `ambiguous-boolean`: `yes`, `no`, `on` or `off` as a value, which some parsers read as text.
+
+It leaves out three yamllint defaults on purpose. A missing `---` and a `True` mean the same everywhere. A line that is still too long after formatting is usually one long string.
+
 ## Speed
 
 <picture>

@@ -1,11 +1,12 @@
 use super::{
     event::{Event, Kind},
+    mistakes::Finder,
     parse::{Buffers, Parser},
     reader::fail,
     verify,
     write::Writer,
 };
-use crate::{Style, Unformattable, rows::Rows};
+use crate::{Style, Unformattable, mistakes::Mistake, rows::Rows};
 
 const BYTE_ORDER_MARK: &[u8] = "\u{feff}".as_bytes();
 const OFF_MARKER: &[u8] = b"prettier-ignore";
@@ -37,6 +38,18 @@ impl Stream {
             problem.offset += start;
             problem
         })
+    }
+
+    pub(crate) fn find_mistakes(
+        &mut self,
+        source: &[u8],
+        report: &mut impl FnMut(Mistake, usize),
+    ) -> Result<(), Unformattable> {
+        let text = source.strip_prefix(BYTE_ORDER_MARK).unwrap_or(source);
+        let mark = source.len() - text.len();
+        Parser::new(text, &mut self.events, &mut self.buffers).parse()?;
+        let mut report = |mistake, offset| report(mistake, offset + mark);
+        Finder::new(text, &mut report).find(&self.events)
     }
 
     fn lay_out(
