@@ -66,9 +66,7 @@ def ruff_places(
     return found, unparsed
 
 
-def compare(
-    mine: set[Place], theirs: list[Span]
-) -> tuple[set[Place], set[Place], set[Place]]:
+def compare(mine: set[Place], theirs: list[Span]) -> tuple[set[Place], set[Place], set[Place]]:
     matched, missed = set(), set()
     for file, lines in theirs:
         here = {(file, line) for line in lines} & mine

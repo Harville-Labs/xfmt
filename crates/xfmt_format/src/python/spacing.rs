@@ -150,14 +150,15 @@ pub(crate) fn annotate(unit: &mut Unit) -> Result<Shape, usize> {
             | Kind::Arrow
             | Kind::Walrus => true,
             Kind::Name if previous == Kind::Ellipsis && head == Head::From => false,
+            Kind::String if previous == Kind::String => {
+                shape = Shape::NeedsLayout;
+                true
+            }
             Kind::Name | Kind::Number | Kind::String | Kind::Ellipsis => {
                 if after_operand {
-                    if previous != Kind::String || kind != Kind::String {
-                        return Err(unit.tokens[at].start as usize);
-                    }
-                    shape = Shape::NeedsLayout;
+                    return Err(unit.tokens[at].start as usize);
                 }
-                after_operand || spaced_after(previous, previous_unary)
+                spaced_after(previous, previous_unary)
             }
             _ => {
                 if kind == Kind::Lambda {

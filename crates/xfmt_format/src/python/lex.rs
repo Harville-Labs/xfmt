@@ -315,14 +315,7 @@ impl<'a> Lexer<'a> {
                         newlines += 1;
                         continue;
                     }
-                    0 if start >= self.source.len() => {
-                        if let Some(&open) = self.opens.last() {
-                            let open = unit.tokens[open as usize].start;
-                            return self.fail(open as usize, "this bracket is never closed");
-                        }
-                        self.starts_line = true;
-                        return Ok(());
-                    }
+                    0 if start >= self.source.len() => return self.end_of_file(unit),
                     b'#' if line > 0 && self.opens.is_empty() && !unit.tokens.is_empty() => {
                         self.at = line;
                         self.starts_line = true;
@@ -358,24 +351,42 @@ impl<'a> Lexer<'a> {
                         return Ok(());
                     }
                     b'.' if self.byte(start + 1).is_ascii_digit() => self.number(unit, doc),
-                    _ => {
-                        self.operator(unit, byte)?;
-                        if byte == b':' && self.opens.is_empty() && unit.head.is_compound() {
-                            if lambdas > 0 {
-                                lambdas -= 1;
-                            } else if unit.kind(unit.tokens.len() - 1) == Kind::Colon {
-                                if !self.is_annotated_name(unit) {
-                                    return self.header_end(unit);
-                                }
-                                unit.head = Head::Expression;
-                            }
-                        }
-                    }
+                    _ => self.operator(unit, byte)?,
                 },
+            }
+            let may_end = byte == b':' && self.opens.is_empty() && unit.head.is_compound();
+            if may_end && self.ends_header(unit, &mut lambdas) {
+                return self.header_end(unit);
             }
             newlines = 0;
             line = 0;
         }
+    }
+
+    fn end_of_file(&mut self, unit: &Unit) -> Result<(), Unformattable> {
+        if let Some(&open) = self.opens.last() {
+            let start = unit.tokens[open as usize].start as usize;
+            return self.fail(start, "this bracket is never closed");
+        }
+        self.starts_line = true;
+        Ok(())
+    }
+
+    /// Whether the colon just read ends a header, and not a lambda's parameters or the name of
+    /// an annotated variable.
+    fn ends_header(&self, unit: &mut Unit, lambdas: &mut usize) -> bool {
+        if *lambdas > 0 {
+            *lambdas -= 1;
+            return false;
+        }
+        if unit.kind(unit.tokens.len() - 1) != Kind::Colon {
+            return false;
+        }
+        if self.is_annotated_name(unit) {
+            unit.head = Head::Expression;
+            return false;
+        }
+        true
     }
 
     /// Whether `match` or `case` before a colon is the name of an annotated variable.
