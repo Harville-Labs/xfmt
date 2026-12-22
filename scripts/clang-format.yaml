@@ -25,7 +25,7 @@ BreakBeforeBinaryOperators: NonAssignment
 PackArguments: {BinPack: OnePerLine}
 PackParameters: {BinPack: OnePerLine}
 PackConstructorInitializers: CurrentLine
-BreakTemplateDeclarations: Yes
+BreakTemplateDeclarations: "Yes"
 KeepEmptyLines: {AtEndOfFile: false, AtStartOfBlock: false, AtStartOfFile: false}
 InsertNewlineAtEOF: true
 SkipMacroDefinitionBody: true
