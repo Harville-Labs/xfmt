@@ -8,14 +8,9 @@ use std::{
     io::{self, BufRead},
     panic::{AssertUnwindSafe, catch_unwind},
     path::{Path, PathBuf},
-    sync::{
-        Mutex,
-        atomic::{AtomicUsize, Ordering},
-    },
     thread,
 };
 
-const WORKERS: usize = 2;
 const STACK_BYTES: usize = 256 << 20;
 
 fn main() -> io::Result<()> {
@@ -24,27 +19,21 @@ fn main() -> io::Result<()> {
     let before = arguments.next().ok_or_else(usage)?;
     let after = arguments.next().ok_or_else(usage)?;
     let files: Vec<String> = io::stdin().lock().lines().collect::<Result<_, _>>()?;
-    let next = AtomicUsize::new(0);
-    let report = Mutex::new(Vec::new());
     std::panic::set_hook(Box::new(|_| {}));
-    thread::scope(|scope| {
-        for _ in 0..WORKERS {
-            let work = || {
-                while let Some(file) = files.get(next.fetch_add(1, Ordering::Relaxed)) {
-                    let compare = || compare(&before.join(file), &after.join(file));
-                    let status = catch_unwind(AssertUnwindSafe(compare))
-                        .unwrap_or_else(|_| "checker crashed".to_owned());
-                    if let Ok(mut report) = report.lock() {
-                        report.push(format!("{status}\t{file}"));
-                    }
-                }
-            };
-            let _ = thread::Builder::new()
-                .stack_size(STACK_BYTES)
-                .spawn_scoped(scope, work);
+    let check = move || {
+        for file in files {
+            let compare = || compare(&before.join(&file), &after.join(&file));
+            let status = catch_unwind(AssertUnwindSafe(compare))
+                .unwrap_or_else(|_| "checker crashed".to_owned());
+            println!("{status}\t{file}");
         }
-    });
-    println!("{}", report.into_inner().unwrap_or_default().join("\n"));
+    };
+    let checker = thread::Builder::new()
+        .stack_size(STACK_BYTES)
+        .spawn(check)?;
+    if checker.join().is_err() {
+        return Err(io::Error::other("the checker stopped early"));
+    }
     Ok(())
 }
 
