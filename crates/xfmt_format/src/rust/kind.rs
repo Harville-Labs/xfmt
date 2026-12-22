@@ -66,6 +66,7 @@ impl Writer<'_> {
         let kids = self.kids(id);
         match node.shape {
             Shape::Literal => true,
+            Shape::Leaf => self.token(node.head).kind.is_keyword(),
             Shape::Path => node.end - node.first == 1,
             Shape::Prefix | Shape::Cast => self.peel(id).is_some_and(|inner| self.is_simple(inner)),
             Shape::Chain => {

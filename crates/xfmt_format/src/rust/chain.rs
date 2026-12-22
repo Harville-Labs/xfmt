@@ -177,9 +177,14 @@ impl Writer<'_> {
         is_one_line &= budget > 0;
         let own_line = child.before(area.reserved() + 2 * tries);
         let node = self.tree_node(id);
+        let last_area = if is_one_line {
+            area.before(2 * tries)
+        } else {
+            own_line
+        };
         let start = self.point();
         if (is_one_line || extends)
-            && let Ok(beside) = area.before(2 * tries).and_then(|area| area.after(before))
+            && let Ok(beside) = last_area.and_then(|area| area.after(before))
             && self.attempt(|writer| writer.node(id, beside))
         {
             let lines = self.breaks(start.at) + 1;

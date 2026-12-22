@@ -210,7 +210,8 @@ impl<'a> Writer<'a> {
             || is_block && self.token(node.head).kind == super::token::Kind::Lifetime;
         let comma: &[u8] = if is_plain { b"" } else { b"," };
         let head = self.point();
-        let beside = area.after(used).and_then(|area| area.before(comma.len()));
+        let reserved = comma.len() + usize::from(self.leaves_block(body));
+        let beside = area.after(used).and_then(|area| area.before(reserved));
         if forbids_line && !self.has_attributes(body) && self.is_empty_block(body) {
             self.put(b" {}");
             return Ok(());
@@ -227,7 +228,8 @@ impl<'a> Writer<'a> {
                 self.put(comma);
                 return Ok(());
             }
-            if is_beside && extends && self.keeps_first_line(body, content) {
+            let fits = self.first_width(content) <= beside.width;
+            if is_beside && extends && fits && self.keeps_first_line(body, content) {
                 self.put(comma);
                 return Ok(());
             }
