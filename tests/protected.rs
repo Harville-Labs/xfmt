@@ -70,3 +70,28 @@ fn lockfiles_are_neither_formatted_nor_linted() {
         is_left_alone(name, "a   = 1 # why\n");
     }
 }
+
+#[test]
+fn yaml_templates_are_linted_but_never_formatted() {
+    let files = [
+        "a:   {{ .Values.x }}\n",
+        "{{- if .Values.x }}\na:   1\n{{- end }}\n",
+        "{% if x %}\na:   1\n{% endif %}\n",
+    ];
+    for contents in files {
+        is_left_alone("a.yaml", contents);
+    }
+    let contents = "a:   {{ x }}\n# TODO: b = 1\n";
+    let (printed, after) = xfmt("a.yaml", contents);
+    assert_eq!(after, contents);
+    assert!(printed.contains("a.yaml:2:"), "{printed}");
+}
+
+#[test]
+fn braces_inside_strings_do_not_make_a_file_a_template() {
+    let (_, after) = xfmt(
+        "a.yaml",
+        "a:   '{{ x }}'\nb:   |\n    {{ y }}\nc:   ${{ z }}\n",
+    );
+    assert_eq!(after, "a: '{{ x }}'\nb: |\n  {{ y }}\nc: ${{ z }}\n");
+}

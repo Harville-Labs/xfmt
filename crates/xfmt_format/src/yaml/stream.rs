@@ -7,6 +7,7 @@ use super::{
 use crate::{Style, Unformattable, rows::Rows};
 
 const BYTE_ORDER_MARK: &[u8] = "\u{feff}".as_bytes();
+const OFF_MARKER: &[u8] = b"prettier-ignore";
 
 #[derive(Default)]
 pub(crate) struct Stream {
@@ -51,6 +52,10 @@ impl Stream {
         }
         let start = out.len();
         Parser::new(source, &mut self.events, &mut self.buffers).parse()?;
+        if self.is_switched_off(source) {
+            out.extend_from_slice(source);
+            return Ok(());
+        }
         let mut writer = Writer {
             source,
             out,
@@ -71,6 +76,16 @@ impl Stream {
             .map_err(|problem| Unformattable {
                 offset: 0,
                 reason: problem.reason,
+            })
+    }
+
+    /// Whether a comment asks formatters to stay away from part of the file.
+    fn is_switched_off(&self, source: &[u8]) -> bool {
+        memchr::memmem::find(source, OFF_MARKER).is_some()
+            && self.events.iter().any(|event| {
+                let text = event.text(source);
+                matches!(event.kind, Kind::Comment | Kind::Trailing)
+                    && text[1..].trim_ascii_start().starts_with(OFF_MARKER)
             })
     }
 
