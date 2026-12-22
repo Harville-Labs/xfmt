@@ -193,7 +193,8 @@ impl Writer<'_> {
             return self.empty("{", "}", node.end);
         }
         let is_open = self.is_annotation_of_hugged_parameter();
-        let is_broken = is_interface || node.has(flag::OPENED);
+        let is_broken =
+            is_interface || node.has(flag::OPENED) && (!is_open || self.is_in_constructor());
         self.members(node, is_broken, is_open, |w, is_last| {
             if is_last {
                 w.doc.word_when(";", When::BROKEN);
@@ -212,6 +213,13 @@ impl Writer<'_> {
             && self
                 .ancestor(1)
                 .is_some_and(|(_, function)| self.hugs_parameter(self.parameters_of(&function)))
+    }
+
+    /// Whether the parameter around the node being written belongs to a constructor.
+    fn is_in_constructor(&self) -> bool {
+        self.ancestor(1).is_some_and(|(_, function)| {
+            function.kind == Kind::Method && self.text_of(function.a) == b"constructor"
+        })
     }
 
     pub(super) fn parameters_of(&self, function: &Node) -> u32 {

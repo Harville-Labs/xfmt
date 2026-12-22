@@ -144,8 +144,13 @@ impl Writer<'_> {
             return self.is_function(second) && self.has_simple_parameters(second)
                 || self.is_angular_wrapper(second);
         }
+        if self.tree.get(third).next != NONE {
+            return false;
+        }
+        if self.is(second, Kind::Object) {
+            return self.is_function(third) && self.has_simple_parameters(third);
+        }
         self.is(third, Kind::Number)
-            && self.tree.get(third).next == NONE
             && self.is_function(second)
             && self.has_block_body(self.tree.get(second))
             && self.has_simple_parameters(second)

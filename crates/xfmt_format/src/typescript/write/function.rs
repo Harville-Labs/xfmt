@@ -43,12 +43,28 @@ impl Writer<'_> {
         }
         self.word(" ");
         self.node(node.a);
+        let place = if self.has_plain_parameters(node.b) {
+            place
+        } else {
+            Place::Elsewhere
+        };
         self.signature_of(node.b, place);
         if node.c == NONE {
             return self.word(";");
         }
         self.word(" ");
         self.function_body(node.c);
+    }
+
+    /// Whether every parameter is a name alone.
+    fn has_plain_parameters(&self, signature: u32) -> bool {
+        let first = self.tree.get(self.tree.get(signature).b).a;
+        self.tree.list(first).all(|parameter| {
+            let parameter = self.tree.get(parameter);
+            self.is(parameter.a, Kind::Name)
+                && !parameter.has(flag::REST)
+                && (parameter.b, parameter.c) == (NONE, NONE)
+        })
     }
 
     /// Writes a body, with the comments between it and the signature.
@@ -119,6 +135,22 @@ impl Writer<'_> {
         });
     }
 
+    /// Whether a return type is an object, or a union that breaks because of one.
+    fn is_broken_type(&self, id: u32) -> bool {
+        let node = self.tree.get(id);
+        match node.kind {
+            Kind::ObjectType | Kind::MappedType => true,
+            Kind::Union => {
+                !self.is_object_or_nothing(node)
+                    && self.tree.list(node.a).any(|member| {
+                        let member = self.tree.get(member);
+                        member.kind == Kind::ObjectType && member.has(flag::OPENED)
+                    })
+            }
+            _ => false,
+        }
+    }
+
     /// Whether the parameters should break only after the return type has.
     fn groups_parameters(&self, node: &Node, parameters: &Node) -> bool {
         let has_plain_types = node.a == NONE || {
@@ -128,7 +160,7 @@ impl Writer<'_> {
         has_plain_types
             && parameters.a != NONE
             && self.tree.get(parameters.a).next == NONE
-            && matches!(self.kind(node.c), Some(Kind::ObjectType | Kind::MappedType))
+            && self.is_broken_type(node.c)
     }
 
     pub(super) fn parameters(&mut self, node: &Node, id: u32) {
@@ -137,11 +169,11 @@ impl Writer<'_> {
         } else {
             node.end - 1
         };
+        let is_test = std::mem::take(&mut self.is_test_argument);
         if node.a == NONE {
             return self.empty("(", ")", node.end);
         }
-        if self.is_test_argument || self.hugs_parameter(id) {
-            self.is_test_argument = false;
+        if is_test || self.hugs_parameter(id) {
             self.word("(");
             self.list(node.a, |w, item, child| {
                 w.node(item);

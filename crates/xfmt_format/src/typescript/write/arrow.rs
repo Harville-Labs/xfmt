@@ -49,7 +49,7 @@ impl Writer<'_> {
                 self.wrapped_head = head;
             }
         }
-        let breaks_for_comment = self.breaks_line_before(body.start);
+        let breaks_for_comment = body.kind != Kind::Element && self.breaks_line_before(body.start);
         if self.stays_on_line(node.b) && !breaks_for_comment {
             self.word(" ");
             return self.node(node.b);
@@ -112,7 +112,8 @@ impl Writer<'_> {
                 .any(|comment| !comment.is_block || self.has_newline(comment.start, position))
     }
 
-    fn unwrapped(&mut self, id: u32) {
+    /// Writes a sequence without parentheses.
+    pub(super) fn unwrapped(&mut self, id: u32) {
         let node = self.get(id);
         self.path.push(id);
         self.list(node.a, |w, item, child| {

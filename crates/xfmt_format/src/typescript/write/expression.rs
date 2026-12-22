@@ -14,9 +14,9 @@ impl Writer<'_> {
             return;
         }
         let node = self.get(id);
-        let is_off = node.kind != Kind::Block
-            && self.has_comment_before(node.start)
-            && self.leading(node.start);
+        let keeps_comments = node.kind == Kind::Block || self.is_wrapped_element(&node);
+        let is_off =
+            !keeps_comments && self.has_comment_before(node.start) && self.leading(node.start);
         self.uncommented(id, &node, is_off);
     }
 
@@ -70,7 +70,7 @@ impl Writer<'_> {
             })
     }
 
-    fn closing_parenthesis(&self, node: &Node) -> u32 {
+    pub(super) fn closing_parenthesis(&self, node: &Node) -> u32 {
         if node.has(flag::PARENTHESIZED) {
             self.find_after(node.end, b")")
         } else {
@@ -165,9 +165,7 @@ impl Writer<'_> {
         self.word("<");
         self.node(node.a);
         self.word(">");
-        if matches!(self.kind(node.b), Some(Kind::Object | Kind::Array))
-            || self.needs_parentheses(node.b, &self.get(node.b))
-        {
+        if matches!(self.kind(node.b), Some(Kind::Object | Kind::Array)) {
             return self.node(node.b);
         }
         self.group(Group::Fits, |w| {

@@ -18,17 +18,18 @@ impl Writer<'_> {
         }
     }
 
-    /// Whether a union is one object type and otherwise only `null` or `void`.
-    fn is_object_or_nothing(&self, node: &Node) -> bool {
-        let (mut objects, mut others) = (0, 0);
+    /// Whether a union is one object or named type and otherwise only `null` or `void`.
+    pub(super) fn is_object_or_nothing(&self, node: &Node) -> bool {
+        let (mut objects, mut others, mut references) = (0, 0, 0);
         for id in self.tree.list(node.a) {
             match self.kind(id) {
                 Some(Kind::ObjectType | Kind::MappedType) => objects += 1,
                 _ if matches!(self.text_of(id), b"null" | b"void") => {}
+                Some(Kind::TypeName) => references += 1,
                 _ => others += 1,
             }
         }
-        objects == 1 && others == 0 && !self.has_comment_in(node.start, node.end)
+        objects + references == 1 && others == 0 && !self.has_comment_in(node.start, node.end)
     }
 
     pub(super) fn union(&mut self, id: u32, node: &Node) {

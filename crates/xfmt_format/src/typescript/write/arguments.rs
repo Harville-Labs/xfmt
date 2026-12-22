@@ -23,7 +23,7 @@ impl Writer<'_> {
             }
             return self.empty("(", ")", node.end);
         }
-        let has_comments = self.has_comment_in(node.start, node.end);
+        let has_comments = self.has_comment_between(&node);
         if !has_comments && self.is_effect_call(node.a) {
             return self.effect(node.a);
         }
@@ -43,6 +43,22 @@ impl Writer<'_> {
             Hug::None => self.plain_arguments(&node, Group::Fits, is_import),
             side => self.hugging_arguments(&node, side),
         }
+    }
+
+    /// Whether a comment is next to an argument, not inside one.
+    fn has_comment_between(&self, node: &Node) -> bool {
+        if !self.has_comment_in(node.start, node.end) {
+            return false;
+        }
+        let mut from = node.start;
+        for id in self.tree.list(node.a) {
+            let child = self.tree.get(id);
+            if self.has_comment_in(from, child.start) {
+                return true;
+            }
+            from = child.end;
+        }
+        self.has_comment_in(from, node.end)
     }
 
     /// Whether the sole argument brings brackets of its own that can share both lines.

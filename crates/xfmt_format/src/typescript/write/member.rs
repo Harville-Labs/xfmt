@@ -1,7 +1,7 @@
 use super::{
     super::{
         layout::{Group, When},
-        node::{Kind, Node},
+        node::{Kind, NONE, Node},
     },
     Writer,
 };
@@ -28,6 +28,10 @@ impl Writer<'_> {
             links.push(object);
         }
         let allows_break = self.allows_member_break();
+        let is_assigned = matches!(
+            self.parent_kind(),
+            Some(Kind::Declarator | Kind::Assignment)
+        );
         for (index, &link) in links.iter().enumerate().rev() {
             let node = self.get(link);
             if index + 1 == links.len() {
@@ -36,9 +40,15 @@ impl Writer<'_> {
                 self.path.pop();
             }
             self.path.push(link);
-            let is_inner_name = self.is(node.a, Kind::Name) && index > 0;
+            let is_inner_name = self.is(node.a, Kind::Name)
+                && index > 0
+                && matches!(
+                    self.kind(links[index - 1]),
+                    Some(Kind::Member | Kind::Index)
+                );
             let is_plain = node.kind != Kind::Member
                 || !allows_break
+                || is_assigned && self.is_call_with_arguments(node.a)
                 || self.is(node.a, Kind::Name) && !is_inner_name;
             if is_plain {
                 self.link_tail(&node);
@@ -52,6 +62,11 @@ impl Writer<'_> {
             }
             self.path.pop();
         }
+    }
+
+    fn is_call_with_arguments(&self, id: u32) -> bool {
+        let node = self.tree.get(id);
+        node.kind == Kind::Call && self.tree.get(node.c).a != NONE
     }
 
     fn is_object_wrapped(&self, parent: u32, _child: &Node) -> bool {

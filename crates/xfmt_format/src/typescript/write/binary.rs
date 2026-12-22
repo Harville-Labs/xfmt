@@ -38,7 +38,10 @@ impl Writer<'_> {
         });
         if is_wrapped {
             self.group(Group::Fits, |w| {
-                w.bracketed(When::ALWAYS, |w| w.operands(id, node, false, 0));
+                w.bracketed(When::ALWAYS, |w| {
+                    w.operands(id, node, false, 0);
+                    w.trailing_last(node.end, w.closing_parenthesis(node));
+                });
             });
             return;
         }

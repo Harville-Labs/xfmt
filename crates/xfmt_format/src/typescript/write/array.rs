@@ -12,7 +12,7 @@ impl Writer<'_> {
         if node.a == NONE {
             return self.empty("[", "]", node.end);
         }
-        let is_broken = self.holds_only_rich_items(node.a);
+        let is_broken = self.holds_only_rich_items(node.a) && !self.is_array_pattern();
         let is_numeric = self.is_numeric(node);
         let group = if is_broken {
             Group::Broken

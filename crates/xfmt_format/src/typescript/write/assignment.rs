@@ -191,11 +191,19 @@ impl Writer<'_> {
         if self.never_breaks_after_operator(right, side.right, has_short_key) {
             return Layout::Never;
         }
+        if right.kind == Kind::ConditionalType {
+            let has_arguments = [right.a, right.b].into_iter().any(|part| {
+                let part = self.tree.get(part);
+                part.kind == Kind::TypeName && part.b != NONE
+            });
+            return if has_arguments {
+                Layout::AfterOperator
+            } else {
+                Layout::Fluid
+            };
+        }
         if self.has_complex_left(node) {
             return Layout::LeftSide;
-        }
-        if right.kind == Kind::ConditionalType {
-            return Layout::AfterOperator;
         }
         let is_text = right.kind == Kind::String || self.is_member_chain(side.right);
         if is_text || self.is_poorly_breakable(side.right) {
@@ -205,7 +213,9 @@ impl Writer<'_> {
             node.kind,
             Kind::Declarator | Kind::Assignment | Kind::TypeAlias
         ) || !can_break_left;
-        if is_fluid {
+        if node.kind == Kind::Property && can_break_left {
+            Layout::LeftSide
+        } else if is_fluid {
             Layout::Fluid
         } else {
             Layout::AfterOperator

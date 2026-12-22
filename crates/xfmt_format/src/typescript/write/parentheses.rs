@@ -56,10 +56,7 @@ impl Writer<'_> {
         match node.kind {
             Kind::Sequence => {
                 self.is_default_export()
-                    || !matches!(
-                        parent.kind,
-                        Kind::ExpressionStatement | Kind::Return | Kind::Throw | Kind::For
-                    )
+                    || !matches!(parent.kind, Kind::ExpressionStatement | Kind::For)
             }
             Kind::Assignment => match parent.kind {
                 Kind::ExpressionStatement | Kind::For | Kind::Assignment => false,

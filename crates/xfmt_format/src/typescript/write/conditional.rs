@@ -6,6 +6,16 @@ use super::{
     Writer,
 };
 
+/// Where a conditional in parentheses is used at once, as in `(a ? b : c).d`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ObjectPlace {
+    Nowhere,
+    /// Before a `.`, so its closing parenthesis goes on a line of its own.
+    Member,
+    /// In the value of an assignment, a `return` or a `throw`, so it is indented too.
+    Indented,
+}
+
 impl Writer<'_> {
     pub(super) fn conditional(&mut self, id: u32, node: &Node) {
         let parent = self.ancestor(0);
@@ -13,21 +23,65 @@ impl Writer<'_> {
         let is_test =
             parent.is_some_and(|(_, parent)| is_same(&parent) && self.branches(&parent)[0] == id);
         let is_nested = !is_test && parent.is_some_and(|(_, parent)| is_same(&parent));
-        let is_object = node.kind == Kind::Conditional
-            && parent.is_some_and(|(_, parent)| parent.kind == Kind::Member && parent.a == id);
+        let place = self.object_place(id, node);
         let has_jsx = node.kind == Kind::Conditional && self.is_jsx_conditional(id, node);
         if is_nested {
             return self.conditional_chain(id, node, has_jsx, true);
         }
         self.group(Group::Fits, |w| {
-            if is_object || is_test {
+            if place == ObjectPlace::Indented || is_test {
                 w.bracketed(When::ALWAYS, |w| {
                     w.conditional_chain(id, node, has_jsx, false);
                 });
             } else {
                 w.conditional_chain(id, node, has_jsx, false);
+                if place == ObjectPlace::Member {
+                    w.doc.line(false, When::ALWAYS);
+                }
             }
         });
+    }
+
+    fn object_place(&self, id: u32, node: &Node) -> ObjectPlace {
+        if node.kind != Kind::Conditional {
+            return ObjectPlace::Nowhere;
+        }
+        let mut child = id;
+        for (parent_id, parent) in (0..).map_while(|distance| self.ancestor(distance)) {
+            let is_used = parent.a == child
+                && matches!(
+                    parent.kind,
+                    Kind::Member
+                        | Kind::Index
+                        | Kind::Call
+                        | Kind::New
+                        | Kind::NonNull
+                        | Kind::Cast
+                );
+            if parent_id == child {
+                continue;
+            }
+            if !is_used {
+                let is_value = child != id
+                    && match parent.kind {
+                        Kind::Assignment => parent.b == child,
+                        Kind::Declarator | Kind::Field => parent.c == child,
+                        Kind::Return | Kind::Throw => true,
+                        _ => false,
+                    };
+                if is_value {
+                    return ObjectPlace::Indented;
+                }
+                break;
+            }
+            child = parent_id;
+        }
+        match self.ancestor(0) {
+            Some((_, parent)) if parent.kind == Kind::Member && parent.a == id => {
+                ObjectPlace::Member
+            }
+            _ => ObjectPlace::Nowhere,
+        }
     }
 
     /// The test, consequent and alternate. A conditional type has two parts before the `?`.
@@ -71,9 +125,7 @@ impl Writer<'_> {
                 self.branch(alternate, has_jsx, current.kind);
                 break;
             }
-            if self.has_comment_before(next.start) {
-                self.leading_on_own_line(next.start);
-            }
+            self.leading_on_own_line_indented(next.start);
             (at, current) = (alternate, next);
         }
         for _ in 0..indents {

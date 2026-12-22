@@ -131,7 +131,7 @@ impl Writer<'_> {
             let node = self.tree.get(at);
             match node.kind {
                 Kind::Member | Kind::Index | Kind::NonNull => {}
-                Kind::Await if at == id => {}
+                Kind::Await | Kind::Yield if at == id => {}
                 Kind::Call => {
                     calls += 1;
                     let first = self.tree.get(node.c).a;
@@ -143,6 +143,9 @@ impl Writer<'_> {
                 }
                 Kind::Name => return at != id && calls > 0 && !self.is_long_chain(id, calls),
                 _ => return false,
+            }
+            if node.a == NONE {
+                return false;
             }
             at = node.a;
         }

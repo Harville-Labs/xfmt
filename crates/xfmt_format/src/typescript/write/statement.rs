@@ -131,7 +131,7 @@ impl Writer<'_> {
     }
 
     pub(super) fn top_level_statement(&mut self, id: u32, node: &Node, next: u32) {
-        self.node(id);
+        self.line_node(id);
         self.leftovers(node.end);
         if node.next == NONE {
             self.trailing_last(node.end, next);
@@ -267,8 +267,17 @@ impl Writer<'_> {
             });
         });
         self.word(")");
+        self.comment_before_block(node.d);
         self.loop_body(node.d, true);
         self.doc.close();
+    }
+
+    /// Writes the comments between the head of a `for` and its body on the line of the head.
+    fn comment_before_block(&mut self, body: u32) {
+        let body = self.get(body);
+        if body.kind == Kind::Block && !self.has_line_ending_comment(body.start) {
+            self.leftovers(body.start);
+        }
     }
 
     fn for_part(&mut self, id: u32) {
@@ -291,6 +300,7 @@ impl Writer<'_> {
         });
         self.node(node.b);
         self.word(")");
+        self.comment_before_block(node.c);
         self.loop_body(node.c, false);
         self.doc.close();
     }
@@ -311,7 +321,7 @@ impl Writer<'_> {
             && self
                 .comments_until(start)
                 .any(|comment| !comment.is_block || self.has_newline(comment.start, start));
-        if breaks_line {
+        if breaks_line && node.kind != Kind::Element || self.has_comment_line_in_chain(id) {
             self.word("(");
             self.indented(|w| {
                 w.doc.hard_line(false);
@@ -322,7 +332,14 @@ impl Writer<'_> {
             self.doc.hard_line(false);
             return self.word(")");
         }
-        if !matches!(node.kind, Kind::Binary | Kind::Sequence) {
+        if node.kind == Kind::Sequence && !self.has_comment_before(node.start) {
+            self.word("(");
+            self.group(Group::Fits, |w| {
+                w.bracketed(When::ALWAYS, |w| w.unwrapped(id));
+            });
+            return self.word(")");
+        }
+        if node.kind != Kind::Binary {
             return self.node(id);
         }
         self.group(Group::Fits, |w| {
@@ -333,6 +350,31 @@ impl Writer<'_> {
             });
             w.doc.word_when(")", When::BROKEN);
         });
+    }
+
+    /// Whether a comment has a line of its own between the links of a chain of calls.
+    fn has_comment_line_in_chain(&self, id: u32) -> bool {
+        let mut node = self.get(id);
+        if !self.has_comment_before(node.end) {
+            return false;
+        }
+        while matches!(
+            node.kind,
+            Kind::Member | Kind::Call | Kind::NonNull | Kind::Index
+        ) {
+            let object = self.get(node.a);
+            if node.kind == Kind::Member {
+                let name = self.get(node.b).start;
+                let mut comments = self.comments_until(name);
+                if comments
+                    .any(|comment| comment.start >= object.end && self.starts_line(comment.start))
+                {
+                    return true;
+                }
+            }
+            node = object;
+        }
+        false
     }
 
     fn switch(&mut self, node: &Node) {

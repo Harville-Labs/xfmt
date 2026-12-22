@@ -8,7 +8,35 @@ use super::{
 
 impl Writer<'_> {
     pub(super) fn element(&mut self, _id: u32, node: &Node) {
-        let is_bare = match self.parent_kind() {
+        if self.is_bare_element(self.parent_kind()) {
+            return self.tag(node);
+        }
+        let is_rendered = self.is_rendered();
+        let has_comment = self.has_comment_before(node.start);
+        self.group(Group::Fits, |w| {
+            if is_rendered {
+                w.doc.break_parent();
+            }
+            w.doc.word_when("(", When::BROKEN);
+            w.bracketed(When::ALWAYS, |w| {
+                if has_comment {
+                    w.leading_on_own_line(node.start);
+                }
+                w.tag(node);
+            });
+            w.doc.word_when(")", When::BROKEN);
+        });
+    }
+
+    /// Whether this is an element that gets parentheses once it breaks, with its comments inside.
+    pub(super) fn is_wrapped_element(&self, node: &Node) -> bool {
+        node.kind == Kind::Element
+            && !self.is_bare_element(self.path.last().and_then(|&parent| self.kind(parent)))
+            && self.has_line_ending_comment(node.start)
+    }
+
+    fn is_bare_element(&self, parent: Option<Kind>) -> bool {
+        match parent {
             Some(
                 Kind::Array
                 | Kind::Attribute
@@ -21,27 +49,15 @@ impl Writer<'_> {
             )
             | None => true,
             Some(_) => false,
-        };
-        if is_bare {
-            return self.tag(node);
         }
-        let is_rendered = self.parent_kind() == Some(Kind::ArrowFunction)
-            && matches!(
-                self.ancestor(1),
-                Some((_, call)) if call.kind == Kind::Call
-            )
-            && matches!(
-                self.ancestor(2),
-                Some((_, outer)) if outer.kind == Kind::JsxExpression
-            );
-        self.group(Group::Fits, |w| {
-            if is_rendered {
-                w.doc.break_parent();
-            }
-            w.doc.word_when("(", When::BROKEN);
-            w.bracketed(When::ALWAYS, |w| w.tag(node));
-            w.doc.word_when(")", When::BROKEN);
-        });
+    }
+
+    /// Whether an arrow function in a JSX expression returns the element, as in `list.map(...)`.
+    fn is_rendered(&self) -> bool {
+        let kind = |distance| self.ancestor(distance).map(|(_, node)| node.kind);
+        kind(0) == Some(Kind::ArrowFunction)
+            && kind(1) == Some(Kind::Call)
+            && kind(2) == Some(Kind::JsxExpression)
     }
 
     fn tag(&mut self, node: &Node) {
