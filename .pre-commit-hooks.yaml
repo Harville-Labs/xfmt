@@ -1,0 +1,14 @@
+- id: xfmt
+  name: xfmt
+  description: Format and lint every language in the repository.
+  entry: xfmt
+  language: rust
+  types: [text]
+  require_serial: true
+- id: xfmt-check
+  name: xfmt --check
+  description: Report unformatted files and lint findings without changing anything.
+  entry: xfmt --check
+  language: rust
+  types: [text]
+  require_serial: true

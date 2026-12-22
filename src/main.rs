@@ -118,7 +118,10 @@ fn run(paths: &[PathBuf], mode: Mode, config: &Arc<Config>) -> Report {
             let Some((index, syntax)) = for_path(path) else {
                 return WalkState::Continue;
             };
-            if entry.depth() == 0 && config.excludes(path, false) {
+            let is_named_directly = entry.depth() == 0;
+            if is_named_directly
+                && (config.excludes(path, false) || authored::is_inside_skipped_folder(path))
+            {
                 return WalkState::Continue;
             }
             let allowed = config.allowed_rules(path);
