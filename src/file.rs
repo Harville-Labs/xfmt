@@ -48,7 +48,7 @@ impl Worker {
         allowed: &[Rule],
         mode: Mode,
     ) -> io::Result<Vec<String>> {
-        if protected::is_lockfile(path, syntax) {
+        if protected::is_lockfile(path, syntax) || authored::has_generated_name(path) {
             return Ok(Vec::new());
         }
         self.source.clear();

@@ -11,6 +11,8 @@ const SKIPPED_FOLDERS: &[&str] = &[
     "third_party",
 ];
 const GENERATED_MARKERS: &[&str] = &["DO NOT EDIT", "@generated"];
+const GENERATED_NAMES: &[&str] = &[".gen.", ".generated.", "_pb2.", "_pb2_grpc.", ".pb."];
+const HEADER_LINES: usize = 5;
 
 pub(crate) fn should_visit(entry: &DirEntry) -> bool {
     let is_folder = entry.file_type().is_some_and(|kind| kind.is_dir());
@@ -34,13 +36,19 @@ fn is_skipped_folder(name: &OsStr) -> bool {
         .is_some_and(|name| SKIPPED_FOLDERS.contains(&name))
 }
 
+pub(crate) fn has_generated_name(file: &Path) -> bool {
+    let name = file.file_name().and_then(OsStr::to_str).unwrap_or_default();
+    GENERATED_NAMES.iter().any(|part| name.contains(part))
+}
+
 pub(crate) fn is_generated(start_of_file: &[u8]) -> bool {
-    start_of_file
-        .split(|&byte| byte == b'\n')
-        .take(5)
-        .any(|line| {
-            GENERATED_MARKERS
-                .iter()
-                .any(|marker| memmem::find(line, marker.as_bytes()).is_some())
-        })
+    let lines = start_of_file.split_inclusive(|&byte| byte == b'\n');
+    let length = lines.take(HEADER_LINES).map(<[u8]>::len).sum();
+    let header = &start_of_file[..length];
+    let has = |header: &[u8], text: &str| memmem::find(header, text.as_bytes()).is_some();
+    if GENERATED_MARKERS.iter().any(|marker| has(header, marker)) {
+        return true;
+    }
+    let header = header.to_ascii_lowercase();
+    has(&header, "generated") && has(&header, "do not edit")
 }
