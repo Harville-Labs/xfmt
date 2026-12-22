@@ -63,9 +63,7 @@ impl Writer<'_> {
                 previous = Some(event.kind);
                 continue;
             }
-            let shares_line = shares_line(event, previous)
-                && !(previous == Some(Kind::Key) && self.is_too_wide(event, text, line));
-            if !shares_line {
+            if !shares_line(event, previous) {
                 if self.out.len() > start {
                     self.out.push(b'\n');
                 }
@@ -80,7 +78,7 @@ impl Writer<'_> {
             match event.kind {
                 Kind::Key => self.key(text),
                 Kind::Scalar => {
-                    write_scalar(text, indent, self.out);
+                    self.scalar(text, indent, line, previous == Some(Kind::Key));
                     line = line_start(self.out).max(line);
                 }
                 Kind::Block => {
@@ -102,13 +100,17 @@ impl Writer<'_> {
         Ok(())
     }
 
-    /// Whether the first line of a longer scalar would pass the page width next to its key.
-    fn is_too_wide(&self, event: &Event, text: &[u8], line: usize) -> bool {
-        event.kind == Kind::Scalar
-            && memchr(b'\n', text).is_some_and(|end| {
-                display_width(&self.out[line..]) + 1 + display_width(text[..end].trim_ascii_end())
-                    > WIDTH
-            })
+    /// Writes the value of a key. One of several lines starts on its own line if it is too wide.
+    fn scalar(&mut self, text: &[u8], indent: usize, line: usize, is_value: bool) {
+        let start = self.out.len();
+        write_scalar(text, indent, self.out);
+        let first_end = memchr(b'\n', &self.out[start..]).map(|end| start + end);
+        if is_value && first_end.is_some_and(|end| display_width(&self.out[line..end]) > WIDTH) {
+            self.out.truncate(start - 1);
+            self.out.push(b'\n');
+            write_spaces(self.out, indent);
+            write_scalar(text, indent, self.out);
+        }
     }
 
     fn comment_gap(&self) -> usize {

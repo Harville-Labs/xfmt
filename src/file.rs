@@ -59,6 +59,7 @@ impl Worker {
         self.scan(scanner);
         let mut lines = Vec::new();
         match self.format(syntax, formatter) {
+            Err(problem) if problem.is_template() => {}
             Err(problem) => {
                 let (line, column) = Positions::new(&self.source).locate(problem.offset);
                 lines.push(format!(

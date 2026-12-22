@@ -43,6 +43,12 @@ impl Stream {
         style: Style,
         out: &mut Vec<u8>,
     ) -> Result<(), Unformattable> {
+        if let Some(offset) = unusual_line_break(source) {
+            return Err(Unformattable {
+                offset,
+                reason: "a character counts as a line break only in some versions of YAML",
+            });
+        }
         let start = out.len();
         Parser::new(source, &mut self.events, &mut self.buffers).parse()?;
         let mut writer = Writer {
@@ -77,4 +83,14 @@ impl Stream {
                     && !matches!(source.get(event.start as usize + 1), Some(b'-'))
             })
     }
+}
+
+/// Finds U+0085, U+2028 or U+2029.
+fn unusual_line_break(source: &[u8]) -> Option<usize> {
+    memchr::memchr2_iter(0xC2, 0xE2, source).find(|&at| {
+        matches!(
+            source[at..],
+            [0xC2, 0x85, ..] | [0xE2, 0x80, 0xA8 | 0xA9, ..]
+        )
+    })
 }

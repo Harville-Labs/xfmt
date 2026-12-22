@@ -223,9 +223,13 @@ impl FlowWriter<'_, '_> {
             let length = rest.iter().position(is_end).unwrap_or(rest.len());
             self.out.extend_from_slice(&rest[..length]);
             self.at += length;
+            let has_gap = is_blank(self.source.get(self.at));
             self.skip_gap();
-            if matches!(self.peek(), Some(b',' | b']' | b'}')) {
-                return Ok(self.width_so_far(0));
+            let has_value = has_gap && !matches!(self.peek(), Some(b',' | b']' | b'}'));
+            if rest[..length].starts_with(b"!<") || !has_value {
+                return self.fail(
+                    "a tag or an anchor in brackets has no value, or is written as `!<...>`",
+                );
             }
             self.out.push(b' ');
         }
@@ -277,6 +281,9 @@ impl FlowWriter<'_, '_> {
                 self.at += 1;
             }
             let text = self.source[from..self.at].trim_ascii_end();
+            if self.source.get(from + text.len()) == Some(&b'\t') {
+                return self.fail("a tab follows a value that has no quotes");
+            }
             self.out.extend_from_slice(text);
             if self.peek() != Some(b'\n') {
                 self.at = from + text.len();

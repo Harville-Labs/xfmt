@@ -191,7 +191,6 @@ impl<'a> Parser<'a> {
         let is_dash = self.is_dash(start);
         self.closed.clear();
         self.closed.extend_from_slice(self.stack);
-        let was_waiting = self.slot.is_some() && !self.stack.is_empty();
         let mut is_next_item = false;
         while let Some(&top) = self.stack.last() {
             if top.column < column {
@@ -210,17 +209,16 @@ impl<'a> Parser<'a> {
             self.stack.pop();
             self.slot = None;
         }
+        if self.events.last().map(|event| event.kind) == Some(Kind::Directive) {
+            return self.refuse(start, "a directive is not followed by `---`");
+        }
         if !is_next_item && !self.stack.is_empty() && self.slot.is_none() {
             return self.refuse(start, "the indentation matches nothing above this line");
         }
         if !is_next_item && self.stack.is_empty() && self.has_root {
             return self.refuse(start, "a document has more than one value");
         }
-        self.settle(
-            column,
-            self.stack.len() - usize::from(is_next_item),
-            was_waiting,
-        );
+        self.settle(column, self.stack.len() - usize::from(is_next_item));
         self.item(start, is_next_item)
     }
 
@@ -229,19 +227,27 @@ impl<'a> Parser<'a> {
     }
 
     /// Finds the depth of the comments since the last line, now that the next one is known.
-    fn settle(&mut self, next_column: usize, next_depth: usize, was_waiting: bool) {
+    fn settle(&mut self, next_column: usize, next_depth: usize) {
         if let Some(slot) = self.slot {
             match self.events.get_mut(slot.events) {
                 Some(event) => event.has_blank = false,
                 None => self.has_blank = false,
             }
         }
-        for event in &mut self.events[self.first_loose..] {
+        let (before, loose) = self.events.split_at_mut(self.first_loose);
+        let is_after_block = before.last().is_some_and(|event| event.kind == Kind::Block);
+        let deepest = self
+            .closed
+            .len()
+            .saturating_sub(usize::from(is_after_block));
+        for event in loose {
             let column = event.column as usize;
             event.depth = if column <= next_column {
                 next_depth
             } else {
-                comment_depth(self.closed, column, next_column, was_waiting).max(next_depth)
+                comment_depth(self.closed, column, next_column)
+                    .min(deepest)
+                    .max(next_depth)
             } as u32;
         }
         self.first_loose = self.events.len();
@@ -251,8 +257,8 @@ impl<'a> Parser<'a> {
     fn settle_end(&mut self) {
         self.closed.clear();
         self.closed.extend_from_slice(self.stack);
-        let was_waiting = self.slot.take().is_some() && !self.stack.is_empty();
-        self.settle(0, 0, was_waiting);
+        self.slot = None;
+        self.settle(0, 0);
     }
 
     /// Reads dashes and keys, and what follows them on their line.
@@ -355,8 +361,27 @@ impl<'a> Parser<'a> {
         Ok(is_key.then_some(end))
     }
 
+    /// Checks that no line of a whole document would become `---` or `...` at the page edge.
+    fn check_root(&self, start: usize, end: usize) -> Result<(), Unformattable> {
+        let mut lines = self.source[start..end].split(|&byte| byte == b'\n');
+        let is_marker = |line: &[u8]| {
+            let line = line.trim_ascii_start();
+            (line.starts_with(b"---") || line.starts_with(b"...")) && is_blank(line.get(3))
+        };
+        if self.stack.is_empty() && lines.any(is_marker) {
+            return self.refuse(
+                start,
+                "text in a document looks like the end of the document",
+            );
+        }
+        Ok(())
+    }
+
     /// Checks the first character of a plain scalar, and looks for template code.
     fn check_plain(&self, start: usize, end: usize) -> Result<(), Unformattable> {
+        if self.source.get(end) == Some(&b'\t') {
+            return self.refuse(end, "a tab follows a value that has no quotes");
+        }
         let text = &self.source[start..end];
         let is_indicator = match text.first() {
             None | Some(b',' | b'[' | b']' | b'{' | b'}' | b'#' | b'%' | b'@' | b'`') => true,
@@ -375,15 +400,12 @@ impl<'a> Parser<'a> {
     /// Reads the anchor and tag of a value that starts on a later line.
     fn properties(&mut self, start: usize) -> Result<usize, Unformattable> {
         let mut at = start;
-        self.has_root = true;
         loop {
             let end = word_end(self.source, at);
             self.emit(Kind::Property, at, end);
             at = skip_spaces(self.source, end);
             if !matches!(self.source.get(at), Some(b'&' | b'!')) {
-                if self.slot.is_none() {
-                    return self.refuse(start, "an anchor or a tag comes before a whole document");
-                }
+                self.slot = Some(Slot { events: 0 });
                 return Ok(end);
             }
         }
@@ -429,6 +451,7 @@ impl<'a> Parser<'a> {
             b'"' | b'\'' => {
                 let end = quoted(self.source, at)
                     .or_else(|problem| self.refuse(problem.offset, problem.reason))?;
+                self.check_root(at, end)?;
                 self.emit(Kind::Scalar, at, end);
                 Ok(end)
             }
@@ -476,23 +499,19 @@ impl<'a> Parser<'a> {
             (end, next, stop) = plain(self.source, text);
         }
         self.check_plain(start, end)?;
+        self.check_root(start, end)?;
         self.emit(Kind::Scalar, start, end);
         Ok(end)
     }
 }
 
 /// Finds which collection a comment belongs to, if it is indented more than what follows it.
-fn comment_depth(
-    closed: &[Collection],
-    column: usize,
-    next_column: usize,
-    was_waiting: bool,
-) -> usize {
+fn comment_depth(closed: &[Collection], column: usize, next_column: usize) -> usize {
     let is_inside = |collection: &Collection| collection.column <= column;
     let Some(depth) = closed.iter().rposition(is_inside) else {
         return 0;
     };
-    if was_waiting && depth + 1 == closed.len() && closed[depth].column < column {
+    if depth + 1 == closed.len() && closed[depth].column < column {
         return depth + 1;
     }
     if closed[depth].column > next_column {

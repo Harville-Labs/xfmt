@@ -8,6 +8,7 @@ import pathlib
 import re
 import sys
 import tomllib
+from collections.abc import Callable
 
 import yaml
 from ruamel.yaml import YAML
@@ -106,47 +107,68 @@ def yaml_nodes(document: object) -> object:
     return visit(document)
 
 
-def read_yaml(text: str) -> tuple:
-    text = text.replace("\r\n", "\n").removeprefix("\ufeff")
+def read_libyaml(text: str) -> tuple:
     nodes = [yaml_nodes(node) for node in yaml.compose_all(text, Loader=yaml.CSafeLoader)]
     events = [
         (type(event).__name__, getattr(event, "anchor", None))
         for event in yaml.parse(text, Loader=yaml.CSafeLoader)
     ]
+    return nodes, events
+
+
+def read_ruamel(text: str) -> list:
+    return [yaml_nodes(node) for node in YAML(typ="safe", pure=True).compose_all(text)]
+
+
+def attempt(read: Callable, text: str) -> object:
     try:
-        others = [yaml_nodes(node) for node in YAML(typ="safe", pure=True).compose_all(text)]
+        return read(text)
     except Exception:
-        others = "refused by ruamel.yaml"
-    return (nodes, events, others), yaml_comments(text)
+        return None
 
 
-READERS = {"toml": read_toml, "yaml": read_yaml}
-
-
-def compare(language: str, before: str, after: str) -> str:
-    read = READERS[language]
-    try:
-        meaning, comments = read(pathlib.Path(before).read_bytes().decode())
-    except Exception:
+def compare_yaml(before: str, after: str) -> str:
+    """Compares what each parser reads, if it can read the original."""
+    texts = [text.replace("\r\n", "\n").removeprefix("\ufeff") for text in (before, after)]
+    parsers = (read_libyaml, read_ruamel, yaml_comments)
+    results = [[attempt(read, text) for text in texts] for read in parsers]
+    if results[0][0] is None and results[1][0] is None:
         return "unparseable"
-    try:
-        new_meaning, new_comments = read(pathlib.Path(after).read_bytes().decode())
-    except Exception:
+    if any(old is not None and old != new for old, new in results[:2]):
         return "meaning changed"
-    if new_meaning != meaning:
+    old, new = (comments or [] for comments in results[2])
+    return compare_comments(old, new)
+
+
+def compare_toml(before: str, after: str) -> str:
+    old, new = (attempt(read_toml, text) for text in (before, after))
+    if old is None:
+        return "unparseable"
+    if new is None or old[0] != new[0]:
         return "meaning changed"
-    if new_comments == comments:
+    return compare_comments(old[1], new[1])
+
+
+def compare_comments(old: list[tuple], new: list[tuple]) -> str:
+    if old == new:
         return "same"
-    texts = [sorted(comment[0] for comment in found) for found in (comments, new_comments)]
+    texts = [sorted(comment[0] for comment in found) for found in (old, new)]
     return "comments moved" if texts[0] == texts[1] else "comments lost"
+
+
+COMPARISONS = {"toml": compare_toml, "yaml": compare_yaml}
 
 
 def main() -> None:
     sys.setrecursionlimit(20_000)
+    compare = COMPARISONS[sys.argv[1]]
     for line in sys.stdin.read().split("\n"):
         if line:
-            name, before, after = line.split("\t")
-            print(f"{compare(sys.argv[1], before, after)}\t{name}")
+            name, *paths = line.split("\t")
+            texts = (attempt(bytes.decode, pathlib.Path(path).read_bytes()) for path in paths)
+            before, after = texts
+            status = "unparseable" if before is None else compare(before, after or "")
+            print(f"{status}\t{name}")
 
 
 if __name__ == "__main__":
