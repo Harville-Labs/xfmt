@@ -6,7 +6,7 @@ penalty, which is too slow for xfmt, so the two do not aim to match exactly.
 
 | Files | Files with the same bytes | Lines that match |
 | --- | --- | --- |
-| 2,514 files, mostly C | 61.9% | 89.8% |
+| 2,516 files, mostly C | 61.8% | 86.8% |
 | 2,246 C++ headers from Homebrew and Apple's libc++ | 60.6% | 97.4% |
 
 Most of the differing C lines are number tables, which clang-format writes one number per line. The
@@ -224,6 +224,7 @@ and in the same order.
 
 ## Files clang-format can't format
 
-clang-format needs more than 1.5 GB for three files in the comparison, which are one table of 9,500
-lines each. It keeps every state of its search until a statement ends, so memory grows with the
+Three files in the comparison are one table of about 9,500 lines each. clang-format needs about 1.5 GB
+for each, which is the comparison's limit, so between one and three of them fail from run to run.
+It keeps every state of its search until a statement ends, so memory grows with the
 length of the statement. LLVM's own style needs three times as much per line as the one above.
