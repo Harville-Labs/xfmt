@@ -251,7 +251,10 @@ impl Writer<'_> {
     }
 
     fn supertraits(&mut self, bounds: Id, start: usize, indent: usize) -> Written {
-        let used = self.last_width(start);
+        let keyword = b"trait ";
+        let head = &self.out[start..];
+        let name = head.windows(keyword.len()).position(|word| word == keyword);
+        let used = self.last_width(start) + name.map_or(0, |name| name + keyword.len());
         let beside = Area::line(indent).after(used + 1);
         let is_beside = beside.is_ok_and(|area| {
             self.attempt(|writer| {

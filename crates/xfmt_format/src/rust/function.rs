@@ -86,15 +86,18 @@ impl Writer<'_> {
             return Err(TooWide);
         }
         if let Some(output) = parts.output {
-            self.output(
-                output,
-                start,
-                indent,
-                in_block || is_empty && breaks_output,
-                breaks_output,
-                output_width,
-                has_clause,
-            )?;
+            let width = self.last_width(start) + indent + output_width + 1;
+            let limit = match (is_empty, has_clause) {
+                (true, _) => MAX_WIDTH + 1,
+                (false, true) => MAX_WIDTH,
+                (false, false) => MAX_WIDTH - 2,
+            };
+            let moves = if in_block || is_empty && breaks_output {
+                false
+            } else {
+                self.is_multiline(start) || breaks_output || width > limit
+            };
+            self.output(output, start, indent, moves)?;
         }
         if let Some(clause) = parts.clause.filter(|&clause| !self.kids(clause).is_empty()) {
             let place = if in_block && parts.output.is_none() {
@@ -107,8 +110,7 @@ impl Writer<'_> {
                 self.new_line(indent);
             }
         } else if has_body {
-            let margin = if self.is_multiline(start) { 0 } else { indent };
-            if self.last_width(start) + margin + 2 > MAX_WIDTH {
+            if self.last_width(start) + indent + 2 > MAX_WIDTH {
                 self.new_line(indent)
             } else {
                 self.put(b" ")
@@ -210,29 +212,11 @@ impl Writer<'_> {
         Ok(true)
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn output(
-        &mut self,
-        output: Id,
-        start: usize,
-        indent: usize,
-        stays: bool,
-        breaks_output: bool,
-        width: usize,
-        has_clause: bool,
-    ) -> Written {
+    fn output(&mut self, output: Id, start: usize, indent: usize, moves: bool) -> Written {
         let arrow = self.tree_node(output).first - 1;
         if !self.comments_before(arrow).is_empty() || !self.comments_before(arrow + 1).is_empty() {
             return Err(TooWide);
         }
-        let moves = if stays {
-            false
-        } else if self.is_multiline(start) || breaks_output {
-            true
-        } else {
-            let brace = if has_clause { 0 } else { 2 };
-            self.columns(&self.out[start..]) + indent + width + 1 + brace > MAX_WIDTH
-        };
         let area = if moves {
             self.new_line(indent);
             Area::line(indent)

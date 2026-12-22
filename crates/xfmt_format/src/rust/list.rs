@@ -48,6 +48,17 @@ pub(super) struct Notes<'a> {
     pub(super) end: usize,
 }
 
+/// An item with a comment at the end of its line.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Beside {
+    /// Where the item starts in the output.
+    pub(super) from: usize,
+    pub(super) width: usize,
+    pub(super) comment: Comment,
+    pub(super) is_first: bool,
+    pub(super) is_last: bool,
+}
+
 impl<'a> Writer<'a> {
     pub(super) fn has_comments(&self, open: u32, close: u32) -> bool {
         self.token(close).comments != self.token(open).comments
@@ -230,28 +241,20 @@ impl<'a> Writer<'a> {
             *group = None;
             return;
         }
-        let is_multiline = self.is_multiline(from);
-        let width = self.columns(&self.out[from..]) - usize::from(has_comma);
-        let comment_width = |writer: &Self, comment: Comment| {
-            let text = comment.text(writer.source);
-            writer.columns(&text[..memchr::memchr(b'\n', text).unwrap_or(text.len())])
-        };
-        let mut padding = 0;
-        if list.aligns_comments && !is_multiline {
-            if group.is_none() && !is_last {
-                let overhead = self.last_width(from) + comment_width(self, first);
-                *group = Some(self.widest_in_group(list, index, width, overhead, notes));
-            }
-            let room = |padding: usize| {
-                let used = comment_width(self, first) + self.last_width(0) + padding + 1;
-                used <= MAX_WIDTH
+        let padding = if list.aligns_comments {
+            let beside = Beside {
+                from,
+                width: self.columns(&self.out[from..]) - usize::from(has_comma),
+                comment: first,
+                is_first: index == 0,
+                is_last,
             };
-            padding = group.map_or(0, |widest| widest.saturating_sub(width));
-            if !room(padding) {
-                *group = None;
-                padding = 0;
-            }
-        }
+            self.comment_padding(beside, group, |writer, overhead| {
+                writer.widest_in_group(list, index, beside.width, overhead, notes)
+            })
+        } else {
+            0
+        };
         for _ in 0..padding {
             self.put(b" ");
         }
@@ -262,6 +265,36 @@ impl<'a> Writer<'a> {
         if notes.after.iter().any(|comment| comment.lines > 0) {
             *group = None;
         }
+    }
+
+    /// Returns the spaces that put a comment in line with those of its group.
+    pub(super) fn comment_padding(
+        &mut self,
+        beside: Beside,
+        group: &mut Option<usize>,
+        widest: impl Fn(&mut Self, usize) -> usize,
+    ) -> usize {
+        if self.is_multiline(beside.from) {
+            return 0;
+        }
+        let text = beside.comment.text(self.source);
+        let text = &text[..memchr::memchr(b'\n', text).unwrap_or(text.len())];
+        let text_width = self.columns(text);
+        let mut find = |writer: &mut Self| {
+            if group.is_none() && !beside.is_last {
+                let line = if beside.is_first { beside.from } else { 0 };
+                let overhead = writer.last_width(line) + text_width;
+                *group = Some(widest(writer, overhead));
+            }
+            let padding = group.map_or(0, |widest| widest.saturating_sub(beside.width));
+            let used = text_width + writer.last_width(0) + padding + 1;
+            if used <= MAX_WIDTH {
+                return Some(padding);
+            }
+            *group = None;
+            None
+        };
+        find(self).or_else(|| find(self)).unwrap_or(0)
     }
 
     fn widest_in_group(

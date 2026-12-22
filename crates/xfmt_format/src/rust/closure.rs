@@ -169,7 +169,7 @@ impl Writer<'_> {
             return Err(TooWide);
         }
         self.put(b" ");
-        self.braced(body, area.margin(), false)
+        self.braced(body, area.margin())
     }
 
     /// Writes a closure that is the last argument of a call.

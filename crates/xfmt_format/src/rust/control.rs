@@ -1,5 +1,6 @@
 use super::{
     area::{Area, MAX_WIDTH, STEP, TooWide, Written},
+    arm::Arms,
     token::Kind,
     tree::{EXTRA, Id, NONE, Shape},
     writer::Writer,
@@ -286,28 +287,33 @@ impl Writer<'_> {
             self.attribute_lines(attributes.first, attributes.end, margin)?;
             arms = &arms[1..];
         }
+        let mut group = None;
         for (index, &arm) in arms.iter().enumerate() {
             let first = self.tree_node(arm).first;
             self.lead(first, margin, index == 0);
-            let is_last = index + 1 == arms.len();
             let start = self.point();
-            if self.arm(arm, nested, is_last).is_err() {
+            if self.arm(arm, nested).is_err() {
                 self.back(start);
                 return Err(TooWide);
             }
+            let arms = Arms {
+                items: arms,
+                close,
+                area: nested,
+            };
+            self.align_arm_comment(arms, index, start.at, &mut group);
         }
         self.close_block(close, margin, area.margin(), false);
         Ok(())
     }
 
     /// Writes an expression in braces, on a line of its own.
-    pub(super) fn braced(&mut self, body: Id, margin: usize, is_arm: bool) -> Written {
+    pub(super) fn braced(&mut self, body: Id, margin: usize) -> Written {
         self.put(b"{");
         self.new_line(margin + STEP);
         let start = self.point();
-        let line = Area::line(margin + STEP);
-        let is_last = !is_arm;
-        if self.value(body, line, is_last).is_err() {
+        let line = Area::line(margin + STEP).before(usize::from(self.leaves_block(body)))?;
+        if self.value(body, line, true).is_err() {
             return Err(TooWide);
         }
         if self.leaves_block(body) && self.out.len() > start.at {

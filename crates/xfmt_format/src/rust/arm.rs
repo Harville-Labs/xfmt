@@ -1,11 +1,96 @@
 use super::{
-    area::{Area, STEP, TooWide, Written},
+    area::{Area, MAX_WIDTH, STEP, TooWide, Written},
+    list::Beside,
+    token::Comment,
     tree::{EXTRA, IN_MACRO, Id, Shape},
     writer::Writer,
 };
 
-impl Writer<'_> {
-    pub(super) fn arm(&mut self, id: Id, area: Area, is_last: bool) -> Written {
+/// The arms of a `match` and where they go.
+#[derive(Clone, Copy)]
+pub(super) struct Arms<'t> {
+    pub(super) items: &'t [Id],
+    pub(super) close: u32,
+    pub(super) area: Area,
+}
+
+impl<'a> Writer<'a> {
+    /// The comments between an arm and what follows. The second value counts those on the line
+    /// where the arm ends.
+    fn arm_notes(&self, arms: Arms, index: usize) -> (&'a [Comment], usize) {
+        let next = arms.items.get(index + 1);
+        let next = next.map_or(arms.close, |&next| self.tree_node(next).first);
+        let last = self.tree_node(arms.items[index]).end - 1;
+        let from = self.token(last).comments as usize;
+        let comments = &self.comments[from..self.token(next).comments as usize];
+        let beside = comments.iter().take_while(|comment| comment.lines == 0);
+        (comments, beside.count())
+    }
+
+    /// Writes the spaces that put the comment after an arm in line with those around it.
+    pub(super) fn align_arm_comment(
+        &mut self,
+        arms: Arms,
+        index: usize,
+        from: usize,
+        group: &mut Option<usize>,
+    ) {
+        let (notes, count) = self.arm_notes(arms, index);
+        let Some(&comment) = notes[..count].first() else {
+            *group = None;
+            return;
+        };
+        let beside = Beside {
+            from,
+            width: self.columns(&self.out[from..]),
+            comment,
+            is_first: index == 0,
+            is_last: index + 1 == arms.items.len(),
+        };
+        let padding = self.comment_padding(beside, group, |writer, overhead| {
+            writer.widest_arm(arms, index, beside.width, overhead)
+        });
+        for _ in 0..padding {
+            self.put(b" ");
+        }
+        let next = arms.items.get(index + 1);
+        let next = next.map_or(arms.close, |&next| self.tree_node(next).first);
+        let lines = notes
+            .get(count)
+            .map_or(self.token(next).lines, |note| note.lines);
+        if lines > 1 {
+            *group = None;
+        }
+    }
+
+    /// Whether the arm after this one starts a new group of comments.
+    fn ends_group(&self, arms: Arms, index: usize) -> bool {
+        let (notes, beside) = self.arm_notes(arms, index);
+        let next = arms.items.get(index + 1);
+        notes.len() > beside
+            || next.is_none_or(|&next| self.token(self.tree_node(next).first).lines > 1)
+    }
+
+    fn widest_arm(&mut self, arms: Arms, index: usize, width: usize, overhead: usize) -> usize {
+        let mut widest = width;
+        for next in index + 1..arms.items.len() {
+            if self.ends_group(arms, next - 1) || self.arm_notes(arms, next).1 == 0 {
+                break;
+            }
+            let point = self.point();
+            let is_written = self.arm(arms.items[next], arms.area).is_ok();
+            let is_multiline = self.is_multiline(point.at);
+            let width = self.columns(&self.out[point.at..]);
+            self.back(point);
+            if !is_written || is_multiline || width + overhead > MAX_WIDTH {
+                break;
+            }
+            widest = widest.max(width);
+        }
+        widest
+    }
+
+    pub(super) fn arm(&mut self, id: Id, area: Area) -> Written {
         let node = self.tree_node(id);
         let kids = self.kids(id);
         let (pattern, body) = (kids[0], kids[kids.len() - 1]);
@@ -28,7 +113,7 @@ impl Writer<'_> {
         if has_notes {
             return Err(TooWide);
         }
-        self.arm_body(body, start, area, is_last, forbids_line)
+        self.arm_body(body, start, area, forbids_line)
     }
 
     fn guard(&mut self, guard: Id, start: usize, area: Area) -> Written {
@@ -115,15 +200,7 @@ impl Writer<'_> {
         }
     }
 
-    fn arm_body(
-        &mut self,
-        body: Id,
-        start: usize,
-        area: Area,
-        is_last: bool,
-        forbids_line: bool,
-    ) -> Written {
-        let _ = is_last;
+    fn arm_body(&mut self, body: Id, start: usize, area: Area, forbids_line: bool) -> Written {
         let used = self.advance(start, area) + 1;
         let room = area.after(used).and_then(|area| area.before(2)).ok();
         let (extends, body) = self.flattened(body, room);
@@ -177,7 +254,9 @@ impl Writer<'_> {
         }
         self.new_line(indent);
         let content = self.out.len();
-        let is_below = self.value(body, Area::line(indent), false).is_ok();
+        let has_semicolon = has_braces && self.leaves_block(body);
+        let below = Area::line(indent).before(usize::from(has_semicolon))?;
+        let is_below = self.value(body, below, false).is_ok();
         let keeps_beside = if !is_beside {
             if !is_below {
                 return Err(TooWide);
@@ -194,7 +273,7 @@ impl Writer<'_> {
             return Ok(());
         }
         if has_braces {
-            if self.leaves_block(body) {
+            if has_semicolon {
                 self.put(b";");
             }
             self.new_line(area.margin());
