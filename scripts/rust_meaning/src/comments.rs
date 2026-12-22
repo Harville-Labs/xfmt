@@ -45,12 +45,8 @@ fn comments(source: &str) -> Vec<Comment> {
             } else {
                 block_length(rest)
             };
-            let same_line = !source[..at]
-                .rsplit('\n')
-                .next()
-                .unwrap_or("")
-                .trim()
-                .is_empty();
+            let line = source[..at].rsplit('\n').next().unwrap_or("").trim();
+            let same_line = !line.is_empty() && !line.starts_with('#');
             if starts_item && !same_line {
                 waiting.push(found.len());
             }
