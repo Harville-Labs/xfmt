@@ -44,20 +44,17 @@ struct Mark {
     covers: usize,
 }
 
-/// Reads a whole file. Returns the first statement, or why the file was not understood.
+/// Reads the statements from `start` on. Returns the first one, or why they were not understood.
 pub(crate) fn parse(
     source: &[u8],
+    start: usize,
     dialect: Dialect,
+    allows_directives: bool,
     tree: &mut Tree,
     comments: &mut Vec<Comment>,
 ) -> Result<u32, Unformattable> {
     tree.nodes.clear();
     comments.clear();
-    let start = if source.starts_with(b"#!") {
-        memchr::memchr(b'\n', source).unwrap_or(source.len())
-    } else {
-        0
-    };
     let mut parser = Parser {
         lexer: Lexer::new(source, std::mem::take(comments), start),
         tree,
@@ -70,7 +67,7 @@ pub(crate) fn parse(
         covers: Vec::new(),
     };
     parser.bump();
-    let first = parser.statements(true);
+    let first = parser.statements(allows_directives);
     if parser.kind() != Kind::End {
         parser.fail("this token closes nothing");
     }

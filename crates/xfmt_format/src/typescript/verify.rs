@@ -22,14 +22,45 @@ impl<'a> Parsed<'a> {
     fn comment(&self, comment: Comment) -> &'a [u8] {
         self.source[comment.start as usize..comment.end as usize].trim_ascii_end()
     }
+
+    /// Where the statement or its first comment starts.
+    pub(crate) fn start(&self) -> usize {
+        let comment = self.comments.first().map_or(NONE, |comment| comment.start);
+        let node = self.tree.nodes.get(self.first as usize);
+        node.map_or(comment, |node| node.start.min(comment)) as usize
+    }
+
+    /// Whether the statement and its comments fill `text`, which starts at `start` in the source.
+    pub(crate) fn is_exactly(&self, start: u32, text: &[u8]) -> bool {
+        let comment = self.comments.last().map_or(0, |comment| comment.end);
+        let end = self.tree.get(self.first).end.max(comment);
+        let filled = &self.source[start as usize..end.max(start) as usize];
+        filled.trim_ascii_end() == text
+    }
+
+    /// The code next to a comment, or a line break where that comes first.
+    fn surroundings(&self, comment: Comment) -> (Option<&u8>, Option<&u8>) {
+        let is_code = |byte: &&u8| !matches!(byte, b' ' | b'\t');
+        let before = self.source[..comment.start as usize].iter().rfind(is_code);
+        let after = self.source[comment.end as usize..].iter().find(is_code);
+        (before.or(Some(&b'\n')), after.or(Some(&b'\n')))
+    }
 }
 
-/// Checks that the output means the same as the source and has the same comments.
+/// What a comparison keeps between statements.
+#[derive(Debug, Default)]
+pub(crate) struct Work {
+    pairs: Vec<(u32, u32)>,
+    is_settled: bool,
+}
+
+/// Checks that one statement of the output means the same as in the source and has the same
+/// comments. Returns whether everything else that layout depends on is the same as well.
 pub(crate) fn verify(
     before: Parsed,
     after: Parsed,
-    pairs: &mut Vec<(u32, u32)>,
-) -> Result<(), Unformattable> {
+    work: &mut Work,
+) -> Result<bool, Unformattable> {
     let lost = first_changed_comment(before, after);
     if let Some(offset) = lost {
         return Err(Unformattable {
@@ -37,17 +68,29 @@ pub(crate) fn verify(
             reason: "formatting would lose or move a comment",
         });
     }
-    pairs.clear();
-    pairs.push((before.first, after.first));
-    while let Some((left, right)) = pairs.pop() {
-        if let Err(offset) = compare_lists(before, after, left, right, pairs) {
-            return Err(Unformattable {
-                offset: offset as usize,
-                reason: "formatting would change what this code means",
-            });
-        }
+    work.pairs.clear();
+    work.is_settled = true;
+    let (old, new) = (before.tree.get(before.first), after.tree.get(after.first));
+    let is_same = if before.first == NONE {
+        after.first == NONE
+    } else {
+        after.first != NONE && new.next == NONE && is_same_node(before, after, old, new, work)
+    };
+    let mut changed = (!is_same).then_some(old.start);
+    while changed.is_none()
+        && let Some((left, right)) = work.pairs.pop()
+    {
+        changed = compare_lists(before, after, left, right, work).err();
     }
-    Ok(())
+    if let Some(offset) = changed {
+        return Err(Unformattable {
+            offset: offset as usize,
+            reason: "formatting would change what this code means",
+        });
+    }
+    let mut comments = before.comments.iter().zip(after.comments);
+    Ok(work.is_settled
+        && comments.all(|(&old, &new)| before.surroundings(old) == after.surroundings(new)))
 }
 
 fn first_changed_comment(before: Parsed, after: Parsed) -> Option<usize> {
@@ -76,13 +119,13 @@ fn compare_lists(
     after: Parsed,
     left: u32,
     right: u32,
-    pairs: &mut Vec<(u32, u32)>,
+    work: &mut Work,
 ) -> Result<(), u32> {
     let (mut left, mut right) = (left, right);
     let mut offset = 0;
     while left != NONE && right != NONE {
         let (old, new) = (before.tree.get(left), after.tree.get(right));
-        if !is_same_node(before, after, old, new, pairs) {
+        if !is_same_node(before, after, old, new, work) {
             return Err(old.start);
         }
         offset = old.start;
@@ -91,19 +134,14 @@ fn compare_lists(
     if left == right { Ok(()) } else { Err(offset) }
 }
 
-fn is_same_node(
-    before: Parsed,
-    after: Parsed,
-    old: &Node,
-    new: &Node,
-    pairs: &mut Vec<(u32, u32)>,
-) -> bool {
+fn is_same_node(before: Parsed, after: Parsed, old: &Node, new: &Node, work: &mut Work) -> bool {
     let is_shaped = old.kind == new.kind
         && old.op == new.op
         && old.flags & !flag::LAYOUT == new.flags & !flag::LAYOUT;
     if !is_shaped {
         return false;
     }
+    work.is_settled &= old.flags == new.flags;
     match old.kind {
         Kind::Name | Kind::Private | Kind::TemplateText => before.text(old) == after.text(new),
         Kind::Regex => is_same_regex(before.text(old), after.text(new)),
@@ -118,12 +156,13 @@ fn is_same_node(
             let left = operands(before.tree, old);
             let right = operands(after.tree, new);
             let is_same = left.len() == right.len();
-            pairs.extend(left.into_iter().zip(right));
+            work.pairs.extend(left.into_iter().zip(right));
             is_same
         }
         Kind::Element => {
-            pairs.extend([(old.a, new.a), (old.b, new.b), (old.c, new.c)]);
-            has_same_children(before, after, old, new, pairs)
+            work.pairs
+                .extend([(old.a, new.a), (old.b, new.b), (old.c, new.c)]);
+            has_same_children(before, after, old, new, work)
         }
         Kind::Property
         | Kind::Method
@@ -133,11 +172,12 @@ fn is_same_node(
         | Kind::MethodSignature
             if !old.has(flag::COMPUTED) =>
         {
-            pairs.extend([(old.b, new.b), (old.c, new.c), (old.e, new.e)]);
+            work.pairs
+                .extend([(old.b, new.b), (old.c, new.c), (old.e, new.e)]);
             is_same_key(before, after, old.a, new.a)
         }
         _ => {
-            pairs.extend([
+            work.pairs.extend([
                 (old.a, new.a),
                 (old.b, new.b),
                 (old.c, new.c),
@@ -226,7 +266,7 @@ fn has_same_children(
     after: Parsed,
     old: &Node,
     new: &Node,
-    pairs: &mut Vec<(u32, u32)>,
+    work: &mut Work,
 ) -> bool {
     let (mut left, mut right) = (old.d, new.d);
     let (mut old_text, mut new_text) = (Vec::new(), Vec::new());
@@ -240,7 +280,7 @@ fn has_same_children(
             return left == right;
         }
         let (old, new) = (before.tree.get(left), after.tree.get(right));
-        if !is_same_node(before, after, old, new, pairs) {
+        if !is_same_node(before, after, old, new, work) {
             return false;
         }
         (left, right) = (old.next, new.next);

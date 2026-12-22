@@ -28,7 +28,7 @@ use xfmt_syntax::Dialect;
 pub(crate) use self::literal::normalize_number;
 
 use super::{
-    layout::{Doc, Group, Id, Printer, When},
+    layout::{Doc, Group, Id, When},
     node::{Kind, NONE, Node, Tree},
     token::{Comment, Kind as Token},
 };
@@ -55,7 +55,7 @@ pub(crate) struct Writer<'a> {
     pub(crate) comments: &'a [Comment],
     pub(crate) doc: &'a mut Doc,
     pub(crate) style: Style,
-    next_comment: usize,
+    pub(crate) next_comment: usize,
     next_comment_start: u32,
     path: Vec<u32>,
     place: Place,
@@ -167,7 +167,7 @@ impl<'a> Writer<'a> {
     }
 
     /// Whether the source has an empty line right before `start`.
-    fn is_blank_before(&self, start: u32) -> bool {
+    pub(crate) fn is_blank_before(&self, start: u32) -> bool {
         let mut newlines = 0;
         for &byte in self.source[..start as usize].iter().rev() {
             match byte {
@@ -185,44 +185,5 @@ impl<'a> Writer<'a> {
 
     fn has_newline(&self, start: u32, end: u32) -> bool {
         start < end && memchr::memchr(b'\n', self.slice(start, end)).is_some()
-    }
-}
-
-/// Writes the statements of a file or of a slice of one, starting at `first`.
-pub(crate) fn write_statements(
-    writer: &mut Writer,
-    printer: &mut Printer,
-    first: u32,
-    indent: usize,
-    out: &mut Vec<u8>,
-) {
-    let end = writer.source.len() as u32;
-    let mut at = first;
-    while at != NONE {
-        let node = *writer.tree.get(at);
-        let next = writer
-            .tree
-            .nodes
-            .get(node.next as usize)
-            .map(|next| next.start);
-        writer.doc.clear();
-        writer.top_level_statement(at, &node, next.unwrap_or(end));
-        printer.print(writer.doc, writer.source, indent, out);
-        out.push(b'\n');
-        if let Some(next) = next
-            && writer.is_blank_before(writer.next_position(next))
-        {
-            out.push(b'\n');
-        }
-        at = node.next;
-    }
-    if writer.has_comment_before(end) {
-        if first != NONE && writer.is_blank_before(writer.next_position(end)) {
-            out.push(b'\n');
-        }
-        writer.doc.clear();
-        writer.dangling(end);
-        printer.print(writer.doc, writer.source, indent, out);
-        out.push(b'\n');
     }
 }

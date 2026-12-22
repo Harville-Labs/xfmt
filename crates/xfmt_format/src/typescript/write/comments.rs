@@ -14,7 +14,7 @@ impl Writer<'_> {
 
     /// Whether a comment that is not written yet starts before `position`.
     #[inline]
-    pub(super) fn has_comment_before(&self, position: u32) -> bool {
+    pub(crate) fn has_comment_before(&self, position: u32) -> bool {
         self.next_comment_start < position
     }
 
@@ -234,7 +234,7 @@ impl Writer<'_> {
     }
 
     /// Writes the comments that are alone between two brackets, up to the closing one.
-    pub(super) fn dangling(&mut self, close: u32) {
+    pub(crate) fn dangling(&mut self, close: u32) {
         let mut is_first = true;
         while let Some(comment) = self.pending().filter(|comment| comment.start < close) {
             if !is_first {
@@ -316,7 +316,7 @@ impl Writer<'_> {
     }
 
     /// Where the comments and code of the next item start.
-    pub(super) fn next_position(&self, start: u32) -> u32 {
+    pub(crate) fn next_position(&self, start: u32) -> u32 {
         start.min(self.next_comment_start)
     }
 }

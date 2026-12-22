@@ -130,7 +130,13 @@ impl Writer<'_> {
         });
     }
 
-    pub(super) fn top_level_statement(&mut self, id: u32, node: &Node, next: u32) {
+    /// Writes one statement and the comments around it, or only comments for `NONE`.
+    pub(crate) fn top_level_statement(&mut self, id: u32, next: u32) {
+        self.doc.clear();
+        if id == NONE {
+            return self.dangling(next);
+        }
+        let node = self.tree.get(id);
         self.line_node(id);
         self.leftovers(node.end);
         if node.next == NONE {

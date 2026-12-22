@@ -10,12 +10,23 @@ use xfmt_syntax::Dialect;
 
 use self::{
     layout::{Doc, Printer},
-    node::Tree,
+    node::{Kind, NONE, Tree},
     token::Comment,
-    verify::{Parsed, verify},
-    write::{Writer, write_statements},
+    verify::{Parsed, Work, verify},
+    write::Writer,
 };
 use crate::{Style, Unformattable};
+
+/// How often the result of a statement is laid out again before giving up on it.
+const MOST_PASSES: usize = 4;
+
+/// Everything that decides a layout, other than the code.
+#[derive(Clone, Copy)]
+struct Setting {
+    dialect: Dialect,
+    style: Style,
+    indent: usize,
+}
 
 pub(crate) struct Script {
     dialect: Dialect,
@@ -23,9 +34,18 @@ pub(crate) struct Script {
     comments: Vec<Comment>,
     doc: Doc,
     printer: Printer,
-    formatted_tree: Tree,
-    formatted_comments: Vec<Comment>,
-    pairs: Vec<(u32, u32)>,
+    check: Check,
+}
+
+/// Reads formatted statements again.
+#[derive(Default)]
+struct Check {
+    tree: Tree,
+    comments: Vec<Comment>,
+    doc: Doc,
+    printer: Printer,
+    work: Work,
+    text: Vec<u8>,
 }
 
 impl Script {
@@ -36,9 +56,7 @@ impl Script {
             comments: Vec::new(),
             doc: Doc::default(),
             printer: Printer::default(),
-            formatted_tree: Tree::default(),
-            formatted_comments: Vec::new(),
-            pairs: Vec::new(),
+            check: Check::default(),
         }
     }
 
@@ -48,62 +66,139 @@ impl Script {
         style: Style,
         out: &mut Vec<u8>,
     ) -> Result<(), Unformattable> {
-        let first = parse::parse(source, self.dialect, &mut self.tree, &mut self.comments)?;
-        if source.starts_with(b"#!") {
-            let end = memchr::memchr(b'\n', source).unwrap_or(source.len());
-            out.extend_from_slice(source[..end].trim_ascii_end());
-            out.push(b'\n');
-            if source[end..]
-                .iter()
-                .take_while(|byte| byte.is_ascii_whitespace())
-                .filter(|&&byte| byte == b'\n')
-                .count()
-                > 1
-            {
-                out.push(b'\n');
-            }
-        }
-        let mut writer = Writer::new(
-            source,
-            &self.tree,
-            &self.comments,
-            &mut self.doc,
+        let start = write_hashbang(source, out);
+        let setting = Setting {
+            dialect: self.dialect,
             style,
-            self.dialect,
-        );
-        write_statements(&mut writer, &mut self.printer, first, 0, out);
-        if out == source {
-            return Ok(());
-        }
-        self.verify(source, first, out)
+            indent: 0,
+        };
+        self.statements(source, start, setting, out)
     }
 
-    /// Parses the output again and compares it with the source.
-    fn verify(&mut self, source: &[u8], first: u32, out: &[u8]) -> Result<(), Unformattable> {
-        let formatted = parse::parse(
-            out,
-            self.dialect,
-            &mut self.formatted_tree,
-            &mut self.formatted_comments,
-        );
-        let Ok(formatted) = formatted else {
-            return Err(Unformattable {
-                offset: 0,
-                reason: "formatting would break this file",
-            });
-        };
-        let before = Parsed {
+    /// Formats the statements from `start` on.
+    fn statements(
+        &mut self,
+        source: &[u8],
+        start: usize,
+        setting: Setting,
+        out: &mut Vec<u8>,
+    ) -> Result<(), Unformattable> {
+        let first = parse::parse(
             source,
-            tree: &self.tree,
-            comments: &self.comments,
-            first,
-        };
-        let after = Parsed {
-            source: out,
-            tree: &self.formatted_tree,
-            comments: &self.formatted_comments,
-            first: formatted,
-        };
-        verify(before, after, &mut self.pairs)
+            start,
+            setting.dialect,
+            true,
+            &mut self.tree,
+            &mut self.comments,
+        )?;
+        let (tree, comments) = (&self.tree, self.comments.as_slice());
+        let mut writer = Writer::new(
+            source,
+            tree,
+            comments,
+            &mut self.doc,
+            setting.style,
+            setting.dialect,
+        );
+        let end = source.len() as u32;
+        let start_of = |id: u32| if id == NONE { end } else { tree.get(id).start };
+        let mut at = first;
+        while at != NONE || writer.has_comment_before(end) {
+            let node = tree.get(at);
+            let source_start = writer.next_position(start_of(at));
+            if at != first && writer.is_blank_before(source_start) {
+                out.push(b'\n');
+            }
+            let (out_start, first_comment) = (out.len(), writer.next_comment);
+            writer.top_level_statement(at, start_of(node.next));
+            self.printer.print(writer.doc, source, setting.indent, out);
+            let statement = Parsed {
+                source,
+                tree,
+                comments: &comments[first_comment..writer.next_comment],
+                first: at,
+            };
+            let formatted = out[out_start..].trim_ascii_start();
+            if !statement.is_exactly(source_start, formatted) {
+                self.check.settle(statement, setting, out_start, out)?;
+            }
+            out.push(b'\n');
+            at = node.next;
+        }
+        Ok(())
     }
+}
+
+impl Check {
+    /// Checks the statement at the end of the output, and lays it out again until that changes
+    /// nothing, because some choices follow the line breaks of the source.
+    fn settle(
+        &mut self,
+        statement: Parsed,
+        setting: Setting,
+        start: usize,
+        out: &mut Vec<u8>,
+    ) -> Result<(), Unformattable> {
+        let fault = |reason| Unformattable {
+            offset: statement.start(),
+            reason,
+        };
+        let is_directive = statement.tree.is(statement.first, Kind::Directive);
+        for _ in 0..MOST_PASSES {
+            let text = &out[start..];
+            let first = parse::parse(
+                text,
+                0,
+                setting.dialect,
+                is_directive,
+                &mut self.tree,
+                &mut self.comments,
+            )
+            .map_err(|_| fault("formatting would break this code"))?;
+            let formatted = Parsed {
+                source: text,
+                tree: &self.tree,
+                comments: &self.comments,
+                first,
+            };
+            if verify(statement, formatted, &mut self.work)? {
+                return Ok(());
+            }
+            let mut writer = Writer::new(
+                text,
+                &self.tree,
+                &self.comments,
+                &mut self.doc,
+                setting.style,
+                setting.dialect,
+            );
+            writer.top_level_statement(first, text.len() as u32);
+            self.text.clear();
+            self.printer
+                .print(writer.doc, text, setting.indent, &mut self.text);
+            if self.text == text {
+                return Ok(());
+            }
+            out.truncate(start);
+            out.extend_from_slice(&self.text);
+        }
+        Err(fault("formatting this code never settles on one layout"))
+    }
+}
+
+/// Writes the `#!` line, if there is one, and returns where the code after it starts.
+fn write_hashbang(source: &[u8], out: &mut Vec<u8>) -> usize {
+    if !source.starts_with(b"#!") {
+        return 0;
+    }
+    let end = memchr::memchr(b'\n', source).unwrap_or(source.len());
+    out.extend_from_slice(source[..end].trim_ascii_end());
+    out.push(b'\n');
+    let space = source[end..]
+        .iter()
+        .take_while(|byte| byte.is_ascii_whitespace());
+    if space.filter(|&&byte| byte == b'\n').count() > 1 {
+        out.push(b'\n');
+    }
+    end
 }
