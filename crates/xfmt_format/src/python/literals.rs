@@ -18,12 +18,15 @@ pub(super) fn number_end(source: &[u8], start: usize) -> Option<usize> {
     }
     if byte(at) == b'e' {
         at = digits(at + 1 + usize::from(byte(at + 1) == b'-'));
+    } else if matches!(byte(at), b'o' | b'b') && at == start + 1 {
+        at = digits(at + 1);
     } else if byte(at) == b'x' && at == start + 1 {
         at += 1;
         while matches!(byte(at), b'0'..=b'9' | b'A'..=b'F' | b'_') {
             at += 1;
         }
     }
+    at += usize::from(byte(at) == b'j');
     let ends = !matches!(CLASS[usize::from(byte(at))], WORD | DIGIT) && byte(at) != b'.';
     ends.then_some(at)
 }

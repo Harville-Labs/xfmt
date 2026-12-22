@@ -57,6 +57,9 @@ struct Bracket {
     is_shared: bool,
     /// Its closing bracket is on a line of its own after contents without a last comma.
     is_left: bool,
+    /// Bytes in the strings on the lines before this one, where the contents are nothing but
+    /// strings that Python joins.
+    strings: usize,
     /// The parentheses are needed only around a tuple or part of an expression.
     is_doubtful: bool,
     /// The operand being read follows a unary operator.
@@ -83,6 +86,7 @@ impl Bracket {
             has_lines: false,
             is_shared: false,
             is_left: false,
+            strings: 0,
             is_doubtful: false,
             after_unary: false,
             annotated: false,
@@ -112,6 +116,9 @@ impl Default for Buffers {
         }
     }
 }
+
+/// Stands for whatever comes before a string that continues the one on the line above.
+const LINE_START: Kind = Kind::Keyword;
 
 struct Reader<'a> {
     source: &'a [u8],
@@ -307,7 +314,11 @@ impl Reader<'_> {
         let spaced = match kind {
             Kind::Name if previous == Kind::Ellipsis && self.head == Head::From => false,
             Kind::Name | Kind::Number | Kind::String | Kind::Ellipsis => {
-                if after_operand || self.is_exponent && kind == Kind::String {
+                let has_strings = self.current.strings > 0;
+                if after_operand
+                    || kind == Kind::String && self.is_exponent
+                    || kind != Kind::String && has_strings
+                {
                     return None;
                 }
                 if previous != Kind::Dot {
@@ -322,6 +333,7 @@ impl Reader<'_> {
                 }
                 self.head == Head::From && self.count == 1
             }
+            Kind::Comma if self.current.strings > 0 => return None,
             Kind::Comma => {
                 self.current.annotated = false;
                 self.end_slice()?;
@@ -593,7 +605,7 @@ impl Reader<'_> {
         if self.after_explosion && closed.commas > 0 {
             return None;
         }
-        self.needs_operator = closed.is_doubtful && closed.commas == 0;
+        self.needs_operator = closed.is_doubtful && closed.commas == 0 && closed.strings == 0;
         self.is_simple_operand = false;
         self.depth -= 1;
         self.current = self.buffers.outer[self.depth];
@@ -618,6 +630,11 @@ impl Reader<'_> {
                 return None;
             }
             self.current.has_lines = true;
+        } else if self.joins_next_string() {
+            let has_prefix = !matches!(self.byte(self.first), b'"' | b'\'');
+            self.current.strings += end - self.first - 2 - usize::from(has_prefix);
+            self.current.tokens = 0;
+            self.previous = LINE_START;
         } else {
             self.leave_contents(end)?;
         }
@@ -649,12 +666,27 @@ impl Reader<'_> {
         Some(())
     }
 
+    /// Whether this line holds one string and the next line goes on with another.
+    fn joins_next_string(&self) -> bool {
+        let is_string = self.previous == Kind::String && self.current.tokens == 1;
+        let next = self.source[self.at + 1..].trim_ascii_start();
+        is_string
+            && matches!(self.current.place, Place::Arguments | Place::Group)
+            && !self.current.has_lines
+            && self.current.commas == 0
+            && matches!(
+                next,
+                [b'"' | b'\'', ..] | [b'f' | b'r' | b'b', b'"' | b'\'', ..]
+            )
+    }
+
     /// Accepts contents that take one line of their own and have no comma after them.
     fn leave_contents(&mut self, end: usize) -> Option<()> {
         let bracket = self.current;
         let shares_line = match bracket.place {
             Place::Arguments => true,
             Place::Collection => bracket.commas == 0,
+            Place::Group => bracket.strings > 0,
             _ => false,
         };
         let outer = self.buffers.outer[self.depth - 1];
@@ -662,8 +694,14 @@ impl Reader<'_> {
         if !shares_line || !stands_alone || bracket.has_lines || self.after_explosion {
             return None;
         }
+        if bracket.strings > 0 {
+            let is_string = bracket.tokens == 1 && self.previous == Kind::String;
+            if !is_string || bracket.strings + end - self.line_start <= LIMIT {
+                return None;
+            }
+        }
         self.current.is_left = true;
-        self.joined = Some(bracket.header + end - self.line_start - self.indent);
+        self.joined = Some(bracket.header + bracket.strings + end - self.first);
         Some(())
     }
 
@@ -686,14 +724,11 @@ impl Reader<'_> {
             self.first = self.at;
             let byte = rest[blanks];
             if byte == b'#' {
-                if blanks != self.indent || self.previous != Kind::Comma {
+                if blanks != self.indent || !self.takes_comment() {
                     return None;
                 }
-                let end = self.comment_end(self.at)?;
-                if end - start > LIMIT {
-                    return None;
-                }
-                start = end + 1;
+                self.current.has_lines = true;
+                start = self.comment_end(self.at)? + 1;
                 continue;
             }
             if matches!(byte, b')' | b']' | b'}') {
@@ -706,6 +741,13 @@ impl Reader<'_> {
             }
             return (blanks == self.indent && byte != b'\n').then_some(());
         }
+    }
+
+    /// Whether a comment may have the next line to itself.
+    fn takes_comment(&self) -> bool {
+        let outer = self.buffers.outer[self.depth - 1];
+        let stands_alone = outer.place == Place::Statement || outer.exploded;
+        self.previous == Kind::Comma || self.previous.opens() && stands_alone
     }
 
     /// Returns where a comment ends if it needs no change.

@@ -174,7 +174,9 @@ impl Suite {
             return Ok(false);
         }
         let is_docstring = self.is_docstring_place();
-        if source[start] == b'"' || source[start] == b'r' && is_docstring {
+        if source[start] == b'"'
+            || source[start] == b'r' && matches!(source.get(start + 1), Some(b'"' | b'\''))
+        {
             let Some(span) = lexer.string_at(start) else {
                 return Ok(false);
             };
