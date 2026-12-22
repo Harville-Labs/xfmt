@@ -28,6 +28,8 @@ use token::Token;
 
 use crate::{Style, Unformattable};
 
+const BYTE_ORDER_MARK: &[u8] = b"\xEF\xBB\xBF";
+
 /// Formats C and C++, reusing its buffers between files.
 #[derive(Default)]
 pub(crate) struct Unit {
@@ -81,6 +83,9 @@ impl Unit {
         };
         page.document();
         comments::align(source, &self.tokens, &self.trailing, out, &mut self.spare);
+        if source.starts_with(BYTE_ORDER_MARK) {
+            out.splice(0..0, BYTE_ORDER_MARK.iter().copied());
+        }
         verify::verify(
             (source, &self.tokens),
             (out, &mut self.written),

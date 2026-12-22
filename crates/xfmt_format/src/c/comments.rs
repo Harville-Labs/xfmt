@@ -32,7 +32,8 @@ pub(super) fn write(page: &mut Page, at: usize) {
     } else if memchr(b'\n', text).is_none() {
         page.out.extend_from_slice(text);
     } else {
-        block_comment(text, column(page.source, token), page.column, page.out);
+        let from = column(page.source, token).min(LIMIT);
+        block_comment(text, from, page.column.min(LIMIT), page.out);
     }
 }
 

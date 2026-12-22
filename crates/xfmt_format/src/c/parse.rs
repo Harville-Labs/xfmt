@@ -282,11 +282,19 @@ impl<'a> Parser<'a> {
         }
     }
 
+    fn follows_skipped(&self) -> bool {
+        let before = self
+            .at
+            .checked_sub(1)
+            .map(|before| self.tokens[before].kind);
+        before == Some(Kind::Skipped)
+    }
+
     fn next_branch(&mut self) {
         let Some(branch) = self.outline.branches.last().copied() else {
             return self.island_line();
         };
-        let was_skipped = self.tokens[self.at - 1].kind == Kind::Skipped;
+        let was_skipped = self.follows_skipped();
         if branch.kept.is_none() && !was_skipped {
             let kept = Some((self.top, self.draft));
             if let Some(branch) = self.outline.branches.last_mut() {
@@ -297,7 +305,7 @@ impl<'a> Parser<'a> {
     }
 
     fn end_branches(&mut self) {
-        let was_skipped = self.tokens[self.at - 1].kind == Kind::Skipped;
+        let was_skipped = self.follows_skipped();
         let state = match self.outline.branches.pop() {
             Some(Branch {
                 kept: Some(kept), ..
@@ -340,21 +348,24 @@ impl<'a> Parser<'a> {
         for index in (0..self.outline.lines.len()).rev() {
             let line = self.outline.lines[index];
             let first = self.tokens[line.first as usize];
+            let starts_line = first.newlines > 0 || line.first == 0;
+            let own = starts_line.then(|| column(self.source, &first));
             let below = &mut next[line.list as usize];
             if self.tokens[line.last as usize].is_comment()
                 && first.is_comment()
                 && let Some((column_below, level)) = *below
-                && column(self.source, &first) == column_below
+                && own == Some(column_below)
             {
                 self.outline.lines[index].level = level;
                 continue;
             }
-            *below = (first.newlines <= 1
+            let is_near = first.newlines <= 1
                 && !matches!(
                     first.kind,
                     Kind::CloseBrace | Kind::Skipped | Kind::Verbatim
-                ))
-            .then(|| (column(self.source, &first), self.outline.lines[index].level));
+                );
+            let level = self.outline.lines[index].level;
+            *below = own.filter(|_| is_near).map(|own| (own, level));
         }
     }
 }

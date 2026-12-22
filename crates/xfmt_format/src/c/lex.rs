@@ -1,7 +1,7 @@
 use memchr::{memchr, memchr2, memmem};
 
 use super::{
-    regions,
+    BYTE_ORDER_MARK, regions,
     token::{Kind, NONE, Role, Token, word},
 };
 use crate::Unformattable;
@@ -58,7 +58,11 @@ impl<'a> Lexer<'a> {
     pub fn new(source: &'a [u8], is_cpp: bool) -> Self {
         Self {
             source,
-            at: 0,
+            at: if source.starts_with(BYTE_ORDER_MARK) {
+                BYTE_ORDER_MARK.len()
+            } else {
+                0
+            },
             end: source.len(),
             is_cpp,
             in_directive: false,

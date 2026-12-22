@@ -15,13 +15,15 @@ impl Page<'_> {
             return true;
         }
         let is_minor = matches!(self.tokens[open].kind, Kind::OpenSquare | Kind::Less);
-        let next = (close + 1..=to).find(|&at| {
-            let token = &self.tokens[at];
-            self.close_of(at, to).is_some_and(|close| close > at + 1)
-                && token.kind != Kind::OpenSquare
-        });
+        let next = (close + 1..=to)
+            .take_while(|&at| self.fits(open, at, 0))
+            .find(|&at| {
+                let token = &self.tokens[at];
+                token.kind != Kind::OpenSquare
+                    && self.close_of(at, to).is_some_and(|close| close > at + 1)
+            });
         match next {
-            Some(next) => self.fits(open, next, 0),
+            Some(_) => true,
             None => is_minor && self.fits(open, close, 0),
         }
     }
@@ -67,7 +69,8 @@ impl Page<'_> {
         self.newline_before(from, inner.indent);
         let is_list = token.kind == Kind::OpenBrace;
         let ends_with_comma = is_list && token.forced < self.tokens[close].forced;
-        if !ends_with_comma && self.fits(from, to, 0) {
+        let is_enum = token.role == Role::EnumBrace;
+        if !ends_with_comma && !is_enum && self.fits(from, to, 0) {
             self.flat(from, to, inner.indent);
         } else if shape.sections {
             self.sections(from, to, inner);
@@ -78,7 +81,11 @@ impl Page<'_> {
         } else {
             self.items(from, to, inner, Kind::Comma);
         }
-        self.newline_before(close, room.indent);
+        let (last, closing) = (&self.tokens[to], &self.tokens[close]);
+        let is_shift = last.kind == Kind::Greater && closing.kind == last.kind;
+        if !is_shift || last.end != closing.start {
+            self.newline_before(close, room.indent);
+        }
         self.put(close, room.indent);
     }
 

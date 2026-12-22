@@ -32,10 +32,12 @@ pub(super) fn space_before(source: &[u8], tokens: &[Token], at: usize, first: us
         (_, Kind::OpenBrace) => return before_brace(left, right),
         _ => {}
     }
-    if left.kind == Kind::Arrow && right.kind == Kind::Greater && left.end == right.start {
+    let joins_shift =
+        matches!(left.kind, Kind::Arrow | Kind::Greater) && right.kind == Kind::Greater;
+    if joins_shift && left.end == right.start {
         return false;
     }
-    if let Some(space) = around_operator(left, right) {
+    if let Some(space) = around_operator(left, right, earlier) {
         return space;
     }
     around_name(left, right, earlier)
@@ -112,7 +114,7 @@ fn before_brace(left: &Token, right: &Token) -> bool {
         || left.role == Role::Binary
 }
 
-fn around_operator(left: &Token, right: &Token) -> Option<bool> {
+fn around_operator(left: &Token, right: &Token, earlier: Option<&Token>) -> Option<bool> {
     let space = match (left.role, right.role) {
         (_, Role::OperatorName) => matches!(right.kind, Kind::New | Kind::Delete),
         (Role::ShiftRight, Role::ShiftTail) => false,
@@ -131,7 +133,10 @@ fn around_operator(left: &Token, right: &Token) -> Option<bool> {
         (_, Role::Pointer) => return Some(before_pointer(left)),
         (Role::Pointer, _) => false,
         (Role::TrailingArrow, _) | (_, Role::TrailingArrow) => true,
-        (Role::CastClose, _) => right.kind == Kind::String,
+        (Role::CastClose, _) => {
+            let is_type = |token: &Token| token.role == Role::Pointer || token.kind == Kind::Type;
+            right.kind == Kind::String && !earlier.is_some_and(is_type)
+        }
         (_, Role::CaseColon) => false,
         (_, Role::DesignatorDot) => true,
         _ => return None,

@@ -195,7 +195,7 @@ impl Page<'_> {
     }
 
     fn assignment(&mut self, from: usize, at: usize, to: usize, room: Room) {
-        self.range(from, at - 1, Room { tail: 2, ..room });
+        self.sequence(from, at - 1, Room { tail: 2, ..room });
         self.put(at, room.indent + INDENT);
         let value = at + 1;
         if value > to {
@@ -333,6 +333,12 @@ impl Page<'_> {
         while at <= to {
             if name == Some(at) {
                 self.newline_before(at, room.indent);
+            }
+            let token = &self.tokens[at];
+            let is_text = at > from
+                && (token.kind == Kind::String || self.tokens[at - 1].kind == Kind::String);
+            if is_text && !token.is_comment() && token.space && !self.fits(at, at, 0) {
+                self.newline_before(at, wrap);
             }
             let indent = if is_first { room.indent } else { wrap };
             let Some(close) = self.close_of(at, to) else {

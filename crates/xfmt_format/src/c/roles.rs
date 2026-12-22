@@ -3,6 +3,8 @@ use super::{
     token::{Kind, NONE, Role, Token},
 };
 
+const MAX_TEMPLATES: usize = 100;
+
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Context {
     pub open: u32,
@@ -115,7 +117,7 @@ impl<'a> Reader<'a> {
 
     fn read(&mut self, at: usize, token: Token) {
         let before = self.before(at);
-        if self.kind(before) == Kind::Operator && !matches!(token.kind, Kind::Name | Kind::Type) {
+        if self.kind(before) == Kind::Operator && !names_type(token.kind) {
             return self.operator_name(at, token.kind);
         }
         match token.kind {
@@ -155,8 +157,7 @@ impl<'a> Reader<'a> {
             | Kind::Relation
             | Kind::Spaceship
             | Kind::Slash
-            | Kind::Percent
-            | Kind::PointerToMember => self.tokens[at].role = Role::Binary,
+            | Kind::Percent => self.tokens[at].role = Role::Binary,
             Kind::Return | Kind::Throw | Kind::Coroutine | Kind::Case => {
                 self.context().is_expression = true;
             }
@@ -195,6 +196,12 @@ impl<'a> Reader<'a> {
     fn operator_name(&mut self, at: usize, kind: Kind) {
         self.tokens[at].role = Role::OperatorName;
         match kind {
+            Kind::Greater => {
+                let next = self.tokens[at + 1];
+                if next.kind == Kind::Greater && next.start == self.tokens[at].end {
+                    self.tokens[at + 1].role = Role::OperatorName;
+                }
+            }
             Kind::OpenParen | Kind::OpenSquare => {
                 let close = self.tokens[at].mate as usize;
                 if close == at + 1 {
@@ -381,7 +388,6 @@ impl<'a> Reader<'a> {
         let mut at = start + 1;
         while at <= self.last && !open.is_empty() {
             let token = self.tokens[at];
-            let is_expression = starts_in_expression || open[0].1 != Kind::Less || open.len() > 1;
             let is_nested = open
                 .iter()
                 .rev()
@@ -390,7 +396,7 @@ impl<'a> Reader<'a> {
             let ends = match token.kind {
                 Kind::Less => {
                     let before = self.before(at);
-                    if self.may_open_template(before) {
+                    if open.len() < MAX_TEMPLATES && self.may_open_template(before) {
                         open.push((at, Kind::Less));
                     }
                     false
@@ -409,8 +415,9 @@ impl<'a> Reader<'a> {
                     false
                 }
                 Kind::Semicolon | Kind::Return | Kind::ShiftLeft => true,
-                Kind::Question | Kind::Colon | Kind::Assign => starts_in_expression || is_nested,
-                Kind::OrOr => is_expression,
+                Kind::Question | Kind::Colon | Kind::Assign | Kind::OrOr => {
+                    starts_in_expression || is_nested
+                }
                 Kind::AndAnd => {
                     let next = self.kind(self.after(at));
                     (starts_in_expression || is_nested)
@@ -447,6 +454,9 @@ impl<'a> Reader<'a> {
     }
 
     fn greater(&mut self, at: usize) {
+        if self.tokens[at].role == Role::OperatorName {
+            return;
+        }
         if self.tokens[at].role == Role::TemplateClose {
             self.pointers_before(at);
             if self.contexts.len() > 1 {
@@ -463,6 +473,21 @@ impl<'a> Reader<'a> {
             self.tokens[at].role = Role::ShiftTail;
         }
     }
+}
+
+/// Whether a token after `operator` starts a type to convert to.
+fn names_type(kind: Kind) -> bool {
+    matches!(
+        kind,
+        Kind::Name
+            | Kind::Type
+            | Kind::Qualifier
+            | Kind::Struct
+            | Kind::Enum
+            | Kind::Scope
+            | Kind::Typename
+            | Kind::Typeof
+    )
 }
 
 fn drop_angles(open: &mut Vec<(usize, Kind)>) {

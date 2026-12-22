@@ -174,6 +174,7 @@ impl Reader<'_> {
                 | Kind::CloseSquare
                 | Kind::Ellipsis
                 | Kind::Asm
+                | Kind::New
                 | Kind::Requires
                 | Kind::Qualifier
         ) || self.role(left) == Role::TemplateClose
@@ -301,6 +302,10 @@ impl Reader<'_> {
         }
         if last.kind == Kind::CloseBrace && kind == Kind::Star && (last.mate as usize) < self.first
         {
+            return Role::Pointer;
+        }
+        let is_parameter = !is_expression && context.kind == Kind::OpenParen;
+        if last.kind == Kind::CloseParen && is_parameter && self.kind(next) == Kind::Name {
             return Role::Pointer;
         }
         if last.is_literal()

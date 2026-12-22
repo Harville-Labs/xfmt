@@ -6,6 +6,7 @@ use super::{
 /// What joins the parts of a range of tokens, outside any brackets in it.
 #[derive(Debug, Clone, Copy, Default)]
 pub(super) struct Shape {
+    /// The last operator that gives a value.
     pub assignment: Option<usize>,
     pub ternary: bool,
     pub commas: u32,
@@ -43,9 +44,7 @@ impl Page<'_> {
             match token.kind {
                 Kind::Semicolon if at < to => shape.semicolons += 1,
                 Kind::Comma => shape.commas += 1,
-                Kind::Equal | Kind::Assign
-                    if token.role == Role::Binary && shape.assignment.is_none() =>
-                {
+                Kind::Equal | Kind::Assign if token.role == Role::Binary => {
                     shape.assignment = Some(at);
                 }
                 Kind::Question => shape.ternary = true,

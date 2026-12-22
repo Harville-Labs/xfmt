@@ -97,7 +97,8 @@ impl Page<'_> {
         let written = &self.out[start..];
         let end = memchr(b'\n', written);
         let width = display_width(&written[..end.unwrap_or(written.len())]);
-        self.column = column + width;
+        let last = memrchr(b'\n', written).map(|newline| display_width(&written[newline + 1..]));
+        self.column = last.unwrap_or(column + width);
         self.pending = Some(Trailing {
             token: at as u32,
             at: start,
@@ -119,8 +120,9 @@ impl Page<'_> {
 
     /// Whether the output line before `end` starts by closing a brace and holds nothing more.
     fn closes_scope(&self, end: usize) -> bool {
-        let start = memrchr(b'\n', &self.out[..end]).map_or(0, |newline| newline + 1);
-        let line = self.out[start..end].trim_ascii();
+        let nearby = &self.out[end.saturating_sub(2 * LIMIT)..end];
+        let start = memrchr(b'\n', nearby).map_or(0, |newline| newline + 1);
+        let line = nearby[start..].trim_ascii();
         line.starts_with(b"}") && line.iter().all(|byte| matches!(byte, b'}' | b')' | b';'))
     }
 

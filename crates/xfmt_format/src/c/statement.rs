@@ -124,17 +124,18 @@ impl Parser<'_> {
     }
 
     fn note(&mut self, at: usize, kind: Kind) {
+        let before = at.checked_sub(1).map(|before| self.tokens[before].kind);
         let draft = &mut self.draft;
         let is_plain = draft.angles == 0;
         match kind {
-            Kind::Less if self.tokens[at - 1].kind == Kind::Template || draft.angles > 0 => {
+            Kind::Less if before == Some(Kind::Template) || draft.angles > 0 => {
                 draft.angles += 1;
             }
             Kind::Greater if draft.angles > 0 => draft.angles -= 1,
             Kind::Question => draft.ternaries += 1,
             Kind::Comma => draft.lambda = false,
             Kind::Equal | Kind::Assign if is_plain => {
-                draft.assigned = self.tokens[at - 1].kind != Kind::Operator;
+                draft.assigned = before != Some(Kind::Operator);
             }
             Kind::Struct | Kind::Enum
                 if is_plain && !draft.assigned && !draft.called && draft.record != Kind::Enum =>
@@ -307,7 +308,7 @@ impl Parser<'_> {
             self.scope().frame,
             Frame::Root | Frame::Block(Role::NamespaceBrace | Role::ExternBrace, _)
         );
-        if !is_file_level || self.draft.count < 5 || self.draft.record != Kind::End {
+        if open == 0 || !is_file_level || self.draft.count < 5 || self.draft.record != Kind::End {
             return false;
         }
         let names = &self.tokens[open - 1..=at];
@@ -343,7 +344,11 @@ impl Parser<'_> {
         } else {
             name == at && self.tokens[at + 1].kind != Kind::OpenParen
         };
-        let next = self.tokens[at + 1];
+        let mut after = at + 1;
+        while self.tokens[after].is_comment() && self.tokens[after].newlines == 0 {
+            after += 1;
+        }
+        let next = self.tokens[after];
         let text = self.tokens[name].text(self.source);
         if is_call && self.ends_definition(first, at) {
             self.end_line(at);
