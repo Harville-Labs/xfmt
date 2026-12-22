@@ -10,7 +10,7 @@ use xfmt_format::{Formatter, Unformattable};
 use xfmt_lint::{Finding, Linter, Rule};
 use xfmt_syntax::{Scanner, Span, Syntax};
 
-use crate::{authored, position::Positions, whitespace};
+use crate::{authored, position::Positions, protected, whitespace};
 
 const BINARY_PROBE: usize = 1024;
 
@@ -39,6 +39,9 @@ impl Worker {
         allowed: &[Rule],
         mode: Mode,
     ) -> io::Result<Vec<String>> {
+        if protected::is_lockfile(path, syntax) {
+            return Ok(Vec::new());
+        }
         self.source.clear();
         File::open(path)?.read_to_end(&mut self.source)?;
         if u32::try_from(self.source.len()).is_err() {
@@ -48,6 +51,9 @@ impl Worker {
         }
         let probe = &self.source[..self.source.len().min(BINARY_PROBE)];
         if memchr(0, probe).is_some() || authored::is_generated(probe) {
+            return Ok(Vec::new());
+        }
+        if protected::is_encrypted(&self.source, syntax) {
             return Ok(Vec::new());
         }
         self.scan(scanner);

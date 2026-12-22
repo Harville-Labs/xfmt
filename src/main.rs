@@ -2,6 +2,7 @@ mod authored;
 mod config;
 mod file;
 mod position;
+mod protected;
 mod whitespace;
 
 use std::{
