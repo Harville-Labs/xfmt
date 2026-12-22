@@ -133,7 +133,9 @@ def digests(options: argparse.Namespace, files: list[pathlib.Path]) -> dict[str,
         match = TOKEN.search(record)
         digest = found.get(location.decode())
         if not match:
-            raise ValueError(f"clang wrote a token in a form this script can't read: {record[-200:]!r}")
+            raise ValueError(
+                f"clang wrote a token in a form this script can't read: {record[-200:]!r}"
+            )
         if digest:
             digest.add(*match.groups())
     return {file: digest.values() for file, digest in found.items()}
