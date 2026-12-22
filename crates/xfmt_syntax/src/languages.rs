@@ -56,6 +56,8 @@ const BASE: Syntax = Syntax {
     blocks: &[],
     quotes: &[],
     grammar: Grammar::Plain,
+    line_limit_applies: true,
+    trims_whitespace: true,
 };
 
 const fn c_like(
@@ -139,6 +141,7 @@ pub static LANGUAGES: &[Syntax] = &[
     },
     Syntax {
         name: "Shell",
+        trims_whitespace: false,
         extensions: &["sh", "bash", "zsh"],
         filenames: &[".bashrc", ".zshrc", ".profile"],
         line_comments: &["#"],
@@ -148,6 +151,8 @@ pub static LANGUAGES: &[Syntax] = &[
     },
     Syntax {
         name: "YAML",
+        line_limit_applies: false,
+        trims_whitespace: false,
         extensions: &["yaml", "yml"],
         line_comments: &["#"],
         grammar: Grammar::WordStartComments,
@@ -155,6 +160,7 @@ pub static LANGUAGES: &[Syntax] = &[
     },
     Syntax {
         name: "TOML",
+        line_limit_applies: false,
         extensions: &["toml"],
         line_comments: &["#"],
         quotes: &[
@@ -171,6 +177,7 @@ pub static LANGUAGES: &[Syntax] = &[
     },
     Syntax {
         name: "Dockerfile",
+        trims_whitespace: false,
         extensions: &["dockerfile"],
         filenames: &["Dockerfile", "Containerfile"],
         line_comments: &["#"],
@@ -196,6 +203,7 @@ pub static LANGUAGES: &[Syntax] = &[
     },
     Syntax {
         name: "Lua",
+        trims_whitespace: false,
         extensions: &["lua"],
         line_comments: &["--"],
         blocks: &[block("--[[", "]]")],
@@ -204,16 +212,18 @@ pub static LANGUAGES: &[Syntax] = &[
     },
     Syntax {
         name: "HTML",
+        line_limit_applies: false,
+        trims_whitespace: false,
         extensions: &["html", "htm", "xml", "svg"],
         blocks: &[block("<!--", "-->")],
         ..BASE
     },
 ];
 
-pub fn for_path(path: &Path) -> Option<&'static Syntax> {
+pub fn for_path(path: &Path) -> Option<(usize, &'static Syntax)> {
     let name = path.file_name()?.to_str()?;
     let extension = path.extension().and_then(|extension| extension.to_str());
-    LANGUAGES.iter().find(|syntax| {
+    LANGUAGES.iter().enumerate().find(|(_, syntax)| {
         syntax.filenames.contains(&name)
             || extension.is_some_and(|extension| syntax.extensions.contains(&extension))
     })

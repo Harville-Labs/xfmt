@@ -5,7 +5,7 @@ use std::path::Path;
 use xfmt_syntax::{Kind, Scanner, for_path};
 
 fn comments(file: &str, source: &str) -> Vec<String> {
-    let scanner = Scanner::new(for_path(Path::new(file)).unwrap());
+    let scanner = Scanner::new(for_path(Path::new(file)).unwrap().1);
     let mut found = Vec::new();
     scanner.scan(source.as_bytes(), |span| {
         if span.kind != Kind::String {

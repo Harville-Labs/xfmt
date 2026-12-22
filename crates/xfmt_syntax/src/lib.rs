@@ -37,4 +37,6 @@ pub struct Syntax {
     pub blocks: &'static [Block],
     pub quotes: &'static [Quote],
     pub grammar: Grammar,
+    pub line_limit_applies: bool,
+    pub trims_whitespace: bool,
 }

@@ -1,0 +1,95 @@
+use xfmt_syntax::Syntax;
+
+use crate::Rule;
+
+const COMMENT: &str =
+    "Delete this comment. If the code needs it, rename, extract, or add a type or test instead.";
+const SUPPRESSION: &str = "Fix the code this silences, then delete the suppression.";
+
+const SUPPRESSIONS: &[&str] = &[
+    "noqa",
+    "type: ignore",
+    "ty: ignore",
+    "pyright: ignore",
+    "pylint:",
+    "ruff: ",
+    "eslint-disable",
+    "@ts-ignore",
+    "@ts-expect-error",
+    "@ts-nocheck",
+    "biome-ignore",
+    "NOLINT",
+    "nolint",
+    "shellcheck disable",
+];
+
+const DIRECTIVES: &[&str] = &[
+    "!",
+    "go:",
+    "+build",
+    "syntax=",
+    "escape=",
+    "yaml-language-server:",
+    "swift-tools-version",
+    "prettier-ignore",
+    "@vitest-environment",
+    "@__PURE__",
+    "#__PURE__",
+    "-*- coding",
+    "/ <reference",
+];
+
+const LICENSE_MARKERS: &[&str] = &[
+    "copyright",
+    "spdx-license-identifier",
+    "licensed under",
+    "license",
+];
+
+pub(crate) fn judge(
+    syntax: &Syntax,
+    text: &str,
+    in_header: bool,
+    offset: usize,
+) -> Option<(Rule, &'static str)> {
+    let body = body(syntax, text);
+    if SUPPRESSIONS.iter().any(|marker| body.contains(marker)) {
+        return Some((Rule::Suppression, SUPPRESSION));
+    }
+    let is_shebang = offset == 0 && text.starts_with("#!");
+    let is_directive = DIRECTIVES
+        .iter()
+        .any(|directive| body.starts_with(directive));
+    let is_license = in_header && {
+        let lower = body.to_ascii_lowercase();
+        LICENSE_MARKERS.iter().any(|marker| lower.contains(marker))
+    };
+    let kept = is_shebang || is_directive || is_license || is_doc(text) || links_a_constraint(body);
+    (!kept).then_some((Rule::Comment, COMMENT))
+}
+
+fn body<'a>(syntax: &Syntax, text: &'a str) -> &'a str {
+    let openers = syntax.blocks.iter().map(|block| block.open);
+    openers
+        .chain(syntax.line_comments.iter().copied())
+        .find_map(|open| text.strip_prefix(open))
+        .unwrap_or(text)
+        .trim_start()
+}
+
+fn is_doc(text: &str) -> bool {
+    let is_line_doc = text.starts_with("///") && !text.starts_with("////");
+    let is_block_doc = text.starts_with("/**") && !text.starts_with("/***") && text != "/**/";
+    is_line_doc || is_block_doc || text.starts_with("//!")
+}
+
+fn links_a_constraint(body: &str) -> bool {
+    let is_issue = ["/issues/", "/pull/", "/merge_requests/"]
+        .iter()
+        .any(|path| body.contains("https://") && body.contains(path));
+    let is_rfc = body
+        .split("RFC ")
+        .skip(1)
+        .any(|rest| rest.starts_with(|first: char| first.is_ascii_digit()));
+    is_issue || is_rfc
+}
