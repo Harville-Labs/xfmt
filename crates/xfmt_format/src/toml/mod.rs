@@ -1,6 +1,8 @@
 mod align;
+mod class;
 mod document;
 mod reader;
+mod settled;
 mod value;
 mod verify;
 

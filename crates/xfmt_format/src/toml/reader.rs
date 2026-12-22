@@ -1,5 +1,6 @@
 use memchr::{memchr, memchr2, memmem};
 
+use super::class::{CLASSES, ENDS_BASIC, ENDS_LITERAL, KEY, WORD};
 use crate::Unformattable;
 
 /// Reads the parts of a TOML file in order.
@@ -68,7 +69,7 @@ impl<'a> Reader<'a> {
             return self.string(true);
         }
         let start = self.at;
-        self.skip_word(|byte| matches!(byte, b'+' | b'-' | b'.' | b':' | b'_'));
+        self.skip_class(WORD);
         if self.at == start {
             return self.fail("a value is missing or is not valid TOML");
         }
@@ -77,7 +78,7 @@ impl<'a> Reader<'a> {
         let has_time = matches!(self.source.get(self.at..), Some([b' ', b'0'..=b'9', ..]));
         if is_date && has_time {
             self.at += 1;
-            self.skip_word(|byte| matches!(byte, b'+' | b'-' | b'.' | b':'));
+            self.skip_class(WORD);
         }
         Ok(&self.source[start..self.at])
     }
@@ -88,20 +89,17 @@ impl<'a> Reader<'a> {
             return self.string(false);
         }
         let start = self.at;
-        self.skip_word(|byte| matches!(byte, b'-' | b'_'));
+        self.skip_class(KEY);
         if self.at == start {
             return self.fail("a key is missing or is not valid TOML");
         }
         Ok(&self.source[start..self.at])
     }
 
-    fn skip_word(&mut self, joins: impl Fn(u8) -> bool) {
-        while self
-            .peek()
-            .is_some_and(|byte| byte.is_ascii_alphanumeric() || joins(byte))
-        {
-            self.at += 1;
-        }
+    pub(super) fn skip_class(&mut self, class: u8) {
+        let rest = &self.source[self.at..];
+        let is_other = |&byte: &u8| CLASSES[usize::from(byte)] & class == 0;
+        self.at += rest.iter().position(is_other).unwrap_or(rest.len());
     }
 
     fn string(&mut self, can_span_lines: bool) -> Result<&'a [u8], Unformattable> {
@@ -122,17 +120,22 @@ impl<'a> Reader<'a> {
 }
 
 fn short_string_end(text: &[u8], quote: u8) -> Option<usize> {
-    let line = &text[..memchr(b'\n', text).unwrap_or(text.len())];
-    if quote == b'\'' {
-        return memchr(quote, &line[1..]).map(|close| close + 2);
-    }
+    let class = if quote == b'"' {
+        ENDS_BASIC
+    } else {
+        ENDS_LITERAL
+    };
     let mut at = 1;
     loop {
-        at += memchr2(quote, b'\\', line.get(at..)?)?;
-        if line[at] == quote {
-            return Some(at + 1);
+        let rest = text.get(at..)?;
+        at += rest
+            .iter()
+            .position(|&byte| CLASSES[usize::from(byte)] & class != 0)?;
+        match text[at] {
+            b'\\' if text.get(at + 1) != Some(&b'\n') => at += 2,
+            byte if byte == quote => return Some(at + 1),
+            _ => return None,
         }
-        at += 2;
     }
 }
 

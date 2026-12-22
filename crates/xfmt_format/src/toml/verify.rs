@@ -1,4 +1,4 @@
-use super::reader::Reader;
+use super::{class::KEY, reader::Reader};
 use crate::Unformattable;
 
 const CHANGED: &str =
@@ -56,7 +56,7 @@ impl<'a> Tokens<'a> {
         }
         let text = match byte {
             b'"' | b'\'' => self.reader.scalar()?,
-            b'[' | b'{' | b']' | b'}' | b'=' | b'.' => {
+            b'[' | b'{' | b']' | b'}' => {
                 self.reader.at += 1;
                 match byte {
                     b'[' | b'{' => self.depth += 1,
@@ -66,11 +66,9 @@ impl<'a> Tokens<'a> {
                 &self.reader.source[start..=start]
             }
             _ => {
-                let is_word = |byte: &u8| !b" \t\n#,\"'[]{}=.".contains(byte);
-                let rest = &self.reader.source[start..];
-                let length = rest.iter().take_while(|byte| is_word(byte)).count();
-                self.reader.at += length;
-                &rest[..length]
+                self.reader.skip_class(KEY);
+                self.reader.at = self.reader.at.max(start + 1);
+                &self.reader.source[start..self.reader.at]
             }
         };
         let follows_comma = std::mem::take(&mut self.has_comma) && byte != b']';
@@ -84,10 +82,9 @@ impl<'a> Tokens<'a> {
 }
 
 /// Checks that two files have the same values and comments in the same order.
+///
+/// Both have to start at the beginning of a statement.
 pub(super) fn same_tokens(source: &[u8], out: &[u8]) -> Result<(), Unformattable> {
-    if source == out {
-        return Ok(());
-    }
     let (mut before, mut after) = (Tokens::new(source), Tokens::new(out));
     loop {
         let expected = before.next()?;

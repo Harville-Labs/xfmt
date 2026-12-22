@@ -3,6 +3,7 @@ use xfmt_layout::{display_width, write_spaces};
 use super::{
     align::{Row, Rows},
     reader::Reader,
+    settled,
     value::Writer,
     verify,
 };
@@ -30,6 +31,13 @@ struct Alignment {
     entries_left: usize,
 }
 
+/// How much of the source and the output is known to mean the same.
+#[derive(Debug, Clone, Copy)]
+struct Checked {
+    source: usize,
+    out: usize,
+}
+
 #[derive(Default)]
 pub(crate) struct Document {
     rows: Rows,
@@ -39,6 +47,7 @@ struct Statements<'a, 'b> {
     writer: Writer<'a, 'b>,
     block: Option<Block>,
     alignment: Option<Alignment>,
+    checked: Checked,
 }
 
 impl Document {
@@ -65,9 +74,12 @@ impl Document {
             },
             block: None,
             alignment: None,
+            checked: Checked {
+                source: start,
+                out: start,
+            },
         };
-        statements.write()?;
-        verify::same_tokens(source, out)
+        statements.write()
     }
 }
 
@@ -97,13 +109,16 @@ impl Statements<'_, '_> {
                 if !is_first {
                     self.writer.newline();
                 }
-                return Ok(());
+                return self.check(self.writer.reader.at);
             }
             if !is_first {
                 self.writer.newline();
             }
             for _ in 0..blank_lines.min(MAX_BLANK_LINES) {
                 self.writer.newline();
+            }
+            if self.copy_settled(line_start)? {
+                continue;
             }
             match next {
                 Some(b'#') => self.writer.comment(),
@@ -114,6 +129,81 @@ impl Statements<'_, '_> {
             if !matches!(rest.peek(), None | Some(b'\n')) {
                 return rest
                     .fail("something follows a finished line, or a value is not valid TOML");
+            }
+        }
+    }
+
+    /// Copies a statement that is already formatted. Returns whether there was one.
+    fn copy_settled(&mut self, line_start: usize) -> Result<bool, Unformattable> {
+        let writer = &self.writer;
+        let (source, start) = (writer.reader.source, writer.reader.at);
+        if writer.follows_oracle || self.alignment.is_some() {
+            return Ok(false);
+        }
+        let is_entry = !matches!(source[start], b'[' | b'#');
+        let settled = match source[start] {
+            b'#' => settled::comment(source, start),
+            b'[' => settled::header(source, start),
+            _ => settled::entry(source, start),
+        };
+        let Some(settled) = settled else {
+            return Ok(false);
+        };
+        self.check(start)?;
+        if is_entry {
+            self.end_rows();
+            self.join_block(line_start, settled.key_width, settled.key_width + 1, false);
+        }
+        let writer = &mut self.writer;
+        writer.out.extend_from_slice(&source[start..settled.end]);
+        writer.reader.at = settled.end;
+        self.checked = Checked {
+            source: settled.end,
+            out: self.writer.out.len(),
+        };
+        Ok(true)
+    }
+
+    /// Checks the output written since the last check against the source it came from.
+    fn check(&mut self, source_end: usize) -> Result<(), Unformattable> {
+        let writer = &self.writer;
+        let source = &writer.reader.source[self.checked.source..source_end];
+        let written = &writer.out[self.checked.out..];
+        if [source, written]
+            .iter()
+            .all(|text| matches!(text, [] | [b'\n'] | [b'\n', b'\n']))
+        {
+            return Ok(());
+        }
+        verify::same_tokens(source, written).map_err(|mut problem| {
+            problem.offset += self.checked.source;
+            problem
+        })
+    }
+
+    fn join_block(
+        &mut self,
+        line_start: usize,
+        key_width: usize,
+        equals: usize,
+        has_padding: bool,
+    ) {
+        match &mut self.block {
+            Some(block) => {
+                block.entries += 1;
+                block.equals = block.equals.filter(|&other| other == equals);
+                block.has_padding |= has_padding;
+                block.widest_key = block.widest_key.max(key_width);
+            }
+            None => {
+                self.block = Some(Block {
+                    source_start: line_start,
+                    out_start: self.writer.line,
+                    entries: 1,
+                    equals: Some(equals),
+                    has_padding,
+                    widest_key: key_width,
+                });
             }
         }
     }
@@ -164,25 +254,9 @@ impl Statements<'_, '_> {
             let source = &writer.reader.source[source_start..equals];
             let column = display_width(source);
             let has_padding = source.ends_with(b"  ");
-            match &mut self.block {
-                Some(block) => {
-                    block.entries += 1;
-                    block.equals = block.equals.filter(|&equals| equals == column);
-                    block.has_padding |= has_padding;
-                    block.widest_key = block.widest_key.max(key_width);
-                }
-                None => {
-                    self.block = Some(Block {
-                        source_start: line_start,
-                        out_start: start,
-                        entries: 1,
-                        equals: Some(column),
-                        has_padding,
-                        widest_key: key_width,
-                    });
-                }
-            }
+            self.join_block(line_start, key_width, column, has_padding);
         }
+        let writer = &mut self.writer;
         writer.out.extend_from_slice(b" = ");
         writer.value(0, 0)?;
         writer.reader.skip_spaces();
@@ -217,6 +291,12 @@ impl Statements<'_, '_> {
         let before = writer.out[..block.out_start].trim_ascii_end().len();
         writer.out.truncate(before);
         writer.line = before;
+        if self.checked.out > before {
+            self.checked = Checked {
+                source: block.source_start,
+                out: before,
+            };
+        }
         self.alignment = Some(Alignment {
             key_width: block.widest_key,
             entries_left: block.entries,
