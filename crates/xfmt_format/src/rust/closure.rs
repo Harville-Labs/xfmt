@@ -164,8 +164,12 @@ impl Writer<'_> {
 
     /// Writes the body with braces that the source does not have.
     fn closure_block(&mut self, body: Id, area: Area) -> Written {
-        let leftmost = self.leftmost(body);
-        if leftmost != body && self.ends_statement(leftmost) {
+        let mut root = body;
+        while self.tree_node(root).shape == Shape::Chain {
+            root = self.kids(root)[0];
+        }
+        let leftmost = self.leftmost(root);
+        if leftmost != root && self.ends_statement(leftmost) {
             return Err(TooWide);
         }
         self.put(b" ");

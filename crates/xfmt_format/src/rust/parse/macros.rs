@@ -1,7 +1,7 @@
 use super::{
     super::{
         token::Kind,
-        tree::{FLAT, Id, NONE, PARSED, SPLIT, Shape, TRAILING},
+        tree::{EXTRA, FLAT, Id, NONE, PARSED, SPLIT, Shape, TRAILING},
     },
     Mark, Parsed, Parser, flat_if,
 };
@@ -45,8 +45,42 @@ impl Parser<'_> {
             }
         }
         self.restore(start);
+        if self.retries > 0 && self.holds_items() {
+            self.macro_depth += 1;
+            let parsed = self.macro_items(close);
+            self.macro_depth -= 1;
+            if parsed.is_ok() {
+                return Ok(self.close(mark, Shape::Macro, PARSED | EXTRA, op));
+            }
+            self.restore(start);
+        }
         let is_flat = self.skip_group()?;
         Ok(self.close(mark, Shape::Macro, flat_if(is_flat), op))
+    }
+
+    /// Whether what follows the bracket looks like an item.
+    fn holds_items(&self) -> bool {
+        let kind = self.peek(1);
+        matches!(kind, Kind::Pound | Kind::OuterDoc) || self.starts_item_at(1)
+    }
+
+    /// Reads items that no comma separates.
+    fn macro_items(&mut self, close: Kind) -> Parsed<()> {
+        self.bump();
+        while !self.is(close) {
+            self.space = false;
+            let mut mark = self.mark();
+            self.outer_attributes()?;
+            self.space = false;
+            mark.head = self.at as u32;
+            if !self.starts_item() {
+                return self.unexpected();
+            }
+            let item = self.item_after(mark)?;
+            self.waiting.push(item);
+        }
+        self.bump();
+        Ok(())
     }
 
     fn bump_open(&mut self) -> Parsed<()> {

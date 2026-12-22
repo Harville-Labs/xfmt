@@ -82,7 +82,7 @@ impl Writer<'_> {
         let room = MAX_WIDTH.saturating_sub(used + output_width + overhead + ending);
         let row = if is_split || breaks_output { 0 } else { room };
         let in_block = self.parameters(parameters, indent, row)?;
-        if is_empty && self.last_width(start) > MAX_WIDTH {
+        if is_empty && parts.output.is_none() && self.last_width(start) > MAX_WIDTH {
             return Err(TooWide);
         }
         if let Some(output) = parts.output {
@@ -227,7 +227,12 @@ impl Writer<'_> {
             } else {
                 self.last_width(start)
             };
-            Area::line(indent).after(used).unwrap_or(Area::line(indent))
+            let line = Area::line(indent);
+            let wider = Area {
+                width: line.width + 1,
+                ..line
+            };
+            wider.after(used).unwrap_or(line)
         };
         self.put(b"-> ");
         self.node(output, area.after(3)?)

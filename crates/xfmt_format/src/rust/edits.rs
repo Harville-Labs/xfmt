@@ -68,7 +68,7 @@ impl Walk<'_, '_> {
         let top = self.open.last().copied();
         let ends_head = matches!(next, Kind::OpenBrace | Kind::Semi | Kind::Eq | Kind::Where);
         match kind {
-            Kind::Comma if self.may_change_comma(next) => Some(self.drops(kind)),
+            Kind::Comma if self.may_change_comma(next, false) => Some(self.drops(kind)),
             Kind::Semi
                 if matches!(
                     self.previous,
@@ -89,7 +89,7 @@ impl Walk<'_, '_> {
             Kind::CloseBrace | Kind::CloseParen
                 if top.is_some_and(|top| top.side == Side::Dropped) =>
             {
-                let ends = kind == Kind::CloseParen || ends_body(next);
+                let ends = kind == Kind::CloseParen || ends_body(next) || self.peek() == b',';
                 if !ends {
                     return None;
                 }
@@ -163,7 +163,7 @@ impl Walk<'_, '_> {
     }
 
     /// Whether a comma before `next` can come or go without changing anything.
-    fn may_change_comma(&self, next: Kind) -> bool {
+    fn may_change_comma(&self, next: Kind, is_added: bool) -> bool {
         let top = self.open.last();
         if self.is_after_arm() {
             return true;
@@ -175,7 +175,8 @@ impl Walk<'_, '_> {
             );
         let in_braces = top.is_some_and(|top| top.kind == Kind::OpenBrace);
         let is_fixed = top.is_some_and(|top| {
-            next.is_close() && (top.is_group && top.commas == 0 || top.is_macro && !in_braces)
+            let is_macro = top.is_macro && (is_added && !in_braces || top.is_own_macro);
+            next.is_close() && (top.is_group && top.commas == 0 || is_macro)
         });
         is_end && !is_fixed
     }
@@ -197,7 +198,7 @@ impl Walk<'_, '_> {
         let top = self.open.last().copied();
         let byte = self.peek();
         let is_fine = match byte {
-            b',' => self.may_change_comma(next),
+            b',' => self.may_change_comma(next, true),
             b'{' if self.starts_body() => {
                 self.push(Kind::OpenBrace, Side::Added, b'}', 2);
                 self.previous = Kind::OpenBrace;

@@ -39,8 +39,12 @@ impl Parser<'_> {
 
     /// Whether an item starts here, and not an expression or a call to a macro.
     pub(super) fn starts_item(&self) -> bool {
-        let next = self.peek(1);
-        match self.kind() {
+        self.starts_item_at(0)
+    }
+
+    pub(super) fn starts_item_at(&self, ahead: usize) -> bool {
+        let next = self.peek(ahead + 1);
+        match self.peek(ahead) {
             Kind::Fn
             | Kind::Struct
             | Kind::Enum
@@ -54,26 +58,30 @@ impl Parser<'_> {
             Kind::Const => match next {
                 Kind::Name | Kind::Underscore | Kind::Mut => true,
                 Kind::Fn | Kind::Unsafe | Kind::Extern | Kind::Trait | Kind::Impl => true,
-                Kind::Async => !matches!(self.peek(2), Kind::Or | Kind::OrOr | Kind::Move),
+                Kind::Async => !matches!(self.peek(ahead + 2), Kind::Or | Kind::OrOr | Kind::Move),
                 _ => false,
             },
             Kind::Static => matches!(next, Kind::Name | Kind::Mut | Kind::Underscore),
             Kind::Unsafe => next != Kind::OpenBrace,
             Kind::Async => matches!(next, Kind::Fn | Kind::Unsafe | Kind::Extern),
-            Kind::Name => self.starts_contextual_item(next),
+            Kind::Name => self.starts_contextual_item(ahead),
             _ => false,
         }
     }
 
-    fn starts_contextual_item(&self, next: Kind) -> bool {
-        match self.tokens[self.at].text(self.source) {
+    fn starts_contextual_item(&self, ahead: usize) -> bool {
+        let next = self.peek(ahead + 1);
+        match self.tokens[self.at + ahead].text(self.source) {
             b"union" => {
                 next == Kind::Name
-                    && matches!(self.peek(2), Kind::OpenBrace | Kind::Lt | Kind::Where)
+                    && matches!(
+                        self.peek(ahead + 2),
+                        Kind::OpenBrace | Kind::Lt | Kind::Where
+                    )
             }
             b"auto" => next == Kind::Trait,
             b"macro" => next == Kind::Name,
-            b"macro_rules" => next == Kind::Not && self.peek(2) == Kind::Name,
+            b"macro_rules" => next == Kind::Not && self.peek(ahead + 2) == Kind::Name,
             b"safe" => matches!(next, Kind::Fn | Kind::Static | Kind::Extern),
             b"default" => matches!(
                 next,
@@ -128,7 +136,7 @@ impl Parser<'_> {
                     Kind::Fn | Kind::Async | Kind::Unsafe | Kind::Extern | Kind::Trait | Kind::Impl
                 ),
                 Kind::Name => {
-                    self.starts_contextual_item(self.peek(1))
+                    self.starts_contextual_item(0)
                         && !self.is_name(b"macro")
                         && !self.is_name(b"macro_rules")
                         && !self.is_name(b"union")

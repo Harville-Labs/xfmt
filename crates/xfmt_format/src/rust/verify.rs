@@ -2,7 +2,7 @@
 
 use super::{
     moved,
-    token::{Comment, Kind, MULTILINE, TIGHT, Token},
+    token::{Comment, Kind, MULTILINE, SPACE, TIGHT, Token},
     words::is_word,
 };
 use crate::Unformattable;
@@ -26,7 +26,10 @@ pub(super) struct Open {
     pub(super) commas: u32,
     /// Parentheses that make a tuple if they hold a comma.
     pub(super) is_group: bool,
+    /// A macro call is around it.
     pub(super) is_macro: bool,
+    /// It is the bracket of a macro call.
+    pub(super) is_own_macro: bool,
     /// The first token of the statement being read.
     pub(super) statement: Kind,
     pub(super) starts: bool,
@@ -177,7 +180,7 @@ impl Walk<'_, '_> {
         };
         let next = self.v.tokens[index + 1].kind;
         if is_same && !self.is_dropped_anyway(token.kind, index) {
-            if self.is_tight && !token.has(TIGHT) && self.merges(old[0]) {
+            if self.is_tight && !token.has(TIGHT) && self.merges(token, old[0]) {
                 return None;
             }
             self.track(token, index)?;
@@ -194,7 +197,11 @@ impl Walk<'_, '_> {
         None
     }
 
-    fn merges(&self, next: u8) -> bool {
+    fn merges(&self, token: Token, next: u8) -> bool {
+        let opens_type = next == b'<' && !token.has(SPACE);
+        if opens_type && self.last == b'<' {
+            return false;
+        }
         if is_word(self.last) {
             return is_word(next) || matches!(next, b'"' | b'\'' | b'#');
         }
@@ -275,6 +282,7 @@ impl Walk<'_, '_> {
             commas: 0,
             is_group: kind == Kind::OpenParen && self.starts_group(),
             is_macro: is_macro || inherits,
+            is_own_macro: is_macro,
             statement: Kind::Semi,
             starts: true,
         });

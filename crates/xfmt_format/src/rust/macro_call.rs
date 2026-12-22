@@ -1,12 +1,12 @@
 use memchr::memrchr;
 
 use super::{
-    area::{Area, TooWide, Written},
+    area::{Area, STEP, TooWide, Written},
     overflow::Bracketed,
     pair::Between,
     parse::LIST_WIDTH,
     token::{Kind, MULTILINE},
-    tree::{IN_MACRO, Id, PARSED, SPLIT},
+    tree::{EXTRA, IN_MACRO, Id, PARSED, SPLIT, Shape},
     writer::Writer,
 };
 
@@ -30,6 +30,22 @@ impl Writer<'_> {
                 self.back(start);
                 self.verbatim(node.head, node.end);
             }
+            return Ok(());
+        }
+        if node.has(EXTRA) {
+            self.put(self.text(open));
+            for (index, &item) in self.kids(id).iter().enumerate() {
+                let node = self.tree_node(item);
+                self.lead(node.first, area.margin() + STEP, index == 0);
+                if node.shape == Shape::Import {
+                    self.verbatim(node.first, node.end);
+                } else {
+                    self.item(item, area.margin() + STEP);
+                }
+            }
+            self.comments_in_lines(self.unwritten_comments(close), area.margin() + STEP, false);
+            self.new_line(area.margin());
+            self.put(self.text(close));
             return Ok(());
         }
         let is_vec = self.text(node.head) == b"vec" && open - node.head == 2;

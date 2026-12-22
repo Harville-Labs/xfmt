@@ -37,6 +37,7 @@ fn comments(source: &str) -> Vec<Comment> {
     let mut moves = false;
     let mut starts_item = true;
     let mut at = 0;
+    let mut attribute_end = 0;
     while at < bytes.len() {
         let rest = &source[at..];
         if rest.starts_with("//") || rest.starts_with("/*") {
@@ -46,7 +47,8 @@ fn comments(source: &str) -> Vec<Comment> {
                 block_length(rest)
             };
             let line = source[..at].rsplit('\n').next().unwrap_or("").trim();
-            let same_line = !line.is_empty() && !line.starts_with('#');
+            let follows_attribute = source[attribute_end..at].trim().is_empty();
+            let same_line = !line.is_empty() && !follows_attribute;
             if starts_item && !same_line {
                 waiting.push(found.len());
             }
@@ -66,6 +68,7 @@ fn comments(source: &str) -> Vec<Comment> {
         if starts_item && token == "#" {
             let open = at + source[at..].find('[').unwrap_or(0);
             at = open + bracket_length(&source[open..]);
+            attribute_end = at;
             continue;
         }
         if starts_item {

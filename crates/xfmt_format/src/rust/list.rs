@@ -1,7 +1,7 @@
 use super::{
     area::{Area, MAX_WIDTH, TooWide, Written},
-    token::Comment,
-    tree::Id,
+    token::{Comment, Kind},
+    tree::{IN_MACRO, Id},
     writer::Writer,
 };
 
@@ -231,7 +231,9 @@ impl<'a> Writer<'a> {
             self.comments_above(notes.before, id, margin);
             let from = self.out.len();
             self.node(id, list.area)?;
-            let has_comma = !is_last || list.trailing != Trailing::Never;
+            let node = self.tree_node(id);
+            let is_kept = node.has(IN_MACRO) && self.token(node.end).kind != Kind::Comma;
+            let has_comma = !is_last || list.trailing != Trailing::Never && !is_kept;
             if has_comma {
                 self.put(b",");
             }
