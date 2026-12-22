@@ -56,7 +56,8 @@ impl Parser<'_, '_> {
         let start = self.start();
         let (mut superclass, mut types, mut implemented) = (NONE, NONE, NONE);
         if self.eat_word(Word::Extends) {
-            superclass = self.enclosed(Self::left_hand_side);
+            let expression = self.enclosed(Self::left_hand_side);
+            (superclass, types) = self.split_type_arguments(expression);
             if self.is(Kind::Less) && self.has_types {
                 types = self.type_arguments();
             }

@@ -59,7 +59,8 @@ impl Writer<'_> {
                     || !matches!(parent.kind, Kind::ExpressionStatement | Kind::For)
             }
             Kind::Assignment => match parent.kind {
-                Kind::ExpressionStatement | Kind::For | Kind::Assignment => false,
+                Kind::For => parent.b == id,
+                Kind::ExpressionStatement | Kind::Assignment => false,
                 Kind::Sequence => !self
                     .path
                     .iter()
@@ -175,7 +176,10 @@ impl Writer<'_> {
         let is_checked = parent.kind == Kind::ConditionalType && (is_first || parent.b == id);
         match node.kind {
             Kind::FunctionType => {
-                is_element || is_member || is_first && parent.kind == Kind::ConditionalType
+                is_element
+                    || is_member
+                    || is_first && parent.kind == Kind::ConditionalType
+                    || parent.kind == Kind::ArrowFunction
             }
             Kind::ConditionalType => is_element || is_member || is_checked,
             Kind::Union => is_element || is_member,

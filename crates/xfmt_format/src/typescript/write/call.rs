@@ -52,7 +52,15 @@ impl Writer<'_> {
         if is_grouped {
             self.doc.open(Group::Fits);
         }
-        self.node(node.a);
+        let callee = self.get(node.a);
+        if self.is_curried(&callee, node) && !self.has_comment_before(callee.start) {
+            self.path.push(node.a);
+            self.node(callee.a);
+            self.curried_tail(&callee);
+            self.path.pop();
+        } else {
+            self.node(node.a);
+        }
         self.call_tail(node);
         if is_grouped {
             self.doc.close();
@@ -70,6 +78,23 @@ impl Writer<'_> {
         self.optional(node);
         self.node(node.b);
         self.arguments(node);
+    }
+
+    /// Whether a call has more arguments than the call of its result, as in `a(b, c)(d)`.
+    pub(super) fn is_curried(&self, call: &Node, next: &Node) -> bool {
+        if call.kind != Kind::Call || next.kind != Kind::Call {
+            return false;
+        }
+        let count = |call: &Node| self.tree.count(self.tree.get(call.c).a);
+        count(next) > 0 && count(call) > count(next) && !self.is_test_call(call)
+    }
+
+    /// Writes the end of a curried call, whose arguments break with the group around them.
+    pub(super) fn curried_tail(&mut self, node: &Node) {
+        self.optional(node);
+        self.node(node.b);
+        let arguments = self.get(node.c);
+        self.argument_lines(&arguments, true);
     }
 
     pub(super) fn is_import(&self, id: u32) -> bool {
@@ -148,7 +173,9 @@ impl Writer<'_> {
             return false;
         }
         if self.is(second, Kind::Object) {
-            return self.is_function(third) && self.has_simple_parameters(third);
+            return self.is_function(third)
+                && self.has_block_body(self.tree.get(third))
+                && self.has_simple_parameters(third);
         }
         self.is(third, Kind::Number)
             && self.is_function(second)

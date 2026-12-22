@@ -172,7 +172,8 @@ impl<'a> Writer<'a> {
         for &byte in self.source[..start as usize].iter().rev() {
             match byte {
                 b'\n' => newlines += 1,
-                b' ' | b'\t' => {}
+                b' ' | b'\t' | b'\r' => {}
+                b';' if newlines == 0 => {}
                 _ => break,
             }
             if newlines > 1 {

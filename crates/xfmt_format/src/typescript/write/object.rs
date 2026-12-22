@@ -125,13 +125,16 @@ impl Writer<'_> {
     fn has_nested_pattern(&self, first: u32) -> bool {
         self.tree.list(first).any(|member| {
             let property = self.tree.get(member);
-            let value = match self.kind(property.b) {
-                Some(Kind::Assignment) => self.tree.get(property.b).a,
-                _ => property.b,
-            };
+            let value = self.tree.get(property.b);
             property.kind == Kind::Property
-                && self.is(value, Kind::Object)
-                && self.tree.get(value).a != NONE
+                && match value.kind {
+                    Kind::Array => true,
+                    Kind::Object => value.a != NONE,
+                    Kind::Assignment => {
+                        self.is(value.a, Kind::Object) && self.tree.get(value.a).a != NONE
+                    }
+                    _ => false,
+                }
         })
     }
 

@@ -141,7 +141,7 @@ impl Writer<'_> {
             .iter()
             .rev()
             .find(|byte| !matches!(byte, b' ' | b'\t'));
-        !comment.is_block && !last.is_none_or(|byte| b"\n([{}<>?:=".contains(byte))
+        !comment.is_block && !last.is_none_or(|byte| b"\n([{}<>?:=|".contains(byte))
     }
 
     pub(super) fn is_switch(&self, comment: Comment) -> bool {

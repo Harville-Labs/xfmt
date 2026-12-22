@@ -48,7 +48,7 @@ impl Writer<'_> {
                 );
             let is_plain = node.kind != Kind::Member
                 || !allows_break
-                || is_assigned && self.is_call_with_arguments(node.a)
+                || is_assigned && index == 0 && self.is_call_with_arguments(node.a)
                 || self.is(node.a, Kind::Name) && !is_inner_name;
             if is_plain {
                 self.link_tail(&node);
@@ -77,11 +77,13 @@ impl Writer<'_> {
 
     /// Whether a long member access here may continue on the next line.
     fn allows_member_break(&self) -> bool {
+        let mut child = self.path.last().copied().unwrap_or(NONE);
         for &id in self.path.iter().rev().skip(1) {
             let node = self.tree.get(id);
+            let inner = std::mem::replace(&mut child, id);
             match node.kind {
                 Kind::Member | Kind::Index | Kind::NonNull | Kind::Instantiation => {}
-                Kind::New => return false,
+                Kind::New | Kind::Call => return node.a != inner,
                 Kind::Assignment => return self.is(node.a, Kind::Name),
                 _ => return true,
             }

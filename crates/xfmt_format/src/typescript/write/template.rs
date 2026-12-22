@@ -36,11 +36,11 @@ impl Writer<'_> {
                         w.trailing_last(part.end, next - 1);
                     });
                 });
-            } else if has_newline {
+            } else if has_newline && part.kind != Kind::TypeAssertion {
                 w.node(item);
             } else {
                 w.doc.unlimited();
-                w.group(Group::Fits, |w| w.node(item));
+                w.group(Group::Whole, |w| w.node(item));
                 w.trailing_last(part.end, next - 1);
                 w.doc.limited();
             }

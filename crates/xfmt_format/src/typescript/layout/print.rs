@@ -316,6 +316,7 @@ fn settled(doc: &Doc, group: Element, context: u8, outer: u8) -> u8 {
     let is_forced = group.flags & (FORCED | TARGET_FORCED) != 0;
     match group.value {
         kind::TARGET if outer == HUG => BROKEN,
+        kind::WHOLE if !is_forced => FLAT,
         kind::FLAT_IN_HUG if mode_of(doc, group.a) == HUG => FLAT,
         kind::HUGGING if group.flags & FORCED == 0 && is_forced && context == FLAT => HUG,
         kind::CHAIN if group.flags & FORCED == 0 => context,

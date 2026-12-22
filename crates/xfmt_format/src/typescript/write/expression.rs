@@ -165,7 +165,10 @@ impl Writer<'_> {
         self.word("<");
         self.node(node.a);
         self.word(">");
-        if matches!(self.kind(node.b), Some(Kind::Object | Kind::Array)) {
+        if matches!(
+            self.kind(node.b),
+            Some(Kind::Object | Kind::Array | Kind::Call)
+        ) {
             return self.node(node.b);
         }
         self.group(Group::Fits, |w| {

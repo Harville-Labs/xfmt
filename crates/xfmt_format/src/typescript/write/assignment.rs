@@ -26,6 +26,7 @@ enum Layout {
     Fluid,
     /// Inside the left side first.
     LeftSide,
+    ChainHead,
     Chain,
     ChainTail,
     ChainTailArrows,
@@ -67,7 +68,8 @@ impl Writer<'_> {
         if side.right == NONE {
             return write_left(self);
         }
-        self.group(Group::Fits, |w| {
+        let is_link = self.is_inside_chain(node);
+        let write = |w: &mut Self| {
             let left = w.doc.open(Group::Fits);
             write_left(w);
             w.doc.close();
@@ -77,7 +79,11 @@ impl Writer<'_> {
             let breaks_for_comment = w.breaks_for_comment(right.start);
             if w.has_comment_before(right.start) {
                 let left_end = w.left_end(node, side);
-                w.trailing(left_end, right.start);
+                let until = w.find_after(left_end, side.operator.as_bytes());
+                w.trailing_last(left_end, until);
+                if node.kind == Kind::Property {
+                    w.trailing(until, right.start);
+                }
             }
             if side.operator != ":" {
                 w.word(" ");
@@ -89,7 +95,12 @@ impl Writer<'_> {
                 w.assignment_layout(node, side, can_break_left, left_width)
             };
             w.right_of_assignment(side.right, layout);
-        });
+        };
+        if is_link {
+            write(self);
+        } else {
+            self.group(Group::Fits, write);
+        }
     }
 
     fn left_end(&self, node: &Node, side: Side) -> u32 {
@@ -153,7 +164,7 @@ impl Writer<'_> {
                 self.doc.line(true, When::ALWAYS);
                 self.node(right);
             }
-            Layout::ChainTail => {
+            Layout::ChainHead | Layout::ChainTail => {
                 self.indented(|w| {
                     w.doc.line(true, When::ALWAYS);
                     w.node(right);
@@ -185,30 +196,37 @@ impl Writer<'_> {
         let has_short_key = node.kind == Kind::Property
             && !node.has(flag::COMPUTED)
             && left_width <= LONGEST_SHORT_KEY;
+        let start = &self.source[right.start as usize..];
+        if start.starts_with(b"this.")
+            && self.is_member_chain(side.right)
+            && self.has_complex_left(node)
+        {
+            return Layout::LeftSide;
+        }
         if self.breaks_after_operator(right, side.right, has_short_key) {
             return Layout::AfterOperator;
         }
-        if self.never_breaks_after_operator(right, side.right, has_short_key) {
+        if has_short_key || self.never_breaks_after_operator(right) {
             let is_text = matches!(right.kind, Kind::Template | Kind::Tagged);
-            let is_indexed = is_text && node.kind == Kind::Assignment && self.has_index(node.a);
-            if is_indexed && !self.has_newline(right.start, right.end) {
+            if is_text && can_break_left && !self.has_newline(right.start, right.end) {
                 return Layout::AfterOperator;
             }
             return Layout::Never;
         }
+        let has_arguments = |part: u32| {
+            let part = self.tree.get(part);
+            part.kind == Kind::TypeName && part.b != NONE
+                || part.kind == Kind::FunctionType && self.tree.get(part.a).a != NONE
+        };
+        let is_conditional = right.kind == Kind::ConditionalType;
+        if is_conditional && (has_arguments(right.a) || has_arguments(right.b)) {
+            return Layout::AfterOperator;
+        }
         if self.has_complex_left(node) {
             return Layout::LeftSide;
         }
-        if right.kind == Kind::ConditionalType {
-            let has_arguments = [right.a, right.b].into_iter().any(|part| {
-                let part = self.tree.get(part);
-                part.kind == Kind::TypeName && part.b != NONE
-            });
-            return if has_arguments {
-                Layout::AfterOperator
-            } else {
-                Layout::Fluid
-            };
+        if is_conditional {
+            return Layout::Fluid;
         }
         let is_text = right.kind == Kind::String || self.is_member_chain(side.right);
         if is_text || self.is_poorly_breakable(side.right) {
@@ -216,7 +234,7 @@ impl Writer<'_> {
         }
         let is_fluid = matches!(
             node.kind,
-            Kind::Declarator | Kind::Assignment | Kind::TypeAlias
+            Kind::Declarator | Kind::Assignment | Kind::TypeAlias | Kind::Field
         ) || !can_break_left;
         if node.kind == Kind::Property && can_break_left {
             Layout::LeftSide
@@ -227,14 +245,20 @@ impl Writer<'_> {
         }
     }
 
+    fn is_inside_chain(&self, node: &Node) -> bool {
+        node.kind == Kind::Assignment
+            && matches!(
+                self.parent_kind(),
+                Some(Kind::Assignment | Kind::Declarator)
+            )
+    }
+
     fn chained_layout(&self, node: &Node, right: &Node) -> Option<Layout> {
         if node.kind != Kind::Assignment && node.kind != Kind::Declarator {
             return None;
         }
         let is_tail = right.kind != Kind::Assignment;
-        let (_, parent) = self.ancestor(0)?;
-        let is_inside = node.kind == Kind::Assignment
-            && matches!(parent.kind, Kind::Assignment | Kind::Declarator);
+        let is_inside = self.is_inside_chain(node);
         let is_long = is_inside
             || !is_tail && {
                 let next = self.tree.get(right.b);
@@ -249,6 +273,7 @@ impl Writer<'_> {
             return None;
         }
         Some(match () {
+            () if !is_tail && !is_inside => Layout::ChainHead,
             () if !is_tail => Layout::Chain,
             () if right.kind == Kind::ArrowFunction && self.is(right.b, Kind::ArrowFunction) => {
                 Layout::ChainTailArrows
@@ -289,24 +314,12 @@ impl Writer<'_> {
         }
     }
 
-    /// Whether a target is reached through an index, as in `a[b].c`.
-    fn has_index(&self, id: u32) -> bool {
-        let node = self.tree.get(id);
-        match node.kind {
-            Kind::Index => true,
-            Kind::Member | Kind::NonNull => self.has_index(node.a),
+    fn never_breaks_after_operator(&self, right: &Node) -> bool {
+        match right.kind {
+            Kind::Template | Kind::Tagged => true,
+            Kind::Call => self.is_require(right.a),
             _ => false,
         }
-    }
-
-    fn never_breaks_after_operator(&self, right: &Node, id: u32, has_short_key: bool) -> bool {
-        match right.kind {
-            Kind::Template | Kind::Tagged => return true,
-            Kind::Call if self.is_require(right.a) => return true,
-            Kind::String if has_short_key => return true,
-            _ => {}
-        }
-        has_short_key && self.is_member_chain(id)
     }
 
     /// Whether the left side is so rich that it should break before the right side does.
@@ -314,8 +327,7 @@ impl Writer<'_> {
         match node.kind {
             Kind::Declarator | Kind::Assignment => {
                 self.is_complex_pattern(node.a)
-                    || node.kind == Kind::Declarator
-                        && (self.has_complex_annotation(node.b) || self.is_generic_arrow(node.c))
+                    || node.kind == Kind::Declarator && self.is_generic_arrow(node.c)
             }
             Kind::TypeAlias => {
                 node.b != NONE
@@ -341,21 +353,6 @@ impl Writer<'_> {
                 let member = self.tree.get(member);
                 matches!(member.kind, Kind::Property)
                     || member.kind == Kind::Shorthand && member.b != NONE
-            })
-    }
-
-    fn has_complex_annotation(&self, id: u32) -> bool {
-        let node = match self.tree.nodes.get(id as usize) {
-            Some(node) if node.kind == Kind::TypeName && node.b != NONE => node,
-            _ => return false,
-        };
-        let first = self.tree.get(node.b).a;
-        self.tree.count(first) > 1
-            && self.tree.list(first).any(|argument| {
-                matches!(
-                    self.kind(argument),
-                    Some(Kind::ObjectType | Kind::MappedType | Kind::ConditionalType)
-                )
             })
     }
 }

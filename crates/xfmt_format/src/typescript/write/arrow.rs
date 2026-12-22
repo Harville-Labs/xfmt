@@ -9,7 +9,7 @@ use super::{
 impl Writer<'_> {
     pub(super) fn arrow(&mut self, id: u32, node: &Node, place: Place) {
         let body = self.get(node.b);
-        if body.kind == Kind::ArrowFunction && !self.has_comment_before(body.start) {
+        if body.kind == Kind::ArrowFunction {
             return self.arrow_chain(id, node, place);
         }
         self.group(Group::Fits, |w| {
@@ -27,11 +27,14 @@ impl Writer<'_> {
     }
 
     /// Whether a body stays on the line of the arrow, because it opens a bracket there.
-    fn stays_on_line(&self, id: u32) -> bool {
-        let body = self.tree.get(id);
+    fn stays_on_line(&self, arrow: &Node) -> bool {
+        let body = self.tree.get(arrow.b);
         match body.kind {
             Kind::Block | Kind::Object | Kind::Array | Kind::Element => true,
-            Kind::Template | Kind::Tagged => self.has_newline(body.start, body.end),
+            Kind::Template | Kind::Tagged => {
+                self.has_newline(body.start, body.end)
+                    && !self.has_newline(self.tree.get(arrow.a).end, body.start)
+            }
             _ => false,
         }
     }
@@ -50,14 +53,16 @@ impl Writer<'_> {
             }
         }
         let breaks_for_comment = body.kind != Kind::Element && self.breaks_line_before(body.start);
-        if self.stays_on_line(node.b) && !breaks_for_comment {
+        if self.stays_on_line(node) && !breaks_for_comment {
             self.word(" ");
             return self.node(node.b);
         }
         if body.kind == Kind::Sequence {
             self.word(" (");
             self.group(Group::Fits, |w| {
-                w.bracketed(When::ALWAYS, |w| w.unwrapped(node.b));
+                w.bracketed(When::ALWAYS, |w| {
+                    w.group(Group::Fits, |w| w.unwrapped(node.b));
+                });
             });
             return self.word(")");
         }
@@ -130,14 +135,15 @@ impl Writer<'_> {
     fn has_rich_signature(&self, node: &Node) -> bool {
         let signature = self.tree.get(node.a);
         let first = self.tree.get(signature.b).a;
-        first != NONE
-            && (signature.c != NONE
-                || self.tree.list(first).any(|parameter| {
-                    let parameter = self.tree.get(parameter);
-                    !self.is(parameter.a, Kind::Name)
-                        || parameter.c != NONE
-                        || parameter.has(flag::REST)
-                }))
+        signature.a != NONE
+            || first != NONE
+                && (signature.c != NONE
+                    || self.tree.list(first).any(|parameter| {
+                        let parameter = self.tree.get(parameter);
+                        !self.is(parameter.a, Kind::Name)
+                            || parameter.c != NONE
+                            || parameter.has(flag::REST)
+                    }))
     }
 
     /// Writes `a => b => c => body` with all the heads together, in a loop.
@@ -154,17 +160,24 @@ impl Writer<'_> {
             Place::Elsewhere
         };
         self.doc.open(Group::Fits);
-        let heads = self.doc.open(Group::Fits);
-        self.doc.indent(When::ALWAYS);
+        let heads = self.doc.open(match place {
+            Place::Hugged(id) => Group::FlatInHug(id),
+            _ => Group::Fits,
+        });
         if breaks_first {
+            self.doc.indent(When::ALWAYS);
             self.doc.line(is_assigned, When::ALWAYS);
         }
         self.doc.open(Group::Fits);
         let mut last = *node;
         let mut is_broken = self.has_rich_signature(node);
         self.arrow_head(node, heads_place);
+        if !breaks_first {
+            self.doc.indent(When::ALWAYS);
+        }
         while self.is(last.b, Kind::ArrowFunction) {
             let next = self.get(last.b);
+            self.trailing_before_arrow(self.get(last.a).end, next.start);
             self.path.push(last.b);
             self.word(" =>");
             self.doc.line(true, When::ALWAYS);

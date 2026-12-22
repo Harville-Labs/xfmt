@@ -21,6 +21,10 @@ const MODIFIERS: [(u32, &str); 12] = [
     (flag::SET, "set "),
 ];
 
+/// What turns a constructor's parameter into a field.
+const PROPERTY_MODIFIERS: u32 =
+    flag::PUBLIC | flag::PRIVATE | flag::PROTECTED | flag::READONLY | flag::OVERRIDE;
+
 impl Writer<'_> {
     pub(super) fn modifiers(&mut self, node: &Node) {
         for (flag, text) in MODIFIERS {
@@ -43,7 +47,10 @@ impl Writer<'_> {
         }
         self.word(" ");
         self.node(node.a);
-        let place = if self.has_plain_parameters(node.b) {
+        let has_siblings = self
+            .ancestor(0)
+            .is_some_and(|(_, call)| self.tree.count(self.tree.get(call.c).a) > 1);
+        let place = if has_siblings || self.has_plain_parameters(node.b) {
             place
         } else {
             Place::Elsewhere
@@ -144,29 +151,37 @@ impl Writer<'_> {
         });
     }
 
-    /// Whether a return type is an object, or a union that breaks because of one.
+    /// Whether a return type is an object, or holds one that breaks.
     fn is_broken_type(&self, id: u32) -> bool {
+        matches!(self.kind(id), Some(Kind::ObjectType | Kind::MappedType)) || self.will_break(id)
+    }
+
+    /// Whether a type holds an object that is opened in the source.
+    fn will_break(&self, id: u32) -> bool {
         let node = self.tree.get(id);
         match node.kind {
-            Kind::ObjectType | Kind::MappedType => true,
-            Kind::Union => {
-                !self.is_object_or_nothing(node)
-                    && self.tree.list(node.a).any(|member| {
-                        let member = self.tree.get(member);
-                        member.kind == Kind::ObjectType && member.has(flag::OPENED)
-                    })
+            Kind::ObjectType | Kind::MappedType => node.has(flag::OPENED),
+            Kind::TypeName => self.will_break(node.b),
+            Kind::TypeArguments | Kind::Union | Kind::Intersection | Kind::Tuple => {
+                self.tree.list(node.a).any(|item| self.will_break(item))
             }
+            Kind::ArrayType | Kind::TypeOperator => self.will_break(node.a),
             _ => false,
         }
     }
 
     /// Whether the parameters should break only after the return type has.
-    fn groups_parameters(&self, node: &Node, parameters: &Node) -> bool {
+    pub(super) fn groups_parameters(&self, node: &Node, parameters: &Node) -> bool {
         let has_plain_types = node.a == NONE || {
             let first = self.tree.get(self.tree.get(node.a).a);
             first.next == NONE && first.b == NONE && first.c == NONE
         };
+        let is_arrow = self
+            .path
+            .last()
+            .is_some_and(|&id| self.is(id, Kind::ArrowFunction));
         has_plain_types
+            && !is_arrow
             && parameters.a != NONE
             && self.tree.get(parameters.a).next == NONE
             && self.is_broken_type(node.c)
@@ -207,9 +222,14 @@ impl Writer<'_> {
                     }
                     return;
                 }
-                w.trailing(child.end, w.get(child.next).start);
+                let next = w.get(child.next).start;
+                w.trailing(child.end, next);
                 w.word(",");
                 w.doc.line(true, When::BROKEN);
+                if w.is_blank_before(w.next_position(next)) {
+                    w.doc.break_parent();
+                    w.doc.line(false, When::BROKEN);
+                }
             });
             w.closing(close);
         });
@@ -218,13 +238,11 @@ impl Writer<'_> {
 
     /// Whether a constructor declares fields among several parameters.
     fn has_property_parameters(&self, first: u32) -> bool {
-        let modifiers =
-            flag::PUBLIC | flag::PRIVATE | flag::PROTECTED | flag::READONLY | flag::OVERRIDE;
         self.tree.get(first).next != NONE
             && self
                 .tree
                 .list(first)
-                .any(|parameter| self.tree.get(parameter).has(modifiers))
+                .any(|parameter| self.tree.get(parameter).has(PROPERTY_MODIFIERS))
     }
 
     /// Whether the only parameter brings its own brackets, which then open with the list's.
@@ -237,6 +255,7 @@ impl Writer<'_> {
         if parameter.next != NONE
             || parameter.has(flag::REST)
             || parameter.e != NONE
+            || parameter.has(PROPERTY_MODIFIERS)
             || self.has_comment_in(list.start, list.end) && self.has_edge_comment(list, parameter)
         {
             return false;
@@ -270,7 +289,10 @@ impl Writer<'_> {
         if node.has(flag::REST) {
             self.word("...");
         }
-        let is_pattern = self.is(node.a, Kind::Object);
+        let is_pattern = self.is(node.a, Kind::Object)
+            && self
+                .ancestor(0)
+                .is_none_or(|(_, function)| !self.hugs_parameter(self.parameters_of(&function)));
         if is_pattern {
             self.doc.open(Group::Fits);
         }

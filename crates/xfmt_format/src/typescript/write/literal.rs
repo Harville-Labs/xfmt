@@ -5,6 +5,9 @@ use super::{
     Writer,
 };
 
+/// How many digits a number can have before reading it may round it.
+const MOST_EXACT_DIGITS: usize = 15;
+
 impl Writer<'_> {
     pub(super) fn string(&mut self, start: u32, end: u32) {
         let raw = self.slice(start, end);
@@ -193,7 +196,20 @@ pub(crate) fn is_identifier(text: &[u8]) -> bool {
         && letters.all(|letter| is_start(letter) || letter.is_numeric() && letter.is_ascii())
 }
 
+/// Whether a number read from this text and written back is the same text.
 fn is_simple_number(text: &[u8]) -> bool {
-    let is_digits = !text.is_empty() && text.iter().all(u8::is_ascii_digit);
-    is_digits && (text.len() == 1 || text[0] != b'0') && text.len() < 16
+    let point = memchr::memchr(b'.', text);
+    let (whole, fraction) = text.split_at(point.unwrap_or(text.len()));
+    let is_whole = !whole.is_empty()
+        && whole.iter().all(u8::is_ascii_digit)
+        && (whole.len() == 1 || whole[0] != b'0');
+    let is_fraction = match fraction {
+        [] => true,
+        [_, digits @ ..] => {
+            digits.iter().all(u8::is_ascii_digit)
+                && digits.last().is_some_and(|&digit| digit != b'0')
+                && !digits.starts_with(b"000000")
+        }
+    };
+    is_whole && is_fraction && text.len() <= MOST_EXACT_DIGITS
 }

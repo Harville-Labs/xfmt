@@ -425,6 +425,16 @@ impl Parser<'_, '_> {
         self.tree.add(node)
     }
 
+    /// Takes the type arguments off an expression that ends with them.
+    pub(super) fn split_type_arguments(&self, id: u32) -> (u32, u32) {
+        match self.tree.nodes.get(id as usize) {
+            Some(node) if node.kind == Shape::Instantiation && !node.has(flag::PARENTHESIZED) => {
+                (node.a, node.b)
+            }
+            _ => (id, NONE),
+        }
+    }
+
     pub(super) fn construct(&mut self) -> u32 {
         let start = self.start();
         if self.peek(|p| p.is(Kind::Dot)) {
@@ -434,12 +444,7 @@ impl Parser<'_, '_> {
         let callee_start = self.start();
         let first = self.primary();
         let callee = self.suffixes(callee_start, first, false);
-        let (callee, types) = match self.tree.nodes.get(callee as usize) {
-            Some(node) if node.kind == Shape::Instantiation && !node.has(flag::PARENTHESIZED) => {
-                (node.a, node.b)
-            }
-            _ => (callee, NONE),
-        };
+        let (callee, types) = self.split_type_arguments(callee);
         let arguments = if self.is(Kind::OpenParen) {
             self.arguments()
         } else {

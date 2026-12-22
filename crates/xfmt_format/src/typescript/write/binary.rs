@@ -31,9 +31,7 @@ impl Writer<'_> {
         }
         let is_wrapped = parent.is_some_and(|(_, parent)| match parent.kind {
             Kind::Unary => true,
-            Kind::Call | Kind::Member | Kind::Index | Kind::NonNull | Kind::Tagged => {
-                parent.a == id
-            }
+            Kind::Call | Kind::Member | Kind::Tagged => parent.a == id,
             _ => false,
         });
         if is_wrapped {
@@ -170,7 +168,6 @@ impl Writer<'_> {
                 from = at;
             }
         }
-        self.word(" ");
         let is_logical = operator.is_logical();
         let same_kind = |id: u32| {
             let node = self.tree.get(id);
@@ -186,6 +183,10 @@ impl Writer<'_> {
             && !is_parent_same
             && !same_kind(parent.a)
             && !same_kind(operand.id);
+        if self.has_comment_before(right.start) && self.ends_line_with_block(right.start) {
+            self.leftovers(right.start);
+        }
+        self.word(" ");
         if is_grouped {
             self.doc.open(Group::Fits);
         }
@@ -202,6 +203,18 @@ impl Writer<'_> {
         if is_grouped {
             self.doc.close();
         }
+    }
+
+    /// Whether the only comment before `position` is a block that ends its line.
+    fn ends_line_with_block(&self, position: u32) -> bool {
+        let mut comments = self.comments_until(position);
+        let first = comments.next();
+        comments.next().is_none()
+            && first.is_some_and(|comment| {
+                comment.is_block
+                    && !self.starts_line(comment.start)
+                    && self.has_newline(comment.end, position)
+            })
     }
 
     /// Writes a right side. `a && (b && c)` means the same as `a && b && c`, so it is one chain.

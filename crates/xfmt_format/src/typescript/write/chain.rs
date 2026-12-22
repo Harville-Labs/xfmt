@@ -3,7 +3,7 @@ use std::ops::Range;
 use super::{
     super::{
         layout::{BROKEN, Group, Id, When},
-        node::{Kind, NONE, Node, flag},
+        node::{Kind, Node, flag},
     },
     Writer,
 };
@@ -33,9 +33,11 @@ impl Writer<'_> {
         let first_end = self.get(chain.links[0]).end;
         let has_comment = self.has_comment_before(end) && self.has_chain_comment(&chain, first_end);
         if chain.tail.len() <= 1 && !has_comment {
+            self.doc.open(Group::Fits);
             for index in 0..chain.links.len() {
                 self.link(&chain.links, index);
             }
+            self.doc.close();
             return true;
         }
         let calls: Vec<Node> = chain.links[1..]
@@ -77,6 +79,9 @@ impl Writer<'_> {
             let link = self.get(chain.links[links.start]);
             self.trailing(previous.end, self.link_start(&link));
             self.doc.line(false, When::group(group, BROKEN));
+            if self.is_blank_before_dot(previous.end, self.link_start(&link)) {
+                self.doc.line(false, When::group(group, BROKEN));
+            }
             if self.has_comment_before(self.link_start(&link)) {
                 self.leading_on_own_line(self.link_start(&link));
             }
@@ -94,6 +99,13 @@ impl Writer<'_> {
         if is_forced {
             self.doc.force(group);
         }
+    }
+
+    /// Whether the source has an empty line before the `.` or the comment after `from`.
+    fn is_blank_before_dot(&self, from: u32, name: u32) -> bool {
+        let gap = self.slice(from, self.next_position(name));
+        let spaces = gap.iter().take_while(|byte| byte.is_ascii_whitespace());
+        spaces.filter(|&&byte| byte == b'\n').count() > 1
     }
 
     /// Where a member's name or an index starts.
@@ -213,7 +225,12 @@ impl Writer<'_> {
         if !is_whole {
             self.path.push(id);
         }
-        self.link_tail(&node);
+        let next = links.get(index + 1).map(|&next| self.get(next));
+        if next.is_some_and(|next| self.is_curried(&node, &next)) {
+            self.curried_tail(&node);
+        } else {
+            self.link_tail(&node);
+        }
         if !is_whole {
             self.path.pop();
         }
@@ -230,7 +247,7 @@ impl Writer<'_> {
             }
             Kind::Index => {
                 self.word(if is_optional { "?.[" } else { "[" });
-                if self.is_literal_index_node(node) {
+                if self.is(node.b, Kind::Number) {
                     self.node(node.b);
                 } else {
                     self.group(Group::Fits, |w| {
@@ -248,10 +265,6 @@ impl Writer<'_> {
             Kind::Instantiation => self.node(node.b),
             _ => {}
         }
-    }
-
-    fn is_literal_index_node(&self, node: &Node) -> bool {
-        node.b != NONE && matches!(self.kind(node.b), Some(Kind::Number | Kind::String))
     }
 }
 

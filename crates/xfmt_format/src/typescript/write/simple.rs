@@ -30,7 +30,7 @@ impl Writer<'_> {
             Kind::Regex => {
                 let text = self.text_of(id);
                 let end = memchr::memrchr(b'/', text).unwrap_or(1);
-                end - 1 <= LONGEST_SHORT_REGEX
+                display_width(&text[..end]) - 1 <= LONGEST_SHORT_REGEX
             }
             Kind::Name | Kind::Private | Kind::Number | Kind::String | Kind::Hole => true,
             Kind::Template => self.tree.list(node.a).all(|part| {
@@ -83,7 +83,7 @@ impl Writer<'_> {
         let node = self.tree.get(id);
         match node.kind {
             Kind::Binary => {
-                self.is_probably_short_argument(node.a) && self.is_probably_short_argument(node.b)
+                self.is_simple_argument(node.a, 0) && self.is_simple_argument(node.b, 0)
             }
             Kind::Regex => true,
             Kind::Cast => self.is_probably_short_argument(node.a) && self.is_plain_type(node.b),
@@ -141,6 +141,7 @@ impl Writer<'_> {
                         return false;
                     }
                 }
+                Kind::Name if self.is_import(at) => return false,
                 Kind::Name => return at != id && calls > 0 && !self.is_long_chain(id, calls),
                 _ => return false,
             }

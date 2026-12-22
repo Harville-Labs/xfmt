@@ -31,6 +31,9 @@ impl Writer<'_> {
         self.group(Group::Fits, |w| {
             if place == ObjectPlace::Indented || is_test {
                 w.bracketed(When::ALWAYS, |w| {
+                    if node.kind == Kind::ConditionalType {
+                        return w.conditional_chain(id, node, has_jsx, false);
+                    }
                     w.group(Group::Fits, |w| {
                         w.conditional_chain(id, node, has_jsx, false);
                     });

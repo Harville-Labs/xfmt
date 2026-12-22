@@ -161,7 +161,15 @@ impl Writer<'_> {
         self.group(Group::Fits, |w| {
             w.node(signature.a);
             let id = signature.b;
-            w.parameters(&w.get(id), id);
+            let parameters = w.get(id);
+            let is_grouped = w.groups_parameters(&signature, &parameters);
+            if is_grouped {
+                w.doc.open(Group::Fits);
+            }
+            w.parameters(&parameters, id);
+            if is_grouped {
+                w.doc.close();
+            }
             w.word(" => ");
             w.node(signature.c);
         });
@@ -307,8 +315,8 @@ impl Writer<'_> {
 
     fn type_arguments(&mut self, node: &Node) {
         let only = self.tree.get(node.a);
-        let is_inline = only.next == NONE && self.hugs_type(node.a);
-        if is_inline && !self.has_comment_before(node.end) {
+        let is_inline = only.next == NONE && (only.kind == Kind::String || self.hugs_type(node.a));
+        if is_inline && !self.has_comment_between(node) {
             self.word("<");
             self.node(node.a);
             return self.word(">");

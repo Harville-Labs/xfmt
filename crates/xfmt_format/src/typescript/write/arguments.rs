@@ -1,7 +1,7 @@
 use super::{
     super::{
         layout::{Group, Id, When},
-        node::{Kind, NONE, Node, flag},
+        node::{Kind, NONE, Node},
     },
     Place, Writer,
 };
@@ -45,8 +45,8 @@ impl Writer<'_> {
         }
     }
 
-    /// Whether a comment is next to an argument, not inside one.
-    fn has_comment_between(&self, node: &Node) -> bool {
+    /// Whether a comment is next to an item of a list, not inside one.
+    pub(super) fn has_comment_between(&self, node: &Node) -> bool {
         if !self.has_comment_in(node.start, node.end) {
             return false;
         }
@@ -72,17 +72,20 @@ impl Writer<'_> {
     }
 
     fn plain_arguments(&mut self, node: &Node, group: Group, is_import: bool) {
-        self.group(group, |w| {
-            w.word("(");
-            w.bracketed(When::BROKEN, |w| {
-                w.list(node.a, |w, item, child| {
-                    w.node(item);
-                    w.after_argument(node, &child, !is_import);
-                });
-                w.closing(node.end - 1);
+        self.group(group, |w| w.argument_lines(node, !is_import));
+    }
+
+    /// Writes arguments that break when the group around them does.
+    pub(super) fn argument_lines(&mut self, node: &Node, allows_comma: bool) {
+        self.word("(");
+        self.bracketed(When::BROKEN, |w| {
+            w.list(node.a, |w, item, child| {
+                w.node(item);
+                w.after_argument(node, &child, allows_comma);
             });
-            w.word(")");
+            w.closing(node.end - 1);
         });
+        self.word(")");
     }
 
     fn after_argument(&mut self, node: &Node, child: &Node, allows_comma: bool) {
@@ -176,8 +179,14 @@ impl Writer<'_> {
             && !self.is_function(second)
             && !self.is(second, Kind::Conditional)
             && self.is_probably_short_argument(second)
+            && !self.is_call_with_several_arguments(second)
             && !self.can_hug(second)
             && !self.has_comment_in(node.end, self.tree.get(second).start)
+    }
+
+    fn is_call_with_several_arguments(&self, id: u32) -> bool {
+        let node = self.tree.get(id);
+        node.kind == Kind::Call && self.tree.count(self.tree.get(node.c).a) > 1
     }
 
     fn can_hug(&self, id: u32) -> bool {
@@ -198,7 +207,8 @@ impl Writer<'_> {
         let returns = self.tree.get(node.a).c;
         let body = self.tree.get(node.b);
         let is_block = body.kind == Kind::Block;
-        if returns != NONE && self.is(returns, Kind::TypeName) && !(is_block && body.a != NONE) {
+        let is_named = self.is(returns, Kind::TypeName) && !self.is_keyword_type(returns);
+        if is_named && !(is_block && body.a != NONE) {
             return false;
         }
         match body.kind {
@@ -242,32 +252,28 @@ impl Writer<'_> {
         })
     }
 
-    /// Whether the arguments are like those of React's `useEffect`.
+    /// Whether the arguments are like those of React's `useEffect` or `useImperativeHandle`.
     fn is_effect_call(&self, first: u32) -> bool {
-        let node = self.tree.get(first);
-        let second = node.next;
-        if node.kind != Kind::ArrowFunction || second == NONE {
-            return false;
-        }
-        let list = self.tree.get(second);
-        let has_parameters = self.tree.get(self.tree.get(node.a).b).a != NONE;
-        !has_parameters
-            && self.is(node.b, Kind::Block)
-            && list.next == NONE
-            && list.kind == Kind::Array
-            && self.tree.list(list.a).all(|item| {
-                matches!(
-                    self.kind(item),
-                    Some(Kind::Name | Kind::Member | Kind::String | Kind::Number)
-                ) && !self.tree.get(item).has(flag::PARENTHESIZED)
-            })
+        let is_callback = |id: u32| {
+            let node = self.tree.get(id);
+            node.kind == Kind::ArrowFunction
+                && self.is(node.b, Kind::Block)
+                && self.tree.get(self.tree.get(node.a).b).a == NONE
+        };
+        let second = self.tree.get(first).next;
+        let callback = if is_callback(first) { first } else { second };
+        let list = self.tree.get(self.tree.get(callback).next);
+        is_callback(callback) && list.kind == Kind::Array && list.next == NONE
     }
 
     fn effect(&mut self, first: u32) {
         self.word("(");
-        self.node(first);
-        self.word(", ");
-        self.node(self.get(first).next);
+        self.list(first, |w, item, argument| {
+            w.node(item);
+            if argument.next != NONE {
+                w.word(", ");
+            }
+        });
         self.word(")");
     }
 }

@@ -6,7 +6,26 @@ use super::{
     Writer,
 };
 
+const KEYWORD_TYPES: [&[u8]; 12] = [
+    b"any",
+    b"bigint",
+    b"boolean",
+    b"never",
+    b"null",
+    b"number",
+    b"object",
+    b"string",
+    b"symbol",
+    b"undefined",
+    b"unknown",
+    b"void",
+];
+
 impl Writer<'_> {
+    pub(super) fn is_keyword_type(&self, id: u32) -> bool {
+        KEYWORD_TYPES.contains(&self.text_of(id))
+    }
+
     /// Whether a type opens a bracket itself, or is too short to need lines of its own.
     pub(super) fn hugs_type(&self, id: u32) -> bool {
         let node = self.tree.get(id);
@@ -25,11 +44,11 @@ impl Writer<'_> {
             match self.kind(id) {
                 Some(Kind::ObjectType | Kind::MappedType) => objects += 1,
                 _ if matches!(self.text_of(id), b"null" | b"void") => {}
-                Some(Kind::TypeName) => references += 1,
+                Some(Kind::TypeName) if !self.is_keyword_type(id) => references += 1,
                 _ => others += 1,
             }
         }
-        objects + references == 1 && others == 0 && !self.has_comment_in(node.start, node.end)
+        objects + references == 1 && others == 0 && !self.has_comment_between(node)
     }
 
     pub(super) fn union(&mut self, id: u32, node: &Node) {

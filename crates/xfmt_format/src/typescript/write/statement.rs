@@ -184,7 +184,9 @@ impl Writer<'_> {
             w.bracketed(When::ALWAYS, |w| {
                 w.node(id);
                 let end = w.get(id).end;
-                w.trailing_last(end, w.find_after(end, b")"));
+                let close = w.find_after(end, b")");
+                w.trailing_last(end, close);
+                w.closing(close);
             });
         });
         self.word(")");
@@ -219,6 +221,9 @@ impl Writer<'_> {
             self.group(Group::Fits, |w| {
                 w.condition("if (", current.a);
                 w.loop_body(current.b, false);
+                if current.c != NONE && w.ends_with_line_comment(current.b) {
+                    w.doc.break_parent();
+                }
             });
             if current.c == NONE {
                 break;
@@ -230,7 +235,11 @@ impl Writer<'_> {
             if self.has_comment_before(next.start) {
                 let is_after = self.next_comment_start > else_at;
                 self.trailing_last(consequent.end, if is_after { next.start } else { else_at });
-                self.leftovers(else_at);
+                self.leftovers(if is_after && next.kind != Kind::If {
+                    next.start
+                } else {
+                    else_at
+                });
             }
             if breaks {
                 self.doc.hard_line(false);
@@ -249,11 +258,29 @@ impl Writer<'_> {
         self.path.truncate(depth);
     }
 
+    /// Whether a branch that is not a block has a line comment after it.
+    fn ends_with_line_comment(&self, id: u32) -> bool {
+        let node = self.get(id);
+        node.kind != Kind::Block
+            && self.pending().is_some_and(|comment| {
+                !comment.is_block
+                    && self
+                        .slice(node.end, comment.start.max(node.end))
+                        .trim_ascii()
+                        .is_empty()
+                    && comment.start >= node.end
+                    && !self.starts_line(comment.start)
+            })
+    }
+
     fn for_statement(&mut self, node: &Node) {
         let parts = [node.a, node.b, node.c];
         if parts.iter().all(|&part| part == NONE) {
-            self.word("for (;;)");
-            return self.loop_body(node.d, true);
+            self.group(Group::Fits, |w| {
+                w.word("for (;;)");
+                w.loop_body(node.d, true);
+            });
+            return;
         }
         self.doc.open(Group::Fits);
         self.word("for (");
@@ -433,7 +460,11 @@ impl Writer<'_> {
         }
         if is_block && !self.has_comment_before(first.start) {
             self.word(" ");
-            return self.node(node.b);
+            self.node(node.b);
+            if node.next != NONE {
+                self.trailing(first.end, self.get(node.next).start);
+            }
+            return;
         }
         let limit = if node.next == NONE {
             self.ancestor(0)
@@ -462,7 +493,7 @@ impl Writer<'_> {
             {
                 self.leading(handler.start);
             }
-            self.word("catch ");
+            self.word(if handler.a == NONE { "catch" } else { "catch " });
             self.path.push(node.b);
             if handler.a != NONE {
                 let body = self.get(handler.c).start;
@@ -470,7 +501,7 @@ impl Writer<'_> {
                     w.word("(");
                     w.node(handler.a);
                     w.annotation(handler.b);
-                    w.word(") ");
+                    w.word(")");
                 };
                 if self.has_comment_in(handler.start, body) {
                     write(self);
@@ -478,6 +509,8 @@ impl Writer<'_> {
                     self.postponing(write);
                 }
             }
+            self.comment_before_block(handler.c);
+            self.word(" ");
             self.block_of(handler.c, node.c == NONE);
             self.path.pop();
         }
