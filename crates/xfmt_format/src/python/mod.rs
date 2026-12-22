@@ -1,6 +1,7 @@
 mod assignment;
 mod atom;
 mod blanks;
+mod canonical;
 mod chain;
 mod docstring;
 mod expression;
@@ -10,6 +11,7 @@ mod layout;
 mod lex;
 mod lexeme;
 mod literal;
+mod literals;
 mod node;
 mod parentheses;
 mod parse;

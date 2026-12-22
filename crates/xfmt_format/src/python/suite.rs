@@ -3,6 +3,7 @@ use xfmt_syntax::{Scanner, Span};
 
 use super::{
     blanks::{self, Next, Previous, Scope},
+    canonical,
     head::Head,
     layout::comment_text,
     lex::{End, Lexer, Unit},
@@ -74,11 +75,25 @@ impl Suite {
         loop {
             self.doc.clear();
             self.doc.clear_scratch();
-            let mut found = lexer.next(unit, &mut self.doc)?;
+            let mut found = lexer.approach(unit)?;
+            let has_switch = unit
+                .leading
+                .iter()
+                .any(|comment| is_switch(source, *comment, b"off"));
+            if found && !has_switch && self.copy(&mut lexer, unit, style, out)? {
+                continue;
+            }
+            if found {
+                lexer.finish(unit, &mut self.doc)?;
+            }
             if self.opens.is_some() && !found {
                 return lexer.fail(source.len(), "a block is missing its body");
             }
-            let depth = if found { self.enter(&lexer, unit)? } else { 0 };
+            let depth = if found {
+                self.enter(&lexer, unit, unit.tokens[0].start as usize)?
+            } else {
+                0
+            };
             if let Some(off) = unit
                 .leading
                 .iter()
@@ -90,7 +105,7 @@ impl Suite {
                 self.leading_comments(source, &unit.leading, 0, Next::Comment, 2, out);
                 return Ok(());
             }
-            let depth = self.enter(&lexer, unit)?;
+            let depth = self.enter(&lexer, unit, unit.tokens[0].start as usize)?;
             self.unit(scanner, &mut lexer, unit, depth, style, out)?;
         }
     }
@@ -112,8 +127,12 @@ impl Suite {
     }
 
     /// Opens the block a header asked for, and returns the index of the unit's block.
-    pub(super) fn enter(&mut self, lexer: &Lexer, unit: &Unit) -> Result<usize, Unformattable> {
-        let start = unit.tokens[0].start as usize;
+    pub(super) fn enter(
+        &mut self,
+        lexer: &Lexer,
+        unit: &Unit,
+        start: usize,
+    ) -> Result<usize, Unformattable> {
         let outer = self.block().column;
         if let Some(scope) = self.opens {
             let is_inline = !unit.starts_line;
@@ -134,6 +153,37 @@ impl Suite {
             Some(depth) if self.blocks[depth].column == unit.column => Ok(depth),
             _ => lexer.fail(start, "this indentation matches no open block"),
         }
+    }
+
+    /// Copies a unit that is already formatted. Returns false for any other.
+    fn copy(
+        &mut self,
+        lexer: &mut Lexer,
+        unit: &mut Unit,
+        style: Style,
+        out: &mut Vec<u8>,
+    ) -> Result<bool, Unformattable> {
+        let (source, start) = (lexer.source, lexer.at);
+        if !unit.starts_line {
+            return Ok(false);
+        }
+        let depth = self.enter(lexer, unit, start)?;
+        let indent = unit.column as usize;
+        if indent != depth * INDENT {
+            return Ok(false);
+        }
+        let Some(found) = canonical::read(source, start, indent, style.hug) else {
+            return Ok(false);
+        };
+        unit.head = found.head;
+        unit.end = found.end_kind;
+        self.space_out(source, unit, depth, false, out);
+        write_spaces(out, indent);
+        out.extend_from_slice(&source[start..found.end]);
+        self.end_unit(unit, None, out);
+        self.finish(unit);
+        lexer.at = (found.end + 1).min(source.len());
+        Ok(true)
     }
 
     fn unit(
@@ -158,6 +208,22 @@ impl Suite {
             offset,
             reason: "an operator is missing between these expressions",
         })?;
+        let is_docstring = self.is_docstring(lexer.source, unit);
+        self.space_out(lexer.source, unit, depth, is_docstring, out);
+        self.write(scanner, lexer, unit, shape, style, out)?;
+        self.finish(unit);
+        Ok(())
+    }
+
+    /// Writes the comments and blank lines that go before a unit.
+    fn space_out(
+        &mut self,
+        source: &[u8],
+        unit: &Unit,
+        depth: usize,
+        is_docstring: bool,
+        out: &mut Vec<u8>,
+    ) {
         let next = match unit.head {
             Head::Def | Head::Class => Next::Definition,
             Head::Decorator => Next::Decorator,
@@ -166,7 +232,7 @@ impl Suite {
             _ => Next::Statement,
         };
         let is_attached =
-            self.leading_comments(lexer.source, &unit.leading, depth, next, unit.newlines, out);
+            self.leading_comments(source, &unit.leading, depth, next, unit.newlines, out);
         let follows_comment = is_attached && unit.newlines < 2;
         let next = if follows_comment {
             Next::Attached
@@ -174,13 +240,10 @@ impl Suite {
             next
         };
         let next = match next {
-            Next::Statement if self.is_docstring(lexer.source, unit) => Next::Docstring,
+            Next::Statement if is_docstring => Next::Docstring,
             _ => next,
         };
         self.blank_lines(next, unit.newlines, out);
-        self.write(scanner, lexer, unit, shape, style, out)?;
-        self.finish(unit);
-        Ok(())
     }
 
     fn blank_lines(&mut self, next: Next, newlines: u32, out: &mut Vec<u8>) {

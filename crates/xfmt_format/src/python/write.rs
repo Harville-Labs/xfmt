@@ -21,7 +21,7 @@ const MAX_ROUNDS: usize = 4;
 
 /// A body that is only `...` and stays on its header's line.
 #[derive(Debug, Clone, Copy)]
-struct Stub {
+pub(super) struct Stub {
     comment: Option<Comment>,
 }
 
@@ -92,7 +92,7 @@ impl Suite {
             && !matches!(source[unit.tokens[0].start as usize + 1], b'b' | b'B')
     }
 
-    fn end_unit(&mut self, unit: &Unit, body: Option<Stub>, out: &mut Vec<u8>) {
+    pub(super) fn end_unit(&mut self, unit: &Unit, body: Option<Stub>, out: &mut Vec<u8>) {
         self.opens = match unit.head {
             _ if unit.end != End::Header => None,
             Head::Def => Some(Scope::Function),

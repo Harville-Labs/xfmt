@@ -41,7 +41,7 @@ impl Lexer<'_> {
             self.at = end;
             return self.string(unit, doc, start);
         }
-        let kind = keyword(word);
+        let kind = Kind::of_word(word);
         self.push(unit, kind, start, end);
         if unit.tokens.len() == 1 {
             unit.head = Head::of(word);
@@ -121,42 +121,8 @@ impl Lexer<'_> {
         let start = self.at;
         let second = self.byte(start + 1);
         let third = self.byte(start + 2);
-        let (kind, length) = match (byte, second, third) {
-            (b'(', ..) => (Kind::OpenParen, 1),
-            (b'[', ..) => (Kind::OpenBracket, 1),
-            (b'{', ..) => (Kind::OpenBrace, 1),
-            (b')', ..) => (Kind::CloseParen, 1),
-            (b']', ..) => (Kind::CloseBracket, 1),
-            (b'}', ..) => (Kind::CloseBrace, 1),
-            (b',', ..) => (Kind::Comma, 1),
-            (b':', b'=', _) => (Kind::Walrus, 2),
-            (b':', ..) => (Kind::Colon, 1),
-            (b'.', b'.', b'.') => (Kind::Ellipsis, 3),
-            (b'.', ..) => (Kind::Dot, 1),
-            (b'=', b'=', _) | (b'!' | b'<' | b'>', b'=', _) => (Kind::Compare, 2),
-            (b'=', ..) => (Kind::Assign, 1),
-            (b'-', b'>', _) => (Kind::Arrow, 2),
-            (b'*', b'*', b'=') | (b'/', b'/', b'=') | (b'<', b'<', b'=') | (b'>', b'>', b'=') => {
-                (Kind::AugmentedAssign, 3)
-            }
-            (b'+' | b'-' | b'*' | b'/' | b'%' | b'&' | b'|' | b'^' | b'@', b'=', _) => {
-                (Kind::AugmentedAssign, 2)
-            }
-            (b'*', b'*', _) => (Kind::DoubleStar, 2),
-            (b'*', ..) => (Kind::Star, 1),
-            (b'/', b'/', _) => (Kind::DoubleSlash, 2),
-            (b'/', ..) => (Kind::Slash, 1),
-            (b'<', b'<', _) | (b'>', b'>', _) => (Kind::Shift, 2),
-            (b'<' | b'>', ..) => (Kind::Compare, 1),
-            (b'+', ..) => (Kind::Plus, 1),
-            (b'-', ..) => (Kind::Minus, 1),
-            (b'~', ..) => (Kind::Tilde, 1),
-            (b'%', ..) => (Kind::Percent, 1),
-            (b'&', ..) => (Kind::Ampersand, 1),
-            (b'|', ..) => (Kind::Pipe, 1),
-            (b'^', ..) => (Kind::Caret, 1),
-            (b'@', ..) => (Kind::At, 1),
-            _ => return self.fail(start, "this character is not valid Python here"),
+        let Some((kind, length)) = Kind::of_operator(byte, second, third) else {
+            return self.fail(start, "this character is not valid Python here");
         };
         if unit.tokens.is_empty() && kind == Kind::At {
             unit.head = Head::Decorator;
@@ -186,29 +152,5 @@ impl Lexer<'_> {
             unit.tokens[index as usize].pair = open;
         }
         Ok(())
-    }
-}
-
-fn keyword(word: &[u8]) -> Kind {
-    match word {
-        b"and" => Kind::And,
-        b"or" => Kind::Or,
-        b"not" => Kind::Not,
-        b"in" => Kind::In,
-        b"is" => Kind::Is,
-        b"if" => Kind::If,
-        b"else" => Kind::Else,
-        b"for" => Kind::For,
-        b"as" => Kind::As,
-        b"from" => Kind::From,
-        b"import" => Kind::Import,
-        b"lambda" => Kind::Lambda,
-        b"yield" => Kind::Yield,
-        b"await" => Kind::Await,
-        b"async" => Kind::Async,
-        b"elif" | b"while" | b"with" | b"def" | b"class" | b"return" | b"raise" | b"assert"
-        | b"del" | b"global" | b"nonlocal" | b"pass" | b"break" | b"continue" | b"try"
-        | b"except" | b"finally" => Kind::Keyword,
-        _ => Kind::Name,
     }
 }

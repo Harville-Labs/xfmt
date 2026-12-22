@@ -13,7 +13,7 @@ const TAB: u32 = 8;
 const OTHER: u8 = 0;
 pub(super) const WORD: u8 = 1;
 pub(super) const DIGIT: u8 = 2;
-const BLANK: u8 = 3;
+pub(super) const BLANK: u8 = 3;
 pub(super) const QUOTE: u8 = 4;
 
 pub(super) static CLASS: [u8; 256] = classes();
@@ -116,6 +116,16 @@ impl<'a> Lexer<'a> {
 
     /// Reads the next unit. Returns false when only comments were left, which are in `leading`.
     pub(crate) fn next(&mut self, unit: &mut Unit, doc: &mut Doc) -> Result<bool, Unformattable> {
+        if !self.approach(unit)? {
+            return Ok(false);
+        }
+        self.finish(unit, doc)?;
+        Ok(true)
+    }
+
+    /// Reads the comments and indentation before the next unit, and returns whether there is
+    /// one.
+    pub(crate) fn approach(&mut self, unit: &mut Unit) -> Result<bool, Unformattable> {
         unit.tokens.clear();
         unit.comments.clear();
         unit.leading.clear();
@@ -126,9 +136,14 @@ impl<'a> Lexer<'a> {
         unit.end = End::Newline;
         unit.newlines = 0;
         self.opens.clear();
-        if self.starts_line && !self.leading(unit)? {
-            return Ok(false);
+        if self.starts_line {
+            return self.leading(unit);
         }
+        Ok(true)
+    }
+
+    /// Reads the tokens of the unit that `approach` found.
+    pub(crate) fn finish(&mut self, unit: &mut Unit, doc: &mut Doc) -> Result<(), Unformattable> {
         self.tokens(unit, doc)?;
         if unit.tokens.is_empty() {
             return self.fail(
@@ -136,7 +151,7 @@ impl<'a> Lexer<'a> {
                 "a statement is missing here",
             );
         }
-        Ok(true)
+        Ok(())
     }
 
     /// Returns where a block body ends when it is only `...`, given its header's column.
