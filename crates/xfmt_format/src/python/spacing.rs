@@ -70,7 +70,11 @@ pub(crate) fn annotate(unit: &mut Unit) -> Result<Shape, usize> {
                 let scope = &mut scopes.current;
                 if scope.lambdas > 0 {
                     scope.lambdas -= 1;
-                    if unit.tokens.get(at + 1).is_some_and(|next| next.kind == Kind::OpenParen) {
+                    if unit
+                        .tokens
+                        .get(at + 1)
+                        .is_some_and(|next| next.kind == Kind::OpenParen)
+                    {
                         shape = Shape::NeedsLayout;
                     }
                 } else {
@@ -171,8 +175,7 @@ pub(crate) fn annotate(unit: &mut Unit) -> Result<Shape, usize> {
             space
         };
         unit.tokens[at].space = space && at > 0;
-        let soft_keyword =
-            at == 0 && matches!(head, Head::Match | Head::Case | Head::TypeAlias);
+        let soft_keyword = at == 0 && matches!(head, Head::Match | Head::Case | Head::TypeAlias);
         previous = if soft_keyword { Kind::Keyword } else { kind };
         previous_unary = unary;
     }

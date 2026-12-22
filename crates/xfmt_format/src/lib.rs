@@ -2,7 +2,8 @@ mod python;
 
 use std::fmt;
 
-use xfmt_syntax::{Grammar, Span, Syntax};
+use memchr::memchr;
+use xfmt_syntax::{Grammar, Scanner, Span, Syntax};
 
 /// Layout choices that differ from Ruff's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,22 +33,32 @@ impl fmt::Display for Unformattable {
 
 impl std::error::Error for Unformattable {}
 
-/// Formats files, reusing its buffers between them.
-#[derive(Default)]
+/// Formats files in one language, reusing its buffers between them.
 pub struct Formatter {
     pub style: Style,
+    scanner: Scanner,
+    grammar: Grammar,
     python: python::Suite,
+    unix_source: Vec<u8>,
+    unix_spans: Vec<Span>,
 }
 
 impl Formatter {
-    pub fn supports(syntax: &Syntax) -> bool {
-        syntax.grammar == Grammar::Python
+    /// Returns a formatter, or `None` for a language that has no layout rules yet.
+    pub fn new(syntax: &'static Syntax) -> Option<Self> {
+        (syntax.grammar == Grammar::Python).then(|| Self {
+            style: Style::default(),
+            scanner: Scanner::new(syntax),
+            grammar: syntax.grammar,
+            python: python::Suite::default(),
+            unix_source: Vec::new(),
+            unix_spans: Vec::new(),
+        })
     }
 
     /// Writes the formatted source to `out`. The spans must come from scanning `source`.
     pub fn format(
         &mut self,
-        syntax: &Syntax,
         source: &[u8],
         spans: &[Span],
         out: &mut Vec<u8>,
@@ -59,12 +70,55 @@ impl Formatter {
                 reason: "the file is larger than 2 GB",
             });
         }
-        match syntax.grammar {
-            Grammar::Python => self.python.format(source, spans, self.style, out),
+        if memchr(b'\r', source).is_none() {
+            return self.format_unix(source, spans, out);
+        }
+        let mut unix_source = std::mem::take(&mut self.unix_source);
+        let mut unix_spans = std::mem::take(&mut self.unix_spans);
+        let formatted = remove_carriage_returns(source, &mut unix_source).and_then(|()| {
+            unix_spans.clear();
+            self.scanner
+                .scan(&unix_source, |span| unix_spans.push(span));
+            self.format_unix(&unix_source, &unix_spans, out)
+        });
+        self.unix_source = unix_source;
+        self.unix_spans = unix_spans;
+        formatted
+    }
+
+    fn format_unix(
+        &mut self,
+        source: &[u8],
+        spans: &[Span],
+        out: &mut Vec<u8>,
+    ) -> Result<(), Unformattable> {
+        match self.grammar {
+            Grammar::Python => self
+                .python
+                .format(&self.scanner, source, spans, self.style, out),
             _ => {
                 out.extend_from_slice(source);
                 Ok(())
             }
         }
     }
+}
+
+/// Turns Windows line endings into Unix ones.
+fn remove_carriage_returns(source: &[u8], out: &mut Vec<u8>) -> Result<(), Unformattable> {
+    out.clear();
+    let mut start = 0;
+    while let Some(offset) = memchr(b'\r', &source[start..]) {
+        let at = start + offset;
+        if source.get(at + 1) != Some(&b'\n') {
+            return Err(Unformattable {
+                offset: at,
+                reason: "a carriage return is not followed by a line feed",
+            });
+        }
+        out.extend_from_slice(&source[start..at]);
+        start = at + 1;
+    }
+    out.extend_from_slice(&source[start..]);
+    Ok(())
 }

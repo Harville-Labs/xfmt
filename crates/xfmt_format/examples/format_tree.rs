@@ -72,11 +72,11 @@ fn format(path: &Path, source: &[u8], hug: bool) -> Result<Vec<u8>, String> {
         let (_, syntax) = for_path(path).ok_or("no syntax")?;
         let mut spans = Vec::new();
         Scanner::new(syntax).scan(source, |span| spans.push(span));
-        let mut formatter = Formatter::default();
+        let mut formatter = Formatter::new(syntax).ok_or("unsupported language")?;
         formatter.style = Style { hug };
         let mut out = Vec::new();
         formatter
-            .format(syntax, source, &spans, &mut out)
+            .format(source, &spans, &mut out)
             .map_err(|problem| {
                 let before = &source[..problem.offset.min(source.len())];
                 let line = before.iter().filter(|&&byte| byte == b'\n').count() + 1;

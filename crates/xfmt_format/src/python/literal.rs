@@ -42,7 +42,10 @@ impl Layout<'_> {
     pub(super) fn string_parts(&mut self, node: Node) {
         self.comments_before(node.first as usize);
         let Some((text, width)) = self.joined(node) else {
-            let (first, last) = (self.tokens[node.first as usize], self.tokens[node.last as usize]);
+            let (first, last) = (
+                self.tokens[node.first as usize],
+                self.tokens[node.last as usize],
+            );
             let between = &self.source[first.end as usize..last.start as usize];
             if !self.is_unbreakable() && memchr(b'\n', between).is_some() {
                 self.doc.break_parent();
@@ -156,8 +159,12 @@ fn extends_octal_escape(body: &[u8], next: &[u8]) -> bool {
         .count();
     let before = &body[..body.len() - digits];
     (1..3).contains(&digits)
-        && next
-            .first()
-            .is_some_and(|byte| matches!(byte, b'0'..=b'7'))
-        && before.iter().rev().take_while(|&&byte| byte == b'\\').count() % 2 == 1
+        && next.first().is_some_and(|byte| matches!(byte, b'0'..=b'7'))
+        && before
+            .iter()
+            .rev()
+            .take_while(|&&byte| byte == b'\\')
+            .count()
+            % 2
+            == 1
 }

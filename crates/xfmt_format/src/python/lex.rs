@@ -132,6 +132,12 @@ impl<'a> Lexer<'a> {
             return Ok(false);
         }
         self.tokens(unit, doc)?;
+        if unit.tokens.is_empty() {
+            return self.fail(
+                self.at.min(self.source.len()),
+                "a statement is missing here",
+            );
+        }
         Ok(true)
     }
 
@@ -359,7 +365,9 @@ impl<'a> Lexer<'a> {
             Head::Case => unit.tokens.len() == 2,
             Head::Match => {
                 let rest = self.source[self.at..].iter();
-                let next = rest.copied().find(|&byte| CLASS[usize::from(byte)] != BLANK);
+                let next = rest
+                    .copied()
+                    .find(|&byte| CLASS[usize::from(byte)] != BLANK);
                 !matches!(next, None | Some(b'\n' | b'#' | b'\\'))
             }
             _ => false,

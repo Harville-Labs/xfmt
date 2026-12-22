@@ -123,7 +123,15 @@ impl Layout<'_> {
             let node = self.tree.get(id);
             let is_first = id == targets;
             if node.next == NONE && (!is_first || is_breakable_target(node)) {
-                return self.assign_right_to_left(id, value, if is_first { Target::First } else { Target::Later });
+                return self.assign_right_to_left(
+                    id,
+                    value,
+                    if is_first {
+                        Target::First
+                    } else {
+                        Target::Later
+                    },
+                );
             }
             if is_first {
                 self.target(id);
@@ -144,7 +152,9 @@ impl Layout<'_> {
         let node = self.tree.get(id);
         let value = self.tree.get(node.child.min(id));
         let breaks_inside = node.shape != Shape::Name
-            && (node.shape != Shape::Attribute || value.is_parenthesized());
+            && (node.shape != Shape::Attribute
+                || value.is_parenthesized()
+                || !matches!(value.shape, Shape::Name | Shape::Attribute));
         if node.shape == Shape::Bare || breaks_inside || self.needs_its_parentheses(node) {
             self.unwrapped(id);
         } else {
@@ -167,7 +177,11 @@ impl Layout<'_> {
         let operator = self.after(node);
         let right = self.tree.get(value);
         let moves = self.gain(value) == Gain::OwnLine
-            && !self.keeps_parentheses(value, true)
+            && !self.keeps_parentheses(
+                value,
+                right.shape != Shape::Attribute
+                    && (kind != Target::Annotation || is_breakable_target(node)),
+            )
             && !matches!(right.shape, Shape::Bare | Shape::Yield);
         let write_target = match kind {
             Target::First => Self::target,
@@ -359,7 +373,10 @@ impl Layout<'_> {
         let level = self.level;
         if value.next != NONE && matches!(level, Level::Optional(_)) {
             self.required_or_bare(item.child);
-        } else if self.gain(item.child) == Gain::LineBreaks && !self.needs_its_parentheses(value) {
+        } else if self.gain(item.child) == Gain::LineBreaks
+            && value.is_parenthesized()
+            && !self.needs_its_parentheses(value)
+        {
             self.parenthesized(item.child, Group::Fits, None);
         } else {
             self.optional_parentheses(item.child);

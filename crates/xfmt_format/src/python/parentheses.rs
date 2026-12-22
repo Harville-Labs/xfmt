@@ -124,9 +124,7 @@ impl Layout<'_> {
         }
         match self.gain(id) {
             Gain::Required if node.is_parenthesized() => self.expression(id),
-            Gain::LineBreaks | Gain::OwnLine | Gain::Required
-                if self.breaks_well_inside(id) =>
-            {
+            Gain::LineBreaks | Gain::OwnLine | Gain::Required if self.breaks_well_inside(id) => {
                 self.parenthesized(id, Group::Optional, None);
             }
             Gain::LineBreaks | Gain::OwnLine | Gain::Required => {
@@ -300,8 +298,8 @@ impl Layout<'_> {
             Level::Statement | Level::Brackets => Level::Statement,
         };
         let node = self.tree.get(id);
-        let has_brackets = matches!(node.shape, Shape::Call | Shape::Subscript)
-            && !self.is_long_chain(id);
+        let has_brackets =
+            matches!(node.shape, Shape::Call | Shape::Subscript) && !self.is_long_chain(id);
         if self.needs_its_parentheses(node) || node.shape == Shape::Yield {
             self.expression(id);
         } else if has_brackets {

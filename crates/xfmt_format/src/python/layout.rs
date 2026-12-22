@@ -267,7 +267,7 @@ pub(super) fn comment_text(source: &[u8], comment: Comment, doc: &mut Doc) -> (T
     let bytes = &source[comment.start as usize..comment.end as usize];
     let needs_space = bytes
         .get(1)
-        .is_some_and(|byte| !matches!(byte, b' ' | b'#' | b'!' | b':' | b'\''));
+        .is_some_and(|byte| !matches!(byte, b' ' | b'#' | b'!' | b':' | b'\'' | b'|'));
     let text = if needs_space {
         let out = doc.scratch();
         let start = out.len() as u32;

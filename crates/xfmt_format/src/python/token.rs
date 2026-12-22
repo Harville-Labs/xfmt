@@ -59,10 +59,7 @@ impl Kind {
     }
 
     pub(crate) fn opens(self) -> bool {
-        matches!(
-            self,
-            Kind::OpenParen | Kind::OpenBracket | Kind::OpenBrace
-        )
+        matches!(self, Kind::OpenParen | Kind::OpenBracket | Kind::OpenBrace)
     }
 
     pub(crate) fn closes(self) -> bool {

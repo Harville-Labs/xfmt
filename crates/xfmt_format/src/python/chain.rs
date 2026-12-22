@@ -25,6 +25,11 @@ impl Layout<'_> {
             {
                 calls += 1;
             }
+            if node.shape == Shape::Attribute
+                && self.has_own_line_comment_between(value.last as usize, node.last as usize - 1)
+            {
+                return true;
+            }
             if value.is_parenthesized() {
                 break;
             }
@@ -56,7 +61,7 @@ impl Layout<'_> {
             match link.shape {
                 Shape::Attribute => {
                     let dot = link.last as usize - 1;
-                    if splits && after_call {
+                    if splits && (after_call || self.has_own_line_comment_before(dot)) {
                         self.end_of_line_comments(dot);
                         self.doc.line(false, Breaks::WithGroup);
                     }
@@ -84,7 +89,9 @@ impl Layout<'_> {
         let is_integer = node.shape == Shape::Number
             && first_link == Shape::Attribute
             && !node.is_parenthesized()
-            && text.iter().all(|byte| byte.is_ascii_digit() || *byte == b'_');
+            && text
+                .iter()
+                .all(|byte| byte.is_ascii_digit() || *byte == b'_');
         if is_integer {
             self.doc.byte(b'(');
             self.bare(id);
@@ -158,7 +165,10 @@ impl Layout<'_> {
             Shape::Star | Shape::DoubleStar | Shape::Keyword => {
                 let value = self.tree.get(node.child);
                 !value.is_parenthesized()
-                    && !matches!(value.shape, Shape::Star | Shape::DoubleStar | Shape::Keyword)
+                    && !matches!(
+                        value.shape,
+                        Shape::Star | Shape::DoubleStar | Shape::Keyword
+                    )
                     && self.has_own_brackets(value)
             }
             Shape::Call => {

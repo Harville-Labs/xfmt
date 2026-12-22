@@ -79,9 +79,6 @@ impl Head {
 
     /// Continues the statement before it, as `else` does.
     pub(crate) fn is_clause(self) -> bool {
-        matches!(
-            self,
-            Self::Elif | Self::Else | Self::Except | Self::Finally
-        )
+        matches!(self, Self::Elif | Self::Else | Self::Except | Self::Finally)
     }
 }

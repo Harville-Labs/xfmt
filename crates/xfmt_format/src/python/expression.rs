@@ -103,9 +103,8 @@ impl Layout<'_> {
         if node.shape == Shape::Not {
             self.space_or_comment_line(self.start(child));
         }
-        let is_power = node.shape == Shape::Unary
-            && child.shape == Shape::Binary
-            && !child.is_parenthesized();
+        let is_power =
+            node.shape == Shape::Unary && child.shape == Shape::Binary && !child.is_parenthesized();
         if is_power {
             self.open_brackets();
             self.doc.byte(b'(');

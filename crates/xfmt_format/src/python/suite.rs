@@ -1,5 +1,6 @@
+use memchr::memmem;
 use xfmt_layout::{Doc, Page, Printer, write_spaces};
-use xfmt_syntax::Span;
+use xfmt_syntax::{Scanner, Span};
 
 use super::{
     blanks::{self, Next, Previous, Scope},
@@ -11,6 +12,7 @@ use super::{
     plan,
     spacing::{self, Shape},
     token::{Comment, Kind, MULTILINE},
+    verify::Verifier,
 };
 use crate::{Style, Unformattable};
 
@@ -43,24 +45,27 @@ pub(crate) struct Suite {
     tree: Tree,
     stack: Vec<u32>,
     opens: Option<Scope>,
+    verifier: Verifier,
 }
 
 impl Suite {
     pub(crate) fn format(
         &mut self,
+        scanner: &Scanner,
         source: &[u8],
         spans: &[Span],
         style: Style,
         out: &mut Vec<u8>,
     ) -> Result<(), Unformattable> {
         let mut unit = self.unit.take().unwrap_or_else(Unit::new);
-        let formatted = self.units(source, spans, style, &mut unit, out);
+        let formatted = self.units(scanner, source, spans, style, &mut unit, out);
         self.unit = Some(unit);
         formatted
     }
 
     fn units(
         &mut self,
+        scanner: &Scanner,
         source: &[u8],
         spans: &[Span],
         style: Style,
@@ -84,7 +89,11 @@ impl Suite {
                 return lexer.fail(source.len(), "a block is missing its body");
             }
             let depth = if found { self.enter(&lexer, unit)? } else { 0 };
-            if let Some(off) = unit.leading.iter().position(|c| is_switch(source, *c, b"off")) {
+            if let Some(off) = unit
+                .leading
+                .iter()
+                .position(|c| is_switch(source, *c, b"off"))
+            {
                 found = self.verbatim(&mut lexer, unit, off, depth, out)?;
             }
             if !found {
@@ -92,7 +101,7 @@ impl Suite {
                 return Ok(());
             }
             let depth = self.enter(&lexer, unit)?;
-            self.unit(&mut lexer, unit, depth, style, out)?;
+            self.unit(scanner, &mut lexer, unit, depth, style, out)?;
         }
     }
 
@@ -127,7 +136,11 @@ impl Suite {
         if !unit.starts_line {
             return Ok(self.blocks.len() - 1);
         }
-        match self.blocks.iter().rposition(|block| block.column <= unit.column) {
+        match self
+            .blocks
+            .iter()
+            .rposition(|block| block.column <= unit.column)
+        {
             Some(depth) if self.blocks[depth].column == unit.column => Ok(depth),
             _ => lexer.fail(start, "this indentation matches no open block"),
         }
@@ -135,6 +148,7 @@ impl Suite {
 
     fn unit(
         &mut self,
+        scanner: &Scanner,
         lexer: &mut Lexer,
         unit: &mut Unit,
         depth: usize,
@@ -164,13 +178,17 @@ impl Suite {
         let is_attached =
             self.leading_comments(lexer.source, &unit.leading, depth, next, unit.newlines, out);
         let follows_comment = is_attached && unit.newlines < 2;
-        let next = if follows_comment { Next::Attached } else { next };
+        let next = if follows_comment {
+            Next::Attached
+        } else {
+            next
+        };
         let next = match next {
             Next::Statement if self.is_docstring(lexer.source, unit) => Next::Docstring,
             _ => next,
         };
         self.blank_lines(next, unit.newlines, out);
-        self.write(lexer, unit, shape, style, out)?;
+        self.write(scanner, lexer, unit, shape, style, out)?;
         self.finish(unit);
         Ok(())
     }
@@ -241,6 +259,7 @@ impl Suite {
 
     fn write(
         &mut self,
+        scanner: &Scanner,
         lexer: &mut Lexer,
         unit: &mut Unit,
         shape: Shape,
@@ -271,13 +290,18 @@ impl Suite {
                 out.extend_from_slice(self.doc.bytes(source, token.text()));
             }
         } else {
-            return self.lay_out(lexer, unit, body, style, out);
+            return self.lay_out(scanner, lexer, unit, body, style, out);
         }
         if body.is_some() {
             out.push(b' ');
             out.extend_from_slice(STUB);
         }
-        for comment in unit.comments.iter().chain(body.as_ref().and_then(|b| b.comment.as_ref())) {
+        let last = unit.tokens.len() as u32;
+        let trailing = unit
+            .comments
+            .iter()
+            .filter(|comment| comment.before == last);
+        for comment in trailing.chain(body.as_ref().and_then(|b| b.comment.as_ref())) {
             out.extend_from_slice(b"  ");
             let (text, _) = comment_text(source, *comment, &mut self.doc);
             out.extend_from_slice(self.doc.bytes(source, text));
@@ -316,14 +340,13 @@ impl Suite {
     }
 
     /// Reads a body that is only `...`, for a header that keeps it on its line.
-    fn stub_body(
-        &mut self,
-        lexer: &mut Lexer,
-        unit: &Unit,
-    ) -> Result<Option<Stub>, Unformattable> {
+    fn stub_body(&mut self, lexer: &mut Lexer, unit: &Unit) -> Result<Option<Stub>, Unformattable> {
         let keeps = matches!(unit.head, Head::Def | Head::Class)
             && unit.end == End::Header
-            && unit.comments.last().is_none_or(|c| (c.before as usize) < unit.tokens.len());
+            && unit
+                .comments
+                .last()
+                .is_none_or(|c| (c.before as usize) < unit.tokens.len());
         if !keeps {
             return Ok(None);
         }
@@ -342,7 +365,11 @@ impl Suite {
             }
             width += token.width as usize + usize::from(token.space);
         }
-        for comment in unit.comments.iter().chain(body.as_ref().and_then(|b| b.comment.as_ref())) {
+        for comment in unit
+            .comments
+            .iter()
+            .chain(body.as_ref().and_then(|b| b.comment.as_ref()))
+        {
             let (text, columns) = comment_text(source, *comment, &mut self.doc);
             width += reserved_width(self.doc.bytes(source, text), columns);
         }
@@ -351,6 +378,7 @@ impl Suite {
 
     fn lay_out(
         &mut self,
+        scanner: &Scanner,
         lexer: &mut Lexer,
         unit: &Unit,
         body: Option<Stub>,
@@ -390,7 +418,15 @@ impl Suite {
             indent,
             column: indent,
         };
+        let start = out.len();
         self.printer.print(&mut self.doc, lexer.source, page, out);
+        let written = &out[start..];
+        let written = match body {
+            Some(_) => &written[..memmem::rfind(written, b" ...").unwrap_or(written.len())],
+            None => written,
+        };
+        self.verifier
+            .check(scanner, lexer.source, unit, &self.tree, written)?;
         self.end_unit(unit, body, out);
         Ok(())
     }
@@ -416,9 +452,7 @@ impl Suite {
         let outer = self.block();
         let ends_in_definition = matches!(
             closed,
-            Some(
-                Previous::Definition | Previous::StubFunction | Previous::EndsInDefinition
-            )
+            Some(Previous::Definition | Previous::StubFunction | Previous::EndsInDefinition)
         );
         if ends_in_definition && outer.previous == Previous::Other {
             outer.previous = Previous::EndsInDefinition;

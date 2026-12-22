@@ -210,6 +210,7 @@ fn with_items(parser: &mut Parser) -> Result<Plan, Unformattable> {
             });
         }
         parser.at = start;
+        parser.tree.nodes.clear();
     }
     let items = with_item_list(parser)?;
     Ok(Plan::With { items, open: NONE })

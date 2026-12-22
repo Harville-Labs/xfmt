@@ -87,9 +87,7 @@ pub(crate) fn normalize(
     let kinds = Prefix::of(prefix);
     let plain_prefix = match prefix {
         [first] => !matches!(first, b'u' | b'U' | b'B' | b'F' | b'T'),
-        [first, second] => {
-            matches!(first, b'r' | b'R') && matches!(second, b'b' | b'f' | b't')
-        }
+        [first, second] => matches!(first, b'r' | b'R') && matches!(second, b'b' | b'f' | b't'),
         _ => true,
     };
     let has_fields = kinds.fields && memchr(b'{', body).is_some();
@@ -136,8 +134,7 @@ fn has_unescaped(body: &[u8], quote: u8) -> bool {
 
 fn choose_quote(body: &[u8], quote: u8, marks: usize, kinds: Prefix) -> u8 {
     if marks == 3 {
-        let keeps = memmem::find(body, b"\"\"\"").is_some()
-            || body.last() == Some(&b'"');
+        let keeps = memmem::find(body, b"\"\"\"").is_some() || body.last() == Some(&b'"');
         return if keeps { quote } else { b'"' };
     }
     if kinds.raw && has_unescaped(body, b'"') {

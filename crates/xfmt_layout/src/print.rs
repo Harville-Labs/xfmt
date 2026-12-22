@@ -286,7 +286,8 @@ impl Printer {
         let column = cursor.column + (end.before - group.before) as usize;
         self.measured.clear();
         broken_unless(
-            column <= cursor.page.limit && self.measure(doc, group.end as usize + 1, column, cursor),
+            column <= cursor.page.limit
+                && self.measure(doc, group.end as usize + 1, column, cursor),
         )
     }
 

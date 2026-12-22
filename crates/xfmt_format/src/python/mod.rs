@@ -16,6 +16,8 @@ mod statement;
 mod strings;
 mod suite;
 mod token;
+mod value;
 mod verbatim;
+mod verify;
 
 pub(crate) use suite::Suite;

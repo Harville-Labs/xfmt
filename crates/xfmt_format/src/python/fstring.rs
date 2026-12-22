@@ -203,7 +203,11 @@ fn write_expression(expression: &[u8], context: Context, out: &mut Vec<u8>) -> b
     if !lexed || !unit.comments.is_empty() || !unit.leading.is_empty() {
         return false;
     }
-    if unit.tokens.last().is_none_or(|last| last.kind == Kind::Comma) {
+    if unit
+        .tokens
+        .last()
+        .is_none_or(|last| last.kind == Kind::Comma)
+    {
         return false;
     }
     unit.head = Head::Expression;
