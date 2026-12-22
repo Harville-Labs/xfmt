@@ -5,3 +5,7 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 cargo run --quiet --locked --package xfmt -- --check .
+cd editors/vscode
+bun install --frozen-lockfile
+bun run check
+bun run build
