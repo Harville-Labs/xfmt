@@ -57,12 +57,14 @@ impl Parser<'_> {
                 if self.has_template && has_template_outside_quotes(&self.source[at..end]) {
                     return fail(at, TEMPLATE);
                 }
+                self.check_depth(at, end, parent);
                 self.emit(Kind::Flow, at, end);
                 Ok(end)
             }
             b'"' | b'\'' => {
                 let end = quoted(self.source, at)
                     .or_else(|problem| self.refuse(problem.offset, problem.reason))?;
+                self.check_depth(at, end, parent);
                 self.check_root(at, end)?;
                 self.emit(Kind::Scalar, at, end);
                 Ok(end)
@@ -114,6 +116,20 @@ impl Parser<'_> {
         self.check_root(start, end)?;
         self.emit(Kind::Scalar, start, end);
         Ok(end)
+    }
+
+    /// Remembers the value if one of its lines is not deeper than the key or dash it belongs to.
+    fn check_depth(&mut self, start: usize, end: usize, parent: Option<usize>) {
+        let Some(parent) = parent else { return };
+        let text = &self.source[start..end];
+        let is_shallow = memchr::memchr_iter(b'\n', text).any(|newline| {
+            let line = &text[newline + 1..];
+            let spaces = line.iter().take_while(|&&byte| byte == b' ').count();
+            spaces <= parent && line.get(skip_spaces(line, 0)) != Some(&b'\n')
+        });
+        if is_shallow {
+            self.shallow = self.shallow.or(Some(start));
+        }
     }
 
     /// Checks that no line of a whole document would become `---` or `...` at the page edge.

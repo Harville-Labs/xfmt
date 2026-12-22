@@ -36,26 +36,37 @@ target: 95%            # the coverage of each commit
 if_not_found: success  # when there is no parent
 ```
 
-## A long collection in brackets stays on the line of its key
+## Collections inside brackets are indented once
 
-Prettier gives the bracket a line of its own and indents its content twice. xfmt indents it once,
-and also shares the line between `[` and `{` when a list holds a single mapping.
+A long collection in brackets goes on the line after its key, as in Prettier. YAML wants every line
+of it, the closing bracket included, to be deeper than the key, and js-yaml refuses the file
+otherwise. xfmt also fixes files that break this rule. Inside the outer brackets the rule no longer
+matters, so there xfmt keeps a bracket on the line of its key, and shares the line between `[` and
+`{` when a list holds a single mapping. Prettier indents twice for each level.
 
 Prettier:
 
 ```yaml
-resolution:
+strategy:
   {
-    integrity: sha512-...,
+    matrix:
+      {
+        os: [ubuntu-latest, macos-latest, windows-latest],
+        python-version: ["3.12", "3.13", "3.14"],
+      },
   }
 ```
 
 xfmt:
 
 ```yaml
-resolution: {
-  integrity: sha512-...,
-}
+strategy:
+  {
+    matrix: {
+      os: [ubuntu-latest, macos-latest, windows-latest],
+      python-version: ["3.12", "3.13", "3.14"],
+    },
+  }
 ```
 
 Rows of numbers in a long list fill the page width instead of taking a line each.

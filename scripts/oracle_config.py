@@ -3,7 +3,8 @@
 Usage: uv run --no-project --python 3.13 python scripts/oracle_config.py toml|yaml CORPUS WORK \
     --tools TOOLS --guard GUARD [--sample N] [--seed N] [--show N] [--only TEXT]
 
-TOOLS holds `venv`, with taplo, pyyaml and ruamel.yaml, and `node_modules`, with prettier. GUARD
+TOOLS holds `venv`, with taplo, pyyaml and ruamel.yaml, and `node_modules`, with prettier and
+js-yaml, which is stricter about indentation than the Python parsers. GUARD
 runs a command under a memory limit. WORK keeps the oracle's output by file content, and both of
 xfmt's outputs: `ours` has the oracle's layout, `hug` is what xfmt ships.
 """
@@ -90,30 +91,39 @@ def meanings(options: argparse.Namespace, files: list[str]) -> dict[str, str]:
     """Checks every changed file, remembering the pairs that were found to be the same."""
     known = options.work / "meanings"
     seen = set(known.read_text().split("\n")) if known.exists() else set()
-    checker = pathlib.Path(__file__).with_name("meaning_config.py")
+    scripts = pathlib.Path(__file__).parent
+    python = [options.tools / "venv/bin/python", "-I", scripts / "meaning_config.py"]
+    node = ["node", "--max-old-space-size=1000", scripts / "meaning_yaml.cjs"]
+    checkers = [[*python, options.language]]
+    if options.language == "yaml":
+        checkers.append([*node, options.tools / "node_modules"])
+    versions = b"".join(path.read_bytes() for path in (python[-1], node[-1]))
     statuses, pending, digests = {}, [], {}
     for file in files:
         before, after = options.corpus / file, options.work / "hug" / file
         old, new = before.read_bytes(), after.read_bytes()
-        digests[file] = hashlib.sha256(checker.read_bytes() + old + b"\0" + new).hexdigest()
+        digests[file] = hashlib.sha256(versions + old + b"\0" + new).hexdigest()
         if old == new or digests[file] in seen:
             statuses[file] = "same"
         else:
             pending.append(f"{file}\t{before}\t{after}")
 
-    def run(batch: list[str]) -> list[str]:
-        command = [options.tools / "venv/bin/python", "-I", checker, options.language]
+    def run(command: list, batch: list[str]) -> list[str]:
         result = guarded(options, command, input="\n".join(batch))
         if result.returncode == 0:
             return result.stdout.splitlines()
         if len(batch) == 1:
             return [f"checker failed\t{batch[0].split(chr(9))[0]}"]
         middle = len(batch) // 2
-        return run(batch[:middle]) + run(batch[middle:])
+        return run(command, batch[:middle]) + run(command, batch[middle:])
 
     with ThreadPoolExecutor(WORKERS) as pool:
-        for lines in pool.map(run, batches(pending)):
-            statuses |= {line.split("\t")[1]: line.split("\t")[0] for line in lines}
+        for command in checkers:
+            results = pool.map(lambda batch, c=command: run(c, batch), batches(pending))
+            found = dict(reversed(line.split("\t")) for lines in results for line in lines)
+            statuses |= {
+                file: s for file, s in found.items() if statuses.get(file, "same") == "same"
+            }
     seen |= {digests[file] for file, status in statuses.items() if status == "same"}
     known.write_text("\n".join(sorted(seen)))
     return statuses

@@ -105,7 +105,7 @@ impl FlowWriter<'_, '_> {
             return Ok(());
         }
         self.go_back(place);
-        if !(self.follows_oracle && is_value) {
+        if !is_value {
             return self.broken(indent, depth);
         }
         let indent = indent + INDENT;
@@ -172,7 +172,7 @@ impl FlowWriter<'_, '_> {
     ) -> Result<Flat, Unformattable> {
         match indent {
             Some(indent) => {
-                self.collection(indent, depth + 1, 1, is_value)?;
+                self.collection(indent, depth + 1, 1, is_value && self.follows_oracle)?;
                 Ok(Flat::Fits)
             }
             None => self.flat(depth + 1, 0),

@@ -1,6 +1,7 @@
 use super::{
     event::{Event, Kind},
     parse::{Buffers, Parser},
+    reader::fail,
     verify,
     write::Writer,
 };
@@ -51,7 +52,7 @@ impl Stream {
             });
         }
         let start = out.len();
-        Parser::new(source, &mut self.events, &mut self.buffers).parse()?;
+        let mut shallow = Parser::new(source, &mut self.events, &mut self.buffers).parse()?;
         if self.is_switched_off(source) {
             out.extend_from_slice(source);
             return Ok(());
@@ -67,16 +68,25 @@ impl Stream {
             out.push(b'\n');
         }
         let result = &out[start..];
-        if result == source {
-            return Ok(());
+        if result != source {
+            shallow = Parser::new(result, &mut self.new_events, &mut self.buffers)
+                .parse()
+                .and_then(|shallow| {
+                    verify::same_events(source, &self.events, result, &self.new_events)?;
+                    Ok(shallow)
+                })
+                .map_err(|problem| Unformattable {
+                    offset: 0,
+                    reason: problem.reason,
+                })?;
         }
-        Parser::new(result, &mut self.new_events, &mut self.buffers)
-            .parse()
-            .and_then(|()| verify::same_events(source, &self.events, result, &self.new_events))
-            .map_err(|problem| Unformattable {
-                offset: 0,
-                reason: problem.reason,
-            })
+        match shallow {
+            None => Ok(()),
+            Some(_) => fail(
+                0,
+                "the result would have a line that is not deeper than its key, which is a bug in xfmt",
+            ),
+        }
     }
 
     /// Whether a comment asks formatters to stay away from part of the file.

@@ -132,9 +132,30 @@ fn a_collection_in_brackets_breaks_only_when_it_is_too_long() {
     let long = "x".repeat(60);
     formats(
         &format!("a: [{long}, {long}]\n"),
-        &format!("a: [\n  {long},\n  {long},\n]\n"),
+        &format!("a:\n  [\n    {long},\n    {long},\n  ]\n"),
     );
-    formats("a: [\n  1, # x\n  y]\n", "a: [\n  1,  # x\n  y,\n]\n");
+    formats("a: [\n  1, # x\n  y]\n", "a: [\n    1,  # x\n    y,\n  ]\n");
+}
+
+#[test]
+fn every_line_of_a_collection_in_brackets_is_deeper_than_its_key() {
+    let long = "x".repeat(60);
+    formats(
+        &format!("a:\n  b: [\n    {long},\n    {long}\n  ]\n"),
+        &format!("a:\n  b:\n    [\n      {long},\n      {long},\n    ]\n"),
+    );
+    formats(
+        "a:\n  - b: [\n    1, # x\n    2\n    ]\n",
+        "a:\n  - b: [\n        1,  # x\n        2,\n      ]\n",
+    );
+    formats(
+        &format!("- [\n{long},\n{long}\n]\n"),
+        &format!("- [\n    {long},\n    {long},\n  ]\n"),
+    );
+    formats(
+        &format!("a: {{\n  b: {{ c: {long}, d: {long} }}\n}}\n"),
+        &format!("a:\n  {{\n    b: {{\n      c: {long},\n      d: {long},\n    }},\n  }}\n"),
+    );
 }
 
 #[test]

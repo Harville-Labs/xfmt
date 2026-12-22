@@ -40,6 +40,8 @@ pub(super) struct Parser<'a> {
     line: usize,
     has_blank: bool,
     pub(super) has_template: bool,
+    /// The first value that YAML itself wants deeper, though many parsers accept it.
+    pub(super) shallow: Option<usize>,
 }
 
 impl<'a> Parser<'a> {
@@ -61,10 +63,12 @@ impl<'a> Parser<'a> {
             line: 0,
             has_blank: false,
             has_template: has_template(source),
+            shallow: None,
         }
     }
 
-    pub(super) fn parse(mut self) -> Result<(), Unformattable> {
+    /// Returns where a value starts that has a line which is not deeper than its parent.
+    pub(super) fn parse(mut self) -> Result<Option<usize>, Unformattable> {
         let mut at = 0;
         while at < self.source.len() {
             self.line = at;
@@ -103,7 +107,7 @@ impl<'a> Parser<'a> {
             }
         }
         self.settle_end();
-        Ok(())
+        Ok(self.shallow)
     }
 
     pub(super) fn emit(&mut self, kind: Kind, start: usize, end: usize) {
