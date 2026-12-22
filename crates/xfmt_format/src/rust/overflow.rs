@@ -3,7 +3,7 @@
 use super::{
     area::{Area, TooWide, Written},
     list::{List, Tactic, Trailing},
-    token::{Kind, MULTILINE},
+    token::Kind,
     tree::{Id, Shape},
     writer::Writer,
 };
@@ -59,10 +59,7 @@ impl Writer<'_> {
             if has_notes {
                 return Err(TooWide);
             }
-            self.put(
-                list.brackets
-                    .map_or(self.text(list.close), |(_, close)| close),
-            );
+            self.close_bracket(list);
             return Ok(());
         };
         let has_line_comments = has_notes && self.has_line_notes(list);
@@ -75,26 +72,20 @@ impl Writer<'_> {
         if !has_line_comments && overflows {
             let written = self.overflowing(list, room, last, combines, has_notes)?;
             if written {
-                self.put(
-                    list.brackets
-                        .map_or(self.text(list.close), |(_, close)| close),
-                );
+                self.close_bracket(list);
                 return Ok(());
             }
             self.back(content);
         }
         if has_line_comments {
-            return self.in_column(list, room);
+            return self.in_lines(list, room);
         }
         if list.items.len() == 1 && room.row != 0 && !has_notes {
             self.node(last, room.nested)?;
             let width = self.columns(&self.out[content.at..]);
             if !self.is_multiline(content.at) && width <= room.row {
                 self.trailing_comma(list.trailing == Trailing::Always);
-                self.put(
-                    list.brackets
-                        .map_or(self.text(list.close), |(_, close)| close),
-                );
+                self.close_bracket(list);
                 return Ok(());
             }
             self.back(content);
@@ -103,13 +94,17 @@ impl Writer<'_> {
         if self.fits_in_row(list, room) {
             let row = self.row_of(list, room.nested, Tactic::Row);
             self.list(row)?;
-            self.put(
-                list.brackets
-                    .map_or(self.text(list.close), |(_, close)| close),
-            );
+            self.close_bracket(list);
             return Ok(());
         }
         self.in_lines(list, room)
+    }
+
+    fn close_bracket(&mut self, list: Bracketed) {
+        self.put(
+            list.brackets
+                .map_or(self.text(list.close), |(_, close)| close),
+        );
     }
 
     fn trailing_comma(&mut self, is_wanted: bool) {
@@ -306,6 +301,23 @@ impl Writer<'_> {
         fits.then_some(width)
     }
 
+    /// Whether these items of a list fit on one line.
+    fn fits_beside(&mut self, list: List, from: usize, to: usize, width: usize) -> bool {
+        let items = &list.items[from..to];
+        let (Some(&first), Some(&last)) = (items.first(), items.last()) else {
+            return true;
+        };
+        let part = List {
+            items,
+            open: self.tree_node(first).first,
+            close: self.tree_node(last).end - 1,
+            trailing: Trailing::Never,
+            tactic: Tactic::Row,
+            ..list
+        };
+        self.row_width(part, width).is_some()
+    }
+
     /// Writes the list on lines of its own.
     fn in_lines(&mut self, list: Bracketed, room: Room) -> Written {
         let is_simple = list.is_code && self.is_every_simple(list.items);
@@ -313,45 +325,29 @@ impl Writer<'_> {
             let start = self.point();
             self.new_line(room.nested.margin());
             let row = self.row_of(list, room.nested, Tactic::Message(before));
-            let content = self.out.len();
             self.list(List {
                 trailing: Trailing::Never,
                 ..row
             })?;
-            let mut lines = self.out[content..].split(|&byte| byte == b'\n');
-            let count = list.items.len();
-            let is_wide = |line: &[u8]| self.columns(line.trim_ascii()) > room.nested.width;
-            let mut index = usize::from(before == 0);
-            let fits = lines.all(|line| {
-                let is_alone = index == 1;
-                index += 1;
-                is_alone || !is_wide(line)
-            });
-            let has_strings = (0..count).any(|at| {
-                let node = self.tree_node(list.items[at]);
-                self.token(node.first).has(MULTILINE)
-            });
-            if fits && !has_strings {
+            let width = room.nested.width;
+            let fits = self.fits_beside(row, 0, before, width)
+                && self.fits_beside(row, before + 1, list.items.len(), width);
+            if fits {
                 self.trailing_comma(list.trailing == Trailing::Always);
                 self.new_line(room.indent);
-                self.put(
-                    list.brackets
-                        .map_or(self.text(list.close), |(_, close)| close),
-                );
+                self.close_bracket(list);
                 return Ok(());
             }
             self.back(start);
         }
         let is_short = |&id: &Id| self.node_width(self.tree_node(id)) <= SHORT_ITEM;
-        let fills = list.message.is_none() && is_simple && list.items.iter().all(is_short);
+        let is_free = list.message.is_none_or(|count| count >= list.items.len());
+        let fills = is_free && is_simple && list.items.iter().all(is_short);
         if fills {
             self.new_line(room.nested.margin());
             self.list(self.row_of(list, room.nested, Tactic::Fill))?;
             self.new_line(room.indent);
-            self.put(
-                list.brackets
-                    .map_or(self.text(list.close), |(_, close)| close),
-            );
+            self.close_bracket(list);
             return Ok(());
         }
         self.in_column(list, room)
@@ -361,10 +357,7 @@ impl Writer<'_> {
         self.new_line(room.nested.margin());
         self.list(self.row_of(list, room.nested, Tactic::Column))?;
         self.new_line(room.indent);
-        self.put(
-            list.brackets
-                .map_or(self.text(list.close), |(_, close)| close),
-        );
+        self.close_bracket(list);
         Ok(())
     }
 

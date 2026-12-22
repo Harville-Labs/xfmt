@@ -211,6 +211,10 @@ impl<'a> Writer<'a> {
         let comma: &[u8] = if is_plain { b"" } else { b"," };
         let head = self.point();
         let beside = area.after(used).and_then(|area| area.before(comma.len()));
+        if forbids_line && !self.has_attributes(body) && self.is_empty_block(body) {
+            self.put(b" {}");
+            return Ok(());
+        }
         let beside = if forbids_line { Err(TooWide) } else { beside };
         let mut is_beside = false;
         if let Ok(beside) = beside {

@@ -1,4 +1,8 @@
-use super::{area::STEP, token::Comment, writer::Writer};
+use super::{
+    area::STEP,
+    token::{Comment, Kind},
+    writer::Writer,
+};
 
 impl Writer<'_> {
     pub(super) fn comment(&mut self, comment: Comment, indent: usize) {
@@ -105,9 +109,32 @@ impl Writer<'_> {
         }
     }
 
+    /// Whether the comments are about the `else` after the brace, which is so when they are no
+    /// deeper than the brace.
+    fn belongs_to_else(&self, comments: &[Comment], close: u32) -> bool {
+        let precedes_else = || self.token(close + 1).kind == Kind::Else;
+        comments
+            .first()
+            .is_some_and(|comment| comment.lines > 0 && precedes_else())
+            && comments.iter().all(|comment| {
+                self.source_column(comment.start) <= self.source_column(self.token(close).start)
+            })
+    }
+
+    fn source_column(&self, at: u32) -> usize {
+        let before = &self.source[..at as usize];
+        let line = memchr::memrchr(b'\n', before).map_or(0, |end| end + 1);
+        indentation(&before[line..])
+    }
+
     /// Writes the comments before a closing brace, then the brace on its own line.
     pub(super) fn close_block(&mut self, close: u32, inner: usize, outer: usize, opens: bool) {
-        self.comments_in_lines(self.unwritten_comments(close), inner, opens);
+        let comments = self.unwritten_comments(close);
+        if !opens && self.belongs_to_else(comments, close) {
+            self.comments_in_lines(comments, outer, opens);
+        } else {
+            self.comments_in_lines(comments, inner, opens);
+        }
         self.new_line(outer);
         self.put(b"}");
     }

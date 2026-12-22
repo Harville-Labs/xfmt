@@ -187,6 +187,9 @@ impl Writer<'_> {
         }
         let start = self.point();
         self.closure_head(id, area)?;
+        if self.is_multiline(start.at) {
+            return Err(TooWide);
+        }
         let inner = area.after(self.last_width(start.at) + 1)?;
         if self.needs_braces(body) {
             let head = self.point();

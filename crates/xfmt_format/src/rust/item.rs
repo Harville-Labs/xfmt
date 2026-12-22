@@ -208,6 +208,12 @@ impl Writer<'_> {
         };
         if let Some(&kind) = kids.first() {
             self.flat(node.head, self.tree_node(kind).first);
+            let mut head = node.head..self.tree_node(kind).first;
+            if value.is_none() && head.any(|at| self.token(at).kind == Kind::Static) {
+                self.right_side(kind, start, line.before(1)?)?;
+                self.put(b";");
+                return Ok(());
+            }
             let used = self.columns(&self.out[start..]) + 1;
             let is_beside = self.attempt(|writer| {
                 writer.put(b" ");

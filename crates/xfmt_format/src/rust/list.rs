@@ -108,6 +108,9 @@ impl<'a> Writer<'a> {
         if list.tactic == Tactic::Column {
             return self.column(list);
         }
+        if list.tactic == Tactic::Fill && self.has_comments(list.open, list.close) {
+            return self.fill(list);
+        }
         let mut start = self.token(list.open).comments as usize;
         let trails = match list.trailing {
             Trailing::Always => true,
@@ -125,7 +128,7 @@ impl<'a> Writer<'a> {
                     Tactic::Fill => {
                         let start = self.point();
                         self.inline_node(id, notes, list.area)?;
-                        let separator = usize::from(index + 1 < count || trails);
+                        let separator = usize::from(index + 1 < count);
                         let width = self.columns(&self.out[start.at..]) + separator;
                         self.back(start);
                         self.columns(&self.out[row..]) + 1 + width > list.area.width
@@ -164,6 +167,53 @@ impl<'a> Writer<'a> {
             self.put(b" ");
         }
         self.node(id, area)
+    }
+
+    /// Writes as many items on each line as fit, with comments between them.
+    fn fill(&mut self, list: List) -> Written {
+        let margin = list.area.margin();
+        let mut start = self.token(list.open).comments as usize;
+        let mut row = self.out.len();
+        let mut group = None;
+        let count = list.items.len();
+        for (index, &id) in list.items.iter().enumerate() {
+            let notes = self.notes(&list, index, start);
+            start = notes.end;
+            let node = self.tree_node(id);
+            let has_comma = index + 1 < count || list.trailing != Trailing::Never;
+            let width = self.columns(&self.out[row..]) + 1 + self.node_width(node);
+            let is_apart = notes
+                .before
+                .first()
+                .is_some_and(|comment| comment.lines > 0);
+            if self.out.len() > row {
+                if is_apart || width + usize::from(index + 1 < count) > list.area.width {
+                    self.new_line(margin);
+                    row = self.out.len();
+                } else {
+                    self.put(b" ");
+                }
+            }
+            self.comments_above(notes.before, id, margin);
+            if !notes.before.is_empty() {
+                row = self.line_start() + margin;
+            }
+            let from = self.out.len();
+            self.node(id, list.area)?;
+            if has_comma {
+                self.put(b",");
+            }
+            if notes.after.is_empty() {
+                group = None;
+                continue;
+            }
+            self.comments_beside(&list, index, notes, from, has_comma, &mut group);
+            if index + 1 < count {
+                self.new_line(margin);
+                row = self.out.len();
+            }
+        }
+        Ok(())
     }
 
     fn column(&mut self, list: List) -> Written {

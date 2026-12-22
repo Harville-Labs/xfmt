@@ -307,6 +307,9 @@ impl Writer<'_> {
         for &kid in subject {
             let inner = self.tree_node(kid);
             self.flat_between(at, inner.first);
+            if at > node.head && self.token(inner.first).has(super::token::SPACE) {
+                self.put(b" ");
+            }
             self.node(kid, area.after(self.advance(from, area))?)?;
             at = inner.end;
         }

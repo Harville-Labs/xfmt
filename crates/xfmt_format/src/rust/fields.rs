@@ -42,6 +42,7 @@ impl Writer<'_> {
         self.node(kids[0], area.before(2)?)?;
         self.put(b" {");
         let used = self.advance(start, area);
+        let is_split = self.is_multiline(start);
         let fields = &kids[1..];
         let close = node.end - 1;
         if fields.is_empty() {
@@ -64,8 +65,9 @@ impl Writer<'_> {
             ends_line: true,
         };
         let limit = FIELDS_WIDTH.min(area.width.saturating_sub(used + 3));
-        let is_row =
-            !self.has_line_comments(node.op, close) && self.row_width(list, limit).is_some();
+        let is_row = !is_split
+            && !self.has_line_comments(node.op, close)
+            && self.row_width(list, limit).is_some();
         if is_row {
             self.put(b" ");
             self.list(list)?;
