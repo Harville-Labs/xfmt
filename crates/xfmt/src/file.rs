@@ -9,7 +9,7 @@ use tempfile::NamedTempFile;
 use xfmt_lint::{Finding, lint};
 use xfmt_syntax::{Scanner, Span, Syntax};
 
-use crate::whitespace;
+use crate::{position::Positions, whitespace};
 
 const BINARY_PROBE: usize = 1024;
 
@@ -57,11 +57,16 @@ impl Worker {
         }
         self.findings.clear();
         lint(syntax, &self.source, &self.spans, &mut self.findings);
-        lines.extend(
-            self.findings
-                .iter()
-                .map(|finding| self.render(path, finding)),
-        );
+        if self.findings.is_empty() {
+            return Ok(lines);
+        }
+        let path = path.display().to_string();
+        let mut positions = Positions::new(&self.source);
+        lines.extend(self.findings.iter().map(|finding| {
+            let (line, column) = positions.locate(finding.offset);
+            let name = finding.rule.name();
+            format!("{path}:{line}:{column} {name}: {}", finding.message)
+        }));
         Ok(lines)
     }
 
@@ -75,22 +80,6 @@ impl Worker {
             return None;
         }
         whitespace::clean(&self.source, &self.spans)
-    }
-
-    fn render(&self, path: &Path, finding: &Finding) -> String {
-        let before = &self.source[..finding.offset];
-        let line = memchr::memchr_iter(b'\n', before).count() + 1;
-        let line_start = memchr::memrchr(b'\n', before).map_or(0, |n| n + 1);
-        let column = String::from_utf8_lossy(&before[line_start..])
-            .chars()
-            .count()
-            + 1;
-        let name = finding.rule.name();
-        format!(
-            "{}:{line}:{column} {name}: {}",
-            path.display(),
-            finding.message
-        )
     }
 }
 
