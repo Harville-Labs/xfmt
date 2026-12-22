@@ -6,6 +6,7 @@ use std::{
 
 use memchr::memchr;
 use tempfile::NamedTempFile;
+use xfmt_format::{Formatter, Unformattable};
 use xfmt_lint::{Finding, Linter};
 use xfmt_syntax::{Scanner, Span, Syntax};
 
@@ -22,6 +23,7 @@ pub(crate) enum Mode {
 #[derive(Default)]
 pub(crate) struct Worker {
     source: Vec<u8>,
+    formatted: Vec<u8>,
     spans: Vec<Span>,
     findings: Vec<Finding>,
     linter: Linter,
@@ -33,6 +35,7 @@ impl Worker {
         path: &Path,
         syntax: &Syntax,
         scanner: &Scanner,
+        formatter: Option<&mut Formatter>,
         mode: Mode,
     ) -> io::Result<Vec<String>> {
         self.source.clear();
@@ -48,18 +51,26 @@ impl Worker {
         }
         self.scan(scanner);
         let mut lines = Vec::new();
-        if let Some(formatted) = self.format(syntax) {
-            match mode {
+        match self.format(syntax, formatter) {
+            Err(problem) => {
+                let (line, column) = Positions::new(&self.source).locate(problem.offset);
+                lines.push(format!(
+                    "{}:{line}:{column} format: Left unformatted because {problem}.",
+                    path.display()
+                ));
+            }
+            Ok(false) => {}
+            Ok(true) => match mode {
                 Mode::Write => {
-                    replace(path, &formatted)?;
-                    self.source = formatted;
+                    replace(path, &self.formatted)?;
+                    std::mem::swap(&mut self.source, &mut self.formatted);
                     self.scan(scanner);
                 }
                 Mode::Check => lines.push(format!(
                     "{}:1:1 format: Not formatted. Run `xfmt` and commit the result.",
                     path.display()
                 )),
-            }
+            },
         }
         self.linter
             .lint(path, syntax, &self.source, &self.spans, &mut self.findings);
@@ -81,11 +92,23 @@ impl Worker {
         scanner.scan(&self.source, |span| self.spans.push(span));
     }
 
-    fn format(&self, syntax: &Syntax) -> Option<Vec<u8>> {
-        if !syntax.trims_whitespace {
-            return None;
+    /// Formats the source into `formatted` and returns whether it differs.
+    fn format(
+        &mut self,
+        syntax: &Syntax,
+        formatter: Option<&mut Formatter>,
+    ) -> Result<bool, Unformattable> {
+        if let Some(formatter) = formatter {
+            formatter.format(&self.source, &self.spans, &mut self.formatted)?;
+            return Ok(self.formatted != self.source);
         }
-        whitespace::clean(&self.source, &self.spans)
+        let cleaned = syntax
+            .trims_whitespace
+            .then(|| whitespace::clean(&self.source, &self.spans))
+            .flatten();
+        let has_changed = cleaned.is_some();
+        self.formatted = cleaned.unwrap_or_default();
+        Ok(has_changed)
     }
 }
 

@@ -116,7 +116,7 @@ fn strings_nested_in_an_interpolation_are_linted_without_crashing() {
         fs::read_to_string(directory.path().join("a.py")).unwrap(),
         source
     );
-    assert_eq!(rules(&stdout), ["comment:"]);
+    assert_eq!(rules(&stdout), ["format:", "comment:"]);
 }
 
 #[test]

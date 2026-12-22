@@ -33,12 +33,15 @@ impl fmt::Display for Unformattable {
 
 impl std::error::Error for Unformattable {}
 
+enum Language {
+    Python(Box<python::Suite>),
+}
+
 /// Formats files in one language, reusing its buffers between them.
 pub struct Formatter {
     pub style: Style,
     scanner: Scanner,
-    grammar: Grammar,
-    python: python::Suite,
+    language: Language,
     unix_source: Vec<u8>,
     unix_spans: Vec<Span>,
 }
@@ -46,11 +49,14 @@ pub struct Formatter {
 impl Formatter {
     /// Returns a formatter, or `None` for a language that has no layout rules yet.
     pub fn new(syntax: &'static Syntax) -> Option<Self> {
-        (syntax.grammar == Grammar::Python).then(|| Self {
+        let language = match syntax.grammar {
+            Grammar::Python => Language::Python(Box::default()),
+            _ => return None,
+        };
+        Some(Self {
             style: Style::default(),
             scanner: Scanner::new(syntax),
-            grammar: syntax.grammar,
-            python: python::Suite::default(),
+            language,
             unix_source: Vec::new(),
             unix_spans: Vec::new(),
         })
@@ -92,14 +98,8 @@ impl Formatter {
         spans: &[Span],
         out: &mut Vec<u8>,
     ) -> Result<(), Unformattable> {
-        match self.grammar {
-            Grammar::Python => self
-                .python
-                .format(&self.scanner, source, spans, self.style, out),
-            _ => {
-                out.extend_from_slice(source);
-                Ok(())
-            }
+        match &mut self.language {
+            Language::Python(suite) => suite.format(&self.scanner, source, spans, self.style, out),
         }
     }
 }

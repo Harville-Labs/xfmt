@@ -12,6 +12,7 @@ use std::{
 
 use clap::Parser;
 use ignore::{WalkBuilder, WalkState};
+use xfmt_format::Formatter;
 use xfmt_syntax::{LANGUAGES, Scanner, for_path};
 
 use crate::file::{Mode, Worker};
@@ -85,6 +86,7 @@ fn run(paths: &[PathBuf], mode: Mode) -> Report {
         .threads(threads);
     builder.build_parallel().run(|| {
         let mut worker = Worker::default();
+        let mut formatters: Vec<_> = LANGUAGES.iter().map(Formatter::new).collect();
         let (report, scanners) = (&report, &scanners);
         Box::new(move |entry| {
             let entry = match entry {
@@ -101,7 +103,8 @@ fn run(paths: &[PathBuf], mode: Mode) -> Report {
             let Some((index, syntax)) = for_path(path) else {
                 return WalkState::Continue;
             };
-            match worker.process(path, syntax, &scanners[index], mode) {
+            let formatter = formatters[index].as_mut();
+            match worker.process(path, syntax, &scanners[index], formatter, mode) {
                 Ok(lines) if lines.is_empty() => {}
                 Ok(lines) => lock(report).lines.push((path.to_owned(), lines)),
                 Err(error) => lock(report)

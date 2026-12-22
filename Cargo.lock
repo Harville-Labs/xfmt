@@ -370,6 +370,7 @@ dependencies = [
  "ignore",
  "memchr",
  "tempfile",
+ "xfmt_format",
  "xfmt_lint",
  "xfmt_syntax",
 ]

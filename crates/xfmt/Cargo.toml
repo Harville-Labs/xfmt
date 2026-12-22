@@ -11,6 +11,7 @@ clap.workspace = true
 ignore.workspace = true
 memchr.workspace = true
 tempfile.workspace = true
+xfmt_format.workspace = true
 xfmt_lint.workspace = true
 xfmt_syntax.workspace = true
 
