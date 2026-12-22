@@ -19,8 +19,8 @@ from collections import Counter
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
-from guarded import run_guarded  # noqa: E402
-from oracle import changed_lines, percent  # noqa: E402
+from guarded import run_guarded
+from oracle import changed_lines, percent
 
 EDITIONS = ("2024", "2021", "2018", "2015")
 MOST_BYTES = 1_000_000
@@ -41,7 +41,15 @@ def ask_rustfmt(corpus: pathlib.Path, cache: pathlib.Path) -> None:
         output.parent.mkdir(parents=True, exist_ok=True)
         answer = "failed"
         for edition in EDITIONS:
-            command = ["rustfmt", "--edition", edition, "--config", "max_width=100"]
+            command = [
+                "rustfmt",
+                "--edition",
+                edition,
+                "--style-edition",
+                "2024",
+                "--config",
+                "max_width=100",
+            ]
             result = subprocess.run(command, input=text, capture_output=True, cwd="/")
             if result.stdout or not text.strip():
                 output.write_bytes(result.stdout)

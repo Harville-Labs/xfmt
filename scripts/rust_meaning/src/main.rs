@@ -64,7 +64,11 @@ fn compare(before: &Path, after: &Path) -> String {
     match (canonical::parsed(&before), canonical::parsed(&after)) {
         (Some(before), Some(after)) if before == after => {}
         (Some(before), Some(after)) => {
-            let at = before.iter().zip(&after).take_while(|(a, b)| a == b).count();
+            let at = before
+                .iter()
+                .zip(&after)
+                .take_while(|(a, b)| a == b)
+                .count();
             let near = |words: &[String]| {
                 let from = at.saturating_sub(6);
                 let until = (at + 6).min(words.len());

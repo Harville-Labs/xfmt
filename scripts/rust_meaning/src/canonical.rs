@@ -72,8 +72,14 @@ fn sort_import(words: &mut Vec<String>) {
     let is_break = |word: &String| matches!(word.as_str(), ";" | "" | "(" | "[");
     let mut start = words.len() - 1;
     loop {
-        let from = words[..start].iter().rposition(is_break).map_or(0, |at| at + 1);
-        let from = words[from..start].iter().position(|word| word == "use").map(|at| from + at);
+        let from = words[..start]
+            .iter()
+            .rposition(is_break)
+            .map_or(0, |at| at + 1);
+        let from = words[from..start]
+            .iter()
+            .position(|word| word == "use")
+            .map(|at| from + at);
         match from {
             Some(from) if from < start => start = from,
             _ => break,
@@ -134,7 +140,11 @@ fn sort_key(item: &Item) -> Option<(u8, Vec<String>)> {
     match item {
         Item::Use(item) => {
             let mut paths = Vec::new();
-            let root = if item.leading_colon.is_some() { "::" } else { "" };
+            let root = if item.leading_colon.is_some() {
+                "::"
+            } else {
+                ""
+            };
             import_paths(root, &item.tree, &mut paths);
             paths.sort();
             paths.dedup();
@@ -190,7 +200,9 @@ impl VisitMut for Canonical {
 
     fn visit_block_mut(&mut self, block: &mut Block) {
         visit_mut::visit_block_mut(self, block);
-        block.stmts.retain(|statement| !is_empty_statement(statement));
+        block
+            .stmts
+            .retain(|statement| !is_empty_statement(statement));
         if let Some(Stmt::Expr(Expr::Return(_) | Expr::Break(_) | Expr::Continue(_), semi)) =
             block.stmts.last_mut()
         {
@@ -200,9 +212,16 @@ impl VisitMut for Canonical {
             Stmt::Item(item) => Some(item.clone()),
             _ => None,
         };
-        let mut items: Vec<(Option<Item>, Stmt)> =
-            block.stmts.drain(..).map(|statement| (item(&statement), statement)).collect();
-        sort_runs(&mut items, |pair| pair.0.as_ref(), |item| (None, Stmt::Item(item)));
+        let mut items: Vec<(Option<Item>, Stmt)> = block
+            .stmts
+            .drain(..)
+            .map(|statement| (item(&statement), statement))
+            .collect();
+        sort_runs(
+            &mut items,
+            |pair| pair.0.as_ref(),
+            |item| (None, Stmt::Item(item)),
+        );
         block.stmts = items.into_iter().map(|pair| pair.1).collect();
     }
 
@@ -217,8 +236,9 @@ impl VisitMut for Canonical {
         visit_mut::visit_arm_mut(self, arm);
         without_braces(&mut arm.body);
         if let Expr::Block(block) = &*arm.body
-            && let [Stmt::Expr(jump @ (Expr::Return(_) | Expr::Break(_) | Expr::Continue(_)), Some(_))] =
-                block.block.stmts.as_slice()
+            && let [only] = block.block.stmts.as_slice()
+            && let Stmt::Expr(jump, Some(_)) = only
+            && matches!(jump, Expr::Return(_) | Expr::Break(_) | Expr::Continue(_))
             && block.attrs.is_empty()
             && block.label.is_none()
         {
@@ -299,7 +319,9 @@ impl VisitMut for Canonical {
     fn visit_macro_mut(&mut self, call: &mut syn::Macro) {
         visit_mut::visit_macro_mut(self, call);
         if call.path.is_ident("macro_rules")
-            && flat(call.tokens.clone()).last().is_some_and(|word| word != ";")
+            && flat(call.tokens.clone())
+                .last()
+                .is_some_and(|word| word != ";")
         {
             call.tokens.extend(quote::quote!(;));
         }

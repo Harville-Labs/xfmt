@@ -9,7 +9,10 @@ struct Comment {
 pub fn compare(before: &str, after: &str) -> &'static str {
     let (before, after) = (comments(before), comments(after));
     let sorted = |comments: &[Comment]| {
-        let mut texts: Vec<_> = comments.iter().map(|comment| comment.text.clone()).collect();
+        let mut texts: Vec<_> = comments
+            .iter()
+            .map(|comment| comment.text.clone())
+            .collect();
         texts.sort();
         texts
     };
@@ -42,7 +45,12 @@ fn comments(source: &str) -> Vec<Comment> {
             } else {
                 block_length(rest)
             };
-            let same_line = !source[..at].rsplit('\n').next().unwrap_or("").trim().is_empty();
+            let same_line = !source[..at]
+                .rsplit('\n')
+                .next()
+                .unwrap_or("")
+                .trim()
+                .is_empty();
             if starts_item && !same_line {
                 waiting.push(found.len());
             }
@@ -90,7 +98,9 @@ fn comments(source: &str) -> Vec<Comment> {
 }
 
 fn plain(comment: &str) -> String {
-    let lines = comment.lines().map(|line| line.trim().trim_start_matches('*'));
+    let lines = comment
+        .lines()
+        .map(|line| line.trim().trim_start_matches('*'));
     lines.flat_map(str::split_whitespace).collect()
 }
 
@@ -136,7 +146,9 @@ fn bracket_length(text: &str) -> usize {
 fn token_length(text: &str) -> usize {
     let is_word = |character: char| character.is_alphanumeric() || character == '_';
     let first = text.chars().next().unwrap_or(' ');
-    let word = text.find(|character| !is_word(character)).unwrap_or(text.len());
+    let word = text
+        .find(|character| !is_word(character))
+        .unwrap_or(text.len());
     if first == '"' {
         return quoted_length(text, '"');
     }
@@ -144,18 +156,31 @@ fn token_length(text: &str) -> usize {
         let mut characters = text[1..].chars();
         let second = characters.next().unwrap_or(' ');
         let is_character = second == '\\' || characters.next() == Some('\'');
-        return if is_character { quoted_length(text, '\'') } else { 1 };
+        return if is_character {
+            quoted_length(text, '\'')
+        } else {
+            1
+        };
     }
     if matches!(&text[..word], "r" | "br" | "cr") {
-        let hashes = text[word..].bytes().take_while(|&byte| byte == b'#').count();
+        let hashes = text[word..]
+            .bytes()
+            .take_while(|&byte| byte == b'#')
+            .count();
         if text[word + hashes..].starts_with('"') {
             let close: String = iter::once('"').chain(iter::repeat_n('#', hashes)).collect();
             let body = word + hashes + 1;
-            return text[body..].find(&close).map_or(text.len(), |end| body + end + close.len());
+            return text[body..]
+                .find(&close)
+                .map_or(text.len(), |end| body + end + close.len());
         }
     }
     if matches!(&text[..word], "b" | "c") && text[word..].starts_with(['"', '\'']) {
-        let quote = if text[word..].starts_with('"') { '"' } else { '\'' };
+        let quote = if text[word..].starts_with('"') {
+            '"'
+        } else {
+            '\''
+        };
         return word + quoted_length(&text[word..], quote);
     }
     word.max(first.len_utf8())
