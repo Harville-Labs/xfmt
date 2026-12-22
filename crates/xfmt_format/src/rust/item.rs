@@ -2,7 +2,7 @@ use super::{
     area::{Area, STEP, TooWide, Written},
     function::Clause,
     token::Kind,
-    tree::{EXTRA, Id, NONE, Shape},
+    tree::{EXTRA, Id, NONE, Node, Shape},
     writer::Writer,
 };
 
@@ -40,13 +40,31 @@ impl Writer<'_> {
             self.verbatim(node.first, node.end);
             return;
         }
-        let start = self.point();
-        let is_written = self.item_apart(id, indent).is_ok();
-        let written = self.commented - start.commented;
-        if !is_written || written != self.comments_within(node.first, node.end) {
-            self.back(start);
+        let is_written = self.writes_all(node, |writer| writer.item_apart(id, indent));
+        let has_attributes = node.first != node.head;
+        let keeps_head = !is_written
+            && has_attributes
+            && self.writes_all(node, |writer| {
+                writer.attributes(node.first, node.head, indent)?;
+                writer.verbatim(node.head, node.end);
+                Ok(())
+            });
+        if !is_written && !keeps_head {
             self.verbatim(node.first, node.end);
         }
+    }
+
+    /// Writes a node, and takes it back if that fails or misses a comment.
+    fn writes_all(&mut self, node: Node, write: impl FnOnce(&mut Self) -> Written) -> bool {
+        let before = self.commented;
+        self.attempt(|writer| {
+            write(writer)?;
+            if writer.commented - before == writer.comments_within(node.first, node.end) {
+                Ok(())
+            } else {
+                Err(TooWide)
+            }
+        })
     }
 
     fn item_apart(&mut self, id: Id, indent: usize) -> Written {
