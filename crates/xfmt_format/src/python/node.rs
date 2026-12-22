@@ -7,9 +7,7 @@ pub(crate) enum Shape {
     Name,
     Number,
     Constant,
-    /// One or more adjacent string literals.
     String,
-    /// Operands and `Operator` nodes in turn, with every precedence flattened together.
     Binary,
     Operator,
     Unary,
@@ -19,14 +17,12 @@ pub(crate) enum Shape {
     Call,
     Subscript,
     Attribute,
-    /// A tuple with its own brackets, or none in `Bare`.
     Tuple,
     Bare,
     List,
     Set,
     Dict,
     Generator,
-    /// `key: value`, `name=value`, or a comprehension clause's pieces.
     Item,
     Keyword,
     Parameter,
@@ -40,18 +36,14 @@ pub(crate) enum Shape {
     Marker,
 }
 
-/// An expression. Children are linked through `next`.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Node {
     pub(crate) shape: Shape,
-    /// The operator's token kind, or the element kind of a comprehension.
     pub(crate) detail: Kind,
-    /// First and last tokens, without any parentheses around the expression.
     pub(crate) first: u32,
     pub(crate) last: u32,
     pub(crate) child: u32,
     pub(crate) next: u32,
-    /// The outermost redundant opening parenthesis, or `NONE`.
     pub(crate) paren: u32,
 }
 
@@ -114,7 +106,6 @@ impl Iterator for Children<'_> {
     }
 }
 
-/// Links children in the order they are pushed.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Links {
     pub(crate) first: u32,

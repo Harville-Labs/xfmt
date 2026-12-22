@@ -8,13 +8,10 @@ use super::{
 };
 use crate::Unformattable;
 
-/// The expressions of one unit, by the role each plays in its statement.
 #[derive(Debug, Clone, Copy)]
 pub(super) enum Plan {
-    /// Tokens that only need spaces between them.
     Words,
     Expression(u32),
-    /// Targets are linked through `next`.
     Assign {
         targets: u32,
         value: u32,
@@ -28,7 +25,6 @@ pub(super) enum Plan {
         target: u32,
         value: u32,
     },
-    /// A keyword, an expression, and perhaps a second one after a comma, `from` or `as`.
     Clause {
         first: u32,
         second: u32,
@@ -37,12 +33,10 @@ pub(super) enum Plan {
         target: u32,
         iterable: u32,
     },
-    /// Items are linked through `next`. `open` is the parenthesis around all of them.
     With {
         items: u32,
         open: u32,
     },
-    /// Names start at a token, after the parenthesis if there is one.
     From {
         names: u32,
     },

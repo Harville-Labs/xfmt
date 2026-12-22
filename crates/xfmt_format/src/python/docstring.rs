@@ -3,8 +3,6 @@ use xfmt_layout::write_spaces;
 
 const TAB: usize = 8;
 
-/// Writes a docstring at an indent: tidy quotes, no trailing spaces, and every line moved by
-/// the same amount.
 pub(crate) fn write(text: &[u8], indent: usize, out: &mut Vec<u8>) {
     let Some(open) = text.iter().position(|byte| matches!(byte, b'"' | b'\'')) else {
         return out.extend_from_slice(text);
@@ -50,8 +48,6 @@ pub(crate) fn write(text: &[u8], indent: usize, out: &mut Vec<u8>) {
     out.extend_from_slice(quotes);
 }
 
-/// Whether the bytes from `start` to `end` are a docstring that `write` would leave alone, and
-/// end their line.
 pub(crate) fn is_tidy(source: &[u8], start: usize, end: usize, indent: usize) -> bool {
     let text = &source[start..end];
     let (is_raw, quoted) = match text.strip_prefix(b"r") {
@@ -107,15 +103,12 @@ pub(crate) fn is_tidy(source: &[u8], start: usize, end: usize, indent: usize) ->
     touches_margin && !is_space(last) && !matches!(last, b'"' | b'\\')
 }
 
-/// Whether the bytes from `start` to `end` are a string that stands alone on its lines and
-/// needs no change.
 pub(crate) fn is_tidy_statement(source: &[u8], start: usize, end: usize) -> bool {
     let text = &source[start..end];
     let is_whole = text.len() >= 6 && text.starts_with(b"\"\"\"") && text.ends_with(b"\"\"\"");
     is_whole && source.get(end) == Some(&b'\n') && memchr(b'\\', text).is_none()
 }
 
-/// Whether a backslash ends a line, which makes the line breaks part of the text's layout.
 fn has_escaped_newline(text: &[u8]) -> bool {
     memchr_iter(b'\\', text).any(|at| {
         let rest = text[at + 1..].iter();
@@ -142,7 +135,6 @@ fn write_lines(rest: &[u8], indent: usize, out: &mut Vec<u8>) {
     }
 }
 
-/// Returns the columns and bytes of whitespace a line starts with.
 fn indentation(line: &[u8]) -> (usize, usize) {
     let mut width = 0;
     for (length, byte) in line.iter().enumerate() {

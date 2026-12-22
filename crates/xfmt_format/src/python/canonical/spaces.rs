@@ -2,8 +2,6 @@ use super::{Place, Reader, Slice};
 use crate::python::{head::Head, token::Kind};
 
 impl Reader<'_> {
-    /// Whether a token has a space before it, or nothing where the quick check gives up. It
-    /// must agree with `spacing::annotate`.
     pub(super) fn space_before(&mut self, kind: Kind, is_spaced: bool) -> Option<bool> {
         let previous = self.previous;
         let after_operand = previous.ends_operand();
@@ -159,7 +157,6 @@ impl Reader<'_> {
         Some(spaced)
     }
 
-    /// Whether `**` has spaces, which it loses between two simple operands.
     pub(super) fn power(&mut self, spaced: bool) -> Option<bool> {
         if self.current.after_unary || self.is_exponent || spaced == self.is_simple_operand {
             return None;
@@ -217,7 +214,6 @@ impl Reader<'_> {
         (bracket.slice == slice).then_some(is_spaced)
     }
 
-    /// Checks that a slice has spaces around its colons only for a bound of several tokens.
     pub(super) fn end_slice(&mut self) -> Option<()> {
         let bracket = &mut self.current;
         let has_long_bound = bracket.has_long_bound || bracket.tokens > 1;

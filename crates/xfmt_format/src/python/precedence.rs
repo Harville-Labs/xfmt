@@ -15,7 +15,6 @@ pub(crate) enum Precedence {
 }
 
 impl Precedence {
-    /// Ranks `and` with `or`, which break together.
     pub(crate) fn for_breaks(kind: Kind) -> Option<Self> {
         Self::of(kind).map(|precedence| precedence.max(Self::And))
     }

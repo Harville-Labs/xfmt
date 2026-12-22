@@ -33,6 +33,48 @@ fn switched_off_code_is_kept_byte_for_byte() {
 }
 
 #[test]
+fn a_switch_works_right_after_another_and_at_the_end_of_a_block() {
+    formats(
+        "# fmt: off\nx  = 1\n# fmt: on\n\n\n# fmt: off\ny  = 'a'\n",
+        "# fmt: off\nx  = 1\n# fmt: on\n\n\n# fmt: off\ny  = 'a'\n",
+    );
+    formats(
+        "if a :\n    b  = 1\n    # fmt: off\nc  = 1\n",
+        "if a:\n    b = 1\n    # fmt: off\nc = 1\n",
+    );
+    formats(
+        "# fmt: off\ndef f(a,  b):\n    x  = 1\n    # fmt: on\n    y  = 1\n",
+        "# fmt: off\ndef f(a,  b):\n    x  = 1\n    # fmt: on\n    y  = 1\n",
+    );
+}
+
+#[test]
+fn a_switch_after_a_statement_keeps_all_of_its_line() {
+    formats("x = 'a' # fmt: skip\n", "x = 'a'  # fmt: skip\n");
+    formats(
+        "x  = 'a'  # fmt: off\ny  = 'a'\n",
+        "x  = 'a'  # fmt: off\ny = \"a\"\n",
+    );
+    formats(
+        "x  = 1;  y  = 2 # fmt: skip\n",
+        "x  = 1;  y  = 2  # fmt: skip\n",
+    );
+    formats("x  = 1;  y  = 2 # why\n", "x = 1\ny = 2  # why\n");
+}
+
+#[test]
+fn comments_that_end_a_block_are_spaced_like_the_block_around_them() {
+    formats(
+        "def f():\n    pass\n    # one\n# two\nx = 1\n",
+        "def f():\n    pass\n    # one\n\n\n# two\nx = 1\n",
+    );
+    formats(
+        "if a:\n\n    def f():\n        pass\n    # one\nelse:\n    pass\n",
+        "if a:\n\n    def f():\n        pass\n\n    # one\nelse:\n    pass\n",
+    );
+}
+
+#[test]
 fn spaces_that_a_reader_can_see_are_kept() {
     for source in [
         "x = f\"{a = }\"\n",

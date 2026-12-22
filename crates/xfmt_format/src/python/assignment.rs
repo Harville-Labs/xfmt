@@ -7,7 +7,6 @@ use super::{
     token::Kind,
 };
 
-/// The kinds of expression that can stand to the left of `=`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Target {
     First,
@@ -46,7 +45,6 @@ impl Layout<'_> {
         }
     }
 
-    /// Writes a target after the first, which may gain parentheses.
     fn later_target(&mut self, id: u32) {
         let node = self.tree.get(id);
         let value = self.tree.get(node.child.min(id));
@@ -70,7 +68,6 @@ impl Layout<'_> {
         }
     }
 
-    /// Writes a target that can break, and a value that should be given its own line first.
     pub(super) fn assign_right_to_left(&mut self, target: u32, value: u32, kind: Target) {
         let node = self.tree.get(target);
         let operator = self.after(node);
@@ -123,7 +120,6 @@ impl Layout<'_> {
         self.assign_right_to_left(annotation, value, Target::Annotation);
     }
 
-    /// Writes the right-hand side of an assignment or the value of a `return`.
     pub(super) fn value(&mut self, id: u32) {
         let node = self.tree.get(id);
         let is_return = node.first > 0 && self.kind(self.start(node) - 1) == Kind::Keyword;

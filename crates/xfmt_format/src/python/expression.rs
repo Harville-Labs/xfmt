@@ -8,7 +8,6 @@ use super::{
 };
 
 impl Layout<'_> {
-    /// Writes an expression, keeping one pair of any parentheses around it.
     pub(super) fn expression(&mut self, id: u32) {
         let node = self.tree.get(id);
         if !node.is_parenthesized() {
@@ -20,7 +19,6 @@ impl Layout<'_> {
         });
     }
 
-    /// Writes an expression without the parentheses around it.
     pub(super) fn bare(&mut self, id: u32) {
         let node = self.tree.get(id);
         if node.shape != Shape::Generator {
@@ -62,7 +60,6 @@ impl Layout<'_> {
         }
     }
 
-    /// Writes a node's own tokens in order, with each child in its place.
     fn pieces(&mut self, node: Node) {
         let mut at = node.first as usize;
         let mut child = node.child;
@@ -87,7 +84,6 @@ impl Layout<'_> {
         }
     }
 
-    /// Writes a space, or a line break when comments come before the next token.
     pub(super) fn space_or_comment_line(&mut self, at: usize) {
         if self.has_comment_before(at) && !self.is_unbreakable() {
             self.end_of_line_comments(at);
@@ -204,7 +200,6 @@ impl Layout<'_> {
         self.brackets(open, close, |layout| layout.items(node.child));
     }
 
-    /// Writes a tuple that has no parentheses of its own inside other brackets.
     fn bare_tuple(&mut self, node: Node) {
         let single = self.tree.get(node.child);
         if single.next == NONE {
@@ -322,7 +317,6 @@ impl Layout<'_> {
         node.shape == Shape::String && node.first != node.last && !node.is_parenthesized()
     }
 
-    /// Writes operands around adjacent string literals, which break before any operator does.
     fn around_strings(&mut self, low: usize, high: usize) {
         let mut from = low;
         for at in (low..=high).step_by(2) {
@@ -342,7 +336,6 @@ impl Layout<'_> {
         }
     }
 
-    /// Writes what is between two strings: operands, and the operators next to the strings.
     fn around_string(&mut self, low: usize, high: usize) {
         let is_operator =
             |layout: &Self, at: usize| layout.tree.get(layout.stack[at]).shape == Shape::Operator;
@@ -371,7 +364,6 @@ impl Layout<'_> {
         self.close_if(opened);
     }
 
-    /// Writes operands and operators, breaking at the loosest operators first.
     fn operators(&mut self, low: usize, high: usize) {
         let precedence = |layout: &Self, at: usize| {
             Precedence::for_breaks(layout.tree.get(layout.stack[at]).detail)

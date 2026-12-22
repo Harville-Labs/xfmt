@@ -1,6 +1,5 @@
 use super::lex::{CLASS, DIGIT, WORD};
 
-/// Returns where a number ends if it is already written the usual way.
 pub(super) fn number_end(source: &[u8], start: usize) -> Option<usize> {
     let byte = |at: usize| source.get(at).copied().unwrap_or(b'\n');
     let digits = |mut at: usize| {
@@ -31,7 +30,6 @@ pub(super) fn number_end(source: &[u8], start: usize) -> Option<usize> {
     ends.then_some(at)
 }
 
-/// Returns where a string on one line ends if its prefix and escapes need no change and double quotes suit it.
 pub(super) fn string_end(source: &[u8], start: usize, quote: usize) -> Option<usize> {
     let (is_raw, has_fields) = match source[start..quote] {
         [] | [b'b'] => (false, false),
@@ -64,7 +62,6 @@ pub(super) fn string_end(source: &[u8], start: usize, quote: usize) -> Option<us
     (!is_triple).then_some(at + 1)
 }
 
-/// Returns where a replacement field ends if it only names a value.
 fn field_end(source: &[u8], start: usize) -> Option<usize> {
     let rest = &source[start..];
     if rest.first() == Some(&b'{') {

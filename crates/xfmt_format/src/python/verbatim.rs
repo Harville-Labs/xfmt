@@ -9,8 +9,6 @@ use super::{
 use crate::Unformattable;
 
 impl Suite {
-    /// Copies everything from a `# fmt: off` comment to the matching `# fmt: on`, or to the end
-    /// of the block. Leaves the first unit after it in `unit`, or returns false at the end.
     pub(super) fn verbatim(
         &mut self,
         lexer: &mut Lexer,
@@ -79,8 +77,6 @@ impl Suite {
         Ok(found)
     }
 
-    /// Extends a unit to all the statements on its line when the comment after them keeps them
-    /// as they are.
     pub(super) fn join_kept_line(
         &mut self,
         lexer: &mut Lexer,
@@ -108,7 +104,6 @@ impl Suite {
     }
 }
 
-/// Whether a comment at the end of a statement keeps that statement as it is.
 pub(super) fn ends_kept(source: &[u8], unit: &Unit) -> bool {
     unit.comments
         .last()

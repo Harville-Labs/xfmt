@@ -54,7 +54,6 @@ pub(crate) enum Kind {
 }
 
 impl Kind {
-    /// Reads the operator or bracket that starts with these bytes, and its length.
     pub(crate) fn of_operator(byte: u8, second: u8, third: u8) -> Option<(Self, usize)> {
         let kind = SINGLE[usize::from(byte)];
         if !DOUBLES[usize::from(second)] || kind as u8 <= Self::Comma as u8 {
@@ -99,7 +98,6 @@ impl Kind {
     }
 }
 
-/// The kind of each byte that is an operator or bracket by itself.
 static SINGLE: [Kind; 256] = {
     let mut table = [Kind::End; 256];
     let singles = [
@@ -134,7 +132,6 @@ static SINGLE: [Kind; 256] = {
     table
 };
 
-/// The bytes that can be the second one of an operator.
 static DOUBLES: [bool; 256] = {
     let mut table = [false; 256];
     let seconds = *b"=.*/<>";
@@ -155,7 +152,6 @@ pub(crate) struct Token {
     pub(crate) flags: u8,
     pub(crate) space: bool,
     pub(crate) scratch: bool,
-    /// Bytes in the source, also when the printed text lives in the scratch buffer.
     pub(crate) start: u32,
     pub(crate) end: u32,
     pub(crate) text_start: u32,
@@ -190,10 +186,8 @@ impl Token {
 pub(crate) struct Comment {
     pub(crate) start: u32,
     pub(crate) end: u32,
-    /// The first token after the comment.
     pub(crate) before: u32,
     pub(crate) own_line: bool,
-    /// Line breaks between this comment and whatever precedes it.
     pub(crate) newlines: u32,
     pub(crate) column: u32,
 }

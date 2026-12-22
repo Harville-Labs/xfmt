@@ -71,8 +71,6 @@ fn write_scratch(token: &mut Token, doc: &mut Doc, write: impl FnOnce(&mut Vec<u
     token.text_end = out.len() as u32;
 }
 
-/// Gives a string double quotes, a lower-case prefix and tidy escapes when that cannot change
-/// its value.
 pub(crate) fn normalize(
     source: &[u8],
     prefix_length: usize,
@@ -163,7 +161,6 @@ impl QuoteCounts {
     }
 }
 
-/// Counts the quotes in a string's own text, leaving out f-string replacement fields.
 pub(crate) fn count_quotes(body: &[u8], kinds: Prefix) -> QuoteCounts {
     let mut counts = QuoteCounts::default();
     let mut at = 0;
@@ -200,7 +197,6 @@ fn write_quoted(
     written
 }
 
-/// Writes the text between the quotes. Returns false when it cannot use the wanted quotes.
 pub(crate) fn write_body(
     body: &[u8],
     quote: u8,

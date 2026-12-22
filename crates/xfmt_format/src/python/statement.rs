@@ -12,7 +12,6 @@ use super::{
 };
 
 impl Layout<'_> {
-    /// Writes a whole unit, including the comments at its end.
     pub(super) fn statement(&mut self, head: Head, plan: Plan) {
         match plan {
             Plan::Words => self.words(0, self.tokens.len()),
@@ -110,7 +109,6 @@ impl Layout<'_> {
         })
     }
 
-    /// Writes `for` targets, which lose any parentheses around them.
     fn loop_target(&mut self, id: u32) {
         let node = self.tree.get(id);
         let (open, close) = (node.first as usize, node.last as usize);

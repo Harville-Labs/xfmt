@@ -40,7 +40,7 @@ This affects 12 files.
 ## `**` never has a space on one side
 
 In a long expression that breaks over several lines, Ruff can write `x** 2`. xfmt writes `x**2`,
-as both do elsewhere. This affects 7 files.
+as both do elsewhere. This affects 6 files.
 
 ## A type or a long comment does not add parentheses
 
@@ -59,10 +59,16 @@ Ruff writes this as `-> (`, `Any` and `):  # no specific return ...` on three li
 Ruff can split a long replacement field of a triple-quoted f-string over several lines. xfmt keeps
 the field on one line, because lines inside a string read as part of the text. This affects 2 files.
 
+## Switched-off code keeps its trailing whitespace
+
+Between `# fmt: off` and `# fmt: on`, xfmt keeps every byte. Ruff strips whitespace from the ends
+of blank lines there, and starts formatting again after a statement with its own `# fmt: skip` or
+`# fmt: off`. No file in the corpus is affected.
+
 ## Rare layouts that are not matched yet
 
 These are gaps, not choices. Each affects one to three files, and the result means the same and is
-stable. Together they cover the rest of the 31 files that differ.
+stable. Together they cover the rest of the 30 files that differ.
 
 - A string with single quotes and a nested quote in a raw f-string, or a triple-quoted f-string
   that ends in an escape, can keep the other kind of quote.

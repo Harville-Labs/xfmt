@@ -1,4 +1,3 @@
-/// The kind of statement a unit is, decided by its first word.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Head {
     Expression,
@@ -48,7 +47,6 @@ impl Head {
         )
     }
 
-    /// Continues the statement before it, as `else` does.
     pub(crate) fn is_clause(self) -> bool {
         matches!(self, Self::Elif | Self::Else | Self::Except | Self::Finally)
     }

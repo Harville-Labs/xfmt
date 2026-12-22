@@ -41,7 +41,6 @@ pub(crate) enum End {
     Header,
 }
 
-/// One simple statement, compound statement header or decorator.
 #[derive(Debug)]
 pub(crate) struct Unit {
     pub(crate) head: Head,
@@ -77,7 +76,6 @@ impl Unit {
     }
 }
 
-/// Where a lexer is, to read ahead and come back.
 #[derive(Clone, Copy)]
 pub(super) struct Position<'a> {
     at: usize,
@@ -106,7 +104,6 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    /// Reads one expression whose line breaks mean nothing, as in an f-string field.
     pub(crate) fn nested(source: &'a [u8], spans: &'a [Span]) -> Self {
         Self {
             is_nested: true,
@@ -122,7 +119,6 @@ impl<'a> Lexer<'a> {
         Err(Unformattable { offset: at, reason })
     }
 
-    /// Reads the next unit. Returns false when only comments were left, which are in `leading`.
     pub(crate) fn next(&mut self, unit: &mut Unit, doc: &mut Doc) -> Result<bool, Unformattable> {
         if !self.approach(unit)? {
             return Ok(false);
@@ -131,8 +127,6 @@ impl<'a> Lexer<'a> {
         Ok(true)
     }
 
-    /// Reads the comments and indentation before the next unit, and returns whether there is
-    /// one.
     pub(crate) fn approach(&mut self, unit: &mut Unit) -> Result<bool, Unformattable> {
         unit.tokens.clear();
         unit.comments.clear();
@@ -150,7 +144,6 @@ impl<'a> Lexer<'a> {
         Ok(true)
     }
 
-    /// Reads the tokens of the unit that `approach` found.
     pub(crate) fn finish(&mut self, unit: &mut Unit, doc: &mut Doc) -> Result<(), Unformattable> {
         self.tokens(unit, doc)?;
         if unit.tokens.is_empty() {
@@ -180,7 +173,6 @@ impl<'a> Lexer<'a> {
         self.starts_line
     }
 
-    /// Returns where a block body ends when it is only `...`, given its header's column.
     pub(crate) fn stub_body(&self, column: u32) -> Option<usize> {
         let blanks = self.source.get(self.at..)?;
         let skipped = blanks.iter().position(|byte| !byte.is_ascii_whitespace())?;
@@ -207,7 +199,6 @@ impl<'a> Lexer<'a> {
         Some(end)
     }
 
-    /// Continues after a stub body, returning the comment on its line.
     pub(crate) fn resume_after_stub(
         &mut self,
         end: usize,
@@ -288,7 +279,6 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    /// Returns where the string whose prefix or quote is at `at` ends, without moving past it.
     pub(crate) fn string_at(&mut self, at: usize) -> Option<usize> {
         while self.spans.first()?.start < at {
             self.spans = &self.spans[1..];
@@ -398,8 +388,6 @@ impl<'a> Lexer<'a> {
         Ok(())
     }
 
-    /// Whether the colon just read ends a header, and not a lambda's parameters or the name of
-    /// an annotated variable.
     fn ends_header(&self, unit: &mut Unit, lambdas: &mut usize) -> bool {
         if *lambdas > 0 {
             *lambdas -= 1;
@@ -415,7 +403,6 @@ impl<'a> Lexer<'a> {
         true
     }
 
-    /// Whether `match` or `case` before a colon is the name of an annotated variable.
     fn is_annotated_name(&self, unit: &Unit) -> bool {
         match unit.head {
             Head::Case => unit.tokens.len() == 2,

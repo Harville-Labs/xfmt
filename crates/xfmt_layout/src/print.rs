@@ -29,10 +29,7 @@ enum Mode {
 #[derive(Debug, Clone, Copy)]
 struct Frame {
     mode: Mode,
-    /// Whether to go on measuring after the first line break.
     every_line: bool,
-    /// Where the closing bracket is, for a group whose contents need no measuring because it
-    /// can break on its own.
     resume: Option<u32>,
 }
 
@@ -416,8 +413,6 @@ impl Printer {
     }
 }
 
-/// The mode to record for a group. A hug on a line that must stay whole is recorded as broken,
-/// so that the group inside it follows that line instead of breaking by itself.
 fn mark(group: Element, mode: Mode, outer: Mode) -> Mode {
     let is_free = group.flags & (FORCED | INNER_FORCED) == 0;
     if group.kind == Kind::Hug && outer == Mode::Flat && is_free {

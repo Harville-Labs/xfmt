@@ -8,20 +8,14 @@ use super::{
     token::Kind,
 };
 
-/// What an expression gains from parentheses when it does not fit on its line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Gain {
-    /// It can then break at its operators or method calls.
     LineBreaks,
-    /// It only moves to a line of its own.
     OwnLine,
-    /// Nothing: its own brackets already let it break.
     Nothing,
-    /// They are part of the syntax here.
     Required,
 }
 
-/// How loosely an expression's outermost operator binds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Rank {
     None,
@@ -59,7 +53,6 @@ struct Splits {
     loosest: Rank,
     count: usize,
     has_brackets: bool,
-    /// `NONE` when the expression starts with a keyword or a unary operator.
     first: Option<u32>,
     last: u32,
 }
@@ -78,13 +71,10 @@ impl Splits {
 }
 
 impl Layout<'_> {
-    /// Writes an expression whose parentheses are redundant, adding them only where they help
-    /// it fit.
     pub(super) fn optional_parentheses(&mut self, id: u32) {
         self.parentheses_if_useful(id, None);
     }
 
-    /// Like `optional_parentheses`. A trailing comment at `end` may move inside them.
     pub(super) fn parentheses_if_useful(&mut self, id: u32, end: Option<usize>) {
         let node = self.tree.get(id);
         let gain = self.gain(id);
@@ -115,8 +105,6 @@ impl Layout<'_> {
         }
     }
 
-    /// Like `optional_parentheses`, but gives a long name or string its own line even when it
-    /// would still be too long there.
     pub(super) fn eager_parentheses(&mut self, id: u32) {
         let node = self.tree.get(id);
         if self.needs_its_parentheses(node) {
@@ -134,7 +122,6 @@ impl Layout<'_> {
         }
     }
 
-    /// Keeps parentheses that are there, and adds them where the expression has to break.
     pub(super) fn preserved_parentheses(&mut self, id: u32) {
         let node = self.tree.get(id);
         if node.is_parenthesized() {
@@ -150,7 +137,6 @@ impl Layout<'_> {
         }
     }
 
-    /// Drops parentheses unless the syntax needs them, as after `await`.
     pub(super) fn required_parentheses(&mut self, id: u32) {
         let node = self.tree.get(id);
         let binds_tighter = is_link(node.shape)
@@ -173,8 +159,6 @@ impl Layout<'_> {
         }
     }
 
-    /// Whether comments hold an assigned value's parentheses in place. A comment after a short
-    /// value can move, and one after a call can when the target is what breaks.
     pub(super) fn keeps_parentheses(&self, id: u32, target_breaks: bool) -> bool {
         let node = self.tree.get(id);
         if !self.needs_its_parentheses(node) {
@@ -232,7 +216,6 @@ impl Layout<'_> {
         self.doc.close();
     }
 
-    /// Writes a tuple without brackets, adding them when it has to break.
     pub(super) fn parenthesized_items(&mut self, node: Node) {
         let single = self.tree.get(node.child);
         let outer = std::mem::replace(&mut self.level, Level::Brackets);
@@ -260,7 +243,6 @@ impl Layout<'_> {
         self.doc.close();
     }
 
-    /// Writes a tuple whose brackets, if it has two items, break before parentheses are added.
     pub(super) fn parenthesized_pair(&mut self, node: Node) {
         let second = self.tree.get(node.child).next;
         if second == NONE || self.tree.get(second).next != NONE {
@@ -312,8 +294,6 @@ impl Layout<'_> {
         self.level = outer;
     }
 
-    /// Whether an expression is a multiline string, an operator and something in brackets. It
-    /// can never fit on a line, so parentheses would not help.
     fn starts_with_long_string(&self, node: Node) -> bool {
         let left = self.tree.get(node.child);
         let operator = self.tree.get(left.next);
@@ -367,8 +347,6 @@ impl Layout<'_> {
         }
     }
 
-    /// Whether an expression that is too long can break inside its own brackets and still read
-    /// well, so that it needs no parentheses.
     pub(super) fn breaks_well_inside(&self, id: u32) -> bool {
         let mut splits = Splits {
             loosest: Rank::None,

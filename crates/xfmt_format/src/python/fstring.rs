@@ -12,7 +12,6 @@ use super::{
 
 const MAX_NESTING: usize = 8;
 
-/// The string a replacement field sits in.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Context {
     pub(crate) quote: u8,
@@ -20,7 +19,6 @@ pub(crate) struct Context {
     pub(crate) marks: usize,
 }
 
-/// Finds the end of the replacement field that opens at `at`, past its closing brace.
 pub(crate) fn field_end(body: &[u8], at: usize) -> Option<usize> {
     let mut depth = 0usize;
     let mut next = at;
@@ -77,8 +75,6 @@ fn quoted_end(body: &[u8], at: usize, quote: u8) -> Option<usize> {
     }
 }
 
-/// Writes a replacement field, braces included, with tidy spacing. Returns false when the
-/// field cannot be written inside the wanted quotes.
 pub(crate) fn write_field(field: &[u8], context: Context, out: &mut Vec<u8>) -> bool {
     write_nested(field, context, 0, out)
 }

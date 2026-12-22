@@ -5,21 +5,17 @@ pub(super) enum Scope {
     Module,
     Function,
     Class,
-    /// The body of `if`, `for`, `with` and the like.
     Clause,
     Match,
 }
 
-/// What came before a statement in its own block.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Previous {
     Nothing,
     Docstring,
     DocstringComment,
     Definition,
-    /// A statement such as `if` whose last line belongs to a definition inside it.
     EndsInDefinition,
-    /// A function whose whole body is `...` on the same line.
     StubFunction,
     Import,
     Decorator,
@@ -28,24 +24,17 @@ pub(super) enum Previous {
     Other,
 }
 
-/// What a comment or statement is about to add to a block.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Next {
-    /// A comment that stands alone, or belongs to an ordinary statement.
     Comment,
-    /// A comment with no statement after it in its block.
     LastComment,
-    /// The first comment directly above a definition.
     DefinitionComment,
-    /// The first comment directly above an ordinary statement.
     StatementComment,
     ImportComment,
     Definition,
     Decorator,
     Import,
-    /// `else`, `except` and the like.
     Branch,
-    /// Follows a comment with nothing between them.
     Attached,
     Docstring,
     Statement,
@@ -69,8 +58,6 @@ impl Scope {
     }
 }
 
-/// Returns how many blank lines go between two neighbours that had `newlines` line breaks
-/// between them.
 pub(super) fn between(scope: Scope, previous: Previous, next: Next, newlines: u32) -> u32 {
     let kept = newlines.saturating_sub(1).min(scope.most());
     let is_definition = matches!(

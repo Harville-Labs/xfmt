@@ -13,8 +13,6 @@ impl Reader<'_> {
         next == b'\n' || next == b' ' && self.byte(self.at + 1) == b' '
     }
 
-    /// Moves to the next line inside brackets. Only a bracket with one element per line, each
-    /// followed by a comma, is covered.
     pub(super) fn newline(&mut self, end: usize) -> Option<()> {
         if self.needs_operator || !self.line_fits(end) {
             return None;
@@ -78,14 +76,12 @@ impl Reader<'_> {
         }
     }
 
-    /// Whether a comment may have the next line to itself.
     pub(super) fn takes_comment(&self) -> bool {
         let outer = self.buffers.outer[self.depth - 1];
         let stands_alone = outer.place == Place::Statement || outer.exploded;
         self.previous == Kind::Comma || self.previous.opens() && stands_alone
     }
 
-    /// Returns where a comment ends if it needs no change.
     pub(super) fn comment_end(&self, start: usize) -> Option<usize> {
         let rest = &self.source[start..];
         let length = memchr::memchr(b'\n', rest).unwrap_or(rest.len());
@@ -95,7 +91,6 @@ impl Reader<'_> {
         is_tidy.then_some(start + length)
     }
 
-    /// Returns where a comment after two spaces ends.
     pub(super) fn comment_after(&self, gap: usize) -> Option<usize> {
         if self.byte(gap + 1) != b' ' || self.byte(gap + 2) != b'#' {
             return None;

@@ -21,7 +21,6 @@ const LIMIT: usize = 100;
 const STUB: &[u8] = b"...";
 const MAX_ROUNDS: usize = 4;
 
-/// A body that is only `...` and stays on its header's line.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Stub {
     pub(super) comment: Option<Comment>,
@@ -119,7 +118,6 @@ impl Suite {
         out.push(b'\n');
     }
 
-    /// Reads a body that is only `...`, for a header that keeps it on its line.
     fn stub_body(&mut self, lexer: &mut Lexer, unit: &Unit) -> Result<Option<Stub>, Unformattable> {
         let keeps = matches!(unit.head, Head::Def | Head::Class)
             && unit.end == End::Header
@@ -156,8 +154,6 @@ impl Suite {
         width <= LIMIT
     }
 
-    /// Lays a unit out, and does it again as long as a comment moves past a token, because its
-    /// new place can change which brackets have to break.
     fn lay_out(
         &mut self,
         scanner: &Scanner,
@@ -262,7 +258,6 @@ impl Suite {
     }
 }
 
-/// Turns `match`, `case` and `type` back into names where they start an expression.
 pub(super) fn settle_head(unit: &mut Unit) {
     let is_name = match unit.head {
         Head::Match | Head::Case => unit.end != End::Header || unit.tokens.len() == 2,

@@ -11,7 +11,6 @@ use super::{
 };
 use crate::Unformattable;
 
-/// Reads a formatted unit back and compares it with the original.
 #[derive(Default)]
 pub(super) struct Verifier {
     spans: Vec<Span>,
@@ -23,8 +22,6 @@ pub(super) struct Verifier {
 }
 
 impl Verifier {
-    /// Fails unless `text` holds the unit's tokens, structure and comments, and returns whether a
-    /// comment moved past a token. `tree` is empty for a unit without expressions.
     pub(super) fn check(
         &mut self,
         scanner: &Scanner,
@@ -44,7 +41,6 @@ impl Verifier {
         }
     }
 
-    /// Whether the tokens printed as they stand keep their values and stay apart.
     pub(super) fn keeps_tokens(&mut self, source: &[u8], unit: &Unit, doc: &Doc) -> bool {
         let is_word = |byte: &u8| matches!(CLASS[usize::from(*byte)], WORD | DIGIT | QUOTE);
         let mut touches = false;
@@ -152,8 +148,6 @@ pub(super) fn changed(unit: &Unit) -> Unformattable {
     }
 }
 
-/// Counts the leading tokens that the style may add or drop. What they group is compared
-/// through the expression trees.
 fn layout_tokens(tokens: &[Token]) -> usize {
     tokens
         .iter()
@@ -161,7 +155,6 @@ fn layout_tokens(tokens: &[Token]) -> usize {
         .count()
 }
 
-/// Counts the tokens before each comment, ignoring those that the style may add or drop.
 fn anchors(unit: &Unit) -> impl Iterator<Item = usize> + '_ {
     let mut at = 0;
     let mut count = 0;

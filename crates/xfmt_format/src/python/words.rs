@@ -9,11 +9,9 @@ const HIGH: u64 = 0x8080_8080_8080_8080;
 const SPREAD: u64 = 0x8afd_2973_f863_3959;
 const SLOTS: usize = 128;
 
-/// A name or keyword, read eight bytes at a time.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Word {
     pub(super) end: usize,
-    /// The bytes of a word of up to eight bytes, and zero for a longer one.
     packed: u64,
 }
 
@@ -91,7 +89,6 @@ const fn slot(packed: u64) -> usize {
 }
 
 impl Word {
-    /// Reads the word at `start`, which must hold at least one letter, digit or underscore.
     #[inline]
     pub(super) fn at(source: &[u8], start: usize) -> Self {
         let mut at = start;
@@ -154,7 +151,6 @@ impl Word {
     }
 }
 
-/// Sets the high bit of every byte that is an ASCII letter, digit or underscore, or not ASCII.
 fn word_bytes(bytes: u64) -> u64 {
     const ONES: u64 = 0x0101_0101_0101_0101;
     let from = |low: u8| ONES * u64::from(0x80 - low);

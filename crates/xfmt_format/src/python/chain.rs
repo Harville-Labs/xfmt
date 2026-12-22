@@ -13,7 +13,6 @@ pub(super) fn is_link(shape: Shape) -> bool {
 }
 
 impl Layout<'_> {
-    /// Whether a method chain has enough calls to read best with one call per line.
     pub(super) fn is_long_chain(&self, id: u32) -> bool {
         let mut calls = 0;
         let mut node = self.tree.get(id);
@@ -38,7 +37,6 @@ impl Layout<'_> {
         calls >= CALLS_BEFORE_ONE_PER_LINE
     }
 
-    /// Writes attribute access, calls and subscripts from the innermost value outwards.
     pub(super) fn chain(&mut self, id: u32) {
         let low = self.stack.len();
         let mut base = id;
@@ -112,7 +110,6 @@ impl Layout<'_> {
         });
     }
 
-    /// Writes call arguments, given the first one and the closing parenthesis.
     pub(super) fn arguments(&mut self, first: u32, close: usize) {
         let open = self.tokens[close].pair as usize;
         if first == NONE {
@@ -144,8 +141,6 @@ impl Layout<'_> {
         });
     }
 
-    /// Whether an item is alone in its brackets and has brackets of its own, so that the two
-    /// pairs can share lines and one level of indentation.
     pub(super) fn hugs_only(&self, id: u32) -> bool {
         let node = self.tree.get(id);
         let after = self.after(node);

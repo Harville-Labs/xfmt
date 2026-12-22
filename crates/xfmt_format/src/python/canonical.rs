@@ -14,23 +14,18 @@ const LIMIT: usize = 100;
 const INDENT: usize = 4;
 const MAX_DEPTH: usize = 16;
 
-/// A statement whose bytes are already what the formatter would write, but for some quotes.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Canonical {
     pub(super) head: Head,
     pub(super) end_kind: End,
-    /// Where the statement and any comment after it end, without the line break.
     pub(super) end: usize,
-    /// The body is `...` on the header's own line.
     pub(super) is_stub: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Place {
     Statement,
-    /// Call arguments or the bases of a class.
     Arguments,
-    /// A tuple, a generator or redundant parentheses.
     Group,
     Collection,
     Parameters,
@@ -38,11 +33,9 @@ enum Place {
     Index,
 }
 
-/// How the colons of a slice are spaced.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Slice {
     None,
-    /// Nothing before the colon tells yet.
     Open,
     Tight,
     Loose,
@@ -52,31 +45,20 @@ enum Slice {
 struct Bracket {
     place: Place,
     close: Kind,
-    /// Every element is on a line of its own.
     exploded: bool,
-    /// Bytes on the line that an exploded bracket starts on, up to the bracket.
     header: u32,
     has_lines: bool,
-    /// Several elements share the line after the bracket.
     is_shared: bool,
-    /// Its closing bracket is on a line of its own after contents without a last comma.
     is_left: bool,
-    /// Bytes in the strings on the lines before this one, where the contents are nothing but
-    /// strings that Python joins.
     strings: u32,
-    /// The parentheses are needed only around a tuple or part of an expression.
     is_doubtful: bool,
-    /// The operand being read follows a unary operator.
     after_unary: bool,
     annotated: bool,
     slice: Slice,
-    /// A bound in this slice is more than one token.
     has_long_bound: bool,
     lambdas: u8,
     commas: u16,
-    /// Tokens since the last comma or colon.
     tokens: u16,
-    /// Whether what came before a bracket in this element lets the bracket hug or explode.
     simple: bool,
 }
 
@@ -104,11 +86,9 @@ impl Bracket {
     }
 }
 
-/// What a check needs that is worth keeping between statements.
 #[derive(Debug)]
 pub(super) struct Buffers {
     outer: [Bracket; MAX_DEPTH],
-    /// Where single quotes have to become double ones.
     pub(super) quotes: Vec<usize>,
 }
 
@@ -121,14 +101,12 @@ impl Default for Buffers {
     }
 }
 
-/// Stands for whatever comes before a string that continues the one on the line above.
 const LINE_START: Kind = Kind::Keyword;
 
 struct Reader<'a> {
     source: &'a [u8],
     at: usize,
     line_start: usize,
-    /// The first byte on the line after its indentation.
     first: usize,
     indent: usize,
     buffers: &'a mut Buffers,
@@ -139,22 +117,14 @@ struct Reader<'a> {
     previous_unary: bool,
     assign_spaced: bool,
     count: u32,
-    /// An exploded bracket has just closed, so little may follow it.
     after_explosion: bool,
-    /// The parentheses just closed are redundant unless an operator follows.
     needs_operator: bool,
-    /// The operand being read is a number or a dotted name.
     is_simple_operand: bool,
-    /// The operand being read is the right side of a `**` without spaces.
     is_exponent: bool,
-    /// Bytes before this line in a bracket whose whole contents took one line of their own.
-    /// They have to be too long to share a line.
     joined: Option<usize>,
     hug: bool,
 }
 
-/// Reads a statement that starts at `start`, `indent` columns into its line. Returns nothing
-/// for a statement that has to change, and for any that this quick check does not cover.
 pub(super) fn read(
     source: &[u8],
     start: usize,

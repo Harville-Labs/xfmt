@@ -7,20 +7,14 @@ use super::{
 };
 use crate::Style;
 
-/// Which brackets, if any, let an expression span lines.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Level {
-    /// None. A line break here would end the statement.
     Statement,
-    /// None, but brackets inside can break without breaking the group.
     Inside(GroupId),
-    /// The group adds parentheses if it has to break.
     Optional(GroupId),
     Brackets,
 }
 
-/// Writes a unit's expressions into a document. Tokens and comments are consumed in order,
-/// so nothing can be dropped, repeated or moved past its neighbours unnoticed.
 pub(super) struct Layout<'a> {
     pub(super) source: &'a [u8],
     pub(super) tokens: &'a [Token],
@@ -87,8 +81,6 @@ impl Layout<'_> {
             .any(|comment| comment.own_line)
     }
 
-    /// Writes the comments that sit before a token: on lines of their own when the document is
-    /// at the start of a line, and otherwise at the end of the current line.
     pub(super) fn comments_before(&mut self, at: usize) {
         while self.has_comment_before(at) {
             let comment = self.comments[self.next_comment];
@@ -109,7 +101,6 @@ impl Layout<'_> {
         }
     }
 
-    /// Writes end-of-line comments without breaking the group they are in.
     pub(super) fn end_of_line_comments_inside(&mut self, at: usize) {
         while self.has_comment_before(at) && !self.comments[self.next_comment].own_line {
             self.suffix_comment();
@@ -129,7 +120,6 @@ impl Layout<'_> {
         self.doc.suffix(text, reserved);
     }
 
-    /// Writes comments that come after the last item in brackets, each on its own line.
     pub(super) fn closing_comments(&mut self, at: usize) {
         self.end_of_line_comments(at);
         while self.has_comment_before(at) {
@@ -150,7 +140,6 @@ impl Layout<'_> {
         }
     }
 
-    /// Groups operands so that they break together, where line breaks are allowed at all.
     pub(super) fn open_operands(&mut self) -> bool {
         match self.level {
             Level::Statement | Level::Inside(_) => return false,
@@ -179,15 +168,12 @@ impl Layout<'_> {
         self.after_open(open, close, body);
     }
 
-    /// Writes everything after an opening bracket, which is already in the document.
     pub(super) fn after_open(&mut self, open: usize, close: usize, body: impl FnOnce(&mut Self)) {
         self.open_brackets();
         self.inside(open, close, body);
         self.doc.close();
     }
 
-    /// Writes what is between two brackets and the closing one, in a group that is already
-    /// open.
     pub(super) fn inside(&mut self, open: usize, close: usize, body: impl FnOnce(&mut Self)) {
         let outer = std::mem::replace(&mut self.level, Level::Brackets);
         self.end_of_line_comments(open + 1);
@@ -201,12 +187,10 @@ impl Layout<'_> {
         self.text(close);
     }
 
-    /// Whether line breaks between operands would end the statement.
     pub(super) fn is_unbreakable(&self) -> bool {
         matches!(self.level, Level::Statement | Level::Inside(_))
     }
 
-    /// The first token of an expression, with any parentheses around it.
     pub(super) fn start(&self, node: Node) -> usize {
         if node.paren == NONE {
             node.first as usize
@@ -215,7 +199,6 @@ impl Layout<'_> {
         }
     }
 
-    /// The first token after an expression and any parentheses around it.
     pub(super) fn after(&self, node: Node) -> usize {
         if node.paren == NONE {
             node.last as usize + 1
@@ -228,7 +211,6 @@ impl Layout<'_> {
         self.tokens.get(at).map_or(Kind::End, |token| token.kind)
     }
 
-    /// Writes items with a comma after each, one per line when their group breaks.
     pub(super) fn items(&mut self, first: u32) {
         let mut id = first;
         while id != NONE {
@@ -262,7 +244,6 @@ impl Layout<'_> {
     }
 }
 
-/// Returns the comment's text with the usual space after `#`.
 pub(super) fn comment_text(source: &[u8], comment: Comment, doc: &mut Doc) -> (Text, usize) {
     let bytes = &source[comment.start as usize..comment.end as usize];
     let needs_space = bytes
@@ -292,7 +273,6 @@ pub(super) fn comment_text(source: &[u8], comment: Comment, doc: &mut Doc) -> (T
     (text, width)
 }
 
-/// Returns the columns a trailing comment takes from the line, up to any instruction to a tool.
 pub(super) fn reserved_width(comment: &[u8], width: usize) -> usize {
     let pragma = memchr_iter(b'#', comment).find(|&at| is_pragma(&comment[at..]));
     match pragma {
@@ -302,7 +282,6 @@ pub(super) fn reserved_width(comment: &[u8], width: usize) -> usize {
     }
 }
 
-/// Whether a comment is an instruction to a tool, which must not push code onto more lines.
 fn is_pragma(comment: &[u8]) -> bool {
     let text = comment[1..].trim_ascii_start();
     let starts = |word: &[u8]| {

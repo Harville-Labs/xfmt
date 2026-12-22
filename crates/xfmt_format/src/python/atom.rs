@@ -33,7 +33,6 @@ impl Parser<'_> {
         }
     }
 
-    /// Parses bracketed call arguments and returns the first one, or `NONE`.
     pub(crate) fn arguments(&mut self) -> Parsed {
         self.expect(Kind::OpenParen)?;
         let mut links = Links::new();
@@ -167,7 +166,6 @@ impl Parser<'_> {
         Ok(self.wrap(Shape::Walrus, first, target))
     }
 
-    /// Parses `for` targets, stopping before `in`.
     pub(crate) fn targets(&mut self) -> Parsed {
         let first = self.target()?;
         if self.kind() != Kind::Comma {

@@ -104,7 +104,6 @@ impl Formatter {
     }
 }
 
-/// Turns Windows line endings into Unix ones.
 fn remove_carriage_returns(source: &[u8], out: &mut Vec<u8>) -> Result<(), Unformattable> {
     out.clear();
     let mut start = 0;

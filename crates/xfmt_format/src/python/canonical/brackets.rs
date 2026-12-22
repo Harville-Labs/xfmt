@@ -100,8 +100,6 @@ impl Reader<'_> {
         Some(())
     }
 
-    /// Checks that a bracket at the end of its line may have its elements on lines of their
-    /// own: everything around it on this line has to stay as it is.
     pub(super) fn explode(&mut self) -> Option<()> {
         let mut inner = self.current;
         for outer in self.buffers.outer[..self.depth].iter().rev() {
@@ -125,7 +123,6 @@ impl Reader<'_> {
         Some(())
     }
 
-    /// Whether this line holds one string and the next line goes on with another.
     pub(super) fn joins_next_string(&self) -> bool {
         let is_string = self.previous == Kind::String && self.current.tokens == 1;
         let next = self.source[self.at + 1..].trim_ascii_start();
@@ -139,7 +136,6 @@ impl Reader<'_> {
             )
     }
 
-    /// Accepts contents that take one line of their own and have no comma after them.
     pub(super) fn leave_contents(&mut self, end: usize) -> Option<()> {
         let bracket = self.current;
         let shares_line = match bracket.place {

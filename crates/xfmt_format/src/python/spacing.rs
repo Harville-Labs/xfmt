@@ -22,15 +22,12 @@ struct Scope {
     sliced: bool,
 }
 
-/// What a unit needs beyond printing its tokens on one line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Shape {
     Plain,
     NeedsLayout,
 }
 
-/// Sets `space` on every token that has a space before it when printed on one line. Returns
-/// the offset of a token that cannot follow the one before it.
 pub(crate) fn annotate(unit: &mut Unit) -> Result<Shape, usize> {
     let mut shape = Shape::Plain;
     let mut scopes = Scopes {
@@ -322,8 +319,6 @@ fn space_slice(tokens: &mut [Token], start: usize, end: usize, simple: bool) {
     }
 }
 
-/// Removes the spaces around `**` between simple operands. Returns true when a unary operator
-/// before a power needs parentheses.
 fn hug_powers(unit: &mut Unit) -> bool {
     let mut needs_parentheses = false;
     for &at in &unit.powers {

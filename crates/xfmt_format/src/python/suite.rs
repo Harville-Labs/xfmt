@@ -27,7 +27,6 @@ pub(super) struct Block {
     is_inline: bool,
 }
 
-/// Formats a file one unit at a time, reusing every buffer.
 #[derive(Default)]
 pub(crate) struct Suite {
     pub(super) doc: Doc,
@@ -128,7 +127,6 @@ impl Suite {
         &mut self.blocks[last]
     }
 
-    /// Opens the block a header asked for, and returns the index of the unit's block.
     pub(super) fn enter(
         &mut self,
         lexer: &Lexer,
@@ -157,7 +155,6 @@ impl Suite {
         }
     }
 
-    /// Copies a unit that is already formatted. Returns false for any other.
     fn copy(
         &mut self,
         lexer: &mut Lexer,
@@ -255,7 +252,6 @@ impl Suite {
         Ok(())
     }
 
-    /// Writes the comments and blank lines that go before a unit.
     fn space_out(
         &mut self,
         source: &[u8],
@@ -286,9 +282,6 @@ impl Suite {
         out.extend((0..count).map(|_| b'\n'));
     }
 
-    /// Writes comments that stand on lines of their own before a unit, closing the blocks that
-    /// their indentation leaves, and then the blocks that the unit itself leaves. Returns whether
-    /// the last comment is in the unit's own block.
     pub(super) fn leading_comments(
         &mut self,
         source: &[u8],
@@ -322,7 +315,9 @@ impl Suite {
                 _ if !is_own => Next::LastComment,
                 Next::Branch => Next::Branch,
                 _ if is_next => Next::Attached,
-                Next::Definition | Next::Decorator if is_attached => Next::DefinitionComment,
+                Next::Definition | Next::Decorator if is_attached && self.block().has_statement => {
+                    Next::DefinitionComment
+                }
                 Next::Statement if is_attached => Next::StatementComment,
                 Next::Import if is_attached => Next::ImportComment,
                 _ => Next::Comment,
@@ -379,7 +374,6 @@ impl Suite {
     }
 }
 
-/// Whether a comment is `# fmt: off`, `# fmt: on` or `# fmt: skip`, as `word` says.
 pub(super) fn is_switch(source: &[u8], comment: Comment, word: &[u8]) -> bool {
     let text = &source[comment.start as usize..comment.end as usize];
     text.split(|&byte| byte == b'#').any(|part| {

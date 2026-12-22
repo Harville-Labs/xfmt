@@ -37,8 +37,6 @@ impl Layout<'_> {
         self.close_if(opened);
     }
 
-    /// Writes adjacent string literals as one when they fit on the line, and otherwise with
-    /// one literal per line.
     pub(super) fn string_parts(&mut self, node: Node) {
         self.comments_before(node.first as usize);
         let Some((text, width)) = self.joined(node) else {
@@ -149,8 +147,6 @@ fn double_braces(out: &mut Vec<u8>, from: usize) {
     }
 }
 
-/// Whether joining would let the second string's first digit continue an octal escape at the
-/// end of the first.
 fn extends_octal_escape(body: &[u8], next: &[u8]) -> bool {
     let digits = body
         .iter()

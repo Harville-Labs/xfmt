@@ -2,13 +2,10 @@ use memchr::{memchr, memchr2};
 
 use super::{fstring, strings::Prefix};
 
-/// Marks a replacement field. The byte cannot occur in UTF-8 text.
 const FIELD: u8 = 0xFF;
 
 const MAX_FIELD_DEPTH: usize = 4;
 
-/// Reduces adjacent string literals to a form that is equal exactly when their values are. The
-/// formatter's own string code is not used, so that a mistake there shows up as a difference.
 pub(super) fn of_strings<'a>(texts: impl IntoIterator<Item = &'a [u8]>, out: &mut Vec<u8>) {
     out.clear();
     for text in texts {
@@ -97,9 +94,6 @@ fn escape(body: &[u8], at: usize, kinds: Prefix, out: &mut Vec<u8>) -> usize {
     end
 }
 
-/// Copies a replacement field without its spaces, except between words, and with one kind of
-/// quote. A format specification, and a field that prints its own source with `=`, stay as they
-/// are because their spaces count.
 fn field(text: &[u8], depth: usize, out: &mut Vec<u8>) {
     let (code, specification) = text.split_at(code_length(text));
     let shown = code.strip_suffix(b"}").unwrap_or(code).trim_ascii_end();
@@ -144,7 +138,6 @@ fn field(text: &[u8], depth: usize, out: &mut Vec<u8>) {
     format_specification(specification, depth, out);
 }
 
-/// Copies a format specification, whose own fields follow the rules of `field`.
 fn format_specification(text: &[u8], depth: usize, out: &mut Vec<u8>) {
     let mut at = 0;
     while let Some(open) = memchr(b'{', &text[at..]).filter(|_| depth < MAX_FIELD_DEPTH) {
@@ -157,7 +150,6 @@ fn format_specification(text: &[u8], depth: usize, out: &mut Vec<u8>) {
     out.extend_from_slice(&text[at..]);
 }
 
-/// Returns the length of a replacement field up to its format specification.
 fn code_length(field: &[u8]) -> usize {
     let mut depth = 0;
     let mut quote = None;
@@ -174,8 +166,6 @@ fn code_length(field: &[u8]) -> usize {
     field.len()
 }
 
-/// Whether two number literals have the same value, given that only case, a `+` in the
-/// exponent and zeros around the point may differ.
 pub(super) fn is_same_number(left: &[u8], right: &[u8]) -> bool {
     significant_digits(left).eq(significant_digits(right))
 }

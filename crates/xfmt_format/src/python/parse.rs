@@ -9,12 +9,10 @@ const MAX_DEPTH: usize = 400;
 
 pub(super) type Parsed = Result<u32, Unformattable>;
 
-/// Turns a unit's tokens into expression nodes without copying any text.
 pub(crate) struct Parser<'a> {
     pub(crate) tokens: &'a [Token],
     pub(crate) tree: &'a mut Tree,
     pub(crate) at: usize,
-    /// Accepts `pattern as name` anywhere an element can go, as in a `case` clause.
     pub(crate) in_pattern: bool,
     depth: usize,
 }
@@ -76,7 +74,6 @@ impl<'a> Parser<'a> {
         id
     }
 
-    /// Parses a right-hand side: a yield, or one expression, or a tuple without brackets.
     pub(crate) fn expressions(&mut self) -> Parsed {
         if self.kind() == Kind::Yield {
             return self.yielded();
@@ -135,7 +132,6 @@ impl<'a> Parser<'a> {
         Ok(self.wrap(Shape::Yield, first, child))
     }
 
-    /// Parses an element of a collection or tuple, which may be starred or a walrus.
     pub(crate) fn element(&mut self) -> Parsed {
         let first = self.at;
         match self.kind() {
