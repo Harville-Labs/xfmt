@@ -57,41 +57,49 @@ fn push(stream: TokenStream, words: &mut Vec<String>) {
                     words.pop();
                     continue;
                 }
-                let is_end = text == ";";
                 words.push(text);
-                if is_end {
-                    sort_import(words);
-                }
             }
         }
     }
 }
 
-/// Imports inside a macro are plain tokens, and formatting may sort them.
-fn sort_import(words: &mut Vec<String>) {
-    let is_break = |word: &String| matches!(word.as_str(), ";" | "" | "(" | "[");
-    let mut start = words.len() - 1;
-    loop {
-        let from = words[..start]
-            .iter()
-            .rposition(is_break)
-            .map_or(0, |at| at + 1);
-        let from = words[from..start]
-            .iter()
-            .position(|word| word == "use")
-            .map(|at| from + at);
-        match from {
-            Some(from) if from < start => start = from,
-            _ => break,
+/// The tokens of a macro call, which it can see, as one word. Only the spaces in its doc comments
+/// may differ, as in any doc comment.
+fn exact(stream: TokenStream) -> TokenStream {
+    let mut words = Vec::new();
+    push_exact(stream, &mut words);
+    proc_macro2::Literal::string(&words.join("\u{1}")).into_token_stream()
+}
+
+fn push_exact(stream: TokenStream, words: &mut Vec<String>) {
+    for tree in stream {
+        if let TokenTree::Group(group) = tree {
+            words.push(format!("{:?}(", group.delimiter()));
+            push_exact(group.stream(), words);
+            words.push(")".to_owned());
+            continue;
         }
-        if start == 0 || words[start - 1] != ";" {
-            break;
+        let text = tree.to_string();
+        let is_doc = words.ends_with(&["doc".to_owned(), "=".to_owned()]);
+        if is_doc && let Ok(text) = syn::parse_str::<syn::LitStr>(&text) {
+            words.push(plain_doc(&text.value()));
+        } else if text.starts_with(|first: char| first.is_ascii_digit()) && text.contains('.') {
+            for part in text.split('.') {
+                words.extend([part.to_owned(), ".".to_owned()]);
+            }
+            words.pop();
+        } else {
+            words.push(text);
         }
-        start -= 1;
     }
-    if words[start] == "use" || words[start] == ";" {
-        words[start..].sort();
-    }
+}
+
+fn plain_doc(text: &str) -> String {
+    let lines: Vec<&str> = text
+        .lines()
+        .map(|line| line.trim().trim_start_matches('*').trim())
+        .collect();
+    lines.join("\n")
 }
 
 struct Canonical;
@@ -116,6 +124,18 @@ fn without_braces(body: &mut Expr) {
             Some(inner) => *body = inner,
             None => return,
         }
+    }
+}
+
+/// Takes the braces and the semicolon away from a body like `{ return 1; }`.
+fn without_lone_jump(body: &mut Expr) {
+    if let Expr::Block(block) = &*body
+        && let [Stmt::Expr(jump, Some(_))] = block.block.stmts.as_slice()
+        && matches!(jump, Expr::Return(_) | Expr::Break(_) | Expr::Continue(_))
+        && block.attrs.is_empty()
+        && block.label.is_none()
+    {
+        *body = jump.clone();
     }
 }
 
@@ -212,6 +232,11 @@ impl VisitMut for Canonical {
         {
             *semi = Some(Default::default());
         }
+        for statement in &mut block.stmts {
+            if let Stmt::Expr(Expr::While(_) | Expr::ForLoop(_), semi) = statement {
+                *semi = None;
+            }
+        }
         let item = |statement: &Stmt| match statement {
             Stmt::Item(item) => Some(item.clone()),
             _ => None,
@@ -233,21 +258,14 @@ impl VisitMut for Canonical {
         visit_mut::visit_expr_closure_mut(self, closure);
         if matches!(closure.output, syn::ReturnType::Default) {
             without_braces(&mut closure.body);
+            without_lone_jump(&mut closure.body);
         }
     }
 
     fn visit_arm_mut(&mut self, arm: &mut Arm) {
         visit_mut::visit_arm_mut(self, arm);
         without_braces(&mut arm.body);
-        if let Expr::Block(block) = &*arm.body
-            && let [only] = block.block.stmts.as_slice()
-            && let Stmt::Expr(jump, Some(_)) = only
-            && matches!(jump, Expr::Return(_) | Expr::Break(_) | Expr::Continue(_))
-            && block.attrs.is_empty()
-            && block.label.is_none()
-        {
-            *arm.body = jump.clone();
-        }
+        without_lone_jump(&mut arm.body);
         arm.comma = Some(Default::default());
     }
 
@@ -331,6 +349,9 @@ impl VisitMut for Canonical {
         }
         if call.path.is_ident("vec") {
             call.delimiter = syn::MacroDelimiter::Bracket(Default::default());
+            call.tokens = vec_items(call);
+        } else {
+            call.tokens = exact(call.tokens.clone());
         }
     }
 
@@ -342,12 +363,7 @@ impl VisitMut for Canonical {
                 && let Expr::Lit(literal) = &mut value.value
                 && let Lit::Str(text) = &mut literal.lit
             {
-                let plain: Vec<String> = text
-                    .value()
-                    .lines()
-                    .map(|line| line.trim().trim_start_matches('*').trim().to_owned())
-                    .collect();
-                *text = syn::LitStr::new(&plain.join("\n"), text.span());
+                *text = syn::LitStr::new(&plain_doc(&text.value()), text.span());
             }
             let is_derive = |attribute: &Attribute| attribute.path().is_ident("derive");
             if is_derive(&attribute)
@@ -364,6 +380,18 @@ impl VisitMut for Canonical {
         }
         *attributes = merged;
     }
+}
+
+/// `vec!` only reads expressions, so its items are ordinary code.
+fn vec_items(call: &syn::Macro) -> TokenStream {
+    type Items = syn::punctuated::Punctuated<Expr, syn::Token![,]>;
+    let Ok(mut items) = call.parse_body_with(Items::parse_terminated) else {
+        return call.tokens.clone();
+    };
+    for item in &mut items {
+        Canonical.visit_expr_mut(item);
+    }
+    items.into_token_stream()
 }
 
 fn itself(item: &Item) -> Option<&Item> {
