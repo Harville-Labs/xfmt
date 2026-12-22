@@ -25,7 +25,7 @@ STYLE = ROOT / "scripts/clang-format.yaml"
 SUFFIXES = {".c", ".h", ".cc", ".cpp", ".cxx", ".hh", ".hpp", ".hxx", ".ipp"}
 BATCH_BYTES = 1_500_000
 RECORD = re.compile(rb"\]?\tLoc=<([^\n]*?):\d+:\d+[^\n]*>\n")
-TOKEN = re.compile(rb"([a-z_]+) '(.*)'\t([^\t]*)\Z", re.DOTALL)
+TOKEN = re.compile(rb"([a-z_]+) '(.*?)'\t((?: \[.*)?)\Z", re.DOTALL)
 SPACE = re.compile(rb"\s+")
 CONTINUED = re.compile(rb"\\[ \t]*\r?\n")
 
@@ -91,7 +91,8 @@ class Digest:
 
     def add(self, kind: bytes, text: bytes, flags: bytes) -> None:
         starts_line = self.starts_line or b"StartOfLine" in flags
-        self.starts_line = starts_line and kind == b"unknown" and not text.strip()
+        is_blank = kind == b"unknown" and not CONTINUED.sub(b"", text).strip()
+        self.starts_line = starts_line and is_blank
         if starts_line and not self.starts_line and (self.in_directive or kind == b"hash"):
             self.code.update(b"boundary\n")
             self.in_directive = kind == b"hash"
@@ -101,7 +102,7 @@ class Digest:
             self.places.update(b"%d\n" % self.count)
             return
         text = CONTINUED.sub(b"", text)
-        if kind == b"unknown" and not text.strip():
+        if is_blank:
             self.previous = b" "
             return
         if self.count == self.directive_start + 1:
@@ -131,7 +132,9 @@ def digests(options: argparse.Namespace, files: list[pathlib.Path]) -> dict[str,
     for record, location in zip(parts[::2], parts[1::2], strict=False):
         match = TOKEN.search(record)
         digest = found.get(location.decode())
-        if match and digest:
+        if not match:
+            raise ValueError(f"clang wrote a token in a form this script can't read: {record[-200:]!r}")
+        if digest:
             digest.add(*match.groups())
     return {file: digest.values() for file, digest in found.items()}
 
