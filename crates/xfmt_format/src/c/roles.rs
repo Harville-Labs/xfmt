@@ -3,8 +3,6 @@ use super::{
     token::{Kind, NONE, Role, Token},
 };
 
-const MAX_TEMPLATES: usize = 100;
-
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Context {
     pub open: u32,
@@ -25,9 +23,11 @@ pub(super) struct Reader<'a> {
     pub declares: bool,
     pub is_cpp: bool,
     /// How far template brackets have been looked for.
-    templates_until: usize,
-    head: Kind,
+    pub templates_until: usize,
+    pub head: Kind,
     in_constructor: bool,
+    /// Whether the names after `requires` are still being read.
+    pub in_constraint: bool,
     /// Whether the line opens or names a class or an enum, so a colon lists what it is based on.
     names_record: bool,
 }
@@ -48,6 +48,7 @@ impl<'a> Reader<'a> {
             templates_until: 0,
             head: Kind::End,
             in_constructor: false,
+            in_constraint: false,
             names_record: tokens[first..=line.last as usize].iter().any(|token| {
                 matches!(token.role, Role::RecordBrace | Role::EnumBrace)
                     && token.kind == Kind::OpenBrace
@@ -117,6 +118,9 @@ impl<'a> Reader<'a> {
 
     fn read(&mut self, at: usize, token: Token) {
         let before = self.before(at);
+        if self.in_constraint && self.ends_constraint(token.kind, before) {
+            self.in_constraint = false;
+        }
         if self.kind(before) == Kind::Operator && !names_type(token.kind) {
             return self.operator_name(at, token.kind);
         }
@@ -177,7 +181,8 @@ impl<'a> Reader<'a> {
                 let ends_parameters = matches!(self.kind(before), Kind::CloseParen)
                     || matches!(self.kind(before), Kind::Noexcept | Kind::Qualifier);
                 let is_name = !self.context().is_expression && self.declares;
-                if ends_parameters && (self.after_lambda(before) || is_name) {
+                let ends_requirement = self.kind(before) == Kind::CloseBrace;
+                if ends_requirement || ends_parameters && (self.after_lambda(before) || is_name) {
                     self.tokens[at].role = Role::TrailingArrow;
                     self.context().is_expression = false;
                 }
@@ -189,8 +194,18 @@ impl<'a> Reader<'a> {
                 }
             }
             Kind::Name => self.name(at, before),
+            Kind::Requires => self.in_constraint = true,
             _ => {}
         }
+    }
+
+    fn ends_constraint(&self, kind: Kind, before: Option<usize>) -> bool {
+        let starts_word = names_type(kind) && kind != Kind::Scope || kind == Kind::Static;
+        starts_word
+            && matches!(
+                self.kind(before),
+                Kind::Name | Kind::Greater | Kind::CloseParen
+            )
     }
 
     fn operator_name(&mut self, at: usize, kind: Kind) {
@@ -350,129 +365,6 @@ impl<'a> Reader<'a> {
         };
         self.tokens[at].role = role;
     }
-
-    fn less(&mut self, at: usize, before: Option<usize>) {
-        if self.tokens[at].role == Role::TemplateOpen {
-        } else if at < self.templates_until || !self.may_open_template(before) {
-            self.tokens[at].role = Role::Binary;
-            return;
-        } else {
-            self.find_templates(at);
-            if self.tokens[at].role != Role::TemplateOpen {
-                self.tokens[at].role = Role::Binary;
-                return;
-            }
-        }
-        self.contexts.push(Context {
-            open: at as u32,
-            kind: Kind::Less,
-            is_expression: false,
-            is_template: true,
-            is_asm: false,
-            ternaries: 0,
-        });
-    }
-
-    fn may_open_template(&self, before: Option<usize>) -> bool {
-        self.is_cpp
-            && matches!(
-                self.kind(before),
-                Kind::Name | Kind::Template | Kind::CppCast | Kind::Operator | Kind::CloseSquare
-            )
-    }
-
-    /// Pairs the angle brackets from `start` on, as far as they can hold template arguments.
-    fn find_templates(&mut self, start: usize) {
-        let starts_in_expression = self.context().is_expression && self.head != Kind::Template;
-        let mut open = vec![(start, Kind::Less)];
-        let mut at = start + 1;
-        while at <= self.last && !open.is_empty() {
-            let token = self.tokens[at];
-            let is_nested = open
-                .iter()
-                .rev()
-                .take(2)
-                .any(|&(_, kind)| kind != Kind::Less);
-            let ends = match token.kind {
-                Kind::Less => {
-                    let before = self.before(at);
-                    if open.len() < MAX_TEMPLATES && self.may_open_template(before) {
-                        open.push((at, Kind::Less));
-                    }
-                    false
-                }
-                Kind::Greater => {
-                    self.close_template(&mut open, at);
-                    false
-                }
-                Kind::OpenParen | Kind::OpenSquare | Kind::OpenBrace => {
-                    open.push((at, token.kind));
-                    false
-                }
-                Kind::CloseParen | Kind::CloseSquare | Kind::CloseBrace => {
-                    drop_angles(&mut open);
-                    open.pop();
-                    false
-                }
-                Kind::Semicolon | Kind::Return | Kind::ShiftLeft => true,
-                Kind::Question | Kind::Colon | Kind::Assign | Kind::OrOr => {
-                    starts_in_expression || is_nested
-                }
-                Kind::AndAnd => {
-                    let next = self.kind(self.after(at));
-                    (starts_in_expression || is_nested)
-                        && !matches!(next, Kind::Greater | Kind::Comma | Kind::CloseParen)
-                }
-                _ => false,
-            };
-            if ends {
-                drop_angles(&mut open);
-            }
-            at += 1;
-        }
-        self.templates_until = at;
-    }
-
-    fn close_template(&mut self, open: &mut Vec<(usize, Kind)>, at: usize) {
-        let next = &self.tokens[at + 1];
-        let is_shift = next.kind == Kind::Greater && next.start == self.tokens[at].end;
-        let Some(&(opener, Kind::Less)) = open.last() else {
-            return;
-        };
-        let is_nested = open.len() > 1 && open[open.len() - 2].1 == Kind::Less;
-        let was_shift = self.tokens[at - 1].kind == Kind::Greater
-            && self.tokens[at - 1].role == Role::Plain
-            && self.tokens[at - 1].end == self.tokens[at].start;
-        if is_shift && !is_nested || was_shift {
-            return;
-        }
-        open.pop();
-        self.tokens[opener].role = Role::TemplateOpen;
-        self.tokens[opener].mate = at as u32;
-        self.tokens[at].role = Role::TemplateClose;
-        self.tokens[at].mate = opener as u32;
-    }
-
-    fn greater(&mut self, at: usize) {
-        if self.tokens[at].role == Role::OperatorName {
-            return;
-        }
-        if self.tokens[at].role == Role::TemplateClose {
-            self.pointers_before(at);
-            if self.contexts.len() > 1 {
-                self.contexts.pop();
-            }
-            return;
-        }
-        let token = self.tokens[at];
-        let before = self.tokens[at.max(1) - 1];
-        let is_adjacent = before.kind == Kind::Greater && before.end == token.start;
-        self.tokens[at].role = Role::Binary;
-        if is_adjacent && before.role == Role::Binary && at > self.first {
-            self.tokens[at - 1].role = Role::ShiftRight;
-            self.tokens[at].role = Role::ShiftTail;
-        }
-    }
 }
 
 /// Whether a token after `operator` starts a type to convert to.
@@ -488,10 +380,4 @@ fn names_type(kind: Kind) -> bool {
             | Kind::Typename
             | Kind::Typeof
     )
-}
-
-fn drop_angles(open: &mut Vec<(usize, Kind)>) {
-    while open.last().is_some_and(|&(_, kind)| kind == Kind::Less) {
-        open.pop();
-    }
 }

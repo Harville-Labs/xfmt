@@ -254,9 +254,16 @@ impl<'a> Lexer<'a> {
         Ok(Kind::String)
     }
 
+    fn digraph(&self) -> Unformattable {
+        problem(self.at, "digraphs such as `<:` are not supported")
+    }
+
     fn punctuation(&mut self, byte: u8) -> Result<Kind, Unformattable> {
         let (second, third) = (self.byte(self.at + 1), self.byte(self.at + 2));
+        let is_scope = third == b':' && !matches!(self.byte(self.at + 3), b':' | b'>');
         let (kind, length) = match (byte, second, third) {
+            (b'<' | b'%', b':', _) if byte == b'%' || !is_scope => return Err(self.digraph()),
+            (b'<', b'%', _) | (b'%' | b':', b'>', _) => return Err(self.digraph()),
             (b'(', ..) => (Kind::OpenParen, 1),
             (b')', ..) => (Kind::CloseParen, 1),
             (b'[', ..) => (Kind::OpenSquare, 1),

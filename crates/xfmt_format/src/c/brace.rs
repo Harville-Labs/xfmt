@@ -9,6 +9,17 @@ use crate::Unformattable;
 type Step = Result<(), Unformattable>;
 
 impl Parser<'_> {
+    /// Whether a brace opens the body of `requires (...) {`.
+    pub fn opens_requirements(&self, at: usize) -> bool {
+        let Some(before) = at.checked_sub(1) else {
+            return false;
+        };
+        let token = &self.tokens[before];
+        let is_head = |at: usize| self.tokens[at].kind == Kind::Requires;
+        let mate = token.mate as usize;
+        is_head(before) || token.kind == Kind::CloseParen && mate > 0 && is_head(mate - 1)
+    }
+
     /// Decides what a brace that is not inside other brackets opens.
     pub fn role_of_brace(&self, at: usize) -> Role {
         let draft = &self.draft;
@@ -16,16 +27,18 @@ impl Parser<'_> {
         if draft.header_done {
             return Role::ControlBrace;
         }
+        if before == Kind::String && at >= 2 && self.tokens[at - 2].kind == Kind::Extern {
+            return Role::ExternBrace;
+        }
         match draft.head {
             Kind::Namespace => return Role::NamespaceBrace,
-            Kind::Extern if before == Kind::String && draft.count == 3 => return Role::ExternBrace,
             Kind::Case | Kind::Default | Kind::Goto if before == Kind::Colon => {
                 return Role::BlockBrace;
             }
             Kind::Return => return self.expression_role(at),
             _ => {}
         }
-        if draft.lambda {
+        if draft.lambda || self.opens_requirements(at) {
             return Role::LambdaBrace;
         }
         if draft.assigned || is_operator(before) {
@@ -61,7 +74,7 @@ impl Parser<'_> {
     }
 
     pub fn role_in_brackets(&self, at: usize) -> Role {
-        if self.draft.lambda {
+        if self.draft.lambda || self.opens_requirements(at) {
             return Role::LambdaBrace;
         }
         self.expression_role(at)

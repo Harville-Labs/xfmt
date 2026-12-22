@@ -114,7 +114,7 @@ impl Page<'_> {
         }
         self.range(first, close, Room::new(indent, 0));
         self.newline(indent, false);
-        close + 1
+        self.requirement(close + 1, last, indent)
     }
 
     /// Writes the body of a short function on the line of its header.

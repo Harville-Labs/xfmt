@@ -10,11 +10,13 @@ mod measure;
 mod page;
 mod parse;
 mod regions;
+mod requirement;
 mod roles;
 mod shape;
 mod spacing;
 mod stars;
 mod statement;
+mod templates;
 mod token;
 mod verify;
 

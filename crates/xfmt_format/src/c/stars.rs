@@ -274,6 +274,9 @@ impl Reader<'_> {
         if last.kind == Kind::Type || last.kind == Kind::Qualifier && !self.is_asm_line() {
             return Role::Pointer;
         }
+        if self.in_constraint && kind == Kind::AndAnd {
+            return Role::Binary;
+        }
         let next = self.after(at);
         let context = self.contexts[self.contexts.len() - 1];
         let is_expression = context.is_expression;

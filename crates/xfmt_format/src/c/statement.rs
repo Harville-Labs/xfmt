@@ -17,8 +17,11 @@ impl Parser<'_> {
         match kind {
             Kind::CloseBrace => return self.close_block(),
             Kind::OpenBrace => {
-                self.take();
-                return self.open_block(self.at - 1, Role::BlockBrace);
+                let at = self.take();
+                if self.scope().frame == Frame::Block(Role::LambdaBrace, Kind::Requires) {
+                    return self.open_brace(at, Role::ListBrace);
+                }
+                return self.open_block(at, Role::BlockBrace);
             }
             Kind::Semicolon => {
                 let at = self.take();
@@ -133,6 +136,7 @@ impl Parser<'_> {
             }
             Kind::Greater if draft.angles > 0 => draft.angles -= 1,
             Kind::Question => draft.ternaries += 1,
+            Kind::Namespace if draft.head == Kind::End => draft.head = kind,
             Kind::Comma => draft.lambda = false,
             Kind::Equal | Kind::Assign if is_plain => {
                 draft.assigned = before != Some(Kind::Operator);

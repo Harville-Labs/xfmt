@@ -4,7 +4,7 @@ use xfmt_layout::write_spaces;
 use super::{
     line::column,
     page::{LIMIT, Page},
-    parse::continues_comment,
+    parse::may_continue_comment,
     token::{Kind, Token},
 };
 
@@ -123,7 +123,11 @@ pub(super) fn align(
             && follows
             && (comment.newlines == 0 || {
                 let at = comment.token as usize;
-                comment.follows_comment && continues_comment(source, tokens, at)
+                let is_further = || {
+                    trailing[index - 1].column <= comment.column
+                        || column(source, &tokens[at - 1]) <= column(source, &tokens[at])
+                };
+                comment.follows_comment && may_continue_comment(tokens, at) && is_further()
             })
             && comment.column <= group.most
             && most >= group.least;

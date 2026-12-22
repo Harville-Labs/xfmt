@@ -163,6 +163,32 @@ fn macros_without_a_semicolon_end_their_line() {
 }
 
 #[test]
+fn constraints_take_their_own_line() {
+    cpp(
+        "template<class T>requires A<T>&&B<T> T f(T*a);",
+        "template <class T>\n    requires A<T> && B<T>\nT f(T *a);\n",
+    );
+    cpp(
+        "template<class T>concept C=requires(T a){typename T::x;{a.f()}->D;};",
+        "template <class T>\nconcept C = requires(T a) {\n    typename T::x;\n    {a.f()} -> D;\n};\n",
+    );
+}
+
+#[test]
+fn a_byte_order_mark_stays_first() {
+    c("\u{feff}int  a;", "\u{feff}int a;\n");
+}
+
+#[test]
+fn a_shift_is_never_split_and_brackets_that_touch_never_part() {
+    cpp(
+        "std::istream& operator>>(std::istream&a,T&b);",
+        "std::istream &operator>>(std::istream &a, T &b);\n",
+    );
+    cpp("A<B<C> > a;", "A<B<C> > a;\n");
+}
+
+#[test]
 fn literal_suffixes_stay_on_their_literal() {
     cpp("auto a = \"x\"s;\n", "auto a = \"x\"s;\n");
     c("p(\"%\"PRIu64\"\\n\");", "p(\"%\" PRIu64 \"\\n\");\n");
@@ -189,5 +215,6 @@ fn code_that_is_not_understood_is_refused_with_a_reason() {
     refuses("char *a = \"b;\n", 10);
     refuses("int a; /* b", 7);
     refuses("@interface A", 0);
+    refuses("int a<:3:>;", 5);
     refuses("int a;\n<<<<<<< HEAD\nint b;\n", 7);
 }

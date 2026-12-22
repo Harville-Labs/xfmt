@@ -329,7 +329,7 @@ impl Page<'_> {
         }
         let mut at = from;
         let mut is_first = true;
-        let name = self.name_to_break_before(from, to);
+        let name = self.name_to_break_before(from, to, room.tail);
         while at <= to {
             if name == Some(at) {
                 self.newline_before(at, room.indent);
@@ -364,7 +364,7 @@ impl Page<'_> {
     }
 
     /// Returns a declared function's name when the text up to its parentheses is too wide.
-    fn name_to_break_before(&self, from: usize, to: usize) -> Option<usize> {
+    fn name_to_break_before(&self, from: usize, to: usize, tail: usize) -> Option<usize> {
         let mut open = from;
         let mut name = None;
         while open < to && self.tokens[open].role != Role::DeclarationOpen {
@@ -373,7 +373,16 @@ impl Page<'_> {
             }
             open = self.close_of(open, to).unwrap_or(open) + 1;
         }
-        if open >= to || self.fits(from, open, 0) || !self.is_whole(from, open) {
+        if open >= to || !self.is_whole(from, open) {
+            return None;
+        }
+        let holds_nothing = self.tokens[open].mate as usize == open + 1 && self.is_whole(from, to);
+        let stays = if holds_nothing {
+            self.fits(from, to, tail)
+        } else {
+            self.fits(from, open, 0)
+        };
+        if stays {
             return None;
         }
         name

@@ -135,7 +135,12 @@ impl<'a> Parser<'a> {
 
     /// Starts reading the lines of a block inside an expression.
     pub fn enter_expression_block(&mut self, open: usize) -> Step {
-        self.push(Frame::Block(Role::LambdaBrace, Kind::End), open, 0, 0)?;
+        let head = if self.opens_requirements(open) {
+            Kind::Requires
+        } else {
+            Kind::End
+        };
+        self.push(Frame::Block(Role::LambdaBrace, head), open, 0, 0)?;
         let list = self.outline.lists.len() as u32;
         self.outline.lists.push(List {
             first: NONE,
@@ -371,7 +376,13 @@ impl<'a> Parser<'a> {
 }
 
 /// Whether the comment at `at` goes on from the one before it, which follows code on its line.
-pub(super) fn continues_comment(source: &[u8], tokens: &[Token], at: usize) -> bool {
+fn continues_comment(source: &[u8], tokens: &[Token], at: usize) -> bool {
+    may_continue_comment(tokens, at)
+        && column(source, &tokens[at]) >= column(source, &tokens[at - 1])
+}
+
+/// Whether the comment at `at` can go on from the one before it, wherever the two stand.
+pub(super) fn may_continue_comment(tokens: &[Token], at: usize) -> bool {
     let (above, comment) = (&tokens[at - 1], &tokens[at]);
     let opens = above.newlines == 0
         && at >= 2
@@ -384,5 +395,4 @@ pub(super) fn continues_comment(source: &[u8], tokens: &[Token], at: usize) -> b
         && comment.kind == Kind::LineComment
         && comment.newlines == 1
         && !opens
-        && column(source, comment) >= column(source, above)
 }
