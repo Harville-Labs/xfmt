@@ -23,28 +23,26 @@ READER = Path(__file__).parent / "import_blocks.cjs"
 
 def settings(*, deletes: bool) -> str:
     unused = {"noUnusedImports": {"level": "error", "fix": "unsafe"}} if deletes else {}
-    return json.dumps(
-        {
-            "root": True,
-            "files": {"maxSize": 10_000_000, "ignoreUnknown": True},
-            "vcs": {"enabled": False},
-            "assist": {
-                "enabled": True,
-                "actions": {"recommended": False, "source": {"organizeImports": "on"}},
-            },
-            "linter": {
-                "enabled": deletes,
-                "rules": {"recommended": False, "correctness": unused},
-            },
-            "html": {"experimentalFullSupportEnabled": True, "formatter": {"enabled": True}},
-            "formatter": {
-                "enabled": True,
-                "lineWidth": 100,
-                "indentStyle": "space",
-                "indentWidth": 2,
-            },
-        }
-    )
+    return json.dumps({
+        "root": True,
+        "files": {"maxSize": 10_000_000, "ignoreUnknown": True},
+        "vcs": {"enabled": False},
+        "assist": {
+            "enabled": True,
+            "actions": {"recommended": False, "source": {"organizeImports": "on"}},
+        },
+        "linter": {
+            "enabled": deletes,
+            "rules": {"recommended": False, "correctness": unused},
+        },
+        "html": {"experimentalFullSupportEnabled": True, "formatter": {"enabled": True}},
+        "formatter": {
+            "enabled": True,
+            "lineWidth": 100,
+            "indentStyle": "space",
+            "indentWidth": 2,
+        },
+    })
 
 
 def import_blocks(modules: Path, root: Path, files: list[str]) -> dict[str, list[str] | None]:

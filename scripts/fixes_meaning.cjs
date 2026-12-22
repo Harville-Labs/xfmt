@@ -1,6 +1,3 @@
-// Compares files before and after xfmt's fixes, through the code that esbuild makes of them.
-// Usage: node fixes_meaning.cjs TYPESCRIPT_MODULES ESBUILD_MODULES BEFORE AFTER FILES
-// Prints one JSON line per file: [file, null when it means the same, or else what differs].
 const fs = require("node:fs");
 const path = require("node:path");
 const [typescript, bundler, before, after, ...files] = process.argv.slice(2);
@@ -53,8 +50,6 @@ function bindingsOf(statement) {
   return { source, names: names.map(([local, name]) => [local, `${name} of ${source}`]) };
 }
 
-// Splits code into its statements and its runs of imports. An import that only runs a module
-// ends a run.
 function read(code) {
   const source = parse(code);
   const parts = [];
@@ -138,7 +133,9 @@ function compareScripts(old, fixed) {
 }
 
 function compare(file) {
-  const [old, fixed] = [before, after].map((root) => fs.readFileSync(path.join(root, file), "utf8"));
+  const [old, fixed] = [before, after].map((root) =>
+    fs.readFileSync(path.join(root, file), "utf8"),
+  );
   if (old === fixed) {
     return null;
   }

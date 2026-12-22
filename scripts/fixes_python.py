@@ -199,7 +199,9 @@ def undefined(ruff: Path, project: Path) -> Counter:
     select = ["--select", "F821,F822", "--output-format", "json-lines", "."]
     output = guarded([ruff, "check", "--isolated", "--no-cache", "--quiet", *select], project)
     findings = [json.loads(line) for line in (output or "").splitlines()]
-    return Counter((finding["filename"].removeprefix(str(project)), finding["message"]) for finding in findings)
+    return Counter(
+        (finding["filename"].removeprefix(str(project)), finding["message"]) for finding in findings
+    )
 
 
 def main() -> None:

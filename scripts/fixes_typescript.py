@@ -40,14 +40,18 @@ def main() -> None:
     failed = over_files([options.plain.resolve()], before, files)
     reported = set()
     for at in range(0, len(files), BATCH):
-        for line in (guarded([xfmt, "--check", *files[at : at + BATCH]], before) or "").splitlines():
+        for line in (
+            guarded([xfmt, "--check", *files[at : at + BATCH]], before) or ""
+        ).splitlines():
             if any(f" {rule}: " in line for rule in FIXED_RULES):
                 reported.add(line.split(":")[0])
     failed += over_files([xfmt], after, files)
     fixed = {file: (after / file).read_bytes() for file in files}
     failed += over_files([xfmt], after, files)
     problems = [f"killed: {file}" for file in failed]
-    problems += [f"unstable: {file}" for file in files if (after / file).read_bytes() != fixed[file]]
+    problems += [
+        f"unstable: {file}" for file in files if (after / file).read_bytes() != fixed[file]
+    ]
     changed = [file for file in files if (before / file).read_bytes() != fixed[file]]
     problems += [f"changed without a finding: {file}" for file in changed if file not in reported]
 

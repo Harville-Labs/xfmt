@@ -8,8 +8,13 @@ use syn::{
     visit_mut::{self, VisitMut},
 };
 
-pub fn parsed(source: &str) -> Option<Vec<String>> {
+use crate::fixes::Shortened;
+
+pub fn parsed(source: &str, accepts_fixes: bool) -> Option<Vec<String>> {
     let mut file = syn::parse_file(source).ok()?;
+    if accepts_fixes {
+        Shortened.visit_file_mut(&mut file);
+    }
     Canonical.visit_file_mut(&mut file);
     Some(flat(file.into_token_stream()))
 }

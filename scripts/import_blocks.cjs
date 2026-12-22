@@ -1,11 +1,8 @@
-// Prints the runs of imports in each file that is listed on standard input, as JSON.
-// Usage: node import_blocks.cjs NODE_MODULES < FILES
 const fs = require("node:fs");
 const path = require("node:path");
 const ts = require(path.resolve(process.argv[2], "typescript"));
 
 const SCRIPT = /<script(?:"[^"]*"|'[^']*'|[^>"'])*>([\s\S]*?)<\/script>/g;
-// Biome leaves scripts of this type as they are.
 const UNREAD = '<script type="text/babel"';
 
 function blocksOf(text, isJsx) {
