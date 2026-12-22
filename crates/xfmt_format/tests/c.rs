@@ -180,6 +180,12 @@ fn a_space_between_two_hashes_stays() {
 }
 
 #[test]
+fn a_number_after_a_hash_is_kept_whole() {
+    c("#5. a\n", "#5. a\n");
+    c("# 5 \"a.h\" 2\n", "# 5 \"a.h\" 2\n");
+}
+
+#[test]
 fn a_macro_does_not_end_its_line_before_an_operator() {
     c("DEBUG\n  || b;\n", "DEBUG || b;\n");
 }

@@ -82,11 +82,12 @@ fn split(text: &[u8]) -> Parts<'_> {
     let name = regions::name(text, 0);
     let after = memmem::find(text, name).unwrap_or(0).max(1) + name.len();
     let rest = &text[after..];
-    if name.is_empty() && rest.trim_ascii_start().starts_with(b"#") {
+    let is_doubled = name.is_empty() && rest.trim_ascii_start().starts_with(b"#");
+    if is_doubled || name.first().is_some_and(u8::is_ascii_digit) {
         return Parts {
-            name,
+            name: b"",
             head: None,
-            rest,
+            rest: &text[1..],
         };
     }
     if name == b"define"
