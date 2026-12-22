@@ -3,6 +3,7 @@ mod config;
 mod file;
 mod position;
 mod protected;
+mod select;
 mod whitespace;
 
 use std::{
@@ -13,13 +14,13 @@ use std::{
 };
 
 use clap::Parser;
-use ignore::{WalkBuilder, WalkState};
+use ignore::WalkState;
 use xfmt_format::Formatter;
-use xfmt_syntax::{LANGUAGES, Scanner, for_path};
+use xfmt_syntax::{LANGUAGES, Scanner};
 
 use crate::{
     config::Config,
-    file::{Mode, Worker},
+    file::{Job, Mode, Worker},
 };
 
 const CLEAN: u8 = 0;
@@ -84,22 +85,10 @@ fn main() -> ExitCode {
 fn run(paths: &[PathBuf], mode: Mode, config: &Arc<Config>) -> Report {
     let report = Mutex::new(Report::default());
     let scanners: Vec<Scanner> = LANGUAGES.iter().map(Scanner::new).collect();
-    let Some((first, rest)) = paths.split_first() else {
+    let Some(mut builder) = select::walker(paths, config, |_| true) else {
         return Report::default();
     };
-    let mut builder = WalkBuilder::new(first);
-    for path in rest {
-        builder.add(path);
-    }
-    let threads = std::thread::available_parallelism().map_or(1, usize::from);
-    let visiting = Arc::clone(config);
-    builder
-        .hidden(false)
-        .filter_entry(move |entry| {
-            let is_folder = entry.file_type().is_some_and(|kind| kind.is_dir());
-            authored::should_visit(entry) && !visiting.excludes(entry.path(), is_folder)
-        })
-        .threads(threads);
+    builder.threads(std::thread::available_parallelism().map_or(1, usize::from));
     builder.build_parallel().run(|| {
         let mut worker = Worker::default();
         let mut formatters: Vec<_> = LANGUAGES.iter().map(Formatter::new).collect();
@@ -112,22 +101,17 @@ fn run(paths: &[PathBuf], mode: Mode, config: &Arc<Config>) -> Report {
                     return WalkState::Continue;
                 }
             };
-            if !entry.file_type().is_some_and(|kind| kind.is_file()) {
-                return WalkState::Continue;
-            }
-            let path = entry.path();
-            let Some((index, syntax)) = for_path(path) else {
+            let Some((index, syntax)) = select::language(&entry, config) else {
                 return WalkState::Continue;
             };
-            let is_named_directly = entry.depth() == 0;
-            if is_named_directly
-                && (config.excludes(path, false) || authored::is_inside_skipped_folder(path))
-            {
-                return WalkState::Continue;
-            }
-            let allowed = config.allowed_rules(path);
-            let formatter = formatters[index].as_mut();
-            match worker.process(path, syntax, &scanners[index], formatter, &allowed, mode) {
+            let path = entry.path();
+            let job = Job {
+                path,
+                syntax,
+                scanner: &scanners[index],
+                allowed: &config.allowed_rules(path),
+            };
+            match worker.process(&job, formatters[index].as_mut(), mode) {
                 Ok(lines) if lines.is_empty() => {}
                 Ok(lines) => lock(report).lines.push((path.to_owned(), lines)),
                 Err(error) => lock(report)
