@@ -208,7 +208,7 @@ impl Writer<'_> {
         let node = self.tree_node(id);
         let kids = self.kids(id);
         let from = self.out.len();
-        self.node(kids[0], area)?;
+        self.before_arguments(kids[0], &kids[1..], area)?;
         let list = Bracketed {
             items: &kids[1..],
             open: node.op,
@@ -223,6 +223,17 @@ impl Writer<'_> {
         self.bracketed(list, area)
     }
 
+    /// Writes what is called, with room for the brackets when nothing can go between them.
+    fn before_arguments(&mut self, id: Id, arguments: &[Id], area: Area) -> Written {
+        if arguments.is_empty()
+            && let Ok(narrower) = area.before(2)
+            && self.attempt(|writer| writer.node(id, narrower))
+        {
+            return Ok(());
+        }
+        self.node(id, area)
+    }
+
     fn method(&mut self, id: Id, area: Area) -> Written {
         let node = self.tree_node(id);
         let mut arguments = self.kids(id);
@@ -230,7 +241,7 @@ impl Writer<'_> {
         self.flat(node.head, node.head + 2);
         if node.has(super::tree::SPLIT) {
             self.put(b"::");
-            self.node(arguments[0], area)?;
+            self.before_arguments(arguments[0], &arguments[1..], area)?;
             arguments = &arguments[1..];
         }
         let list = Bracketed {
@@ -264,8 +275,7 @@ impl Writer<'_> {
             .after(offset)
             .and_then(|area| area.before(1 + reserved))
         } else {
-            let align = area.offset + offset;
-            Area { align, ..area }.before(offset + 1)
+            area.after(offset).and_then(|area| area.before(1))
         };
         let start = self.point();
         self.put(b"[");
