@@ -10,7 +10,7 @@ use super::{
 
 /// One operand of a chain of operators, with the operator before it.
 #[derive(Debug, Clone, Copy)]
-struct Operand {
+pub(super) struct Operand {
     /// The binary expression whose right side this is.
     parent: u32,
     id: u32,
@@ -101,18 +101,18 @@ impl Writer<'_> {
             }
     }
 
-    fn collect(&self, id: u32, node: &Node, operands: &mut Vec<Operand>) {
-        let first = operands.len();
+    fn collect(&mut self, id: u32, node: &Node) {
+        let first = self.operands.len();
         let (mut at, mut current) = (id, *node);
         loop {
-            operands.push(Operand {
+            self.operands.push(Operand {
                 parent: at,
                 id: current.b,
                 operator: current.op,
             });
             let left = self.get(current.a);
             if left.kind != Kind::Binary || !should_flatten(current.op, left.op) {
-                operands.push(Operand {
+                self.operands.push(Operand {
                     parent: at,
                     id: current.a,
                     operator: Token::End,
@@ -121,37 +121,39 @@ impl Writer<'_> {
             }
             (at, current) = (current.a, *left);
         }
-        operands[first..].reverse();
+        self.operands[first..].reverse();
     }
 
     /// Writes a chain of operators. `mode` 1 indents all lines but the first, and 2 does too but
     /// leaves out the last operand.
     fn operands(&mut self, id: u32, node: &Node, is_condition: bool, mode: u8) {
-        let mut operands = Vec::new();
-        self.collect(id, node, &mut operands);
+        let first = self.operands.len();
+        self.collect(id, node);
         if mode == 2 {
-            operands.pop();
+            self.operands.pop();
         }
         let mut previous_end = node.start;
-        for (index, operand) in operands.iter().enumerate() {
+        for index in first..self.operands.len() {
+            let operand = self.operands[index];
             let parent = self.get(operand.parent);
             let child = self.get(operand.id);
             if operand.parent != id {
                 self.path.push(operand.parent);
             }
-            if index == 0 {
+            if index == first {
                 self.group(Group::Fits, |w| w.node(operand.id));
                 if mode > 0 {
                     self.doc.indent(When::ALWAYS);
                 }
             } else {
-                self.operand(operand, parent, previous_end, is_condition);
+                self.operand(&operand, parent, previous_end, is_condition);
             }
             previous_end = child.end;
             if operand.parent != id {
                 self.path.pop();
             }
         }
+        self.operands.truncate(first);
         if mode > 0 {
             self.doc.dedent(When::ALWAYS);
         }

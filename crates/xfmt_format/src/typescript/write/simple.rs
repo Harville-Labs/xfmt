@@ -142,7 +142,7 @@ impl Writer<'_> {
                     }
                 }
                 Kind::Name if self.is_import(at) => return false,
-                Kind::Name => return at != id && calls > 0 && !self.is_long_chain(id, calls),
+                Kind::Name => return at != id && calls > 0 && !self.is_long_chain(calls),
                 _ => return false,
             }
             if node.a == NONE {
@@ -152,7 +152,7 @@ impl Writer<'_> {
         }
     }
 
-    fn is_long_chain(&self, _id: u32, calls: usize) -> bool {
+    fn is_long_chain(&self, calls: usize) -> bool {
         calls > 2
     }
 

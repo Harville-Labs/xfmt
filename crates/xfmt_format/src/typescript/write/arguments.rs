@@ -1,6 +1,6 @@
 use super::{
     super::{
-        layout::{Group, Id, When},
+        layout::{BROKEN, Group, Id, When},
         node::{Kind, NONE, Node},
     },
     Place, Writer,
@@ -39,6 +39,9 @@ impl Writer<'_> {
             self.node(node.a);
             return self.word(")");
         }
+        if self.style.hug && !has_comments && self.wraps_call(node.a) {
+            return self.wrapper("(", node.a, ")");
+        }
         match self.hugged_side(node.a) {
             Hug::None => self.plain_arguments(node, Group::Fits, is_import),
             side => self.hugging_arguments(node, side),
@@ -69,6 +72,32 @@ impl Writer<'_> {
                 Kind::Object | Kind::Array => node.a != NONE,
                 _ => false,
             }
+    }
+
+    /// Whether the sole item is a call whose arguments can break right after both brackets.
+    pub(super) fn wraps_call(&self, first: u32) -> bool {
+        let node = self.tree.get(first);
+        let call = match node.kind {
+            Kind::Await => self.tree.get(node.a),
+            _ => node,
+        };
+        node.next == NONE
+            && matches!(call.kind, Kind::Call | Kind::New)
+            && self.tree.get(call.c).a != NONE
+            && !self.is_import(call.a)
+            && (self.is(call.a, Kind::Name) || self.is_member_chain(call.a))
+    }
+
+    pub(super) fn wrapper(&mut self, open: &'static str, item: u32, close: &'static str) {
+        let id = self.doc.open(Group::Wrapper);
+        let when = When::group(id, BROKEN);
+        self.word(open);
+        self.bracketed(when, |w| {
+            w.node(item);
+            w.doc.word_when(",", when);
+        });
+        self.word(close);
+        self.doc.close();
     }
 
     fn plain_arguments(&mut self, node: &Node, group: Group, is_import: bool) {

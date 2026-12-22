@@ -111,7 +111,7 @@ impl<'a> Writer<'a> {
             Kind::Method => self.method(node),
             Kind::Function => self.function(node, place),
             Kind::ArrowFunction => self.arrow(id, node, place),
-            Kind::Signature => self.signature(id, node, Place::Elsewhere),
+            Kind::Signature => self.signature(node, Place::Elsewhere),
             Kind::Class => self.class(node),
             Kind::Unary => self.unary(node),
             Kind::Update => self.update(node),

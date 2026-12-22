@@ -54,6 +54,8 @@ pub(crate) enum Group {
     Chain,
     /// Counts as one line when the text before it is measured.
     Whole,
+    /// Breaks only when its contents then fit on a line of their own, and hugs them otherwise.
+    Wrapper,
     /// Holds `Item` and `Separator` groups in turn, and puts as many on a line as fit.
     Fill,
     Item,
@@ -111,6 +113,7 @@ pub(super) mod kind {
     pub(crate) const SEPARATOR: u8 = 6;
     pub(crate) const CHAIN: u8 = 7;
     pub(crate) const WHOLE: u8 = 8;
+    pub(crate) const WRAPPER: u8 = 9;
 }
 
 /// A flat description of one statement's layout, reused between statements.
@@ -334,6 +337,7 @@ impl Doc {
             Group::FlatInHug(id) => (kind::FLAT_IN_HUG, id.0),
             Group::Chain => (kind::CHAIN, ENCLOSING),
             Group::Whole => (kind::WHOLE, ENCLOSING),
+            Group::Wrapper => (kind::WRAPPER, ENCLOSING),
             Group::Fill => (kind::FILL, ENCLOSING),
             Group::Item => (kind::ITEM, ENCLOSING),
             Group::Separator => (kind::SEPARATOR, ENCLOSING),

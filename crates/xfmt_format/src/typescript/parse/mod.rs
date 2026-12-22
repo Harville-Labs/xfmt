@@ -4,6 +4,7 @@ mod function;
 mod jsx;
 mod literal;
 mod module;
+mod object_type;
 mod statement;
 mod types;
 

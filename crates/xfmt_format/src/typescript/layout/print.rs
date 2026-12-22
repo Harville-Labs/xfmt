@@ -60,7 +60,7 @@ impl Printer {
             write_spaces(out, self.line_indent);
             self.at_line_start = false;
         }
-        out.extend_from_slice(bytes);
+        append(bytes, out);
         self.column += width;
     }
 
@@ -131,7 +131,7 @@ impl Printer {
                 if mode == FLAT && element.flags & (MIXED | FORCED | TARGET_FORCED) == 0 {
                     return self.on_one_line(doc, at, source, out);
                 }
-                self.frames.push(Frame::new(mode));
+                self.frames.push(Frame::new(inner_mode(element, mode)));
             }
             Tag::Close => {
                 let kind = doc.elements[element.a as usize].value;
@@ -185,12 +185,12 @@ impl Printer {
             match element.tag {
                 Tag::Text => {
                     let bytes = &source[element.a as usize..element.b as usize];
-                    out.extend_from_slice(bytes);
+                    append(bytes, out);
                     self.column += doc.width_of(at);
                 }
                 Tag::Word => {
                     let text = doc.words[element.a as usize];
-                    out.extend_from_slice(text.as_bytes());
+                    append(text.as_bytes(), out);
                     self.column += text.len();
                 }
                 Tag::Scratch => {
@@ -214,6 +214,7 @@ impl Printer {
         let group = doc.elements[at];
         let outer = self.mode();
         let is_flat = outer != BROKEN && !self.remeasures;
+        let is_forced_wrapper = group.value == kind::WRAPPER && group.flags & FORCED != 0;
         let mode = match group.value {
             kind::ITEM => {
                 let fits =
@@ -222,7 +223,7 @@ impl Printer {
             }
             kind::SEPARATOR => self.separator(doc, at),
             kind::FILL if outer == BROKEN => BROKEN,
-            _ if is_flat || group.value == kind::TARGET && outer == HUG => {
+            _ if is_flat && !is_forced_wrapper || group.value == kind::TARGET && outer == HUG => {
                 settled(doc, group, FLAT, outer)
             }
             _ => {
@@ -264,6 +265,9 @@ impl Printer {
                 BROKEN
             };
         }
+        if group.value == kind::WRAPPER {
+            return self.decide_wrapper(doc, at);
+        }
         if group.value != kind::HUGGING {
             let fits = group.flags & (FORCED | TARGET_FORCED) == 0 && self.fits_flat(doc, at);
             return if fits { FLAT } else { BROKEN };
@@ -274,9 +278,30 @@ impl Printer {
         if group.flags & TARGET_FORCED == 0 && self.fits_flat(doc, at) {
             return FLAT;
         }
+        self.hug_if_it_fits(doc, at)
+    }
+
+    fn decide_wrapper(&mut self, doc: &mut Doc, at: usize) -> u8 {
+        let group = doc.elements[at];
+        if group.flags & (FORCED | TARGET_FORCED) != 0 {
+            return self.hug_if_it_fits(doc, at);
+        }
+        if self.fits_flat(doc, at) {
+            return FLAT;
+        }
+        let width = doc.width_of_group(at) - "()".len() + ",".len();
+        if self.indent + INDENT + width <= self.limit {
+            return BROKEN;
+        }
+        self.hug_if_it_fits(doc, at)
+    }
+
+    /// Hugs if everything up to the first line break inside then fits on this line.
+    fn hug_if_it_fits(&mut self, doc: &mut Doc, at: usize) -> u8 {
+        let group = doc.elements[at];
         set_mode(doc, at, HUG);
         self.measured.clear();
-        self.measured.push(HUG);
+        self.measured.push(inner_mode(group, HUG));
         if self.measure(doc, at + 1, self.column) {
             HUG
         } else {
@@ -323,7 +348,7 @@ impl Printer {
                     let context = if mode == BROKEN { BROKEN } else { FLAT };
                     let inner = settled(doc, element, context, mode);
                     set_mode(doc, at, inner);
-                    self.measured.push(inner);
+                    self.measured.push(inner_mode(element, inner));
                 }
                 Tag::Close => {
                     if self.measured.pop().is_none() {
@@ -350,11 +375,40 @@ impl Printer {
     }
 }
 
+/// Adds text that is mostly a few bytes long, for which a call to copy it costs more than the
+/// copy.
+#[inline]
+fn append(text: &[u8], out: &mut Vec<u8>) {
+    const HALF: usize = size_of::<u64>();
+    match text {
+        [only] => out.push(*only),
+        [first, second] => out.extend_from_slice(&[*first, *second]),
+        _ if text.len() > 2 * HALF => out.extend_from_slice(text),
+        _ => match (text.first_chunk::<HALF>(), text.last_chunk::<HALF>()) {
+            (Some(start), Some(end)) => {
+                out.extend_from_slice(start);
+                out.truncate(out.len() + text.len() - 2 * HALF);
+                out.extend_from_slice(end);
+            }
+            _ => out.extend(text),
+        },
+    }
+}
+
 impl Doc {
     pub(super) fn width_of_group(&self, at: usize) -> usize {
         let group = self.elements[at];
         let end = self.elements[group.b as usize];
         end.before.saturating_sub(group.before) as usize
+    }
+}
+
+/// The mode for what is inside a group. The contents of a hugging wrapper decide for themselves.
+fn inner_mode(group: Element, mode: u8) -> u8 {
+    if group.value == kind::WRAPPER && mode == HUG {
+        BROKEN
+    } else {
+        mode
     }
 }
 

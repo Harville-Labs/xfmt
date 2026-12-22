@@ -8,6 +8,7 @@ mod chain;
 mod class;
 mod comments;
 mod conditional;
+mod control;
 mod expression;
 mod function;
 mod jsx;
@@ -27,6 +28,7 @@ use std::ops::Range;
 
 use xfmt_syntax::Dialect;
 
+use self::binary::Operand;
 pub(crate) use self::literal::normalize_number;
 
 use super::{
@@ -63,6 +65,8 @@ pub(crate) struct Writer<'a> {
     /// The links of the chains being written, and the groups that they break into.
     links: Vec<u32>,
     link_groups: Vec<Range<usize>>,
+    /// The operands of the operator chains being written.
+    operands: Vec<Operand>,
     place: Place,
     /// The object, function or class at the start of a statement, which needs parentheses there.
     wrapped_head: u32,
@@ -95,6 +99,7 @@ impl<'a> Writer<'a> {
             path: Vec::new(),
             links: Vec::new(),
             link_groups: Vec::new(),
+            operands: Vec::new(),
             place: Place::Elsewhere,
             wrapped_head: NONE,
             is_test_argument: false,

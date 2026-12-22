@@ -52,6 +52,16 @@ pub(crate) struct Work {
     is_settled: bool,
 }
 
+impl Work {
+    fn compare<const COUNT: usize>(&mut self, pairs: [(u32, u32); COUNT]) {
+        for pair in pairs {
+            if pair != (NONE, NONE) {
+                self.pairs.push(pair);
+            }
+        }
+    }
+}
+
 /// Checks that one statement of the output means the same as in the source and has the same
 /// comments. Returns whether everything else that layout depends on is the same as well.
 pub(crate) fn verify(
@@ -158,8 +168,7 @@ fn is_same_node(before: Parsed, after: Parsed, old: &Node, new: &Node, work: &mu
             is_same
         }
         Kind::Element => {
-            work.pairs
-                .extend([(old.a, new.a), (old.b, new.b), (old.c, new.c)]);
+            work.compare([(old.a, new.a), (old.b, new.b), (old.c, new.c)]);
             has_same_children(before, after, old, new, work)
         }
         Kind::Property
@@ -170,12 +179,11 @@ fn is_same_node(before: Parsed, after: Parsed, old: &Node, new: &Node, work: &mu
         | Kind::MethodSignature
             if !old.has(flag::COMPUTED) =>
         {
-            work.pairs
-                .extend([(old.b, new.b), (old.c, new.c), (old.e, new.e)]);
+            work.compare([(old.b, new.b), (old.c, new.c), (old.e, new.e)]);
             is_same_key(before, after, old.a, new.a)
         }
         _ => {
-            work.pairs.extend([
+            work.compare([
                 (old.a, new.a),
                 (old.b, new.b),
                 (old.c, new.c),

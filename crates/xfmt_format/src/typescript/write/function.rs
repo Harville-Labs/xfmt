@@ -114,11 +114,11 @@ impl Writer<'_> {
 
     pub(super) fn signature_of(&mut self, id: u32, place: Place) {
         let node = self.get(id);
-        self.signature(id, node, place);
+        self.signature(node, place);
     }
 
     /// Writes type parameters, parameters and a return type.
-    pub(super) fn signature(&mut self, _id: u32, node: &Node, place: Place) {
+    pub(super) fn signature(&mut self, node: &Node, place: Place) {
         let group = match place {
             Place::Hugged(id) => Group::FlatInHug(id),
             _ => Group::Fits,

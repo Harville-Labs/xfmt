@@ -23,6 +23,7 @@ use crate::{Style, Unformattable};
 
 /// How often the result of a statement is laid out again before giving up on it.
 const MOST_PASSES: usize = 4;
+const BYTE_ORDER_MARK: &[u8] = b"\xEF\xBB\xBF";
 
 /// Everything that decides a layout, other than the code.
 #[derive(Clone, Copy)]
@@ -73,7 +74,7 @@ impl Script {
         style: Style,
         out: &mut Vec<u8>,
     ) -> Result<(), Unformattable> {
-        let start = write_hashbang(source, out);
+        let start = write_start(source, out);
         let setting = Setting {
             dialect: self.dialect,
             style,
@@ -198,8 +199,12 @@ impl Check {
     }
 }
 
-/// Writes the `#!` line, if there is one, and returns where the code after it starts.
-fn write_hashbang(source: &[u8], out: &mut Vec<u8>) -> usize {
+/// Writes a byte order mark and the `#!` line, if there are any. Returns where the code starts.
+fn write_start(source: &[u8], out: &mut Vec<u8>) -> usize {
+    if source.starts_with(BYTE_ORDER_MARK) {
+        out.extend_from_slice(BYTE_ORDER_MARK);
+        return BYTE_ORDER_MARK.len();
+    }
     if !source.starts_with(b"#!") {
         return 0;
     }

@@ -27,6 +27,9 @@ impl Writer<'_> {
             self.word("]");
             return;
         }
+        if self.style.hug && self.wraps_call(node.a) && !self.has_comment_between(node) {
+            return self.wrapper("[", node.a, "]");
+        }
         self.group(group, |w| {
             w.word("[");
             w.bracketed(When::BROKEN, |w| {
