@@ -7,7 +7,14 @@ use xfmt_syntax::{Kind, Scanner, for_path};
 fn comments(file: &str, source: &str) -> Vec<String> {
     let scanner = Scanner::new(for_path(Path::new(file)).unwrap().1);
     let mut found = Vec::new();
+    let mut previous_end = 0;
     scanner.scan(source.as_bytes(), |span| {
+        assert!(
+            previous_end <= span.start && span.start < span.end,
+            "{file}: {span:?}"
+        );
+        assert!(span.end <= source.len(), "{file}: {span:?}");
+        previous_end = span.end;
         if span.kind != Kind::String {
             found.push(source[span.start..span.end].to_owned());
         }

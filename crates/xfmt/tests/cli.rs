@@ -102,3 +102,14 @@ fn suppressions_and_long_files_are_reported() {
         (vec!["suppression:", "file-length:"], 1)
     );
 }
+
+#[test]
+fn strings_nested_in_an_interpolation_are_linted_without_crashing() {
+    let source = "x = f\"\"\"{d['a']}  \n{\n    y  # why\n}\"\"\"\n";
+    let (directory, stdout, _) = xfmt(&[("a.py", source)], &["."]);
+    assert_eq!(
+        fs::read_to_string(directory.path().join("a.py")).unwrap(),
+        source
+    );
+    assert_eq!(rules(&stdout), ["comment:"]);
+}

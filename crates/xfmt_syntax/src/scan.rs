@@ -59,6 +59,7 @@ impl Scanner {
             source,
             visit,
             unclosed: Unclosed::default(),
+            string_start: 0,
         };
         let mut at = 0;
         while let Some(start) = run.next_start(at) {
@@ -89,6 +90,7 @@ struct Run<'a, V> {
     source: &'a [u8],
     visit: V,
     unclosed: Unclosed,
+    string_start: usize,
 }
 
 impl<V: FnMut(Span)> Run<'_, V> {
@@ -114,13 +116,16 @@ impl<V: FnMut(Span)> Run<'_, V> {
             .find(|block| self.at(start, block.open))
         {
             let end = self.block_end(start, block);
-            return self.emit(Kind::BlockComment, start, end);
+            return self.comment(Kind::BlockComment, start, end, depth);
         }
         if syntax.line_comments.iter().any(|open| self.at(start, open))
             && self.comment_can_start(start)
         {
             let end = self.line_end(start);
-            return self.emit(Kind::LineComment, start, end);
+            return self.comment(Kind::LineComment, start, end, depth);
+        }
+        if depth == 0 {
+            self.string_start = start;
         }
         let string_end = match (syntax.grammar, self.source[start]) {
             (Grammar::Rust, b'\'') => self.rust_char_end(start),
@@ -138,14 +143,25 @@ impl<V: FnMut(Span)> Run<'_, V> {
             self.quote_end(start, quote, depth)
         });
         match string_end {
-            Some(end) => self.emit(Kind::String, start, end),
+            Some(end) if depth == 0 => self.emit(Kind::String, self.string_start, end),
+            Some(end) => end,
             None => start + 1,
         }
     }
 
+    fn comment(&mut self, kind: Kind, start: usize, end: usize, depth: usize) -> usize {
+        if depth > 0 {
+            self.emit(Kind::String, self.string_start, start);
+            self.string_start = end;
+        }
+        self.emit(kind, start, end)
+    }
+
     fn emit(&mut self, kind: Kind, start: usize, end: usize) -> usize {
         let end = end.min(self.source.len());
-        (self.visit)(Span { kind, start, end });
+        if start < end {
+            (self.visit)(Span { kind, start, end });
+        }
         end
     }
 
