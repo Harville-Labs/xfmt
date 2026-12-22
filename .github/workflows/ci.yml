@@ -15,11 +15,7 @@ concurrency:
 
 jobs:
   check:
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [ubuntu-latest, macos-15]
-    runs-on: ${{ matrix.runner }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -33,17 +29,19 @@ jobs:
   build:
     strategy:
       matrix:
-        include:
-          - {target: aarch64-apple-darwin, runner: macos-15}
-          - {target: x86_64-apple-darwin, runner: macos-15-intel}
-          - {target: aarch64-unknown-linux-musl, runner: ubuntu-24.04-arm}
-          - {target: x86_64-unknown-linux-musl, runner: ubuntu-latest}
-    runs-on: ${{ matrix.runner }}
+        target:
+          - aarch64-apple-darwin
+          - x86_64-apple-darwin
+          - aarch64-unknown-linux-musl
+          - x86_64-unknown-linux-musl
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+      - run: uv tool install cargo-zigbuild==0.25.1 --with ziglang==0.17.1
       - run: scripts/package.sh "$TARGET" dist
         env:
           TARGET: ${{ matrix.target }}
