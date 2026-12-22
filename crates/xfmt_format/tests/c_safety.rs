@@ -84,3 +84,33 @@ fn unfinished_input_is_refused_without_crashing() {
         let _ = format_file("a.c", &source[end..]);
     }
 }
+
+#[test]
+fn a_lone_separator_before_comments_does_not_overflow_the_stack() {
+    let words = "word ".repeat(20);
+    let source = format!("struct a {{\n}};,// {words}\n// pointers.\n");
+    let _ = format_file("a.cc", &source);
+}
+
+#[test]
+fn directives_inside_an_unfinished_enum_are_no_crash() {
+    let source = "enum a {\n#ifndef B\nenum c {\n  D = #if B\n#else\n#endif\n};\n";
+    let _ = format_file("a.cc", source);
+}
+
+#[test]
+fn a_file_may_start_with_any_operator() {
+    let long = "a".repeat(120);
+    for operator in [
+        "=", "/=", ":", "::", "?", ",", ";", ".", "->", "<", ">", "&&", "*", "#", "\\",
+    ] {
+        for file in ["a.c", "a.cc"] {
+            let _ = format_file(file, &format!("{operator}{long} = {long}"));
+            let _ = format_file(file, &format!("{operator}{}", "==".repeat(50)));
+            let _ = format_file(
+                file,
+                &format!("{operator}{operator} {long}({long}) : {long}"),
+            );
+        }
+    }
+}

@@ -29,6 +29,8 @@ pub(super) struct Page<'a> {
     pub after_comment: bool,
     /// Line feeds written since the last token.
     pub fresh_lines: u8,
+    /// How many ranges are being broken inside each other.
+    pub breaks: usize,
 }
 
 impl Page<'_> {

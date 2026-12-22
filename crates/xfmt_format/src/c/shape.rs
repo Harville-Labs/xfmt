@@ -44,13 +44,17 @@ impl Page<'_> {
             match token.kind {
                 Kind::Semicolon if at < to => shape.semicolons += 1,
                 Kind::Comma => shape.commas += 1,
-                Kind::Equal | Kind::Assign if token.role == Role::Binary => {
+                Kind::Equal | Kind::Assign if token.role == Role::Binary && at > from => {
                     shape.assignment = Some(at);
                 }
                 Kind::Question => shape.ternary = true,
                 Kind::Colon if token.role == Role::AsmColon => shape.sections = true,
                 Kind::Colon
-                    if matches!(token.role, Role::ConstructorColon | Role::InheritanceColon) =>
+                    if at > from
+                        && matches!(
+                            token.role,
+                            Role::ConstructorColon | Role::InheritanceColon
+                        ) =>
                 {
                     shape.constructor.get_or_insert(at);
                 }

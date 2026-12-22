@@ -82,6 +82,13 @@ fn split(text: &[u8]) -> Parts<'_> {
     let name = regions::name(text, 0);
     let after = memmem::find(text, name).unwrap_or(0).max(1) + name.len();
     let rest = &text[after..];
+    if name.is_empty() && rest.trim_ascii_start().starts_with(b"#") {
+        return Parts {
+            name,
+            head: None,
+            rest,
+        };
+    }
     if name == b"define"
         && let Some((name, parameters, rest)) = macro_head(rest.trim_ascii_start())
     {

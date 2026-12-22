@@ -6,6 +6,7 @@ mod layout;
 mod lex;
 mod line;
 mod lines;
+mod macros;
 mod measure;
 mod page;
 mod parse;
@@ -82,6 +83,7 @@ impl Unit {
             pending: None,
             after_comment: false,
             fresh_lines: 0,
+            breaks: 0,
         };
         page.document();
         comments::align(source, &self.tokens, &self.trailing, out, &mut self.spare);

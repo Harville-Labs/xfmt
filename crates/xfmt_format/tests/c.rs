@@ -175,6 +175,24 @@ fn constraints_take_their_own_line() {
 }
 
 #[test]
+fn a_space_between_two_hashes_stays() {
+    c("# #elif a\n", "# #elif a\n");
+}
+
+#[test]
+fn a_macro_does_not_end_its_line_before_an_operator() {
+    c("DEBUG\n  || b;\n", "DEBUG || b;\n");
+}
+
+#[test]
+fn a_macro_ends_a_definition_above_a_comment_on_a_directive() {
+    cpp(
+        "struct A {\n  void f(void*p) FORWARD0(g, p)\n  // Why\n  #if B\n  int b;\n  #endif\n};\n",
+        "struct A {\n    void f(void *p) FORWARD0(g, p)\n// Why\n#if B\n    int b;\n#endif\n};\n",
+    );
+}
+
+#[test]
 fn a_byte_order_mark_stays_first() {
     c("\u{feff}int  a;", "\u{feff}int a;\n");
 }

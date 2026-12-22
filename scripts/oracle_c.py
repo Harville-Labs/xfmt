@@ -86,11 +86,13 @@ class Digest:
     def __init__(self) -> None:
         self.code, self.comments, self.places = (hashlib.sha256() for _ in range(3))
         self.count = self.directive_start = 0
-        self.in_directive = self.in_macro = False
+        self.in_directive = self.in_macro = self.starts_line = False
         self.previous = b""
 
     def add(self, kind: bytes, text: bytes, flags: bytes) -> None:
-        if b"StartOfLine" in flags and (self.in_directive or kind == b"hash"):
+        starts_line = self.starts_line or b"StartOfLine" in flags
+        self.starts_line = starts_line and kind == b"unknown" and not text.strip()
+        if starts_line and not self.starts_line and (self.in_directive or kind == b"hash"):
             self.code.update(b"boundary\n")
             self.in_directive = kind == b"hash"
             self.directive_start = self.count

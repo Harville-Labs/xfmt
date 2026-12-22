@@ -211,8 +211,12 @@ impl<'a> Parser<'a> {
         end
     }
 
-    /// Ends the line at `last`, along with the comments that trail it.
+    /// Ends the line at `last`, along with the comments that trail it, if it holds anything.
     pub fn end_line(&mut self, last: usize) {
+        if self.draft.is_empty() {
+            self.draft = self.fresh();
+            return;
+        }
         let last = self.comments_after(last);
         let scope = *self.scope();
         let outdent = match self.draft.head {

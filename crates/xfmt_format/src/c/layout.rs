@@ -4,6 +4,9 @@ use super::{
     token::{Kind, Role},
 };
 
+/// How many ranges may be broken inside each other. Real code stays far below it.
+const MAX_BREAKS: usize = 1000;
+
 /// Where a range ends and how many columns must stay free after it.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Room {
@@ -37,9 +40,15 @@ impl Page<'_> {
         if from > to {
             return;
         }
-        if self.fits(from, to, room.tail) {
+        if self.breaks >= MAX_BREAKS || self.fits(from, to, room.tail) {
             return self.flat(from, to, room.indent);
         }
+        self.breaks += 1;
+        self.broken(from, to, room);
+        self.breaks -= 1;
+    }
+
+    fn broken(&mut self, from: usize, to: usize, room: Room) {
         let shape = self.shape(from, to);
         if shape.semicolons > 0 {
             self.items(from, to, room, Kind::Semicolon);
@@ -55,7 +64,7 @@ impl Page<'_> {
             self.ternary(from, to, room);
         } else if shape.precedence > 0 {
             self.operands(from, to, room, shape.precedence);
-        } else if shape.calls > 1 && self.breaks_chain(from, to, room, &shape) {
+        } else if shape.calls > 1 && self.breaks_chain(from, to, &shape) {
             self.chain(from, to, room);
         } else {
             self.sequence(from, to, room);
@@ -145,6 +154,8 @@ impl Page<'_> {
             let tail = 1;
             self.range(from, last - 1, Room { tail, ..room });
             self.flat(last, to, room.indent);
+        } else if self.tokens[last].kind == separator {
+            self.sequence(from, to, room);
         } else {
             self.range(from, to, room);
         }
@@ -289,12 +300,11 @@ impl Page<'_> {
         self.last_operand(start, to, inner);
     }
 
-    fn breaks_chain(&self, from: usize, to: usize, room: Room, shape: &Shape) -> bool {
+    fn breaks_chain(&self, from: usize, to: usize, shape: &Shape) -> bool {
         let Some(last) = shape.last_call else {
             return false;
         };
         let open = (last + 2).min(to);
-        let _ = room;
         shape.calls > 2 || !self.fits(from, open, 0)
     }
 
