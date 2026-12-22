@@ -82,12 +82,20 @@ impl Analysis<'_> {
 
     fn check_var(&mut self, index: usize) {
         let next = self.code(index + 1);
+        let previous = self.previous(index);
+        let starts_statement = self.starts_line(index)
+            || previous.is_any(b";{}():")
+            || matches!(previous, word::EXPORT | word::ELSE | word::DO);
         let is_ambient = self.previous(index) == word::DECLARE
             || self.is_declaration_file()
             || self
                 .enclosing()
                 .is_some_and(|open| self.previous(open) == word::GLOBAL);
-        if (next.is_word() || next.is_any(b"[{")) && next != word::IN && !is_ambient {
+        if (next.is_word() || next.is_any(b"[{"))
+            && next != word::IN
+            && starts_statement
+            && !is_ambient
+        {
             self.report(Rule::Var, index, VAR);
         }
     }

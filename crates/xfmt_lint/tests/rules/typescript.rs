@@ -12,6 +12,17 @@ fn loose_equality_allows_null() {
 }
 
 #[test]
+fn jsx_text_is_not_code() {
+    assert_rule(
+        "a.tsx",
+        "var",
+        1,
+        "export var a = <p>b</p>;\n",
+        "export function A() {\n  return <p>Set the env var names &gt;b</p>;\n}\n",
+    );
+}
+
+#[test]
 fn var_is_allowed_in_ambient_code() {
     assert_rule(
         "a.ts",

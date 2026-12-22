@@ -76,6 +76,9 @@ impl Analysis<'_> {
                 at + 1
             };
         };
+        if self.ends_entity(end) {
+            return;
+        }
         let next = self.code(end + 1);
         let is_label = next.is_word() && self.code(end + 2).is(b':');
         let is_hoisted = matches!(
@@ -87,6 +90,14 @@ impl Analysis<'_> {
         if !is_label && !is_hoisted && !is_expected && !self.is_uncertain(end + 1) {
             self.report(Rule::Unreachable, end + 1, UNREACHABLE);
         }
+    }
+
+    fn ends_entity(&self, semicolon: usize) -> bool {
+        let is_entity = semicolon > 2
+            && self.previous(semicolon).is_word()
+            && self.code(semicolon - 2).is(b'&')
+            && !self.code(semicolon - 3).is(b'&');
+        self.language == Language::TypeScript && is_entity
     }
 
     fn is_uncertain(&self, index: usize) -> bool {
