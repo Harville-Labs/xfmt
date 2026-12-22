@@ -400,17 +400,9 @@ impl Parser<'_, '_> {
     pub(super) fn arguments(&mut self) -> u32 {
         let start = self.start();
         self.expect(Kind::OpenParen);
-        let mut items = Links::new();
-        while !self.is(Kind::CloseParen) {
-            let item = self.enclosed(Self::spread_or_assignment);
-            items.push(self.tree, item);
-            if !self.eat(Kind::Comma) {
-                break;
-            }
-        }
-        self.expect(Kind::CloseParen);
+        let first = self.items(Kind::CloseParen, |p| p.enclosed(Self::spread_or_assignment));
         let mut node = self.node(Shape::Arguments, start);
-        node.a = items.first;
+        node.a = first;
         self.tree.add(node)
     }
 

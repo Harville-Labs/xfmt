@@ -44,7 +44,7 @@ impl Writer<'_> {
         if matches!(
             self.kind(node.a),
             Some(Kind::Member | Kind::Index | Kind::NonNull | Kind::Call)
-        ) && self.chain(id, node)
+        ) && self.chain(id)
         {
             return;
         }
@@ -53,10 +53,10 @@ impl Writer<'_> {
             self.doc.open(Group::Fits);
         }
         let callee = self.get(node.a);
-        if self.is_curried(&callee, node) && !self.has_comment_before(callee.start) {
+        if self.is_curried(callee, node) && !self.has_comment_before(callee.start) {
             self.path.push(node.a);
             self.node(callee.a);
-            self.curried_tail(&callee);
+            self.curried_tail(callee);
             self.path.pop();
         } else {
             self.node(node.a);
@@ -94,14 +94,14 @@ impl Writer<'_> {
         self.optional(node);
         self.node(node.b);
         let arguments = self.get(node.c);
-        self.argument_lines(&arguments, true);
+        self.argument_lines(arguments, true);
     }
 
     pub(super) fn is_import(&self, id: u32) -> bool {
         self.is(id, Kind::Name) && self.text_of(id) == b"import"
     }
 
-    pub(super) fn construct(&mut self, _id: u32, node: &Node) {
+    pub(super) fn construct(&mut self, node: &Node) {
         self.word("new ");
         self.node(node.a);
         self.node(node.b);

@@ -33,7 +33,7 @@ enum Layout {
 }
 
 impl Writer<'_> {
-    pub(super) fn assignment(&mut self, _id: u32, node: &Node) {
+    pub(super) fn assignment(&mut self, node: &Node) {
         let side = Side {
             left: node.a,
             operator: node.op.text(),

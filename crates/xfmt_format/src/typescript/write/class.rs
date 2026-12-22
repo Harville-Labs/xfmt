@@ -39,7 +39,7 @@ impl Writer<'_> {
             self.class_name(node);
             self.word(" ");
             self.path.push(node.c);
-            self.superclass(&heritage);
+            self.superclass(heritage);
             self.path.pop();
             self.word(" ");
             return self.class_body(node.d);
@@ -63,7 +63,7 @@ impl Writer<'_> {
         };
         if heritage.a != NONE {
             line(self);
-            self.superclass(&heritage);
+            self.superclass(heritage);
         }
         if implements {
             line(self);

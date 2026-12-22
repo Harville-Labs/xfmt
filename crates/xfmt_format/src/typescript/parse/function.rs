@@ -1,6 +1,7 @@
 use super::{
     super::{
         node::{Kind as Shape, Links, NONE, Node, flag},
+        pieces::Kind as Mark,
         token::{Kind, Word},
     },
     Cover, Parser,
@@ -41,9 +42,18 @@ impl Parser<'_, '_> {
             }
             must_be_arrow |= self.is(Kind::CloseParen);
         }
+        let has_comma = must_be_arrow && self.lexer.pieces.ends_with(self.lexer.source, b",");
+        if has_comma {
+            self.optional(Mark::Comma, b",");
+        }
+        let comma = self.lexer.pieces.after_last_token();
+        let takes_comma = !has_comma && self.covers.len() > first_cover;
         self.expect(Kind::CloseParen);
         let end = self.lexer.previous_end;
         if self.is(Kind::Arrow) && !self.after_newline() {
+            if takes_comma {
+                self.lexer.pieces.insert(comma, Mark::Comma);
+            }
             let parameters = self.covered_parameters(first_cover, start, end);
             return self.arrow(start, NONE, parameters, NONE, 0);
         }
@@ -61,6 +71,9 @@ impl Parser<'_, '_> {
                 (is_sure || p.is(Kind::Colon)).then_some(arrow)
             });
             if let Some(arrow) = arrow {
+                if takes_comma {
+                    self.lexer.pieces.insert(comma, Mark::Comma);
+                }
                 return arrow;
             }
             self.covers.truncate(first_cover);
@@ -354,17 +367,11 @@ impl Parser<'_, '_> {
     pub(super) fn parameters(&mut self) -> u32 {
         let start = self.start();
         self.expect(Kind::OpenParen);
-        let mut items = Links::new();
-        while !self.is(Kind::CloseParen) {
-            let item = self.nested(|p| p.enclosed(Self::parameter));
-            items.push(self.tree, item);
-            if !self.eat(Kind::Comma) {
-                break;
-            }
-        }
-        self.expect(Kind::CloseParen);
+        let first = self.items(Kind::CloseParen, |p| {
+            p.nested(|p| p.enclosed(Self::parameter))
+        });
         let mut node = self.node(Shape::Parameters, start);
-        node.a = items.first;
+        node.a = first;
         self.tree.add(node)
     }
 

@@ -162,11 +162,11 @@ impl Writer<'_> {
             w.node(signature.a);
             let id = signature.b;
             let parameters = w.get(id);
-            let is_grouped = w.groups_parameters(&signature, &parameters);
+            let is_grouped = w.groups_parameters(signature, parameters);
             if is_grouped {
                 w.doc.open(Group::Fits);
             }
-            w.parameters(&parameters, id);
+            w.parameters(parameters, id);
             if is_grouped {
                 w.doc.close();
             }
@@ -218,7 +218,7 @@ impl Writer<'_> {
         parameter.kind == Kind::Parameter
             && self
                 .ancestor(1)
-                .is_some_and(|(_, function)| self.hugs_parameter(self.parameters_of(&function)))
+                .is_some_and(|(_, function)| self.hugs_parameter(self.parameters_of(function)))
     }
 
     /// Whether the parameter around the node being written belongs to a constructor.

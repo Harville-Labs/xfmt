@@ -8,7 +8,7 @@ use super::{
 };
 
 impl Writer<'_> {
-    pub(super) fn declaration(&mut self, _id: u32, node: &Node) {
+    pub(super) fn declaration(&mut self, node: &Node) {
         match node.kind {
             Kind::Variables => self.variables(node),
             Kind::Declarator => self.declarator(node),

@@ -2,7 +2,8 @@ use memchr::memrchr;
 use xfmt_layout::{display_width, write_spaces};
 
 use super::doc::{
-    BROKEN, Doc, ENCLOSING, Element, FLAT, FORCED, HUG, INEXACT, MODES, TARGET_FORCED, Tag, kind,
+    BROKEN, Doc, ENCLOSING, Element, FLAT, FORCED, HUG, INEXACT, MIXED, MODES, TARGET_FORCED, Tag,
+    kind,
 };
 
 const INDENT: usize = 2;
@@ -125,7 +126,13 @@ impl Printer {
                 }
             }
             Tag::Hard => self.newline(element.value, source, out),
-            Tag::Open => self.open(doc, at),
+            Tag::Open => {
+                let mode = self.open(doc, at);
+                if mode == FLAT && element.flags & (MIXED | FORCED | TARGET_FORCED) == 0 {
+                    return self.on_one_line(doc, at, source, out);
+                }
+                self.frames.push(Frame::new(mode));
+            }
             Tag::Close => {
                 let kind = doc.elements[element.a as usize].value;
                 let closed = self.frames.pop();
@@ -163,7 +170,47 @@ impl Printer {
         at + 1
     }
 
-    fn open(&mut self, doc: &mut Doc, at: usize) {
+    /// Writes a group that stays on one line, up to the element that closes it. Returns that
+    /// element.
+    fn on_one_line(&mut self, doc: &mut Doc, at: usize, source: &[u8], out: &mut Vec<u8>) -> usize {
+        self.frames.push(Frame::new(FLAT));
+        let end = doc.elements[at].b as usize;
+        let mut at = at + 1;
+        if self.at_line_start && at < end {
+            write_spaces(out, self.line_indent);
+            self.at_line_start = false;
+        }
+        while at < end {
+            let element = doc.elements[at];
+            match element.tag {
+                Tag::Text => {
+                    let bytes = &source[element.a as usize..element.b as usize];
+                    out.extend_from_slice(bytes);
+                    self.column += doc.width_of(at);
+                }
+                Tag::Word => {
+                    let text = doc.words[element.a as usize];
+                    out.extend_from_slice(text.as_bytes());
+                    self.column += text.len();
+                }
+                Tag::Scratch => {
+                    out.extend_from_slice(&doc.scratch[element.a as usize..element.b as usize]);
+                    self.column += doc.width_of(at);
+                }
+                Tag::Space => {
+                    out.push(b' ');
+                    self.column += 1;
+                }
+                Tag::Open => set_mode(doc, at, FLAT),
+                Tag::Only if !applies(doc, element, FLAT) => at = element.b as usize,
+                _ => {}
+            }
+            at += 1;
+        }
+        end
+    }
+
+    fn open(&mut self, doc: &mut Doc, at: usize) -> u8 {
         let group = doc.elements[at];
         let outer = self.mode();
         let is_flat = outer != BROKEN && !self.remeasures;
@@ -184,7 +231,7 @@ impl Printer {
             }
         };
         set_mode(doc, at, mode);
-        self.frames.push(Frame::new(mode));
+        mode
     }
 
     fn separator(&self, doc: &Doc, at: usize) -> u8 {

@@ -114,7 +114,7 @@ impl Writer<'_> {
 
     pub(super) fn signature_of(&mut self, id: u32, place: Place) {
         let node = self.get(id);
-        self.signature(id, &node, place);
+        self.signature(id, node, place);
     }
 
     /// Writes type parameters, parameters and a return type.
@@ -135,11 +135,11 @@ impl Writer<'_> {
                 w.node(node.a);
             }
             let parameters = w.get(node.b);
-            let is_grouped = w.groups_parameters(node, &parameters);
+            let is_grouped = w.groups_parameters(node, parameters);
             if is_grouped {
                 w.doc.open(Group::Fits);
             }
-            w.parameters(&parameters, node.b);
+            w.parameters(parameters, node.b);
             if is_grouped {
                 w.doc.close();
             }
@@ -292,7 +292,7 @@ impl Writer<'_> {
         let is_pattern = self.is(node.a, Kind::Object)
             && self
                 .ancestor(0)
-                .is_none_or(|(_, function)| !self.hugs_parameter(self.parameters_of(&function)));
+                .is_none_or(|(_, function)| !self.hugs_parameter(self.parameters_of(function)));
         if is_pattern {
             self.doc.open(Group::Fits);
         }

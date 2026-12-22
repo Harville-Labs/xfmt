@@ -76,7 +76,7 @@ impl Writer<'_> {
             Kind::Case => self.case(node),
             Kind::Try => self.try_statement(node),
             Kind::Debugger => self.word("debugger;"),
-            _ => self.declaration(id, node),
+            _ => self.declaration(node),
         }
     }
 
@@ -180,7 +180,7 @@ impl Writer<'_> {
     fn block_of(&mut self, id: u32, is_tight: bool) {
         let node = self.get(id);
         self.path.push(id);
-        self.block(id, &node, is_tight);
+        self.block(id, node, is_tight);
         self.path.pop();
     }
 
@@ -259,7 +259,7 @@ impl Writer<'_> {
             }
             self.word(" ");
             self.leading_on_own_line(next.start);
-            (at, current) = (current.c, next);
+            (at, current) = (current.c, *next);
         }
         self.path.truncate(depth);
     }

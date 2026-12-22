@@ -63,7 +63,7 @@ impl Writer<'_> {
         let parent = self.ancestor(0).map(|(_, parent)| parent);
         let parent_kind = parent.map(|parent| parent.kind);
         let has_wrapper =
-            parent.is_some_and(|parent| self.type_needs_parentheses(id, node, &parent));
+            parent.is_some_and(|parent| self.type_needs_parentheses(id, node, parent));
         let is_lone_argument = matches!(parent_kind, Some(Kind::TypeArguments | Kind::Tuple));
         let is_indented = !is_lone_argument
             && !matches!(parent_kind, Some(Kind::TypeAssertion))

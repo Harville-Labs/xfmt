@@ -23,7 +23,7 @@ impl Writer<'_> {
             }
             return self.empty("(", ")", node.end);
         }
-        let has_comments = self.has_comment_between(&node);
+        let has_comments = self.has_comment_between(node);
         if !has_comments && self.is_effect_call(node.a) {
             return self.effect(node.a);
         }
@@ -32,7 +32,7 @@ impl Writer<'_> {
         }
         let is_import = self.is_import(call.a);
         if self.composes_functions(node.a) || self.has_blank_line(node.a) {
-            return self.plain_arguments(&node, Group::Broken, is_import);
+            return self.plain_arguments(node, Group::Broken, is_import);
         }
         if self.style.hug && !has_comments && self.holds_only_brackets(node.a) {
             self.word("(");
@@ -40,8 +40,8 @@ impl Writer<'_> {
             return self.word(")");
         }
         match self.hugged_side(node.a) {
-            Hug::None => self.plain_arguments(&node, Group::Fits, is_import),
-            side => self.hugging_arguments(&node, side),
+            Hug::None => self.plain_arguments(node, Group::Fits, is_import),
+            side => self.hugging_arguments(node, side),
         }
     }
 
@@ -81,7 +81,7 @@ impl Writer<'_> {
         self.bracketed(When::BROKEN, |w| {
             w.list(node.a, |w, item, child| {
                 w.node(item);
-                w.after_argument(node, &child, allows_comma);
+                w.after_argument(node, child, allows_comma);
             });
             w.closing(node.end - 1);
         });
@@ -120,7 +120,7 @@ impl Writer<'_> {
                 } else {
                     w.node(item);
                 }
-                w.after_argument(node, &child, true);
+                w.after_argument(node, child, true);
             });
             w.closing(node.end - 1);
         });

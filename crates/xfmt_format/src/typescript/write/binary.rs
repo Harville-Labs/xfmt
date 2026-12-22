@@ -119,7 +119,7 @@ impl Writer<'_> {
                 });
                 break;
             }
-            (at, current) = (current.a, left);
+            (at, current) = (current.a, *left);
         }
         operands[first..].reverse();
     }
@@ -145,7 +145,7 @@ impl Writer<'_> {
                     self.doc.indent(When::ALWAYS);
                 }
             } else {
-                self.operand(operand, &parent, previous_end, is_condition);
+                self.operand(operand, parent, previous_end, is_condition);
             }
             previous_end = child.end;
             if operand.parent != id {
@@ -218,12 +218,12 @@ impl Writer<'_> {
     }
 
     /// Writes a right side. `a && (b && c)` means the same as `a && b && c`, so it is one chain.
-    fn right_side(&mut self, operand: &Operand, right: Node) {
+    fn right_side(&mut self, operand: &Operand, right: &Node) {
         let is_same = right.kind == Kind::Binary
             && right.op == operand.operator
             && operand.operator.is_logical();
         if is_same && !self.has_comment_before(right.start) {
-            self.operands(operand.id, &right, false, 0);
+            self.operands(operand.id, right, false, 0);
         } else {
             self.node(operand.id);
         }

@@ -21,12 +21,10 @@ impl Writer<'_> {
         if preferred == quote {
             return self.doc.long_text(self.source, start, end);
         }
-        let mut text = Vec::with_capacity(raw.len() + 4);
-        requote(content, preferred, &mut text);
-        if memchr(b'\n', &text).is_some() {
+        if memchr(b'\n', content).is_some() {
             self.doc.break_parent();
         }
-        self.doc.scratch(&text);
+        self.doc.scratch(|text| requote(content, preferred, text));
     }
 
     pub(super) fn directive(&mut self, id: u32) {
@@ -60,9 +58,11 @@ impl Writer<'_> {
         if raw[flags..].is_sorted() {
             return self.doc.text(self.source, start, end);
         }
-        let mut text = raw.to_vec();
-        text[flags..].sort_unstable();
-        self.doc.scratch(&text);
+        self.doc.scratch(|text| {
+            text.extend_from_slice(raw);
+            let flags = text.len() - raw.len() + flags;
+            text[flags..].sort_unstable();
+        });
     }
 
     pub(super) fn number(&mut self, start: u32, end: u32) {
@@ -78,7 +78,7 @@ impl Writer<'_> {
         if text == raw {
             self.doc.text(self.source, start, end);
         } else {
-            self.doc.scratch(&text);
+            self.doc.scratch(|out| out.extend_from_slice(&text));
         }
     }
 
@@ -122,6 +122,11 @@ fn count_quotes(content: &[u8]) -> (usize, usize) {
 /// Rewrites the inside of a string for other quotes around it.
 pub(crate) fn requote(content: &[u8], quote: u8, out: &mut Vec<u8>) {
     out.push(quote);
+    if memchr2(b'\\', quote, content).is_none() {
+        out.extend_from_slice(content);
+        out.push(quote);
+        return;
+    }
     let mut at = 0;
     while let Some(&byte) = content.get(at) {
         at += 1;

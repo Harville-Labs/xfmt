@@ -184,9 +184,9 @@ impl Writer<'_> {
             if self.has_comment_before(next.start) {
                 self.leading_on_own_line(next.start);
             }
-            self.arrow_head(&next, heads_place);
-            is_broken |= self.has_rich_signature(&next);
-            last = next;
+            self.arrow_head(next, heads_place);
+            is_broken |= self.has_rich_signature(next);
+            last = *next;
         }
         if is_broken {
             self.doc.break_parent();

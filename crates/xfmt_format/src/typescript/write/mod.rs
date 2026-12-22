@@ -23,6 +23,8 @@ mod template;
 mod types;
 mod union;
 
+use std::ops::Range;
+
 use xfmt_syntax::Dialect;
 
 pub(crate) use self::literal::normalize_number;
@@ -58,6 +60,9 @@ pub(crate) struct Writer<'a> {
     pub(crate) next_comment: usize,
     next_comment_start: u32,
     path: Vec<u32>,
+    /// The links of the chains being written, and the groups that they break into.
+    links: Vec<u32>,
+    link_groups: Vec<Range<usize>>,
     place: Place,
     /// The object, function or class at the start of a statement, which needs parentheses there.
     wrapped_head: u32,
@@ -78,6 +83,7 @@ impl<'a> Writer<'a> {
         style: Style,
         dialect: Dialect,
     ) -> Self {
+        doc.start_file(source);
         Self {
             source,
             tree,
@@ -87,6 +93,8 @@ impl<'a> Writer<'a> {
             next_comment: 0,
             next_comment_start: comments.first().map_or(NONE, |comment| comment.start),
             path: Vec::new(),
+            links: Vec::new(),
+            link_groups: Vec::new(),
             place: Place::Elsewhere,
             wrapped_head: NONE,
             is_test_argument: false,
@@ -97,8 +105,8 @@ impl<'a> Writer<'a> {
     }
 
     #[inline]
-    fn get(&self, id: u32) -> Node {
-        *self.tree.get(id)
+    fn get(&self, id: u32) -> &'a Node {
+        self.tree.get(id)
     }
 
     fn kind(&self, id: u32) -> Option<Kind> {
@@ -134,7 +142,7 @@ impl<'a> Writer<'a> {
     }
 
     /// The node around the one being written. `0` is the closest.
-    fn ancestor(&self, distance: usize) -> Option<(u32, Node)> {
+    fn ancestor(&self, distance: usize) -> Option<(u32, &'a Node)> {
         let index = self.path.len().checked_sub(distance + 2)?;
         let id = self.path[index];
         Some((id, self.get(id)))

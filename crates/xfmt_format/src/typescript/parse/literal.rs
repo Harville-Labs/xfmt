@@ -1,6 +1,7 @@
 use super::{
     super::{
         node::{Kind as Shape, Links, NONE, Node, flag},
+        pieces::Kind as Mark,
         token::{Kind, Word},
     },
     Parser,
@@ -69,7 +70,11 @@ impl Parser<'_, '_> {
             }
             let item = self.enclosed(Self::spread_or_assignment);
             items.push(self.tree, item);
-            if !self.eat(Kind::Comma) {
+            let has_comma = self.eat(Kind::Comma);
+            if self.is(Kind::CloseBracket) {
+                self.optional(Mark::Comma, b",");
+            }
+            if !has_comma {
                 break;
             }
         }
@@ -83,23 +88,23 @@ impl Parser<'_, '_> {
         let start = self.start();
         self.bump();
         let opened = self.opened();
-        let mut members = Links::new();
-        while !matches!(self.kind(), Kind::CloseBrace | Kind::End) {
-            let member = self.enclosed(|p| p.nested(Self::object_member));
-            members.push(self.tree, member);
-            if !self.eat(Kind::Comma) {
-                break;
-            }
-        }
-        self.expect(Kind::CloseBrace);
+        let first = self.items(Kind::CloseBrace, |p| {
+            p.enclosed(|p| p.nested(Self::object_member))
+        });
         let mut node = self.node(Shape::Object, start);
-        node.a = members.first;
+        node.a = first;
         node.flags |= opened;
         self.tree.add(node)
     }
 
-    /// Whether the first item after an opening brace starts its own line.
-    pub(super) fn opened(&self) -> u32 {
+    /// Whether the first item after an opening brace starts its own line, which layout follows.
+    pub(super) fn opened(&mut self) -> u32 {
+        let brace = self.lexer.pieces.after_last_token().saturating_sub(1);
+        self.lexer.pieces.change(brace, Mark::Opening);
+        self.starts_line()
+    }
+
+    pub(super) fn starts_line(&self) -> u32 {
         if self.after_newline() && !self.is(Kind::CloseBrace) {
             flag::OPENED
         } else {
@@ -204,9 +209,11 @@ impl Parser<'_, '_> {
             parts.push(self.tree, text);
             if !goes_on {
                 self.lexer.at = end + 1;
+                self.lexer.token.end = end as u32 + 1;
                 break;
             }
             self.lexer.at = end + 2;
+            self.lexer.token.end = end as u32 + 2;
             self.bump();
             let value = self.nested(|p| p.enclosed(|p| read(p)));
             parts.push(self.tree, value);
@@ -216,7 +223,6 @@ impl Parser<'_, '_> {
             }
             from = self.start() as usize + 1;
         }
-        self.lexer.token.end = self.lexer.at as u32;
         self.bump();
         let mut node = self.node(Shape::Template, start);
         node.a = parts.first;

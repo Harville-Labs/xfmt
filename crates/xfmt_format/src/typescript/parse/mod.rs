@@ -11,7 +11,8 @@ use xfmt_syntax::Dialect;
 
 use super::{
     lexer::{Lexer, Place},
-    node::{Kind as Shape, NONE, Node, Tree},
+    node::{Kind as Shape, Links, NONE, Node, Tree},
+    pieces::{Kind as Mark, Pieces},
     token::{Comment, Kind, Word},
 };
 use crate::Unformattable;
@@ -38,7 +39,7 @@ pub(crate) struct Parser<'a, 't> {
     covers: Vec<Cover>,
 }
 
-struct Mark {
+struct Bookmark {
     place: Place,
     nodes: usize,
     covers: usize,
@@ -52,11 +53,18 @@ pub(crate) fn parse(
     allows_directives: bool,
     tree: &mut Tree,
     comments: &mut Vec<Comment>,
+    pieces: &mut Pieces,
 ) -> Result<u32, Unformattable> {
     tree.nodes.clear();
     comments.clear();
+    pieces.clear();
     let mut parser = Parser {
-        lexer: Lexer::new(source, std::mem::take(comments), start),
+        lexer: Lexer::new(
+            source,
+            std::mem::take(comments),
+            std::mem::take(pieces),
+            start,
+        ),
         tree,
         has_types: dialect != Dialect::JavaScript,
         has_jsx: dialect != Dialect::TypeScript,
@@ -72,6 +80,7 @@ pub(crate) fn parse(
         parser.fail("this token closes nothing");
     }
     *comments = std::mem::take(&mut parser.lexer.comments);
+    *pieces = std::mem::take(&mut parser.lexer.pieces);
     match parser.lexer.error {
         Some(error) => Err(error),
         None => Ok(first),
@@ -149,6 +158,29 @@ impl Parser<'_, '_> {
         });
     }
 
+    /// Marks the place after the last token, where `marks` are optional.
+    fn optional(&mut self, kind: Mark, marks: &[u8]) {
+        let source = self.lexer.source;
+        self.lexer.pieces.optional(kind, source, marks);
+    }
+
+    /// Reads items with commas between them, and the closing bracket after them.
+    fn items(&mut self, close: Kind, mut read: impl FnMut(&mut Self) -> u32) -> u32 {
+        let mut items = Links::new();
+        while !self.is(close) && !self.is(Kind::End) {
+            let item = read(self);
+            items.push(self.tree, item);
+            if !self.eat(Kind::Comma) {
+                break;
+            }
+        }
+        if items.first != NONE {
+            self.optional(Mark::Comma, b",");
+        }
+        self.expect(close);
+        items.first
+    }
+
     fn node(&self, shape: Shape, start: u32) -> Node {
         Node::new(shape, start, self.lexer.previous_end)
     }
@@ -159,15 +191,15 @@ impl Parser<'_, '_> {
         self.tree.add(Node::new(shape, token.start, token.end))
     }
 
-    fn mark(&self) -> Mark {
-        Mark {
+    fn mark(&self) -> Bookmark {
+        Bookmark {
             place: self.lexer.place(),
             nodes: self.tree.nodes.len(),
             covers: self.covers.len(),
         }
     }
 
-    fn reset(&mut self, mark: &Mark) {
+    fn reset(&mut self, mark: &Bookmark) {
         self.lexer.go_back(mark.place);
         self.tree.nodes.truncate(mark.nodes);
         self.covers.truncate(mark.covers);

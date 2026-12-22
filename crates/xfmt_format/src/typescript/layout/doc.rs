@@ -97,6 +97,8 @@ pub(super) struct Element {
 pub(super) const FORCED: u8 = 1 << 3;
 pub(super) const TARGET_FORCED: u8 = 1 << 4;
 pub(super) const INEXACT: u8 = 1 << 5;
+/// Holds something other than text and places to break.
+pub(super) const MIXED: u8 = 1 << 6;
 pub(super) const MODES: u8 = FLAT | BROKEN | HUG;
 
 pub(super) mod kind {
@@ -121,9 +123,23 @@ pub(crate) struct Doc {
     choices: Vec<(u32, u32)>,
     width: u32,
     has_suffix: bool,
+    /// Whether every byte of the source is one column wide.
+    is_ascii: bool,
 }
 
 impl Doc {
+    pub(crate) fn start_file(&mut self, source: &[u8]) {
+        self.is_ascii = source.is_ascii();
+    }
+
+    fn width_in(&self, source: &[u8], start: u32, end: u32) -> u32 {
+        if self.is_ascii {
+            end - start
+        } else {
+            display_width(&source[start as usize..end as usize]) as u32
+        }
+    }
+
     pub(crate) fn clear(&mut self) {
         self.elements.clear();
         self.scratch.clear();
@@ -142,6 +158,12 @@ impl Doc {
         after.saturating_sub(self.elements[at].before) as usize
     }
 
+    fn mix(&mut self) {
+        if let Some(&group) = self.open.last() {
+            self.elements[group as usize].flags |= MIXED;
+        }
+    }
+
     #[inline]
     fn push(&mut self, tag: Tag, value: u8, a: u32, b: u32) {
         self.elements.push(Element {
@@ -157,7 +179,7 @@ impl Doc {
     /// Adds source text without a line break.
     #[inline]
     pub(crate) fn text(&mut self, source: &[u8], start: u32, end: u32) {
-        let width = display_width(&source[start as usize..end as usize]) as u32;
+        let width = self.width_in(source, start, end);
         match self.elements.last_mut() {
             Some(last) if last.tag == Tag::Text && last.b == start => last.b = end,
             _ => self.push(Tag::Text, 0, start, end),
@@ -171,6 +193,7 @@ impl Doc {
             return self.text(source, start, end);
         }
         self.push(Tag::LongText, 0, start, end);
+        self.mix();
         let first = first_line(&source[start as usize..end as usize]);
         self.width = self.width.saturating_add(display_width(first) as u32);
         self.break_parent();
@@ -183,7 +206,7 @@ impl Doc {
         self.width = self.width.saturating_add(text.len() as u32);
         if let Some(last) = self.elements.last_mut()
             && last.tag == Tag::Text
-            && source[last.b as usize..].starts_with(text.as_bytes())
+            && continues(&source[last.b as usize..], text.as_bytes())
         {
             last.b += text.len() as u32;
             return;
@@ -195,11 +218,13 @@ impl Doc {
         self.width += text.len() as u32;
     }
 
-    pub(crate) fn scratch(&mut self, text: &[u8]) {
-        let start = self.scratch.len() as u32;
-        self.scratch.extend_from_slice(text);
-        self.push(Tag::Scratch, 0, start, self.scratch.len() as u32);
-        self.width = self.width.saturating_add(display_width(text) as u32);
+    /// Adds text that `write` appends to a buffer, for text that is not in the source.
+    pub(crate) fn scratch(&mut self, write: impl FnOnce(&mut Vec<u8>)) {
+        let start = self.scratch.len();
+        write(&mut self.scratch);
+        self.push(Tag::Scratch, 0, start as u32, self.scratch.len() as u32);
+        let width = display_width(&self.scratch[start..]) as u32;
+        self.width = self.width.saturating_add(width);
     }
 
     /// Adds a place to break that is a space, or nothing, on one line.
@@ -218,6 +243,7 @@ impl Doc {
 
     pub(crate) fn hard_line(&mut self, is_blank: bool) {
         self.push(Tag::Hard, 1 + u8::from(is_blank), 0, 0);
+        self.mix();
         self.has_suffix = false;
         self.break_parent();
     }
@@ -268,6 +294,7 @@ impl Doc {
     /// Adds a comment that waits for the end of the line it is on.
     pub(crate) fn suffix(&mut self, start: u32, end: u32) {
         self.push(Tag::Suffix, 0, start, end);
+        self.mix();
         self.has_suffix = true;
     }
 
@@ -279,14 +306,17 @@ impl Doc {
     /// Ends the line here if a comment is waiting for its end.
     pub(crate) fn boundary(&mut self) {
         self.push(Tag::Boundary, 0, 0, 0);
+        self.mix();
     }
 
     pub(crate) fn unlimited(&mut self) {
         self.push(Tag::Unlimited, 0, 0, 0);
+        self.mix();
     }
 
     pub(crate) fn limited(&mut self) {
         self.push(Tag::Limited, 0, 0, 0);
+        self.mix();
     }
 
     pub(crate) fn break_parent(&mut self) {
@@ -333,8 +363,9 @@ impl Doc {
         }
         if let Some(&parent) = self.open.last() {
             let parent = &mut self.elements[parent as usize];
-            parent.flags |= flags & INEXACT;
+            parent.flags |= flags & (INEXACT | MIXED);
             if flags & (FORCED | TARGET_FORCED) != 0 {
+                parent.flags |= MIXED;
                 parent.flags |= if kind == kind::TARGET || parent.value == kind::CHAIN {
                     TARGET_FORCED
                 } else {
@@ -377,4 +408,14 @@ impl Doc {
 
 fn first_line(bytes: &[u8]) -> &[u8] {
     &bytes[..memchr(b'\n', bytes).unwrap_or(bytes.len())]
+}
+
+/// `starts_with` for words that are mostly one or two bytes long.
+#[inline]
+fn continues(source: &[u8], text: &[u8]) -> bool {
+    match text {
+        [only] => source.first() == Some(only),
+        [first, second] => source.starts_with(&[*first, *second]),
+        _ => source.starts_with(text),
+    }
 }

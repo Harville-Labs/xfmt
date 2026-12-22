@@ -7,24 +7,24 @@ use super::{
     Place, Writer,
 };
 
-impl Writer<'_> {
+impl<'a> Writer<'a> {
     /// Writes a node with its comments and the parentheses it needs.
     pub(super) fn node(&mut self, id: u32) {
         if id == NONE {
             return;
         }
         let node = self.get(id);
-        let keeps_comments = node.kind == Kind::Block || self.is_wrapped_element(&node);
+        let keeps_comments = node.kind == Kind::Block || self.is_wrapped_element(node);
         let is_off =
             !keeps_comments && self.has_comment_before(node.start) && self.leading(node.start);
-        self.uncommented(id, &node, is_off);
+        self.uncommented(id, node, is_off);
     }
 
     /// Writes a node that starts a line of its own.
     pub(super) fn line_node(&mut self, id: u32) {
         let node = self.get(id);
         let is_off = self.has_comment_before(node.start) && self.leading_on_own_line(node.start);
-        self.uncommented(id, &node, is_off);
+        self.uncommented(id, node, is_off);
     }
 
     fn uncommented(&mut self, id: u32, node: &Node, is_off: bool) {
@@ -78,7 +78,7 @@ impl Writer<'_> {
         }
     }
 
-    pub(super) fn list(&mut self, first: u32, mut write: impl FnMut(&mut Self, u32, Node)) {
+    pub(super) fn list(&mut self, first: u32, mut write: impl FnMut(&mut Self, u32, &'a Node)) {
         let mut at = first;
         while at != NONE {
             let node = self.get(at);
@@ -116,14 +116,14 @@ impl Writer<'_> {
             Kind::Unary => self.unary(node),
             Kind::Update => self.update(node),
             Kind::Binary => self.binary(id, node),
-            Kind::Assignment => self.assignment(id, node),
+            Kind::Assignment => self.assignment(node),
             Kind::Conditional | Kind::ConditionalType => self.conditional(id, node),
             Kind::Sequence => self.sequence(node),
             Kind::Parenthesized => self.parenthesized(node),
             Kind::Call => self.call(id, node),
-            Kind::New => self.construct(id, node),
+            Kind::New => self.construct(node),
             Kind::Member | Kind::Index | Kind::NonNull | Kind::Tagged | Kind::Instantiation => {
-                self.member(id, node);
+                self.member(id);
             }
             Kind::Cast => {
                 self.node(node.a);
@@ -136,7 +136,7 @@ impl Writer<'_> {
             Kind::TypeAssertion => self.type_assertion(node),
             Kind::Await => {
                 self.word("await ");
-                self.awaited(node.a);
+                self.node(node.a);
             }
             Kind::Yield => {
                 self.word(if node.has(flag::GENERATOR) {
@@ -149,7 +149,7 @@ impl Writer<'_> {
                     self.node(node.a);
                 }
             }
-            Kind::Element => self.element(id, node),
+            Kind::Element => self.element(node),
             Kind::JsxExpression => self.jsx_expression(node),
             Kind::Attribute => self.attribute(node),
             Kind::Decorator => {
@@ -217,11 +217,6 @@ impl Writer<'_> {
         if !node.has(flag::PREFIX) {
             self.token(node.op);
         }
-    }
-
-    /// Writes the operand of `await`, on lines of its own when the result is used at once.
-    fn awaited(&mut self, operand: u32) {
-        self.node(operand);
     }
 
     fn sequence(&mut self, node: &Node) {

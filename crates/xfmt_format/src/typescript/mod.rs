@@ -1,7 +1,9 @@
+mod follow;
 mod layout;
 mod lexer;
 mod node;
 mod parse;
+mod pieces;
 mod token;
 mod verify;
 mod write;
@@ -9,8 +11,10 @@ mod write;
 use xfmt_syntax::Dialect;
 
 use self::{
+    follow::follows,
     layout::{Doc, Printer},
     node::{Kind, NONE, Tree},
+    pieces::Pieces,
     token::Comment,
     verify::{Parsed, Work, verify},
     write::Writer,
@@ -32,6 +36,7 @@ pub(crate) struct Script {
     dialect: Dialect,
     tree: Tree,
     comments: Vec<Comment>,
+    pieces: Pieces,
     doc: Doc,
     printer: Printer,
     check: Check,
@@ -42,6 +47,7 @@ pub(crate) struct Script {
 struct Check {
     tree: Tree,
     comments: Vec<Comment>,
+    pieces: Pieces,
     doc: Doc,
     printer: Printer,
     work: Work,
@@ -54,6 +60,7 @@ impl Script {
             dialect,
             tree: Tree::default(),
             comments: Vec::new(),
+            pieces: Pieces::default(),
             doc: Doc::default(),
             printer: Printer::default(),
             check: Check::default(),
@@ -90,6 +97,7 @@ impl Script {
             true,
             &mut self.tree,
             &mut self.comments,
+            &mut self.pieces,
         )?;
         let (tree, comments) = (&self.tree, self.comments.as_slice());
         let mut writer = Writer::new(
@@ -103,6 +111,7 @@ impl Script {
         let end = source.len() as u32;
         let start_of = |id: u32| if id == NONE { end } else { tree.get(id).start };
         let mut at = first;
+        let mut piece = 0;
         while at != NONE || writer.has_comment_before(end) {
             let node = tree.get(at);
             let source_start = writer.next_position(start_of(at));
@@ -118,8 +127,10 @@ impl Script {
                 comments: &comments[first_comment..writer.next_comment],
                 first: at,
             };
-            let formatted = out[out_start..].trim_ascii_start();
-            if !statement.is_exactly(source_start, formatted) {
+            let pieces = self
+                .pieces
+                .between(&mut piece, source_start, statement.end());
+            if !follows(source, pieces, &out[out_start..]) {
                 self.check.settle(statement, setting, out_start, out)?;
             }
             out.push(b'\n');
@@ -153,6 +164,7 @@ impl Check {
                 is_directive,
                 &mut self.tree,
                 &mut self.comments,
+                &mut self.pieces,
             )
             .map_err(|_| fault("formatting would break this code"))?;
             let formatted = Parsed {

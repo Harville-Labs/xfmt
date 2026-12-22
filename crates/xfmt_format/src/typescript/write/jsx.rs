@@ -7,7 +7,7 @@ use super::{
 };
 
 impl Writer<'_> {
-    pub(super) fn element(&mut self, _id: u32, node: &Node) {
+    pub(super) fn element(&mut self, node: &Node) {
         if self.is_bare_element(self.parent_kind()) {
             return self.tag(node);
         }
@@ -109,7 +109,7 @@ impl Writer<'_> {
             return self.word(if is_closed { " />" } else { ">" });
         }
         let first = self.get(node.c);
-        let text = self.attribute_text(&first);
+        let text = self.attribute_text(first);
         let is_lone_text = first.next == NONE
             && text.is_some_and(|text| !text.contains(&b'\n'))
             && !self.has_comment_before(first.start);

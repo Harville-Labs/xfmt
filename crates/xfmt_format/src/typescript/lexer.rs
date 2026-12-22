@@ -1,6 +1,9 @@
 use memchr::{memchr, memchr2, memchr3, memmem};
 
-use super::token::{Comment, Kind, Token, Word};
+use super::{
+    pieces::{Kind as Mark, Pieces},
+    token::{Comment, Kind, Token, Word},
+};
 use crate::Unformattable;
 
 static IS_WORD: [bool; 256] = word_bytes();
@@ -12,6 +15,22 @@ const fn word_bytes() -> [bool; 256] {
         let ascii = byte as u8;
         table[byte] = ascii.is_ascii_alphanumeric() || matches!(ascii, b'_' | b'$' | 0x80..);
         byte += 1;
+    }
+    table
+}
+
+/// The bytes that can only start a token, never a space or a comment.
+static STARTS_TOKEN: [bool; 256] = token_bytes();
+
+const fn token_bytes() -> [bool; 256] {
+    let mut table = [true; 256];
+    let others = [
+        b' ', b'\n', b'\t', 0x0B, 0x0C, b'\r', b'/', 0xC2, 0xE2, 0xEF,
+    ];
+    let mut at = 0;
+    while at < others.len() {
+        table[others[at] as usize] = false;
+        at += 1;
     }
     table
 }
@@ -28,6 +47,7 @@ pub(crate) struct Lexer<'a> {
     pub(crate) token: Token,
     pub(crate) previous_end: u32,
     pub(crate) comments: Vec<Comment>,
+    pub(crate) pieces: Pieces,
     pub(crate) error: Option<Unformattable>,
     fuel: usize,
 }
@@ -39,6 +59,7 @@ pub(crate) struct Place {
     token: Token,
     previous_end: u32,
     comments: usize,
+    pieces: usize,
 }
 
 const START: Token = Token {
@@ -52,13 +73,14 @@ const TOKENS_PER_BYTE: usize = 4;
 const SPARE_TOKENS: usize = 1000;
 
 impl<'a> Lexer<'a> {
-    pub(crate) fn new(source: &'a [u8], comments: Vec<Comment>, at: usize) -> Self {
+    pub(crate) fn new(source: &'a [u8], comments: Vec<Comment>, pieces: Pieces, at: usize) -> Self {
         Self {
             source,
             at,
             token: START,
             previous_end: at as u32,
             comments,
+            pieces,
             error: None,
             fuel: source.len() * TOKENS_PER_BYTE + SPARE_TOKENS,
         }
@@ -70,6 +92,7 @@ impl<'a> Lexer<'a> {
             token: self.token,
             previous_end: self.previous_end,
             comments: self.comments.len(),
+            pieces: self.pieces.len(),
         }
     }
 
@@ -78,6 +101,7 @@ impl<'a> Lexer<'a> {
         self.token = place.token;
         self.previous_end = place.previous_end;
         self.comments.truncate(place.comments);
+        self.pieces.truncate(place.pieces);
         self.error = None;
     }
 
@@ -101,16 +125,31 @@ impl<'a> Lexer<'a> {
         self.source.get(at).copied().unwrap_or(0)
     }
 
+    /// Leaves the current token behind.
+    #[inline]
+    fn pass(&mut self) {
+        let Token { start, end, .. } = self.token;
+        if start < end {
+            self.pieces.push(Mark::Token, start, end);
+        }
+        self.previous_end = end;
+    }
+
     #[inline]
     pub(crate) fn next(&mut self) {
-        self.previous_end = self.token.end;
-        let newline = self.skip_space();
+        self.pass();
+        self.at += usize::from(self.byte(self.at) == b' ');
+        let mut newline = false;
+        if !STARTS_TOKEN[usize::from(self.byte(self.at))] {
+            newline = self.skip_space();
+        }
         let start = self.at;
         let byte = self.byte(start);
         let mut word = Word::Other;
         let kind = if is_word(byte) && !byte.is_ascii_digit() {
-            self.at += self.word_length(start);
-            word = Word::of(&self.source[start..self.at]);
+            let length = self.word_length(start);
+            self.at += length;
+            word = Word::of(&self.source[start..], length);
             Kind::Word
         } else {
             self.symbol(start, byte, newline)
@@ -135,19 +174,30 @@ impl<'a> Lexer<'a> {
             .unwrap_or(rest.len())
     }
 
-    #[inline]
+    fn skip_spaces(&mut self) {
+        while let Some(chunk) = self.source.get(self.at..).and_then(<[u8]>::first_chunk) {
+            let others = u64::from_le_bytes(*chunk) ^ u64::from_le_bytes([b' '; 8]);
+            if others != 0 {
+                self.at += others.trailing_zeros() as usize / 8;
+                return;
+            }
+            self.at += chunk.len();
+        }
+        while self.byte(self.at) == b' ' {
+            self.at += 1;
+        }
+    }
+
     fn skip_space(&mut self) -> bool {
         let mut newline = false;
         loop {
             match self.byte(self.at) {
-                b' ' | b'\t' | 0x0B | 0x0C => self.at += 1,
                 b'\n' => {
                     newline = true;
                     self.at += 1;
-                    while self.byte(self.at) == b' ' {
-                        self.at += 1;
-                    }
+                    self.skip_spaces();
                 }
+                b' ' | b'\t' | 0x0B | 0x0C => self.at += 1,
                 b'/' => match self.byte(self.at + 1) {
                     b'/' => {
                         let rest = &self.source[self.at..];
@@ -165,32 +215,42 @@ impl<'a> Lexer<'a> {
                     }
                     _ => return newline,
                 },
-                0xC2 | 0xE2 | 0xEF => {
-                    let rest = &self.source[self.at..];
-                    let is_space = rest.starts_with("\u{a0}".as_bytes());
-                    let is_line = rest.starts_with("\u{2028}".as_bytes())
-                        || rest.starts_with("\u{2029}".as_bytes())
-                        || rest.starts_with("\u{feff}".as_bytes());
-                    if is_line {
-                        self.fail(self.at, "an invisible character sits between tokens");
-                        return true;
-                    }
-                    if !is_space {
-                        return newline;
-                    }
-                    self.at += 2;
-                }
+                0xC2 | 0xE2 | 0xEF => match self.wide_space() {
+                    Some(0) => return newline,
+                    Some(length) => self.at += length,
+                    None => return true,
+                },
                 _ => return newline,
             }
         }
     }
 
+    /// How many bytes of space start here in a byte sequence that is not ASCII.
+    #[cold]
+    fn wide_space(&mut self) -> Option<usize> {
+        let rest = &self.source[self.at..];
+        if ["\u{2028}", "\u{2029}"]
+            .iter()
+            .any(|line| rest.starts_with(line.as_bytes()))
+        {
+            self.fail(self.at, "an invisible character sits between tokens");
+            return None;
+        }
+        let spaces = ["\u{a0}", "\u{feff}"];
+        let found = spaces
+            .iter()
+            .find(|space| rest.starts_with(space.as_bytes()));
+        Some(found.map_or(0, |space| space.len()))
+    }
+
     fn comment(&mut self, length: usize, is_block: bool) {
-        self.comments.push(Comment {
+        let comment = Comment {
             start: self.at as u32,
             end: (self.at + length) as u32,
             is_block,
-        });
+        };
+        self.comments.push(comment);
+        self.pieces.comment(comment);
         self.at += length;
     }
 
@@ -425,12 +485,15 @@ impl<'a> Lexer<'a> {
         false
     }
 
-    /// Finds the end of the JSX text that starts at `self.at`.
+    /// Finds the end of the JSX text after the current bracket, and leaves both behind.
     pub(crate) fn jsx_text(&mut self) -> bool {
         let rest = &self.source[self.at..];
         match memchr2(b'<', b'{', rest) {
             Some(length) => {
                 self.at += length;
+                let end = self.at as u32;
+                self.pieces.push(Mark::Text, self.token.start, end);
+                (self.token.start, self.token.end) = (end, end);
                 true
             }
             None => {
@@ -451,11 +514,12 @@ impl<'a> Lexer<'a> {
 
     /// Reads what follows `=` in a JSX attribute, where a string has no escapes.
     pub(crate) fn next_in_attribute(&mut self) {
-        self.previous_end = self.token.end;
+        self.pass();
         let newline = self.skip_space();
         let start = self.at;
         let quote = self.byte(start);
         if !matches!(quote, b'"' | b'\'') {
+            self.token.start = self.token.end;
             self.next();
             return;
         }

@@ -21,8 +21,8 @@ impl Writer<'_> {
         let parent = self.ancestor(0);
         let is_same = |parent: &Node| parent.kind == node.kind;
         let is_test =
-            parent.is_some_and(|(_, parent)| is_same(&parent) && self.branches(&parent)[0] == id);
-        let is_nested = !is_test && parent.is_some_and(|(_, parent)| is_same(&parent));
+            parent.is_some_and(|(_, parent)| is_same(parent) && self.branches(parent)[0] == id);
+        let is_nested = !is_test && parent.is_some_and(|(_, parent)| is_same(parent));
         let place = self.object_place(id, node);
         let has_jsx = node.kind == Kind::Conditional && self.is_jsx_conditional(id, node);
         if is_nested {
@@ -131,7 +131,7 @@ impl Writer<'_> {
                 break;
             }
             self.leading_on_own_line_indented(next.start);
-            (at, current) = (alternate, next);
+            (at, current) = (alternate, *next);
         }
         for _ in 0..indents {
             self.doc.dedent(When::ALWAYS);
@@ -212,7 +212,9 @@ impl Writer<'_> {
         let mut outermost = (id, *node);
         for distance in 0.. {
             match self.ancestor(distance) {
-                Some((at, parent)) if parent.kind == Kind::Conditional => outermost = (at, parent),
+                Some((at, parent)) if parent.kind == Kind::Conditional => {
+                    outermost = (at, *parent);
+                }
                 _ => break,
             }
         }
@@ -234,7 +236,7 @@ impl Writer<'_> {
             if next.kind != Kind::Conditional {
                 return false;
             }
-            current = next;
+            current = *next;
         }
     }
 }

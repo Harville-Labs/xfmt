@@ -30,12 +30,10 @@ impl<'a> Parsed<'a> {
         node.map_or(comment, |node| node.start.min(comment)) as usize
     }
 
-    /// Whether the statement and its comments fill `text`, which starts at `start` in the source.
-    pub(crate) fn is_exactly(&self, start: u32, text: &[u8]) -> bool {
+    /// Where the statement or its last comment ends.
+    pub(crate) fn end(&self) -> u32 {
         let comment = self.comments.last().map_or(0, |comment| comment.end);
-        let end = self.tree.get(self.first).end.max(comment);
-        let filled = &self.source[start as usize..end.max(start) as usize];
-        filled.trim_ascii_end() == text
+        self.tree.get(self.first).end.max(comment)
     }
 
     /// The code next to a comment, or a line break where that comes first.
@@ -106,7 +104,7 @@ fn first_changed_comment(before: Parsed, after: Parsed) -> Option<usize> {
     formatted.next().map(|_| 0)
 }
 
-fn is_same_comment(before: &[u8], after: &[u8]) -> bool {
+pub(crate) fn is_same_comment(before: &[u8], after: &[u8]) -> bool {
     if before == after {
         return true;
     }

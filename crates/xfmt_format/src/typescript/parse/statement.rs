@@ -1,6 +1,7 @@
 use super::{
     super::{
         node::{Kind as Shape, Links, NONE, flag},
+        pieces::Kind as Mark,
         token::{Kind, Word},
     },
     Parser,
@@ -34,9 +35,13 @@ impl Parser<'_, '_> {
 
     pub(super) fn semicolon(&mut self) {
         let ends = matches!(self.kind(), Kind::CloseBrace | Kind::End) || self.after_newline();
-        if !self.eat(Kind::Semicolon) && !ends {
+        if self.eat(Kind::Semicolon) {
+            return;
+        }
+        if !ends {
             self.fail("a semicolon or a line break is missing here");
         }
+        self.optional(Mark::Semicolon, b"");
     }
 
     pub(super) fn statement(&mut self) -> u32 {

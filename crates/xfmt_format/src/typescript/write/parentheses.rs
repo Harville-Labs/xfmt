@@ -21,6 +21,13 @@ impl Writer<'_> {
         if id == self.wrapped_head {
             return true;
         }
+        let is_leaf = matches!(
+            node.kind,
+            Kind::Name | Kind::String | Kind::TypeName | Kind::Signature
+        );
+        if is_leaf {
+            return false;
+        }
         self.path
             .last()
             .is_some_and(|&parent| self.needs_parentheses_in(id, node, parent))

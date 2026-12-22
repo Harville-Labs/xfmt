@@ -1,6 +1,7 @@
 use super::{
     super::{
         node::{Kind as Shape, Links, NONE, flag},
+        pieces::Kind as Mark,
         token::{Kind, Word},
     },
     Parser,
@@ -144,7 +145,11 @@ impl Parser<'_, '_> {
         read: impl Fn(&mut Self) -> u32,
     ) -> u32 {
         let start = self.start();
+        let bar = self.lexer.pieces.len();
         let is_led = self.eat(separator);
+        if is_led && shape == Shape::Union {
+            self.lexer.pieces.change(bar, Mark::Bar);
+        }
         let first = if is_led && self.starts_function_type() {
             self.function_type()
         } else {
@@ -162,6 +167,9 @@ impl Parser<'_, '_> {
                 read(self)
             };
             items.push(self.tree, item);
+        }
+        if !is_led && shape == Shape::Union {
+            self.lexer.pieces.insert(bar, Mark::Bar);
         }
         let mut node = self.node(shape, start);
         node.a = items.first;
@@ -359,17 +367,9 @@ impl Parser<'_, '_> {
     fn tuple(&mut self) -> u32 {
         let start = self.start();
         self.bump();
-        let mut items = Links::new();
-        while !matches!(self.kind(), Kind::CloseBracket | Kind::End) {
-            let item = self.tuple_item();
-            items.push(self.tree, item);
-            if !self.eat(Kind::Comma) {
-                break;
-            }
-        }
-        self.expect(Kind::CloseBracket);
+        let first = self.items(Kind::CloseBracket, Self::tuple_item);
         let mut node = self.node(Shape::Tuple, start);
-        node.a = items.first;
+        node.a = first;
         self.tree.add(node)
     }
 
@@ -456,6 +456,7 @@ impl Parser<'_, '_> {
         if !self.eat(Kind::Semicolon) {
             self.eat(Kind::Comma);
         }
+        self.optional(Mark::Separator, b";,");
         self.expect(Kind::CloseBrace);
         let mut node = self.node(Shape::MappedType, start);
         (node.a, node.b, node.c, node.d) = (name, constraint, renamed, value);
@@ -477,6 +478,7 @@ impl Parser<'_, '_> {
             } else if !self.after_newline() && !self.is(Kind::CloseBrace) {
                 self.fail("a separator is missing between these members");
             }
+            self.optional(Mark::Separator, b";,");
         }
         self.expect(Kind::CloseBrace);
         let mut node = self.node(shape, start);
@@ -537,17 +539,9 @@ impl Parser<'_, '_> {
     pub(super) fn type_parameters(&mut self) -> u32 {
         let start = self.start();
         self.expect(Kind::Less);
-        let mut items = Links::new();
-        while !matches!(self.kind(), Kind::Greater | Kind::End) {
-            let item = self.type_parameter();
-            items.push(self.tree, item);
-            if !self.eat(Kind::Comma) {
-                break;
-            }
-        }
-        self.expect(Kind::Greater);
+        let first = self.items(Kind::Greater, Self::type_parameter);
         let mut node = self.node(Shape::TypeParameters, start);
-        node.a = items.first;
+        node.a = first;
         self.tree.add(node)
     }
 
@@ -588,17 +582,9 @@ impl Parser<'_, '_> {
             self.lexer.reread_less();
         }
         self.expect(Kind::Less);
-        let mut items = Links::new();
-        while !matches!(self.kind(), Kind::Greater | Kind::End) {
-            let item = self.type_();
-            items.push(self.tree, item);
-            if !self.eat(Kind::Comma) {
-                break;
-            }
-        }
-        self.expect(Kind::Greater);
+        let first = self.items(Kind::Greater, Self::type_);
         let mut node = self.node(Shape::TypeArguments, start);
-        node.a = items.first;
+        node.a = first;
         self.tree.add(node)
     }
 }

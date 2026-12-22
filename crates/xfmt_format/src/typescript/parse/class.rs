@@ -1,12 +1,22 @@
 use super::{
     super::{
         node::{Kind as Shape, Links, NONE, flag},
+        pieces::Kind as Mark,
         token::{Kind, Word},
     },
     Parser,
 };
 
 impl Parser<'_, '_> {
+    pub(super) fn eat_heritage(&mut self) -> bool {
+        let index = self.lexer.pieces.len();
+        let found = self.eat_word(Word::Extends);
+        if found {
+            self.lexer.pieces.change(index, Mark::Heritage);
+        }
+        found
+    }
+
     pub(super) fn decorators(&mut self) -> u32 {
         let mut items = Links::new();
         while self.is(Kind::At) {
@@ -55,7 +65,7 @@ impl Parser<'_, '_> {
     fn heritage(&mut self) -> u32 {
         let start = self.start();
         let (mut superclass, mut types, mut implemented) = (NONE, NONE, NONE);
-        if self.eat_word(Word::Extends) {
+        if self.eat_heritage() {
             let expression = self.enclosed(Self::left_hand_side);
             (superclass, types) = self.split_type_arguments(expression);
             if self.is(Kind::Less) && self.has_types {

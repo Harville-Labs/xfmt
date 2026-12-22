@@ -1,6 +1,6 @@
 use super::{
     super::{
-        node::{Kind as Shape, Links, NONE, Node, flag},
+        node::{Kind as Shape, NONE, Node, flag},
         token::{Kind, Word},
     },
     Parser,
@@ -116,18 +116,10 @@ impl Parser<'_, '_> {
     fn specifiers(&mut self) -> u32 {
         let start = self.start();
         self.bump();
-        let opened = self.opened();
-        let mut items = Links::new();
-        while !matches!(self.kind(), Kind::CloseBrace | Kind::End) {
-            let item = self.specifier();
-            items.push(self.tree, item);
-            if !self.eat(Kind::Comma) {
-                break;
-            }
-        }
-        self.expect(Kind::CloseBrace);
+        let opened = self.starts_line();
+        let first = self.items(Kind::CloseBrace, Self::specifier);
         let mut node = self.node(Shape::Specifiers, start);
-        node.a = items.first;
+        node.a = first;
         node.flags |= opened;
         self.tree.add(node)
     }
@@ -285,7 +277,7 @@ impl Parser<'_, '_> {
         } else {
             NONE
         };
-        let extended = if self.eat_word(Word::Extends) {
+        let extended = if self.eat_heritage() {
             self.type_list()
         } else {
             NONE
@@ -300,28 +292,22 @@ impl Parser<'_, '_> {
         self.bump();
         let name = self.name();
         self.expect(Kind::OpenBrace);
-        let mut members = Links::new();
-        while !matches!(self.kind(), Kind::CloseBrace | Kind::End) {
-            let member_start = self.start();
+        let members = self.items(Kind::CloseBrace, |p| {
+            let member_start = p.start();
             let mut member_flags = 0;
-            let key = self.key(&mut member_flags);
-            let value = if self.eat(Kind::Assign) {
-                self.enclosed(Self::assignment)
+            let key = p.key(&mut member_flags);
+            let value = if p.eat(Kind::Assign) {
+                p.enclosed(Self::assignment)
             } else {
                 NONE
             };
-            let mut node = self.node(Shape::EnumMember, member_start);
+            let mut node = p.node(Shape::EnumMember, member_start);
             (node.a, node.b) = (key, value);
             node.flags = member_flags;
-            let member = self.tree.add(node);
-            members.push(self.tree, member);
-            if !self.eat(Kind::Comma) {
-                break;
-            }
-        }
-        self.expect(Kind::CloseBrace);
+            p.tree.add(node)
+        });
         let mut node = self.node(Shape::Enum, start);
-        (node.a, node.b) = (name, members.first);
+        (node.a, node.b) = (name, members);
         node.flags = flags;
         self.tree.add(node)
     }

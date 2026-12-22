@@ -292,43 +292,54 @@ words! {
     Yield = "yield",
 }
 
-const SLOTS: usize = 256;
+const SHORTEST_WORD: usize = 2;
 const LONGEST_WORD: usize = 10;
+const SLOT_BITS: u32 = 8;
+/// Found by trying odd numbers until no two keywords shared a slot.
+const SPREAD: u64 = 0x2bb4_a08a_ae92_4089;
 
-static TABLE: [(&[u8], Word); SLOTS] = table();
+static TABLE: [(u128, Word); 1 << SLOT_BITS] = table();
 
-const fn table() -> [(&'static [u8], Word); SLOTS] {
-    let mut table: [(&[u8], Word); SLOTS] = [(b"", Word::Other); SLOTS];
+const fn table() -> [(u128, Word); 1 << SLOT_BITS] {
+    let mut table = [(0, Word::Other); 1 << SLOT_BITS];
     let mut at = 0;
     while at < WORDS.len() {
-        let slot = slot(WORDS[at].0);
-        assert!(table[slot].0.is_empty(), "two keywords share a slot");
-        table[slot] = WORDS[at];
+        let (text, word) = WORDS[at];
+        let mut packed = 0;
+        let mut index = text.len();
+        while index > 0 {
+            index -= 1;
+            packed = packed << 8 | text[index] as u128;
+        }
+        let slot = slot(packed);
+        assert!(table[slot].0 == 0, "two keywords share a slot");
+        table[slot] = (packed, word);
         at += 1;
     }
     table
 }
 
-const fn slot(word: &[u8]) -> usize {
-    let length = word.len();
-    let (first, second) = (word[0] as usize, word[1] as usize);
-    let (middle, last) = (word[length / 2] as usize, word[length - 1] as usize);
-    (first * FIRST + second * SECOND + middle * MIDDLE + last * LAST + length) % SLOTS
+const fn slot(packed: u128) -> usize {
+    let folded = packed as u64 ^ ((packed >> 64) as u64) << 7;
+    (folded.wrapping_mul(SPREAD) >> (u64::BITS - SLOT_BITS)) as usize
 }
 
-const FIRST: usize = 16;
-const SECOND: usize = 52;
-const MIDDLE: usize = 35;
-const LAST: usize = 12;
-
 impl Word {
+    /// Reads the word that fills the first `length` bytes.
     #[inline]
-    pub(crate) fn of(text: &[u8]) -> Self {
-        if text.len() < 2 || text.len() > LONGEST_WORD {
+    pub(crate) fn of(source: &[u8], length: usize) -> Self {
+        if !(SHORTEST_WORD..=LONGEST_WORD).contains(&length) || !source[0].is_ascii_lowercase() {
             return Self::Other;
         }
-        let (word, kind) = TABLE[slot(text)];
-        if word == text { kind } else { Self::Other }
+        let packed = match source.first_chunk() {
+            Some(chunk) => u128::from_le_bytes(*chunk) & ((1 << (length * 8)) - 1),
+            None => source[..length]
+                .iter()
+                .rev()
+                .fold(0, |packed, &byte| packed << 8 | u128::from(byte)),
+        };
+        let (keyword, word) = TABLE[slot(packed)];
+        if keyword == packed { word } else { Self::Other }
     }
 
     /// Whether the word can never name a variable.

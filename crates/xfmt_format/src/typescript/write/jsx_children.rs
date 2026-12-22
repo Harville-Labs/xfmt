@@ -207,7 +207,7 @@ impl Writer<'_> {
                 .position(|&byte| !is_space(byte))
                 .unwrap_or(0);
         }
-        let length = words().last().map_or(0, <[u8]>::len);
+        let length = words().next_back().map_or(0, <[u8]>::len);
         if last == text.len() {
             let next = self.tree.nodes.get(node.next as usize).unwrap_or(node);
             parts.push(self.tight_separator(length, node, next));
