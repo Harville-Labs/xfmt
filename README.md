@@ -18,6 +18,17 @@ xfmt formats files in place and prints only the lint findings that are left. No 
 
 In `.svelte` and `.vue` files, xfmt formats and lints the scripts and leaves the markup and styles as they are.
 
+## What xfmt fixes
+
+Besides the layout, xfmt fixes these findings on its own:
+
+- Unused imports are deleted, and the rest are sorted, in Python, TypeScript, JavaScript, Svelte and Vue.
+- In Python, `f"text"` loses its `f`, and `not a in b` becomes `a not in b`.
+- In TypeScript and JavaScript, a `let` that never changes becomes `const`.
+- In Rust, a needless last `return` is dropped, and `a: a` in a struct becomes `a`.
+
+xfmt reports a finding instead when the fix could change what the code does. It never deletes comments. [What xfmt fixes](docs/fix-differences.md) lists every case.
+
 ## Replacing yamllint and yamlfmt
 
 xfmt fixes most of what yamllint's default rules report, such as indentation, brackets, blank lines and spaces before comments. It also reports:
