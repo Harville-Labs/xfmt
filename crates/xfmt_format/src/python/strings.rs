@@ -253,7 +253,8 @@ fn write_literal(text: &[u8], wanted: u8, marks: usize, kinds: Prefix, out: &mut
     let other = if wanted == b'"' { b'\'' } else { b'"' };
     let mut start = 0;
     let mut at = 0;
-    while let Some(next) = memchr2(b'\\', wanted, &text[at..]).map(|offset| at + offset) {
+    while let Some(offset) = text.get(at..).and_then(|rest| memchr2(b'\\', wanted, rest)) {
+        let next = at + offset;
         at = next + 1;
         if kinds.raw {
             at += usize::from(text[next] == b'\\');
@@ -284,9 +285,6 @@ fn write_literal(text: &[u8], wanted: u8, marks: usize, kinds: Prefix, out: &mut
             }));
             start = digits.end;
             at = digits.end;
-        }
-        if at > text.len() {
-            break;
         }
     }
     out.extend_from_slice(&text[start..]);

@@ -22,16 +22,25 @@ pub(crate) enum Mode {
 }
 
 /// A file and how to read it.
-struct Job<'a> {
-    path: &'a Path,
-    syntax: &'a Syntax,
-    scanner: &'a Scanner,
-    allowed: &'a [Rule],
+pub(crate) struct Job<'a> {
+    pub(crate) path: &'a Path,
+    pub(crate) syntax: &'a Syntax,
+    pub(crate) scanner: &'a Scanner,
+    pub(crate) allowed: &'a [Rule],
+}
+
+/// Something to report about the text in `Worker::source`.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Note {
+    pub(crate) offset: usize,
+    pub(crate) rule: &'static str,
+    pub(crate) message: String,
 }
 
 #[derive(Default)]
 pub(crate) struct Worker {
-    source: Vec<u8>,
+    pub(crate) source: Vec<u8>,
+    pub(crate) notes: Vec<Note>,
     formatted: Vec<u8>,
     spans: Vec<Span>,
     findings: Vec<Finding>,
@@ -41,81 +50,94 @@ pub(crate) struct Worker {
 impl Worker {
     pub(crate) fn process(
         &mut self,
-        path: &Path,
-        syntax: &Syntax,
-        scanner: &Scanner,
-        mut formatter: Option<&mut Formatter>,
-        allowed: &[Rule],
+        job: &Job,
+        formatter: Option<&mut Formatter>,
         mode: Mode,
     ) -> io::Result<Vec<String>> {
-        if protected::is_lockfile(path, syntax) || authored::has_generated_name(path) {
-            return Ok(Vec::new());
-        }
         self.source.clear();
-        File::open(path)?.read_to_end(&mut self.source)?;
+        File::open(job.path)?.read_to_end(&mut self.source)?;
         if u32::try_from(self.source.len()).is_err() {
             return Err(io::Error::other(
                 "file is over 4 GiB. Exclude it with .gitignore or .ignore.",
             ));
         }
-        let probe = &self.source[..self.source.len().min(BINARY_PROBE)];
-        if memchr(0, probe).is_some() || authored::is_generated(probe) {
-            return Ok(Vec::new());
-        }
-        if protected::is_encrypted(&self.source, syntax) {
-            return Ok(Vec::new());
-        }
-        self.scan(scanner);
-        let job = Job {
-            path,
-            syntax,
-            scanner,
-            allowed,
-        };
+        let is_changed = self.examine(job, formatter, mode);
         let mut lines = Vec::new();
-        match self.format(syntax, formatter.as_deref_mut()) {
-            Err(problem) => {
-                if !problem.is_template() {
-                    let (line, column) = Positions::new(&self.source).locate(problem.offset);
-                    lines.push(format!(
-                        "{}:{line}:{column} format: Left unformatted because {problem}.",
-                        path.display()
-                    ));
-                }
-                self.lint(&job);
-            }
-            Ok(is_changed) if mode == Mode::Check => {
-                if is_changed {
-                    lines.push(format!(
-                        "{}:1:1 format: Not formatted. Run `xfmt` and commit the result.",
-                        path.display()
-                    ));
-                }
-                self.lint(&job);
-            }
-            Ok(is_changed) => {
-                if is_changed {
-                    std::mem::swap(&mut self.source, &mut self.formatted);
-                    self.scan(scanner);
-                }
-                self.lint(&job);
-                let is_fixed = has_fix(&self.findings) && self.fix(&job, formatter, is_changed);
-                if is_changed || is_fixed {
-                    replace(path, &self.source)?;
-                }
+        if is_changed {
+            match mode {
+                Mode::Write => replace(job.path, &self.source)?,
+                Mode::Check => lines.push(format!(
+                    "{}:1:1 format: Not formatted. Run `xfmt` and commit the result.",
+                    job.path.display()
+                )),
             }
         }
-        if self.findings.is_empty() {
+        if self.notes.is_empty() {
             return Ok(lines);
         }
-        let path = path.display().to_string();
+        let path = job.path.display().to_string();
         let mut positions = Positions::new(&self.source);
-        lines.extend(self.findings.iter().map(|finding| {
-            let (line, column) = positions.locate(finding.offset);
-            let name = finding.rule.name();
-            format!("{path}:{line}:{column} {name}: {}", finding.message)
+        lines.extend(self.notes.iter().map(|note| {
+            let (line, column) = positions.locate(note.offset);
+            format!("{path}:{line}:{column} {}: {}", note.rule, note.message)
         }));
         Ok(lines)
+    }
+
+    /// Lints `source` and returns whether xfmt changes it. `Mode::Write` formats and fixes it
+    /// first, so that `source` and `notes` are what a run leaves behind.
+    pub(crate) fn examine(
+        &mut self,
+        job: &Job,
+        mut formatter: Option<&mut Formatter>,
+        mode: Mode,
+    ) -> bool {
+        self.notes.clear();
+        let probe = &self.source[..self.source.len().min(BINARY_PROBE)];
+        if memchr(0, probe).is_some()
+            || authored::is_generated(probe)
+            || protected::is_encrypted(&self.source, job.syntax)
+        {
+            return false;
+        }
+        self.scan(job.scanner);
+        let is_changed = match self.format(job.syntax, formatter.as_deref_mut()) {
+            Ok(is_changed) => is_changed,
+            Err(problem) => {
+                if !problem.is_template() {
+                    self.notes.push(Note {
+                        offset: problem.offset,
+                        rule: "format",
+                        message: format!("Left unformatted because {problem}."),
+                    });
+                }
+                self.lint(job);
+                self.note_findings();
+                return false;
+            }
+        };
+        if mode == Mode::Check {
+            self.lint(job);
+            self.note_findings();
+            return is_changed;
+        }
+        if is_changed {
+            std::mem::swap(&mut self.source, &mut self.formatted);
+            self.scan(job.scanner);
+        }
+        self.lint(job);
+        let is_fixed = has_fix(&self.findings) && self.fix(job, formatter, is_changed);
+        self.note_findings();
+        is_changed || is_fixed
+    }
+
+    fn note_findings(&mut self) {
+        let findings = self.findings.drain(..);
+        self.notes.extend(findings.map(|finding| Note {
+            offset: finding.offset,
+            rule: finding.rule.name(),
+            message: finding.message,
+        }));
     }
 
     fn lint(&mut self, job: &Job) {

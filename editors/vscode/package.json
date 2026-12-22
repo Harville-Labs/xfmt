@@ -1,0 +1,71 @@
+{
+  "name": "xfmt",
+  "displayName": "xfmt",
+  "description": "Formats and lints every language in a repository with one tool.",
+  "version": "0.1.0",
+  "publisher": "harville-labs",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Harville-Labs/xfmt",
+    "directory": "editors/vscode"
+  },
+  "engines": {
+    "vscode": "^1.91.0"
+  },
+  "categories": [
+    "Formatters",
+    "Linters"
+  ],
+  "main": "./dist/extension.cjs",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "The path to xfmt is read from your own settings only.",
+      "restrictedConfigurations": [
+        "xfmt.path"
+      ]
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "xfmt.restart",
+        "title": "Restart",
+        "category": "xfmt"
+      }
+    ],
+    "configuration": {
+      "title": "xfmt",
+      "properties": {
+        "xfmt.path": {
+          "type": "string",
+          "default": "xfmt",
+          "scope": "machine-overridable",
+          "markdownDescription": "The `xfmt` program to run: a name on your `PATH`, or a full path."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "bun build src/extension.ts --outfile dist/extension.cjs --target node --format cjs --external vscode --minify",
+    "check": "biome ci . && tsc -p .",
+    "format": "biome check --write .",
+    "package": "bun run build && vsce package --no-dependencies --skip-license",
+    "test": "bun run build && bun test/run.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@types/bun": "1.4.4",
+    "@types/vscode": "1.91.0",
+    "@vscode/vsce": "4.1.1",
+    "typescript": "7.1.2",
+    "vscode-languageclient": "12.0.0"
+  }
+}

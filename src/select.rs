@@ -1,0 +1,53 @@
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+};
+
+use ignore::{DirEntry, WalkBuilder};
+use xfmt_syntax::{Syntax, for_path};
+
+use crate::{authored, config::Config, protected};
+
+/// Walks the paths without the folders that a run skips. `is_wanted` can narrow it further.
+pub(crate) fn walker(
+    paths: &[PathBuf],
+    config: &Arc<Config>,
+    is_wanted: impl Fn(&Path) -> bool + Send + Sync + 'static,
+) -> Option<WalkBuilder> {
+    let (first, rest) = paths.split_first()?;
+    let mut builder = WalkBuilder::new(first);
+    for path in rest {
+        builder.add(path);
+    }
+    let config = Arc::clone(config);
+    builder.hidden(false).filter_entry(move |entry| {
+        let is_folder = entry.file_type().is_some_and(|kind| kind.is_dir());
+        is_wanted(entry.path())
+            && authored::should_visit(entry)
+            && !config.excludes(entry.path(), is_folder)
+    });
+    Some(builder)
+}
+
+/// Returns the language of an entry and its index, or `None` if xfmt leaves the entry alone.
+pub(crate) fn language(entry: &DirEntry, config: &Config) -> Option<(usize, &'static Syntax)> {
+    if !entry.file_type().is_some_and(|kind| kind.is_file()) {
+        return None;
+    }
+    if entry.depth() == 0 {
+        return language_by_name(entry.path(), config);
+    }
+    authored_language(entry.path())
+}
+
+/// Returns the language of a file that was named rather than found by a walk.
+pub(crate) fn language_by_name(path: &Path, config: &Config) -> Option<(usize, &'static Syntax)> {
+    let is_skipped = config.excludes(path, false) || authored::is_inside_skipped_folder(path);
+    authored_language(path).filter(|_| !is_skipped)
+}
+
+fn authored_language(path: &Path) -> Option<(usize, &'static Syntax)> {
+    for_path(path).filter(|(_, syntax)| {
+        !protected::is_lockfile(path, syntax) && !authored::has_generated_name(path)
+    })
+}

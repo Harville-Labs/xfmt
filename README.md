@@ -117,6 +117,13 @@ repos:
 
 The hook formats the staged files and fails the commit if it changed anything or found a problem. Stage the changes and commit again. `xfmt-check` is the same hook without the formatting.
 
+## Editors
+
+`xfmt --lsp` is a language server. It shows findings as you type, before you save, and formats to exactly what `xfmt` would write.
+
+- **VS Code and Cursor**: build the extension in [editors/vscode](editors/vscode) and install the `.vsix`. It isn't in the marketplace.
+- **Neovim and Helix**: add the server command to your settings, as shown in [docs/editors.md](docs/editors.md).
+
 ## Exceptions
 
 There is no comment that silences a rule. Exceptions go in `xfmt.toml` at the root of the repository, where a reviewer sees them, and each one needs a reason:
