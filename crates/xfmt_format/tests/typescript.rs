@@ -95,6 +95,8 @@ fn parentheses_that_matter_stay() {
         "(a?.b).c;\n",
         "let x = (yield_, b);\n",
         "type A = (B | C)[];\n",
+        "type A = B & (C & D);\n",
+        "type A = B & (C extends D ? E : F);\n",
     ] {
         stays("a.ts", source);
     }
@@ -109,6 +111,7 @@ fn template_text_never_changes() {
     ] {
         stays("a.js", source);
     }
+    formats("x = `a\r\n  b`", "x = `a\n  b`;\n");
     formats("x = `a  ${ b+c }  d`", "x = `a  ${b + c}  d`;\n");
 }
 

@@ -189,8 +189,7 @@ impl Writer<'_> {
                     || parent.kind == Kind::ArrowFunction
             }
             Kind::ConditionalType => is_element || is_member || is_checked,
-            Kind::Union => is_element || is_member,
-            Kind::Intersection => is_element || parent.kind == Kind::Union,
+            Kind::Union | Kind::Intersection => is_element || is_member,
             Kind::Infer | Kind::TypeOperator => {
                 is_element && parent.kind != Kind::TypeOperator
                     || node.kind == Kind::Infer && node.b != NONE && is_member

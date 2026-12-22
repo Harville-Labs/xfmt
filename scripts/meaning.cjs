@@ -82,6 +82,11 @@ function jsxChildren(node, source) {
   return parts;
 }
 
+/** ECMAScript reads `\r\n` in a template as `\n`, even in its raw text, but TypeScript keeps it. */
+function rawText(node) {
+  return (node.rawText ?? "").replaceAll("\r\n", "\n");
+}
+
 function bare(node) {
   return ts.isParenthesizedExpression(node) ? bare(node.expression) : node;
 }
@@ -142,7 +147,7 @@ function shape(root, rootParent, source) {
     }
     const extra = PROPERTIES.filter((name) => node[name]).map((name) => `${name}=${node[name]}`);
     const text = typeof node.text === "string" && kind !== Kind.SourceFile ? node.text : "";
-    out.push(`${kind} ${node.flags & FLAGS} ${extra} ${text} ${node.rawText ?? ""}`);
+    out.push(`${kind} ${node.flags & FLAGS} ${extra} ${text} ${rawText(node)}`);
     if (ts.isJsxElement(node) || ts.isJsxFragment(node)) {
       if (node.openingElement) {
         visit(node.openingElement, node);
