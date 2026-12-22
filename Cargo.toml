@@ -14,6 +14,9 @@ clap = { version = "4", default-features = false, features = ["std", "derive", "
 ignore = "0.4.35"
 memchr = "2.8.4"
 tempfile = "3"
+unicode-width = "0.2"
+xfmt_format = { path = "crates/xfmt_format" }
+xfmt_layout = { path = "crates/xfmt_layout" }
 xfmt_lint = { path = "crates/xfmt_lint" }
 xfmt_syntax = { path = "crates/xfmt_syntax" }
 
@@ -29,3 +32,8 @@ panic = "deny"
 lto = "fat"
 codegen-units = 1
 panic = "abort"
+
+[profile.oracle]
+inherits = "release"
+panic = "unwind"
+lto = "thin"
