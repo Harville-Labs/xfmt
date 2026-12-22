@@ -1,3 +1,5 @@
+use memchr::memmem;
+
 use super::{Canonical, INDENT, LIMIT, LINE_START, Place, Reader};
 use crate::python::{
     head::Head,
@@ -134,7 +136,11 @@ impl Reader<'_> {
 
     pub(super) fn finish(&mut self, end: usize, end_kind: End, is_stub: bool) -> Option<Canonical> {
         let is_string = self.count == 1 && self.previous == Kind::String;
-        (self.line_fits(end) && !is_string).then_some(Canonical {
+        let changes_kept_text = !self.buffers.quotes.is_empty()
+            && [&b"fmt:"[..], b"yapf:"]
+                .iter()
+                .any(|word| memmem::find(&self.source[self.at..end], word).is_some());
+        (self.line_fits(end) && !is_string && !changes_kept_text).then_some(Canonical {
             head: self.head,
             end_kind,
             end,

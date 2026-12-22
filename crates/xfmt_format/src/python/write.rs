@@ -10,8 +10,9 @@ use super::{
     lex::{End, Lexer, Unit},
     plan,
     spacing::{self, Shape},
-    suite::{INDENT, Suite, is_switch},
+    suite::{INDENT, Suite},
     token::{Comment, Kind, MULTILINE},
+    verbatim::ends_kept,
     verify::changed,
 };
 use crate::{Style, Unformattable};
@@ -41,10 +42,12 @@ impl Suite {
         write_spaces(out, indent);
         let is_docstring = self.is_docstring(source, unit);
         let body = self.stub_body(lexer, unit)?;
-        let last = unit.comments.last();
-        if last.is_some_and(|comment| is_switch(source, *comment, b"skip")) {
+        if ends_kept(source, unit) {
             let end = unit.tokens[unit.tokens.len() - 1].end as usize;
             out.extend_from_slice(&source[unit.tokens[0].start as usize..end]);
+            if is_docstring {
+                self.block().previous = Previous::Docstring;
+            }
         } else if is_docstring {
             let text = unit.tokens[0].text();
             docstring::write(self.doc.bytes(source, text), indent, out);

@@ -1,3 +1,5 @@
+use super::head::Head;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Scope {
     Module,
@@ -31,6 +33,8 @@ pub(super) enum Previous {
 pub(super) enum Next {
     /// A comment that stands alone, or belongs to an ordinary statement.
     Comment,
+    /// A comment with no statement after it in its block.
+    LastComment,
     /// The first comment directly above a definition.
     DefinitionComment,
     /// The first comment directly above an ordinary statement.
@@ -45,6 +49,18 @@ pub(super) enum Next {
     Attached,
     Docstring,
     Statement,
+}
+
+impl Next {
+    pub(super) fn of(head: Head) -> Self {
+        match head {
+            Head::Def | Head::Class => Self::Definition,
+            Head::Decorator => Self::Decorator,
+            Head::Import | Head::From => Self::Import,
+            head if head.is_clause() => Self::Branch,
+            _ => Self::Statement,
+        }
+    }
 }
 
 impl Scope {
@@ -75,9 +91,10 @@ pub(super) fn between(scope: Scope, previous: Previous, next: Next, newlines: u3
         (_, _) if is_definition => scope.most(),
         (Previous::Docstring, _) if scope == Scope::Class => 1,
         (Previous::DocstringComment, Next::Statement | Next::Import) => kept.min(1),
-        (Previous::Docstring, Next::Comment) if scope == Scope::Module => kept,
+        (Previous::Docstring, Next::Comment | Next::LastComment) if scope == Scope::Module => kept,
         (Previous::Docstring, _) if scope == Scope::Module => 1,
-        (Previous::Import, Next::Import | Next::Comment) => kept,
+        (Previous::Import, Next::Import | Next::Comment | Next::LastComment) => kept,
+        (Previous::EndsInDefinition, Next::LastComment) => kept,
         (Previous::EndsInDefinition, Next::Comment) => kept.max(1),
         (Previous::EndsInDefinition, _) => scope.most(),
         (Previous::Import, _) => kept.max(1),

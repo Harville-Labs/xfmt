@@ -8,8 +8,9 @@ use super::{
     layout::comment_text,
     lex::{End, Lexer, Unit},
     node::Tree,
-    spacing,
+    spacing::{self, Shape},
     token::Comment,
+    verbatim::ends_kept,
     verify::Verifier,
     write::{Stub, settle_head},
 };
@@ -90,20 +91,20 @@ impl Suite {
             if self.opens.is_some() && !found {
                 return lexer.fail(source.len(), "a block is missing its body");
             }
-            let depth = if found {
-                self.enter(&lexer, unit, unit.tokens[0].start as usize)?
-            } else {
-                0
-            };
-            if let Some(off) = unit
+            while let Some(off) = unit
                 .leading
                 .iter()
                 .position(|c| is_switch(source, *c, b"off"))
             {
+                let depth = if found {
+                    self.enter(&lexer, unit, unit.tokens[0].start as usize)?
+                } else {
+                    0
+                };
                 found = self.verbatim(&mut lexer, unit, off, depth, out)?;
             }
             if !found {
-                self.leading_comments(source, &unit.leading, 0, Next::Comment, 2, out);
+                self.leading_comments(source, &unit.leading, 0, Next::LastComment, 2, out);
                 return Ok(());
             }
             let depth = self.enter(&lexer, unit, unit.tokens[0].start as usize)?;
@@ -238,10 +239,15 @@ impl Suite {
         if unit.end != End::Header && unit.head.is_compound() {
             return lexer.fail(start, "this statement never reaches its colon");
         }
-        let shape = spacing::annotate(unit).map_err(|offset| Unformattable {
-            offset,
-            reason: "an operator is missing between these expressions",
-        })?;
+        self.join_kept_line(lexer, unit)?;
+        let shape = if ends_kept(lexer.source, unit) {
+            Shape::Plain
+        } else {
+            spacing::annotate(unit).map_err(|offset| Unformattable {
+                offset,
+                reason: "an operator is missing between these expressions",
+            })?
+        };
         let is_docstring = self.is_docstring(lexer.source, unit);
         self.space_out(lexer.source, unit, depth, is_docstring, out);
         self.write(scanner, lexer, unit, shape, style, out)?;
@@ -258,13 +264,7 @@ impl Suite {
         is_docstring: bool,
         out: &mut Vec<u8>,
     ) {
-        let next = match unit.head {
-            Head::Def | Head::Class => Next::Definition,
-            Head::Decorator => Next::Decorator,
-            Head::Import | Head::From => Next::Import,
-            head if head.is_clause() => Next::Branch,
-            _ => Next::Statement,
-        };
+        let next = Next::of(unit.head);
         let is_attached =
             self.leading_comments(source, &unit.leading, depth, next, unit.newlines, out);
         let follows_comment = is_attached && unit.newlines < 2;
@@ -308,14 +308,20 @@ impl Suite {
         {
             outer.previous = Previous::DecoratorComment;
         }
+        let mut follows_own_comment = false;
         for (index, comment) in comments.iter().enumerate() {
             while self.blocks.len() > depth + 1 && self.block().column > comment.column {
                 self.close_block();
             }
-            let is_attached = index >= attached && self.blocks.len() == depth + 1;
+            let is_own = self.blocks.len() == depth + 1;
+            let is_attached = is_own && index >= attached;
+            let is_next = is_attached && index > attached && follows_own_comment;
+            follows_own_comment = is_own;
             let next = match unit {
+                Next::LastComment => Next::LastComment,
+                _ if !is_own => Next::LastComment,
                 Next::Branch => Next::Branch,
-                _ if is_attached && index > attached => Next::Attached,
+                _ if is_next => Next::Attached,
                 Next::Definition | Next::Decorator if is_attached => Next::DefinitionComment,
                 Next::Statement if is_attached => Next::StatementComment,
                 Next::Import if is_attached => Next::ImportComment,

@@ -77,6 +77,14 @@ impl Unit {
     }
 }
 
+/// Where a lexer is, to read ahead and come back.
+#[derive(Clone, Copy)]
+pub(super) struct Position<'a> {
+    at: usize,
+    spans: &'a [Span],
+    starts_line: bool,
+}
+
 pub(crate) struct Lexer<'a> {
     pub(crate) source: &'a [u8],
     pub(crate) at: usize,
@@ -152,6 +160,24 @@ impl<'a> Lexer<'a> {
             );
         }
         Ok(())
+    }
+
+    pub(super) fn place(&self) -> Position<'a> {
+        Position {
+            at: self.at,
+            spans: self.spans,
+            starts_line: self.starts_line,
+        }
+    }
+
+    pub(super) fn go_back(&mut self, place: Position<'a>) {
+        self.at = place.at;
+        self.spans = place.spans;
+        self.starts_line = place.starts_line;
+    }
+
+    pub(super) fn is_at_line_start(&self) -> bool {
+        self.starts_line
     }
 
     /// Returns where a block body ends when it is only `...`, given its header's column.
