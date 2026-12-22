@@ -4,12 +4,12 @@ Usage: uv run --no-project --python 3.13 python -I scripts/oracle_rust.py CORPUS
     [--sample N] [--seed N] [--show N] [--kept]
 
 WORK holds rustfmt's output for every input it has seen, and xfmt's output in `ours`. `--kept`
-compares the input itself instead of xfmt's output, which gives the baseline.
+compares the input itself instead of xfmt's output, which gives the baseline. Files over 1 MB are
+not compared with rustfmt, but every other check covers them.
 """
 
 import argparse
 import hashlib
-import multiprocessing
 import pathlib
 import random
 import shutil
@@ -19,61 +19,63 @@ from collections import Counter
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
-from oracle import changed_lines, percent, run_xfmt  # noqa: E402
+from guarded import run_guarded  # noqa: E402
+from oracle import changed_lines, percent  # noqa: E402
 
 EDITIONS = ("2024", "2021", "2018", "2015")
-TIMEOUT_SECONDS = 60
-WORKERS = 4
+MOST_BYTES = 1_000_000
+RUSTFMT_BATCH = 200
+BATCH = 2500
 
 
-def ask_rustfmt(paths: tuple[pathlib.Path, pathlib.Path]) -> tuple[str, str]:
-    """Returns the edition that worked, or why none did, and the digest of the input.
-
-    The answer for each input is kept in the cache under that digest.
-    """
-    source, cache = paths
-    text = source.read_bytes()
-    digest = hashlib.sha256(text).hexdigest()
+def places(cache: pathlib.Path, digest: str) -> tuple[pathlib.Path, pathlib.Path]:
     folder = cache / digest[:2]
-    known = folder / f"{digest}.edition"
-    if known.exists():
-        return known.read_text(), digest
-    folder.mkdir(parents=True, exist_ok=True)
-    answer = "failed"
-    for edition in EDITIONS:
-        command = ["rustfmt", "--edition", edition, "--config", "max_width=100"]
-        try:
-            result = subprocess.run(
-                command, input=text, capture_output=True, cwd="/", timeout=TIMEOUT_SECONDS
-            )
-        except subprocess.TimeoutExpired:
-            answer = "timeout"
-            break
-        if result.stdout or not text.strip():
-            (folder / digest).write_bytes(result.stdout)
-            answer = edition
-            break
-    known.write_text(answer)
-    return answer, digest
+    return folder / digest, folder / f"{digest}.edition"
+
+
+def ask_rustfmt(corpus: pathlib.Path, cache: pathlib.Path) -> None:
+    """Formats each file named on standard input and keeps the answer under its digest."""
+    for name in sys.stdin.read().splitlines():
+        text = (corpus / name).read_bytes()
+        output, edition_file = places(cache, hashlib.sha256(text).hexdigest())
+        output.parent.mkdir(parents=True, exist_ok=True)
+        answer = "failed"
+        for edition in EDITIONS:
+            command = ["rustfmt", "--edition", edition, "--config", "max_width=100"]
+            result = subprocess.run(command, input=text, capture_output=True, cwd="/")
+            if result.stdout or not text.strip():
+                output.write_bytes(result.stdout)
+                answer = edition
+                break
+        edition_file.write_text(answer)
+        print(f"{answer}\t{name}")
 
 
 def ask_about_all(corpus: pathlib.Path, cache: pathlib.Path, files: list[str]) -> dict:
-    with multiprocessing.Pool(WORKERS) as pool:
-        pairs = [(corpus / file, cache) for file in files]
-        return dict(zip(files, pool.imap(ask_rustfmt, pairs, chunksize=16), strict=True))
+    digests = {file: hashlib.sha256((corpus / file).read_bytes()).hexdigest() for file in files}
+    unknown = {digest: file for file, digest in digests.items()}
+    unknown = {file: digest for digest, file in unknown.items()}
+    unknown = {file: name for file, name in unknown.items() if not places(cache, name)[1].exists()}
+    command = [sys.executable, "-I", __file__, str(corpus), str(cache), "--ask"]
+    for file, answer in run_guarded(command, sorted(unknown), RUSTFMT_BATCH).items():
+        places(cache, unknown[file])[1].write_text(answer)
+    return {file: (places(cache, name)[1].read_text(), name) for file, name in digests.items()}
+
+
+def format_all(corpus: pathlib.Path, output: pathlib.Path, files: list[str]) -> dict[str, str]:
+    build = ["cargo", "build", "--quiet", "-j2", "--profile", "oracle", "--example", "format_tree"]
+    subprocess.run([*build, "-p", "xfmt_format"], cwd=ROOT, check=True)
+    shutil.rmtree(output, ignore_errors=True)
+    command = [ROOT / "target/oracle/examples/format_tree", corpus, output, "ruff"]
+    return run_guarded(command, files, BATCH)
 
 
 def check_meaning(corpus: pathlib.Path, output: pathlib.Path, files: list[str]) -> dict[str, str]:
     checker = ROOT / "scripts/rust_meaning"
-    build = ["cargo", "build", "--quiet", "--release", "--locked", "-j4"]
+    build = ["cargo", "build", "--quiet", "--release", "--locked", "-j2"]
     subprocess.run(build, cwd=checker, check=True)
-    binary = checker / "target/release/rust_meaning"
-    command = [binary, corpus, output]
-    result = subprocess.run(command, input="\n".join(files), capture_output=True, text=True)
-    if result.returncode != 0:
-        sys.exit(f"rust_meaning failed: {result.stderr}")
-    lines = (line.split("\t") for line in result.stdout.splitlines())
-    return {file: status for status, file in lines}
+    command = [checker / "target/release/rust_meaning", corpus, output]
+    return run_guarded(command, files, BATCH)
 
 
 def main() -> None:
@@ -84,8 +86,12 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--show", type=int, default=15)
     parser.add_argument("--kept", action="store_true")
+    parser.add_argument("--ask", action="store_true", help=argparse.SUPPRESS)
     arguments = parser.parse_args()
     corpus, work = arguments.corpus.resolve(), arguments.work.resolve()
+    if arguments.ask:
+        ask_rustfmt(corpus, work)
+        return
     work.mkdir(parents=True, exist_ok=True)
 
     cache = work / "oracle-cache"
@@ -93,23 +99,22 @@ def main() -> None:
     files = sorted(str(path.relative_to(corpus)) for path in found)
     if arguments.sample:
         files = random.Random(arguments.seed).sample(files, arguments.sample)
-    answers = ask_about_all(corpus, cache, files)
-    formattable = [file for file in files if answers[file][0].isdigit()]
+    small = [file for file in files if (corpus / file).stat().st_size <= MOST_BYTES]
+    answers = ask_about_all(corpus, cache, small)
+    formattable = [file for file in small if answers[file][0].isdigit()]
 
-    if arguments.kept:
-        output, statuses = corpus, dict.fromkeys(files, "ok")
-    else:
-        build = ["cargo", "build", "--quiet", "-j4", "--profile", "oracle"]
-        subprocess.run([*build, "--example", "format_tree", "-p", "xfmt_format"], cwd=ROOT, check=True)
+    output, statuses = corpus, dict.fromkeys(files, "ok")
+    if not arguments.kept:
         output = work / "ours"
-        statuses = run_xfmt(corpus, output, files, "ruff")
+        statuses = format_all(corpus, output, files)
     expected_root, actual_root = work / "expected", work / "actual"
     for root in (expected_root, actual_root):
         shutil.rmtree(root, ignore_errors=True)
     identical, mismatched, total_lines = 0, [], 0
     for file in formattable:
-        expected = (cache / answers[file][1][:2] / answers[file][1]).read_bytes().replace(b"\r\n", b"\n")
-        actual = (output / file).read_bytes()
+        oracle = places(cache, answers[file][1])[0]
+        expected = oracle.read_bytes().replace(b"\r\n", b"\n")
+        actual = (output / file).read_bytes() if (output / file).exists() else b""
         total_lines += expected.count(b"\n")
         if expected == actual:
             identical += 1
@@ -121,14 +126,14 @@ def main() -> None:
             target.write_bytes(text)
 
     count = len(formattable)
-    chosen = Counter(answers[file][0] for file in files)
-    print(f"files: {len(files)}, of which rustfmt formats {count}: {dict(chosen)}")
+    chosen = Counter(answers[file][0] for file in small)
+    print(f"files: {len(files)}, over 1 MB: {len(files) - len(small)}")
+    print(f"of the others, rustfmt formats {count}, by edition: {dict(chosen)}")
     print(f"identical to rustfmt: {percent(identical, count)}")
     differing = changed_lines(work, "actual", "expected") if mismatched else 0
     print(f"lines matching: {percent(total_lines - differing, total_lines)}")
     if not arguments.kept:
-        meanings = check_meaning(corpus, output, files)
-        report(statuses, meanings, formattable, arguments.show)
+        report(statuses, check_meaning(corpus, output, files), formattable, arguments.show)
     (work / "mismatched").write_text("\n".join(mismatched))
 
 
@@ -142,10 +147,12 @@ def report(
         if meaning != "same":
             found = [file for file in meanings if meanings[file] == meaning]
             print("".join(f"  {file}\n" for file in found[:show]), end="")
-    for name in ("unstable", "crashed", "unsupported language"):
+    others = sorted({name for name in statuses.values() if not name.startswith("unformattable")})
+    for name in others:
         found = [file for file, status in statuses.items() if status == name]
         print(f"{name}: {len(found)}")
-        print("".join(f"  {file}\n" for file in found[:show]), end="")
+        if name != "ok":
+            print("".join(f"  {file}\n" for file in found[:show]), end="")
     reasons = Counter(statuses[file].split(": ", 1)[1] for file in refused)
     for reason, times in reasons.most_common(show):
         example = next(file for file in refused if statuses[file].endswith(reason))

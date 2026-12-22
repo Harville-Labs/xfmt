@@ -15,7 +15,7 @@ use std::{
     thread,
 };
 
-const WORKERS: usize = 4;
+const WORKERS: usize = 2;
 const STACK_BYTES: usize = 256 << 20;
 
 fn main() -> io::Result<()> {
