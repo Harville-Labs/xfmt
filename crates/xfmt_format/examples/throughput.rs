@@ -1,16 +1,16 @@
-//! Measures one-core formatting speed over every Python file listed on standard input. The
+//! Measures one-core formatting speed over every file listed on standard input. The
 //! files are read before the clock starts, and nothing is written.
 
 use std::{
     fs,
     hint::black_box,
     io::{self, BufRead},
-    path::{Path, PathBuf},
+    path::PathBuf,
     time::Instant,
 };
 
 use xfmt_format::Formatter;
-use xfmt_syntax::{Scanner, for_path};
+use xfmt_syntax::{LANGUAGES, Scanner, for_path};
 
 struct Run {
     megabytes_per_second: f64,
@@ -26,13 +26,16 @@ fn main() -> io::Result<()> {
     let runs: usize = runs.ok_or_else(usage)?;
     let mut sources = Vec::new();
     for file in io::stdin().lock().lines() {
-        sources.push(fs::read(input.join(file?))?);
+        let path = input.join(file?);
+        let unsupported = || io::Error::other("this extension has no formatter");
+        let (index, _) = for_path(&path).ok_or_else(unsupported)?;
+        sources.push((index, fs::read(path)?));
     }
     let scanned = (0..runs).map(|_| run(&sources, false));
     let scanned = scanned.collect::<io::Result<Vec<_>>>()?;
     let formatted = (0..runs).map(|_| run(&sources, true));
     let formatted = formatted.collect::<io::Result<Vec<_>>>()?;
-    let bytes: usize = sources.iter().map(Vec::len).sum();
+    let bytes: usize = sources.iter().map(|(_, source)| source.len()).sum();
     println!("files: {}, bytes: {bytes}", sources.len());
     report("find strings and comments", scanned);
     report("format, that included", formatted);
@@ -53,20 +56,18 @@ fn report(name: &str, mut runs: Vec<Run>) {
     );
 }
 
-fn run(sources: &[Vec<u8>], formats: bool) -> io::Result<Run> {
-    let unsupported = || io::Error::other("Python has no formatter");
-    let (_, syntax) = for_path(Path::new("a.py")).ok_or_else(unsupported)?;
-    let scanner = Scanner::new(syntax);
-    let mut formatter = Formatter::new(syntax).ok_or_else(unsupported)?;
+fn run(sources: &[(usize, Vec<u8>)], formats: bool) -> io::Result<Run> {
+    let scanners: Vec<Scanner> = LANGUAGES.iter().map(Scanner::new).collect();
+    let mut formatters: Vec<_> = LANGUAGES.iter().map(Formatter::new).collect();
     let mut spans = Vec::new();
     let mut out = Vec::new();
     let (mut bytes, mut failed, mut written) = (0, 0, 0);
     let start = Instant::now();
-    for source in sources {
+    for (index, source) in sources {
         spans.clear();
-        scanner.scan(source, |span| spans.push(span));
+        scanners[*index].scan(source, |span| spans.push(span));
         black_box(&spans);
-        if formats {
+        if formats && let Some(formatter) = &mut formatters[*index] {
             failed += usize::from(formatter.format(source, &spans, &mut out).is_err());
             written += black_box(&out).len();
         }

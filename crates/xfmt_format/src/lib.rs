@@ -1,4 +1,5 @@
 mod python;
+mod typescript;
 
 use std::fmt;
 
@@ -35,6 +36,7 @@ impl std::error::Error for Unformattable {}
 
 enum Language {
     Python(Box<python::Suite>),
+    TypeScript(Box<typescript::Script>),
 }
 
 /// Formats files in one language, reusing its buffers between them.
@@ -51,6 +53,9 @@ impl Formatter {
     pub fn new(syntax: &'static Syntax) -> Option<Self> {
         let language = match syntax.grammar {
             Grammar::Python => Language::Python(Box::default()),
+            Grammar::EcmaScript(dialect) => {
+                Language::TypeScript(Box::new(typescript::Script::new(dialect)))
+            }
             _ => return None,
         };
         Some(Self {
@@ -100,6 +105,7 @@ impl Formatter {
     ) -> Result<(), Unformattable> {
         match &mut self.language {
             Language::Python(suite) => suite.format(&self.scanner, source, spans, self.style, out),
+            Language::TypeScript(script) => script.format(source, self.style, out),
         }
     }
 }
