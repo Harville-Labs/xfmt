@@ -217,7 +217,7 @@ impl Suite {
         let plan = plan::plan(unit, &mut self.tree)?;
         self.stack.clear();
         let mut layout = Layout {
-            source: source,
+            source,
             tokens: &unit.tokens,
             comments: &unit.comments,
             next_comment: 0,

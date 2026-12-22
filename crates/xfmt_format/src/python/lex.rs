@@ -244,10 +244,7 @@ impl<'a> Lexer<'a> {
         }
         unit.newlines = newlines;
         unit.column = column;
-        if self.at >= self.source.len() {
-            return Ok(false);
-        }
-        Ok(true)
+        Ok(self.at < self.source.len())
     }
 
     fn comment_end(&mut self) -> Result<usize, Unformattable> {

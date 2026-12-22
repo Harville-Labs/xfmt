@@ -159,7 +159,7 @@ fn word_bytes(bytes: u64) -> u64 {
     const ONES: u64 = 0x0101_0101_0101_0101;
     let from = |low: u8| ONES * u64::from(0x80 - low);
     let ascii = bytes & !HIGH;
-    let lower = ascii | ONES * 0x20;
+    let lower = ascii | (ONES * 0x20);
     let letters = (lower + from(b'a')) & !(lower + from(b'z' + 1));
     let digits = (ascii + from(b'0')) & !(ascii + from(b'9' + 1));
     let underscores = !((ascii ^ (ONES * 0x5F)) + ONES * 0x7F);

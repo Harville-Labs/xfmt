@@ -41,9 +41,8 @@ impl Lexer<'_> {
         }
         let kind = word.kind();
         self.push(unit, kind, start, end);
-        if unit.tokens.len() == 1 {
-            unit.head = word.head();
-        } else if unit.tokens.len() == 2 && unit.head == Head::Async {
+        let count = unit.tokens.len();
+        if count == 1 || count == 2 && unit.head == Head::Async {
             unit.head = word.head();
         }
         let text = &self.source[start..end];

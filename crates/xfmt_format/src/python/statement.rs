@@ -48,7 +48,7 @@ impl Layout<'_> {
                 self.unwrapped(iterable);
             }
             Plan::With { items, open } => self.with(items, open),
-            Plan::From { names } => self.from_import(names as usize),
+            Plan::From { names } => self.import_from(names as usize),
             Plan::Definition {
                 types,
                 open,
@@ -247,7 +247,7 @@ impl Layout<'_> {
         }
     }
 
-    fn from_import(&mut self, names: usize) {
+    fn import_from(&mut self, names: usize) {
         let is_wrapped = self.kind(names - 1) == Kind::OpenParen;
         self.words(0, names - usize::from(is_wrapped));
         self.doc.space();
