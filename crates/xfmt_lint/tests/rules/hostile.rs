@@ -84,3 +84,58 @@ fn every_prefix_of_a_brace_language_file_is_read_without_failing() {
         }
     }
 }
+
+#[test]
+fn deep_or_repetitive_risky_calls_take_linear_time_and_no_stack() {
+    let many = 5_000;
+    for source in [
+        "os.system(".repeat(many),
+        "os.system(".repeat(many) + &")".repeat(many),
+        "os.system(a)\n".repeat(many),
+        "subprocess.run(a, shell=True, ".repeat(many),
+        format!("os.system({}1)\n", "'a' + ".repeat(many)),
+        format!("os.system(f'{}')\n", "{a}".repeat(many)),
+        format!("os.system('{}' % a)\n", "%s %(".repeat(many)),
+        format!("os.system('{}'.format(a))\n", "{} { ".repeat(many)),
+        format!(
+            "a = 1\n{}",
+            "db.execute('select a from b where c = ' + d)\n".repeat(many)
+        ),
+        "a.verify_mode = CERT_NONE\n".repeat(many),
+        "password = random.random()\n".repeat(many),
+    ] {
+        finishes("a.py", &source);
+    }
+    for source in [
+        "import 'child_process'; ".to_owned() + &"exec(".repeat(many),
+        "import 'child_process'; ".to_owned() + &"exec(a); ".repeat(many),
+        format!("a.innerHTML = `<b>{}`", "${".repeat(many)),
+        format!("a.innerHTML = `<b>{}`", "${a.name ".repeat(many)),
+        "a.innerHTML = '<' + ".repeat(many),
+        "a.rejectUnauthorized = false; ".repeat(many),
+        "{ a.rejectUnauthorized = false; ".repeat(many),
+        "Command::new(\"sh\").arg(".repeat(many),
+        "format!(\"{}\", query(".repeat(many),
+        "snprintf(a, b); system(a); ".repeat(many),
+        "AKIA ".repeat(many),
+        ["-----BEGIN PRIV", "ATE KEY-----"].concat().repeat(many),
+    ] {
+        for path in ["a.ts", "a.rs", "a.c", "a.hpp"] {
+            finishes(path, &source);
+        }
+    }
+}
+
+#[test]
+fn every_prefix_of_a_risky_call_is_read_without_failing() {
+    let python = "import yaml\nfor a in ('b', 'c'):\n    d = f'e {a!r:>3} {{' 'g' \"\"\"h\"\"\"\n    os.system(d % (a, 1) + '{0} {x}'.format(1, x=2))\nsubprocess.run(['sh', '-c', f'{a}'], shell=True)\neval(a, {'__builtins__': {}})\ndb.execute(text('select a from b where c = %s' % d))\nyaml.load(a, Loader=yaml.Loader)\ntorch.load(a, weights_only=False)\npickle.loads(request.data)\nrequests.get(a, verify=False)\nif a:\n    b.verify_mode = ssl.CERT_NONE\npassword = random.choice(a)\ntempfile.mktemp()\n";
+    let braces = "import 'child_process'; const a = `b ${c} d`; exec(a); spawn('sh', ['-c', a], { shell: true }); eval(a); new Function(a); db.query(`select a from b where c = ${d}`); e.innerHTML = `<b>${f.name}</b>`; g.rejectUnauthorized = false; const password = Math.random(); fn f() { let b = format!(\"c {} {d}\", e); Command::new(\"sh\").args([\"-c\", &b]).arg(a); x.danger_accept_invalid_certs(true); snprintf(h, 1, \"%s\", i); system(h); curl(j, CURLOPT_SSL_VERIFYPEER, 0L); mktemp(k); }";
+    for (source, paths) in [(python, &["a.py"][..]), (braces, &["a.ts", "a.rs", "a.c"])] {
+        for end in 0..source.len() {
+            for path in paths {
+                lint(path, &source[..end]);
+                lint(path, &source[end..]);
+            }
+        }
+    }
+}

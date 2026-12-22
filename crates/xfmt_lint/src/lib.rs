@@ -10,6 +10,7 @@ mod nesting;
 mod place;
 mod python;
 mod rule;
+mod security;
 mod shape;
 mod token;
 
@@ -25,6 +26,7 @@ use crate::{
     component::{Scripts, Surroundings},
     curly::{Curly, Input},
     python::Python,
+    security::Secrets,
     token::Tokens,
 };
 
@@ -44,6 +46,7 @@ pub struct Linter {
     curly: Curly,
     mistakes: MistakeFinder,
     scripts: Scripts,
+    secrets: Secrets,
 }
 
 impl Linter {
@@ -61,6 +64,7 @@ impl Linter {
         } else {
             self.code(path, syntax, source, spans, None, findings);
         }
+        self.secrets.check(path, source, findings);
         findings.sort_by_key(|finding| finding.offset);
     }
 
@@ -77,6 +81,7 @@ impl Linter {
         self.tokens.read(syntax, source, spans);
         banned::check(path, syntax, source, &mut self.tokens, findings);
         shape::check(syntax, source, &self.tokens.list, findings);
+        security::check(path, syntax, source, &self.tokens.list, findings);
         if syntax.name == "Python" {
             self.python.check(path, source, &mut self.tokens, findings);
         } else {

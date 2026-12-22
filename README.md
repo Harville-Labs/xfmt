@@ -28,6 +28,22 @@ xfmt fixes most of what yamllint's default rules report, such as indentation, br
 
 It leaves out three yamllint defaults on purpose. A missing `---` and a `True` mean the same everywhere. A line that is still too long after formatting is usually one long string.
 
+## Security
+
+xfmt reports these mistakes in Python, TypeScript, JavaScript, Rust, C and C++, where they apply:
+
+- `shell-injection`: a shell command built from a value
+- `dynamic-code`: `eval`, `exec` or `new Function` on text that isn't fixed
+- `sql-injection`: a value put into the text of a query
+- `unsafe-load`: a loader that can run code from the file, such as `yaml.load` or `torch.load` with `weights_only=False`
+- `unverified-tls`: a connection that doesn't check the certificate
+- `raw-html`: a name, a message or other text put into a page as HTML
+- `predictable-file`: a temporary file with a name that others can guess
+- `weak-random`: a password or token made with a predictable generator
+- `secret`: a key for AWS, GitHub, Anthropic, OpenAI, Slack or Stripe, or a private key
+
+`secret` also covers YAML and TOML, and the message never shows the key. The other rules skip tests, examples and benchmarks. xfmt only reads the text of one file at a time, so it reports what is certain there and misses the rest.
+
 ## Speed
 
 <picture>

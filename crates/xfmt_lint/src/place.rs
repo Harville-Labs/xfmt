@@ -1,9 +1,23 @@
 use std::path::Path;
 
+const TEST_SUPPORT: &[&str] = &[
+    "benches",
+    "benchmarks",
+    "examples",
+    "fixtures",
+    "spec",
+    "test-fixtures",
+    "testdata",
+    "testing",
+    "testsuite",
+];
+
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Place {
     pub(crate) owns_environment: bool,
     pub(crate) prints_output: bool,
+    /// Tests and what they use, such as fixtures and benchmarks.
+    pub(crate) holds_test_code: bool,
 }
 
 impl Place {
@@ -35,6 +49,7 @@ impl Place {
         Self {
             owns_environment: is_settings || is_script || is_test,
             prints_output: is_script,
+            holds_test_code: is_test || is_within(TEST_SUPPORT),
         }
     }
 }

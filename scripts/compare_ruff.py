@@ -35,6 +35,13 @@ EQUIVALENTS = {
     "dangling-task": ["RUF006"],
     "naive-utc": ["DTZ003", "DTZ004"],
     "broad-raises": ["B017"],
+    "shell-injection": ["S602", "S604", "S605"],
+    "dynamic-code": ["S102", "S307"],
+    "sql-injection": ["S608"],
+    "unsafe-load": ["S301", "S302", "S506"],
+    "unverified-tls": ["S323", "S501"],
+    "predictable-file": ["S306"],
+    "weak-random": ["S311"],
 }
 
 FINDING = re.compile(r"^(?P<file>.+?):(?P<line>\d+):\d+ (?P<rule>[a-z-]+): ")

@@ -76,4 +76,13 @@ rules! {
     IncludeGuard "include-guard"
     UndefinedAlias "undefined-alias"
     AmbiguousBoolean "ambiguous-boolean"
+    ShellInjection "shell-injection"
+    DynamicCode "dynamic-code"
+    SqlInjection "sql-injection"
+    UnsafeLoad "unsafe-load"
+    UnverifiedTls "unverified-tls"
+    Secret "secret"
+    RawHtml "raw-html"
+    PredictableFile "predictable-file"
+    WeakRandom "weak-random"
 }

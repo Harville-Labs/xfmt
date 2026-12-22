@@ -484,6 +484,7 @@ dependencies = [
 name = "xfmt_lint"
 version = "0.1.0"
 dependencies = [
+ "aho-corasick",
  "memchr",
  "xfmt_format",
  "xfmt_syntax",

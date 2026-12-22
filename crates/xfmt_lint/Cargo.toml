@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+aho-corasick.workspace = true
 memchr.workspace = true
 xfmt_format.workspace = true
 xfmt_syntax.workspace = true

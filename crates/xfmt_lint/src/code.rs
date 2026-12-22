@@ -52,6 +52,11 @@ impl Code {
         self >= word::ARITHMETIC_ERROR && self <= word::ZIP
     }
 
+    /// Whether the word can start a call that a security rule looks at.
+    pub(crate) fn is_risky(self) -> bool {
+        (self >= word::SYSTEM && self <= word::TEMPNAM) || matches!(self, word::EVAL | word::EXEC)
+    }
+
     pub(crate) fn opens(self) -> bool {
         self.is_any(b"([{") || self == Self::PLACEHOLDER_OPEN
     }
@@ -168,5 +173,26 @@ words! {
     ENUM "enum" INTERFACE "interface"
     NAMESPACE "namespace" NTH "nth" OF "of" PROMISE "Promise"
     MEMSET "memset" REACT "React" USING "using" STD "std" UNION_TYPE "union"
-    DECLARE "declare" EXTENDS "extends"
+    DECLARE "declare" EXTENDS "extends" CONST "const" MUT "mut" GET "get" SNPRINTF "snprintf"
+
+    SYSTEM "system" POPEN "popen" GETOUTPUT "getoutput" GETSTATUSOUTPUT "getstatusoutput"
+    CREATE_SUBPROCESS_SHELL "create_subprocess_shell" SHELL "shell" RUN "run" CALL "call"
+    CHECK_CALL "check_call" CHECK_OUTPUT "check_output" POPEN_CLASS "Popen" EXEC_SYNC "execSync"
+    EXEC_ASYNC "execAsync" SPAWN "spawn" SPAWN_SYNC "spawnSync" EXEC_FILE "execFile"
+    EXEC_FILE_SYNC "execFileSync" COMMAND "Command" FUNCTION_CLASS "Function"
+    EXECUTE "execute" EXECUTEMANY "executemany" EXECUTESCRIPT "executescript" QUERY "query"
+    QUERY_AS "query_as" QUERY_RAW "query_raw" EXECUTE_RAW "execute_raw" RAW "raw"
+    PREPARE "prepare" QUERY_RAW_UNSAFE "$queryRawUnsafe" EXECUTE_RAW_UNSAFE "$executeRawUnsafe"
+    EXEC_DRIVER_SQL "exec_driver_sql" READ_SQL "read_sql" READ_SQL_QUERY "read_sql_query" LOAD "load" LOADS "loads"
+    UNSAFE_LOAD "unsafe_load" WEIGHTS_ONLY "weights_only" ALLOW_PICKLE "allow_pickle"
+    ACCEPT_INVALID_CERTS "danger_accept_invalid_certs"
+    ACCEPT_INVALID_HOSTNAMES "danger_accept_invalid_hostnames"
+    CURL_VERIFY_PEER "CURLOPT_SSL_VERIFYPEER" CURL_VERIFY_HOST "CURLOPT_SSL_VERIFYHOST"
+    VERIFY "verify" UNVERIFIED_CONTEXT "_create_unverified_context" VERIFY_MODE "verify_mode"
+    REJECT_UNAUTHORIZED "rejectUnauthorized" NODE_TLS "NODE_TLS_REJECT_UNAUTHORIZED"
+    INNER_HTML "innerHTML" OUTER_HTML "outerHTML" DANGEROUS_HTML "__html" WRITE "write"
+    WRITELN "writeln" INSERT_ADJACENT_HTML "insertAdjacentHTML" RANDOM "random"
+    MATH_OBJECT "Math" MKTEMP "mktemp" TMPNAM "tmpnam" TEMPNAM "tempnam"
+
+    CERT_NONE "CERT_NONE"
 }
