@@ -18,6 +18,7 @@ pub(super) fn lex(
     comments.clear();
     let mut lexer = Lexer {
         source,
+        is_ascii: source.is_ascii(),
         at: 0,
         previous: 0,
         lines: 0,
@@ -36,6 +37,7 @@ pub(super) fn lex(
 
 struct Lexer<'a> {
     source: &'a [u8],
+    is_ascii: bool,
     at: usize,
     /// Where the previous token or comment ended.
     previous: usize,
@@ -87,7 +89,13 @@ impl Lexer<'_> {
     }
 
     fn skip_spaces(&mut self) {
-        while self.source[self.at..].starts_with(b"        ") {
+        const SPACES: u64 = u64::from_le_bytes([b' '; 8]);
+        while let Some(chunk) = self.source[self.at..].first_chunk() {
+            let others = u64::from_le_bytes(*chunk) ^ SPACES;
+            if others != 0 {
+                self.at += others.trailing_zeros() as usize / 8;
+                return;
+            }
             self.at += 8;
         }
         while self.byte(self.at) == b' ' {
@@ -97,11 +105,9 @@ impl Lexer<'_> {
 
     #[inline]
     fn push(&mut self, kind: Kind, end: usize, flags: u8) {
-        let gap = match self.at - self.previous {
-            0 => TIGHT,
-            1 if self.source[self.previous] == b' ' => ONE_SPACE,
-            _ => 0,
-        };
+        let width = self.at - self.previous;
+        let is_space = width == 1 && self.byte(self.previous) == b' ';
+        let gap = (TIGHT * u8::from(width == 0)) | (ONE_SPACE * u8::from(is_space));
         self.tokens.push(Token {
             start: self.at as u32,
             end: end as u32,
@@ -151,16 +157,13 @@ impl Lexer<'_> {
                 _ => {}
             }
         }
-        if kind == Kind::Name {
-            self.push_wide(kind, end);
-        } else {
-            self.push(kind, end, 0);
-        }
+        self.push_wide(kind, end);
         Ok(())
     }
 
+    #[inline]
     fn push_wide(&mut self, kind: Kind, end: usize) {
-        let is_wide = !self.source[self.at..end].is_ascii();
+        let is_wide = !self.is_ascii && !self.source[self.at..end].is_ascii();
         self.push(kind, end, if is_wide { WIDE } else { 0 });
     }
 
@@ -209,7 +212,11 @@ impl Lexer<'_> {
 
     fn push_text(&mut self, end: usize) {
         let text = &self.source[self.at..end];
-        let mut flags = if text.is_ascii() { 0 } else { WIDE };
+        let mut flags = if self.is_ascii || text.is_ascii() {
+            0
+        } else {
+            WIDE
+        };
         if memchr(b'\n', text).is_some() {
             flags |= MULTILINE;
         }

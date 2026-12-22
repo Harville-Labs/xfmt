@@ -82,7 +82,7 @@ const fn slot(packed: u64) -> usize {
 }
 
 /// Returns the end of the word at `start`, and which word it is.
-#[inline]
+#[inline(always)]
 pub(super) fn word(source: &[u8], start: usize) -> (usize, Kind) {
     let Some(chunk) = source.get(start..).and_then(<[u8]>::first_chunk::<CHUNK>) else {
         let end = start

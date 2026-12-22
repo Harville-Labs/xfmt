@@ -60,6 +60,9 @@ pub(super) struct Walk<'v, 'a> {
 
 impl Verifier<'_> {
     pub(super) fn check(&self) -> Result<(), Unformattable> {
+        if self.source == self.text {
+            return Ok(());
+        }
         let mut walk = Walk {
             v: self,
             at: 0,
@@ -100,6 +103,16 @@ impl Walk<'_, '_> {
             let token = self.v.tokens[index];
             if token.kind == Kind::End {
                 break;
+            }
+            let until = self
+                .v
+                .moved
+                .get(run)
+                .map_or(usize::MAX, |run| run.0 as usize);
+            index = self.same(index, until).ok_or_else(|| self.changed(index))?;
+            let token = self.v.tokens[index];
+            if index == until || token.kind == Kind::End {
+                continue;
             }
             index += self.step(index, token).ok_or_else(|| self.changed(index))?;
         }
@@ -160,6 +173,35 @@ impl Walk<'_, '_> {
         self.at += length;
         self.last = last;
         self.skip_space()
+    }
+
+    /// Reads the tokens that are written in the text as they are in the source, spaces and
+    /// comments included. Returns the first token after them.
+    fn same(&mut self, index: usize, until: usize) -> Option<usize> {
+        let mut index = index;
+        let tokens = self.v.tokens;
+        let from = tokens[index].start as usize;
+        let at = self.at;
+        let end = from + common_length(&self.v.source[from..], &self.v.text[at..]);
+        while index < until {
+            let token = tokens[index];
+            let next = tokens[index + 1];
+            let is_nested = token.kind == next.kind && token.kind.is_open();
+            let closes_change =
+                token.kind.is_close() && self.open.last().is_none_or(|top| top.side != Side::Both);
+            if next.start as usize >= end || is_nested || closes_change {
+                break;
+            }
+            self.at = at + token.start as usize - from;
+            self.track(token, index)?;
+            self.advance(token.kind);
+            self.at = at + next.start as usize - from;
+            self.comment = next.comments as usize;
+            self.is_tight = next.start == token.end;
+            self.last = self.v.source[token.end as usize - 1];
+            index += 1;
+        }
+        Some(index)
     }
 
     /// Matches a token with the text. Returns how many tokens were read.
@@ -305,6 +347,24 @@ impl Walk<'_, '_> {
         let is_macro = self.previous == Kind::Not && self.before_previous == Kind::Name;
         !is_call && !is_macro
     }
+}
+
+/// Returns how many bytes are the same at the start of both.
+fn common_length(old: &[u8], new: &[u8]) -> usize {
+    const CHUNK: usize = 16;
+    let mut at = 0;
+    while let (Some(old), Some(new)) = (
+        old.get(at..).and_then(<[u8]>::first_chunk::<CHUNK>),
+        new.get(at..).and_then(<[u8]>::first_chunk::<CHUNK>),
+    ) {
+        let differing = u128::from_le_bytes(*old) ^ u128::from_le_bytes(*new);
+        if differing != 0 {
+            return at + differing.trailing_zeros() as usize / 8;
+        }
+        at += CHUNK;
+    }
+    let rest = old[at..].iter().zip(&new[at..]);
+    at + rest.take_while(|(old, new)| old == new).count()
 }
 
 /// Compares text line by line without the spaces around each line. Returns how much of `new`

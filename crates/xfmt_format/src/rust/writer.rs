@@ -262,7 +262,7 @@ impl<'a> Writer<'a> {
         }
         let (head, last) = (self.token(first), self.token(end - 1));
         if head.misplaced == last.misplaced && !head.has(DROPPED) {
-            self.put(&self.source[head.start as usize..last.end as usize]);
+            self.put_part(head.start as usize, last.end as usize);
             return;
         }
         let mut is_first = true;
@@ -278,7 +278,22 @@ impl<'a> Writer<'a> {
                 self.put(b" ");
             }
             is_first = false;
-            self.put(token.text(self.source));
+            self.put_part(token.start as usize, token.end as usize);
+        }
+    }
+
+    /// Writes part of the source. A copy of a fixed size is much faster than one of any size.
+    #[inline]
+    fn put_part(&mut self, start: usize, end: usize) {
+        const CHUNK: usize = 32;
+        let rest = &self.source[start..];
+        match rest.first_chunk::<CHUNK>() {
+            Some(chunk) if end - start <= CHUNK => {
+                let after = self.out.len() + end - start;
+                self.out.extend_from_slice(chunk);
+                self.out.truncate(after);
+            }
+            _ => self.out.extend_from_slice(&rest[..end - start]),
         }
     }
 
