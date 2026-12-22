@@ -279,7 +279,7 @@ impl Writer<'_> {
         let list = List {
             items: kids,
             open: node.first,
-            close: self.list_end(id),
+            close: node.end,
             area,
             tactic: Tactic::Column,
             trailing: if has_comma && place != Clause::Whole {
@@ -292,11 +292,6 @@ impl Writer<'_> {
             ends_line: true,
         };
         self.list(list)
-    }
-
-    /// The token after a list that no bracket closes.
-    fn list_end(&self, id: Id) -> u32 {
-        self.tree_node(id).end
     }
 
     pub(super) fn predicate(&mut self, id: Id, area: Area) -> Written {

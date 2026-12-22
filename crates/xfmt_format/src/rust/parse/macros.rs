@@ -20,7 +20,7 @@ impl Parser<'_> {
         let close = match self.kind() {
             Kind::OpenBrace => {
                 self.gap();
-                self.bump_open()?;
+                self.bump();
                 let is_flat = self.is(Kind::CloseBrace);
                 self.finish_group(op)?;
                 return Ok(self.close(mark, Shape::Macro, flat_if(is_flat), op));
@@ -79,11 +79,6 @@ impl Parser<'_> {
             let item = self.item_after(mark)?;
             self.waiting.push(item);
         }
-        self.bump();
-        Ok(())
-    }
-
-    fn bump_open(&mut self) -> Parsed<()> {
         self.bump();
         Ok(())
     }

@@ -95,15 +95,11 @@ impl Writer<'_> {
             Shape::Import => self.import(id, indent),
             Shape::Static => self.constant(id, indent),
             Shape::TypeAlias => self.type_alias(id, indent),
-            Shape::ExpressionStatement => {
-                let is_attributed = node.first != node.head;
-                self.item_macro(id, indent, is_attributed)
-            }
+            Shape::ExpressionStatement => self.item_macro(id, indent),
             Shape::ExternCrate => {
                 self.flat(node.head, node.end);
                 Ok(())
             }
-            Shape::MacroRules => self.macro_rules(id, indent),
             _ => {
                 self.verbatim(node.head, node.end);
                 Ok(())
@@ -111,7 +107,7 @@ impl Writer<'_> {
         }
     }
 
-    fn item_macro(&mut self, id: Id, indent: usize, _: bool) -> Written {
+    fn item_macro(&mut self, id: Id, indent: usize) -> Written {
         let node = self.tree_node(id);
         let call = self.kids(id)[0];
         self.node(call, Area::line(indent).before(1)?)?;

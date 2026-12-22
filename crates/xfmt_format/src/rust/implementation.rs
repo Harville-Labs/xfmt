@@ -36,8 +36,7 @@ impl Writer<'_> {
         }
         self.qualifiers(node.head, keyword);
         if let Some(generics) = generics {
-            let used = indent + self.out.len() - start;
-            self.generics_after(generics, self.out.len() - 4, Area::line(used - 4))?;
+            self.generics_after(generics, start, Area::line(indent))?;
             if self.is_multiline(start) {
                 return self.implementation_below(id, generics, start, indent);
             }

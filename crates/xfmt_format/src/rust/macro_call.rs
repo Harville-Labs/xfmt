@@ -1,7 +1,7 @@
 use memchr::memrchr;
 
 use super::{
-    area::{Area, STEP, TooWide, Written},
+    area::{Area, STEP, Written},
     overflow::Bracketed,
     pair::Between,
     parse::LIST_WIDTH,
@@ -117,15 +117,5 @@ impl Writer<'_> {
             .collect();
         self.moved_lines(&self.source[first..end], &strings, margin);
         self.commented += self.comments_within(open, close + 1);
-    }
-
-    pub(super) fn macro_rules(&mut self, id: Id, indent: usize) -> Written {
-        let node = self.tree_node(id);
-        let _ = indent;
-        if node.end <= node.head {
-            return Err(TooWide);
-        }
-        self.verbatim(node.head, node.end);
-        Ok(())
     }
 }

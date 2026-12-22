@@ -469,3 +469,11 @@ fn code_nested_as_deep_as_allowed_ends_soon() {
         }
     }
 }
+
+#[test]
+fn the_generics_of_an_unsafe_impl_are_indented_by_one_level() {
+    formats(
+        "unsafe impl<Aliasing: invariant::Aliasing, Alignment: invariant::Alignment, Validity: invariant::Validity> A for B {}",
+        "unsafe impl<\n    Aliasing: invariant::Aliasing,\n    Alignment: invariant::Alignment,\n    Validity: invariant::Validity,\n> A for B\n{\n}\n",
+    );
+}
