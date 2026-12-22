@@ -27,10 +27,10 @@ const BYTE_ORDER_MARK: &[u8] = b"\xEF\xBB\xBF";
 
 /// Everything that decides a layout, other than the code.
 #[derive(Clone, Copy)]
-struct Setting {
-    dialect: Dialect,
-    style: Style,
-    indent: usize,
+pub(crate) struct Setting {
+    pub(crate) dialect: Dialect,
+    pub(crate) style: Style,
+    pub(crate) indent: usize,
 }
 
 pub(crate) struct Script {
@@ -83,8 +83,8 @@ impl Script {
         self.statements(source, start, setting, out)
     }
 
-    /// Formats the statements from `start` on.
-    fn statements(
+    /// Formats the statements from `start` on and adds them to `out`.
+    pub(crate) fn statements(
         &mut self,
         source: &[u8],
         start: usize,

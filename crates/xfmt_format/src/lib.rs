@@ -1,3 +1,4 @@
+mod component;
 mod mistakes;
 mod python;
 mod rows;
@@ -51,6 +52,7 @@ impl Unformattable {
 impl std::error::Error for Unformattable {}
 
 enum Language {
+    Component(Box<component::Component>),
     Python(Box<python::Suite>),
     Rust(Box<rust::File>),
     Toml(Box<toml::Document>),
@@ -71,6 +73,9 @@ impl Formatter {
     /// Returns a formatter, or `None` for a language that has no layout rules yet.
     pub fn new(syntax: &'static Syntax) -> Option<Self> {
         let language = match syntax.grammar {
+            Grammar::Component(framework) => {
+                Language::Component(Box::new(component::Component::new(framework)))
+            }
             Grammar::Python => Language::Python(Box::default()),
             Grammar::Rust => Language::Rust(Box::default()),
             Grammar::EcmaScript(dialect) => {
@@ -103,7 +108,8 @@ impl Formatter {
                 reason: "the file is larger than 2 GB",
             });
         }
-        if memchr(b'\r', source).is_none() {
+        let keeps_line_endings = matches!(self.language, Language::Component(_));
+        if keeps_line_endings || memchr(b'\r', source).is_none() {
             return self.format_unix(source, spans, out);
         }
         let mut unix_source = std::mem::take(&mut self.unix_source);
@@ -126,6 +132,7 @@ impl Formatter {
         out: &mut Vec<u8>,
     ) -> Result<(), Unformattable> {
         match &mut self.language {
+            Language::Component(component) => component.format(source, self.style, out),
             Language::Python(suite) => suite.format(&self.scanner, source, spans, self.style, out),
             Language::Rust(file) => file.format(source, out),
             Language::Toml(document) => document.format(source, self.style, out),

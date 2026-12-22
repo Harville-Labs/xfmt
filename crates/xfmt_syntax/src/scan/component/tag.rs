@@ -1,0 +1,133 @@
+use memchr::{memchr, memchr2};
+
+use super::super::{Run, Span};
+use crate::Dialect;
+
+/// The attributes of an opening tag that decide what is in the element.
+#[derive(Debug, Default)]
+pub(super) struct Tag<'a> {
+    pub(super) language: Option<&'a [u8]>,
+    kind: Option<&'a [u8]>,
+    pub(super) has_source: bool,
+    pub(super) is_closed: bool,
+    /// Where the tag ends, after its `>`.
+    pub(super) end: usize,
+}
+
+impl<'a> Tag<'a> {
+    /// Reads from the end of the tag's name on. Returns `None` if the tag never ends.
+    pub(super) fn read<V: FnMut(Span)>(
+        run: &mut Run<'a, V>,
+        from: usize,
+        has_expressions: bool,
+    ) -> Option<Self> {
+        let mut tag = Self::default();
+        let mut at = from;
+        loop {
+            let next = run.byte(at + 1);
+            at = match run.byte(at)? {
+                b'>' => {
+                    tag.end = at + 1;
+                    return Some(tag);
+                }
+                b'/' if next == Some(b'>') => {
+                    tag.is_closed = true;
+                    at + 1
+                }
+                b'/' if has_expressions && next == Some(b'/') => run.line_end(at),
+                b'/' if has_expressions && next == Some(b'*') => run.find(at + 2, b"*/")? + 2,
+                b'{' if has_expressions => run.interpolation_end(at + 1, 1),
+                byte if byte.is_ascii_whitespace() || byte == b'/' => at + 1,
+                _ => tag.attribute(run, at, has_expressions)?,
+            };
+        }
+    }
+
+    fn attribute<V: FnMut(Span)>(
+        &mut self,
+        run: &mut Run<'a, V>,
+        start: usize,
+        has_expressions: bool,
+    ) -> Option<usize> {
+        let source = run.source;
+        let is_end = |byte: &u8| byte.is_ascii_whitespace() || matches!(byte, b'/' | b'>' | b'=');
+        let length = source[start + 1..].iter().position(is_end)? + 1;
+        let name = &source[start..start + length];
+        let equals = start + length + space_length(&source[start + length..]);
+        let mut value = None;
+        let mut end = start + length;
+        if run.byte(equals) == Some(b'=') {
+            let from = equals + 1 + space_length(&source[equals + 1..]);
+            end = value_end(run, from, has_expressions)?;
+            let text = &source[from..end];
+            let is_quoted = matches!(text.first(), Some(b'"' | b'\''));
+            value = Some(if is_quoted {
+                &text[1..text.len() - 1]
+            } else {
+                text
+            });
+        }
+        match name {
+            b"lang" => self.language = value,
+            b"type" => self.kind = value,
+            b"src" => self.has_source = true,
+            _ => {}
+        }
+        Some(end)
+    }
+
+    /// The dialect of a script with this tag, or `None` for any other language.
+    pub(super) fn dialect(&self) -> Option<Dialect> {
+        match self.language.or(self.kind).unwrap_or_default() {
+            b""
+            | b"js"
+            | b"jsx"
+            | b"javascript"
+            | b"module"
+            | b"text/javascript"
+            | b"application/javascript"
+            | b"text/babel" => Some(Dialect::JavaScript),
+            b"ts" | b"typescript" | b"text/typescript" | b"application/typescript" => {
+                Some(Dialect::TypeScript)
+            }
+            b"tsx" => Some(Dialect::Tsx),
+            _ => None,
+        }
+    }
+}
+
+fn value_end<V: FnMut(Span)>(
+    run: &mut Run<V>,
+    from: usize,
+    has_expressions: bool,
+) -> Option<usize> {
+    let quote = run
+        .byte(from)
+        .filter(|byte| matches!(byte, b'"' | b'\''));
+    let mut at = from + usize::from(quote.is_some());
+    loop {
+        let rest = run.source.get(at..)?;
+        let offset = match quote {
+            Some(quote) if has_expressions => memchr2(quote, b'{', rest),
+            Some(quote) => memchr(quote, rest),
+            None => rest.iter().enumerate().position(|(index, byte)| {
+                byte.is_ascii_whitespace()
+                    || *byte == b'>'
+                    || has_expressions
+                        && (*byte == b'{' || rest[index..].starts_with(b"/>"))
+            }),
+        };
+        at += offset?;
+        if run.source[at] == b'{' {
+            at = run.interpolation_end(at + 1, 1);
+        } else {
+            return Some(at + usize::from(quote.is_some()));
+        }
+    }
+}
+
+fn space_length(text: &[u8]) -> usize {
+    text.iter()
+        .take_while(|byte| byte.is_ascii_whitespace())
+        .count()
+}

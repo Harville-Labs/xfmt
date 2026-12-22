@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::{Block, Dialect, Grammar, Quote, Syntax};
+use crate::{Block, Dialect, Framework, Grammar, Quote, Syntax};
 
 const fn line(delimiter: &'static str) -> Quote {
     Quote {
@@ -84,6 +84,25 @@ const fn ecmascript(extensions: &'static [&'static str], dialect: Dialect) -> Sy
     }
 }
 
+const fn component(
+    name: &'static str,
+    extensions: &'static [&'static str],
+    framework: Framework,
+) -> Syntax {
+    Syntax {
+        name,
+        extensions,
+        grammar: Grammar::Component(framework),
+        line_limit_applies: false,
+        trims_whitespace: false,
+        ..BASE
+    }
+}
+
+const TYPESCRIPT: Syntax = ecmascript(&["ts", "mts", "cts"], Dialect::TypeScript);
+const TSX: Syntax = ecmascript(&["tsx"], Dialect::Tsx);
+const JAVASCRIPT: Syntax = ecmascript(&["js", "jsx", "mjs", "cjs"], Dialect::JavaScript);
+
 pub static LANGUAGES: &[Syntax] = &[
     Syntax {
         name: "Python",
@@ -108,9 +127,9 @@ pub static LANGUAGES: &[Syntax] = &[
         &["cc", "cpp", "cxx", "hh", "hpp", "hxx", "ipp"],
         Grammar::C,
     ),
-    ecmascript(&["ts", "mts", "cts"], Dialect::TypeScript),
-    ecmascript(&["tsx"], Dialect::Tsx),
-    ecmascript(&["js", "jsx", "mjs", "cjs"], Dialect::JavaScript),
+    TYPESCRIPT,
+    TSX,
+    JAVASCRIPT,
     Syntax {
         quotes: &[line("\""), line("'"), raw("`")],
         ..c_like("Go", &["go"], Grammar::Plain)
@@ -221,7 +240,17 @@ pub static LANGUAGES: &[Syntax] = &[
         blocks: &[block("<!--", "-->")],
         ..BASE
     },
+    component("Svelte", &["svelte"], Framework::Svelte),
+    component("Vue", &["vue"], Framework::Vue),
 ];
+
+pub fn script(dialect: Dialect) -> &'static Syntax {
+    match dialect {
+        Dialect::TypeScript => &TYPESCRIPT,
+        Dialect::Tsx => &TSX,
+        Dialect::JavaScript => &JAVASCRIPT,
+    }
+}
 
 pub fn for_path(path: &Path) -> Option<(usize, &'static Syntax)> {
     let name = path.file_name()?.to_str()?;

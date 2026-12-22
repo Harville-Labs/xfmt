@@ -1,8 +1,11 @@
 mod languages;
 mod scan;
 
-pub use languages::{LANGUAGES, for_path};
-pub use scan::{Kind, Scanner, Span};
+pub use languages::{LANGUAGES, for_path, script};
+pub use scan::{
+    Kind, Scanner, Span,
+    component::{Component, ComponentReader, Malformed, Script},
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Grammar {
@@ -12,12 +15,20 @@ pub enum Grammar {
     Rust,
     C,
     EcmaScript(Dialect),
+    Component(Framework),
 }
 
 impl Grammar {
     pub fn has_jsx(self) -> bool {
         matches!(self, Self::EcmaScript(Dialect::Tsx | Dialect::JavaScript))
     }
+}
+
+/// What a file with scripts between its markup is written for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Framework {
+    Svelte,
+    Vue,
 }
 
 /// Which extensions to ECMAScript a file can use.

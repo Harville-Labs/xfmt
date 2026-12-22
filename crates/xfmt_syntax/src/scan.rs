@@ -1,3 +1,4 @@
+pub(crate) mod component;
 mod jsx;
 
 use memchr::{memchr, memchr2, memchr3, memmem};
