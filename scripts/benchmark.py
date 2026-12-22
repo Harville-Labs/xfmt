@@ -2,8 +2,8 @@
 
 usage: benchmark.py CORPORA TOOLS WORK [--files N] [--rounds N] [--only LANGUAGE]
 
-CORPORA holds a folder of source files per language. TOOLS holds `node_modules/.bin`, `py/bin` and
-`eslint.config.mjs`. Every tool lints and formats a fresh copy of the same files in place, with its
+CORPORA holds one or two folders of source files per language, such as `yaml` and `yaml-extra`. TOOLS
+holds `node_modules/.bin`, `py/bin`, `go` and `eslint.config.mjs`. Every tool lints and formats a fresh copy of the same files in place, with its
 default rules and number of threads, and the tools take turns in each round. Ruff prints one line
 per finding, as xfmt does, because its default output takes longer to print than to compute. A formatter that does
 not lint runs together with the linter it is usually paired with. "first" is code as it was
@@ -24,6 +24,7 @@ import shutil
 import statistics
 import subprocess
 import sys
+import tomllib
 
 from guarded import GUARD
 
@@ -32,8 +33,15 @@ RESULTS = ROOT / "docs/benchmark.json"
 SIZES = range(1_000, 200_000)
 SEED = 2026
 FOLDER_SIZE = 15
-SLOW = {"Black + Flake8": 3, "Prettier + ESLint": 3}
-GENERATED = (b"DO NOT EDIT", b"@generated")
+SLOW = {
+    "Black + Flake8": 3,
+    "Prettier + ESLint": 3,
+    "Prettier + yamllint": 3,
+    "yamlfmt + yamllint": 3,
+}
+UNTOUCHED = (b"DO NOT EDIT", b"@generated", b"ENC[AES256_GCM", b"\nsops:")
+TEMPLATE = b"{{"
+SCHEMA = b"$schema"
 STOPWATCH = """
 import subprocess, sys, time
 quiet = subprocess.DEVNULL
@@ -45,6 +53,8 @@ LANGUAGES = {
     "python": ("Python", (".py",)),
     "typescript": ("TypeScript and JavaScript", (".ts", ".tsx", ".js", ".jsx", ".mjs")),
     "rust": ("Rust", (".rs",)),
+    "yaml": ("YAML", (".yaml", ".yml")),
+    "toml": ("TOML", (".toml",)),
 }
 
 
@@ -57,6 +67,7 @@ def commands(tools: pathlib.Path) -> dict[str, dict[str, str]]:
     flake8 = f"{python}/flake8 --isolated --max-line-length=100 ."
     prettier = f"{node}/prettier --write --no-config --print-width=100 ."
     eslint = f"{node}/eslint --config {tools}/eslint.config.mjs ."
+    yamllint = f"{python}/yamllint -d default ."
     biome = f"{node}/biome check --write --line-width=100 --indent-style=space ."
     return {
         "python": {
@@ -74,11 +85,22 @@ def commands(tools: pathlib.Path) -> dict[str, dict[str, str]]:
             "xfmt": xfmt,
             "rustfmt + Clippy": "cargo fmt --all; cargo clippy --workspace --offline",
         },
+        "yaml": {
+            "xfmt": xfmt,
+            "yamlfmt + yamllint": f"{tools}/go/yamlfmt -no_global_conf .; {yamllint}",
+            "Prettier + yamllint": f"{prettier}; {yamllint}",
+        },
+        "toml": {
+            "xfmt": xfmt,
+            "Taplo": f"{python}/taplo format --no-auto-config -o column_width=100; "
+            f"{python}/taplo lint --no-auto-config --no-schema",
+            "Tombi": f"{python}/tombi format --offline .; {python}/tombi lint --offline .",
+        },
     }
 
 
 def versions(tools: pathlib.Path, name: str) -> str:
-    folders = [tools / "node_modules/.bin", tools / "py/bin"]
+    folders = [tools / "node_modules/.bin", tools / "py/bin", tools / "go"]
     path = os.pathsep.join([*map(str, folders), os.environ["PATH"]])
     found = []
     for tool in name.split(" + "):
@@ -88,13 +110,26 @@ def versions(tools: pathlib.Path, name: str) -> str:
     return " + ".join(found)
 
 
-def sample(corpus: pathlib.Path, suffixes: tuple, count: int, folder: pathlib.Path) -> None:
+def is_valid_toml(text: bytes) -> bool:
+    try:
+        tomllib.loads(text.decode())
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError):
+        return False
+    return True
+
+
+def sample(corpora: list, suffixes: tuple, count: int, folder: pathlib.Path) -> None:
     def is_usable(file: pathlib.Path) -> bool:
         if file.suffix not in suffixes or not file.is_file() or file.stat().st_size not in SIZES:
             return False
-        return not any(marker in file.read_bytes() for marker in GENERATED)
+        text = file.read_bytes()
+        if any(marker in text for marker in UNTOUCHED):
+            return False
+        if file.suffix == ".toml":
+            return SCHEMA not in text and is_valid_toml(text)
+        return file.suffix not in LANGUAGES["yaml"][1] or TEMPLATE not in text
 
-    files = sorted(corpus.rglob("*"))
+    files = sorted(file for corpus in corpora for file in corpus.rglob("*"))
     random.Random(SEED).shuffle(files)
     copied = 0
     for file in files:
@@ -159,7 +194,12 @@ def measure(name: str, options: argparse.Namespace) -> dict:
     if name == "rust":
         project(source)
     else:
-        sample(options.corpora / name, suffixes, options.files, source)
+        sample(
+            [options.corpora / name, options.corpora / f"{name}-extra"],
+            suffixes,
+            options.files,
+            source,
+        )
     files = [file for file in source.rglob("*") if file.suffix in suffixes]
     times = {tool: {"first": [], "again": []} for tool in tools}
     rewritten = {}

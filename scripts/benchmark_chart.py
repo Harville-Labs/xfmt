@@ -33,8 +33,9 @@ TOP, HEADING, ROW, BAR, GAP = 118, 32, 46, 14, 14
 NOTES = [
     "Linters check different things. All use their default rules, except ESLint, which has none and uses its recommended sets.",
     "Clippy also checks types, which xfmt does not, so that comparison is not like for like.",
+    "yamllint takes most of the time in both YAML comparisons, and checks more YAML rules than xfmt.",
     "Ruff prints one line per finding, as xfmt does. Its default output is slower.",
-    "Python and TypeScript: 1,500 real files each. Rust: xfmt&#8217;s own source, with dependencies already compiled.",
+    "1,500 real files for each language but Rust, which uses xfmt&#8217;s own source with dependencies already compiled.",
 ]
 START, END = "<!-- benchmark table -->", "<!-- end of benchmark table -->"
 

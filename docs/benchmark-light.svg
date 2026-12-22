@@ -1,25 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 664" width="820" height="664" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-label="How many times faster xfmt is">
-<rect width="820" height="664" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 958" width="820" height="958" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-label="How many times faster xfmt is">
+<rect width="820" height="958" fill="#ffffff"/>
 <text x="20.0" y="32.0" fill="#191919" font-size="18" font-weight="600">How many times faster xfmt is</text>
 <text x="20.0" y="54.0" fill="#666666" font-size="13" >Time to lint and format the same files, using each tool&#8217;s default rules.</text>
 <rect x="20" y="75" width="12" height="12" rx="3" fill="#257de0"/>
 <text x="38.0" y="86.0" fill="#666666" font-size="13" >Code that is already formatted</text>
 <rect x="255" y="75" width="12" height="12" rx="3" fill="#f47230"/>
 <text x="273.0" y="86.0" fill="#666666" font-size="13" >Code formatted for the first time</text>
-<path stroke="#666666" d="M165.0 118V532"/>
-<text x="165.0" y="550.0" fill="#666666" font-size="12" text-anchor="middle">1×</text>
-<path stroke="#e6e6e6" d="M258.0 118V532"/>
-<text x="258.0" y="550.0" fill="#666666" font-size="12" text-anchor="middle">3×</text>
-<path stroke="#e6e6e6" d="M360.0 118V532"/>
-<text x="360.0" y="550.0" fill="#666666" font-size="12" text-anchor="middle">10×</text>
-<path stroke="#e6e6e6" d="M453.0 118V532"/>
-<text x="453.0" y="550.0" fill="#666666" font-size="12" text-anchor="middle">30×</text>
-<path stroke="#e6e6e6" d="M555.0 118V532"/>
-<text x="555.0" y="550.0" fill="#666666" font-size="12" text-anchor="middle">100×</text>
-<path stroke="#e6e6e6" d="M648.0 118V532"/>
-<text x="648.0" y="550.0" fill="#666666" font-size="12" text-anchor="middle">300×</text>
-<path stroke="#e6e6e6" d="M750.0 118V532"/>
-<text x="750.0" y="550.0" fill="#666666" font-size="12" text-anchor="middle">1,000×</text>
+<path stroke="#666666" d="M165.0 118V808"/>
+<text x="165.0" y="826.0" fill="#666666" font-size="12" text-anchor="middle">1×</text>
+<path stroke="#e6e6e6" d="M258.0 118V808"/>
+<text x="258.0" y="826.0" fill="#666666" font-size="12" text-anchor="middle">3×</text>
+<path stroke="#e6e6e6" d="M360.0 118V808"/>
+<text x="360.0" y="826.0" fill="#666666" font-size="12" text-anchor="middle">10×</text>
+<path stroke="#e6e6e6" d="M453.0 118V808"/>
+<text x="453.0" y="826.0" fill="#666666" font-size="12" text-anchor="middle">30×</text>
+<path stroke="#e6e6e6" d="M555.0 118V808"/>
+<text x="555.0" y="826.0" fill="#666666" font-size="12" text-anchor="middle">100×</text>
+<path stroke="#e6e6e6" d="M648.0 118V808"/>
+<text x="648.0" y="826.0" fill="#666666" font-size="12" text-anchor="middle">300×</text>
+<path stroke="#e6e6e6" d="M750.0 118V808"/>
+<text x="750.0" y="826.0" fill="#666666" font-size="12" text-anchor="middle">1,000×</text>
 <rect y="118" width="820" height="30" fill="#ffffff"/>
 <text x="20.0" y="138.0" fill="#191919" font-size="14" font-weight="600">Python</text>
 <text x="153.0" y="170.0" fill="#191919" font-size="13" text-anchor="end">Ruff</text>
@@ -56,9 +56,34 @@
 <text x="508.2" y="483.0" fill="#191919" font-size="12" >53×</text>
 <path fill="#f47230" d="M165.0 488H441.9q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H165.0z"/>
 <text x="452.9" y="499.0" fill="#191919" font-size="12" >28×</text>
-<text x="20.0" y="576.0" fill="#666666" font-size="12" >1× is the same speed as xfmt. Log scale: each gridline is about 3 times the last. Apple M5 Pro, 15 cores.</text>
-<text x="20.0" y="594.0" fill="#666666" font-size="12" >Linters check different things. All use their default rules, except ESLint, which has none and uses its recommended sets.</text>
-<text x="20.0" y="612.0" fill="#666666" font-size="12" >Clippy also checks types, which xfmt does not, so that comparison is not like for like.</text>
-<text x="20.0" y="630.0" fill="#666666" font-size="12" >Ruff prints one line per finding, as xfmt does. Its default output is slower.</text>
-<text x="20.0" y="648.0" fill="#666666" font-size="12" >Python and TypeScript: 1,500 real files each. Rust: xfmt&#8217;s own source, with dependencies already compiled.</text>
+<rect y="532" width="820" height="30" fill="#ffffff"/>
+<text x="20.0" y="552.0" fill="#191919" font-size="14" font-weight="600">TOML</text>
+<text x="153.0" y="584.0" fill="#191919" font-size="13" text-anchor="end">Taplo</text>
+<path fill="#257de0" d="M165.0 564H473.0q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H165.0z"/>
+<text x="484.0" y="575.0" fill="#191919" font-size="12" >40×</text>
+<path fill="#f47230" d="M165.0 580H358.6q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H165.0z"/>
+<text x="369.6" y="591.0" fill="#191919" font-size="12" >10×</text>
+<text x="153.0" y="630.0" fill="#191919" font-size="13" text-anchor="end">Tombi</text>
+<path fill="#257de0" d="M165.0 610H391.5q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H165.0z"/>
+<text x="402.5" y="621.0" fill="#191919" font-size="12" >15×</text>
+<path fill="#f47230" d="M165.0 626H272.6q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H165.0z"/>
+<text x="283.6" y="637.0" fill="#191919" font-size="12" >3.7×</text>
+<rect y="670" width="820" height="30" fill="#ffffff"/>
+<text x="20.0" y="690.0" fill="#191919" font-size="14" font-weight="600">YAML</text>
+<text x="153.0" y="722.0" fill="#191919" font-size="13" text-anchor="end">yamlfmt + yamllint</text>
+<path fill="#257de0" d="M165.0 702H703.9q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H165.0z"/>
+<text x="714.9" y="713.0" fill="#191919" font-size="12" >608×</text>
+<path fill="#f47230" d="M165.0 718H576.4q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H165.0z"/>
+<text x="587.4" y="729.0" fill="#191919" font-size="12" >135×</text>
+<text x="153.0" y="768.0" fill="#191919" font-size="13" text-anchor="end">Prettier + yamllint</text>
+<path fill="#257de0" d="M165.0 748H726.1q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H165.0z"/>
+<text x="737.1" y="759.0" fill="#191919" font-size="12" >790×</text>
+<path fill="#f47230" d="M165.0 764H597.7q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H165.0z"/>
+<text x="608.7" y="775.0" fill="#191919" font-size="12" >174×</text>
+<text x="20.0" y="852.0" fill="#666666" font-size="12" >1× is the same speed as xfmt. Log scale: each gridline is about 3 times the last. Apple M5 Pro, 15 cores.</text>
+<text x="20.0" y="870.0" fill="#666666" font-size="12" >Linters check different things. All use their default rules, except ESLint, which has none and uses its recommended sets.</text>
+<text x="20.0" y="888.0" fill="#666666" font-size="12" >Clippy also checks types, which xfmt does not, so that comparison is not like for like.</text>
+<text x="20.0" y="906.0" fill="#666666" font-size="12" >yamllint takes most of the time in both YAML comparisons, and checks more YAML rules than xfmt.</text>
+<text x="20.0" y="924.0" fill="#666666" font-size="12" >Ruff prints one line per finding, as xfmt does. Its default output is slower.</text>
+<text x="20.0" y="942.0" fill="#666666" font-size="12" >1,500 real files for each language but Rust, which uses xfmt&#8217;s own source with dependencies already compiled.</text>
 </svg>

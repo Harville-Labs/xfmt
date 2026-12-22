@@ -20,7 +20,7 @@ xfmt formats files in place and prints only the lint findings that are left. No 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/benchmark-dark.svg">
-  <img alt="Bar chart of how many times faster xfmt is at linting and formatting than Ruff, Black with Flake8, oxfmt with oxlint, Biome, Prettier with ESLint, and rustfmt with Clippy. The numbers are in the table below." src="docs/benchmark-light.svg">
+  <img alt="Bar chart of how many times faster xfmt is at linting and formatting than Ruff, Black with Flake8, oxfmt with oxlint, Biome, Prettier with ESLint, rustfmt with Clippy, yamlfmt and Prettier with yamllint, Taplo, and Tombi. The numbers are in the table below." src="docs/benchmark-light.svg">
 </picture>
 
 Every time covers linting and formatting. A formatter that doesn't lint is paired with the linter people usually run beside it. The gap is smaller the first time xfmt formats a project, because saving the files takes most of that time.
@@ -40,11 +40,17 @@ Every time covers linting and formatting. A formatter that doesn't lint is paire
 | TypeScript and JavaScript | Prettier 3.10.3 + ESLint 10.17.0 | 8.5 s (8.2 s to 8.7 s) | 324× | 8.8 s (8.6 s to 8.9 s) | 68× |
 | Rust | **xfmt** | 12 ms (11 ms to 14 ms) |  | 26 ms (22 ms to 27 ms) |  |
 | Rust | rustfmt 1.11.0 + Clippy 0.1.100 | 646 ms (633 ms to 883 ms) | 53× | 704 ms (686 ms to 735 ms) | 28× |
+| TOML | **xfmt** | 21 ms (20 ms to 23 ms) |  | 99 ms (95 ms to 118 ms) |  |
+| TOML | Taplo 0.9.3 | 850 ms (831 ms to 878 ms) | 40× | 1.0 s (999 ms to 1.0 s) | 10× |
+| TOML | Tombi 1.12.1 | 325 ms (311 ms to 332 ms) | 15× | 369 ms (361 ms to 379 ms) | 3.7× |
+| YAML | **xfmt** | 22 ms (20 ms to 27 ms) |  | 101 ms (98 ms to 133 ms) |  |
+| YAML | yamlfmt 0.21.0 + yamllint 1.38.0 | 13.3 s (13.2 s to 13.6 s) | 608× | 13.6 s (13.6 s to 13.7 s) | 135× |
+| YAML | Prettier 3.10.3 + yamllint 1.38.0 | 17.3 s (16.8 s to 17.6 s) | 790× | 17.5 s (17.4 s to 17.6 s) | 174× |
 <!-- end of benchmark table -->
 
-Times are medians, with the fastest and slowest run in brackets. Each tool uses its default rules and threads and no cache, and the tools take turns. Formatters use a line width of 100. Pairs run one after the other. Black with Flake8 and Prettier with ESLint ran 3 times, and the rest 15 times. Other programs were running on the machine.
+Times are medians, with the fastest and slowest run in brackets. Each tool uses its default rules and threads and no cache, and the tools take turns. Formatters use a line width of 100. Pairs run one after the other. Pairs with Black, Prettier or yamlfmt ran 3 times, and the rest 15 times. Other programs were running on the machine.
 
-Python and TypeScript use 1,500 real files each. Clippy only lints projects that compile, so Rust uses xfmt's own source, with its dependencies already compiled.
+Every language uses 1,500 real files, except Rust. Clippy only lints projects that compile, so Rust uses xfmt's own source, with its dependencies already compiled.
 
 The linters don't check the same things. Clippy checks types as well, which xfmt doesn't do.
 
