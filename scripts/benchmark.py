@@ -1,12 +1,16 @@
-"""Times xfmt and the leading formatters on the same real files and saves the results as JSON.
+"""Times linting plus formatting with xfmt and with the leading tools, and saves them as JSON.
 
-usage: uv run --no-project scripts/benchmark.py CORPORA TOOLS WORK [--files N] [--rounds N] [--only LANGUAGE]
+usage: benchmark.py CORPORA TOOLS WORK [--files N] [--rounds N] [--only LANGUAGE]
 
-CORPORA holds a folder of source files per language. TOOLS holds `node_modules/.bin` and `py/bin`.
-Every tool formats a fresh copy of the same files in place, with its default number of threads, and
-the tools take turns in each round. rustfmt has no threads, so it gets one process per core. xfmt
-also lints, which the other tools do not. "first" is code as it was
+CORPORA holds a folder of source files per language. TOOLS holds `node_modules/.bin`, `py/bin` and
+`eslint.config.mjs`. Every tool lints and formats a fresh copy of the same files in place, with its
+default rules and number of threads, and the tools take turns in each round. Ruff prints one line
+per finding, as xfmt does, because its default output takes longer to print than to compute. A formatter that does
+not lint runs together with the linter it is usually paired with. "first" is code as it was
 published. "again" is code the same tool has already formatted.
+
+Clippy only lints projects that compile, so Rust uses this repository, reformatted to another style
+for "first". Its dependencies are compiled before the clock starts.
 """
 
 import argparse
@@ -15,6 +19,7 @@ import json
 import os
 import pathlib
 import random
+import re
 import shutil
 import statistics
 import subprocess
@@ -24,18 +29,17 @@ from guarded import GUARD
 
 ROOT = pathlib.Path(__file__).parent.parent
 RESULTS = ROOT / "docs/benchmark.json"
-CORES = os.cpu_count()
 SIZES = range(1_000, 200_000)
 SEED = 2026
 FOLDER_SIZE = 15
-SLOW = {"Black": 3, "Prettier": 3}
+SLOW = {"Black + Flake8": 3, "Prettier + ESLint": 3}
 GENERATED = (b"DO NOT EDIT", b"@generated")
 STOPWATCH = """
 import subprocess, sys, time
 quiet = subprocess.DEVNULL
 started = time.perf_counter()
-code = subprocess.run(sys.argv[1:], stdout=quiet, stderr=quiet).returncode
-print(time.perf_counter() - started, code)
+subprocess.run(["sh", "-c", sys.argv[1]], stdout=quiet, stderr=quiet)
+print(time.perf_counter() - started)
 """
 LANGUAGES = {
     "python": ("Python", (".py",)),
@@ -44,58 +48,47 @@ LANGUAGES = {
 }
 
 
-def commands(tools: pathlib.Path) -> dict[str, dict[str, list]]:
+def commands(tools: pathlib.Path) -> dict[str, dict[str, str]]:
     node, python = tools / "node_modules/.bin", tools / "py/bin"
-    xfmt = [ROOT / "target/release/xfmt", "."]
-    rustfmt = (
-        "rustfmt --edition 2021 --config max_width=100,skip_children=true,unstable_features=true"
-    )
+    xfmt = f"{ROOT}/target/release/xfmt ."
+    ruff_check = f"{python}/ruff check --isolated --no-cache --output-format=concise ."
+    ruff_format = f"{python}/ruff format --isolated --no-cache --line-length=100 ."
+    black = f"{python}/black --no-cache --line-length=100 --config=/dev/null ."
+    flake8 = f"{python}/flake8 --isolated --max-line-length=100 ."
+    prettier = f"{node}/prettier --write --no-config --print-width=100 ."
+    eslint = f"{node}/eslint --config {tools}/eslint.config.mjs ."
+    biome = f"{node}/biome check --write --line-width=100 --indent-style=space ."
     return {
         "python": {
             "xfmt": xfmt,
-            "Ruff": [
-                python / "ruff",
-                "format",
-                "--isolated",
-                "--no-cache",
-                "--line-length=100",
-                ".",
-            ],
-            "Black": [
-                python / "black",
-                "--no-cache",
-                "--line-length=100",
-                "--config=/dev/null",
-                ".",
-            ],
+            "Ruff": f"{ruff_check}; {ruff_format}",
+            "Black + Flake8": f"{black}; {flake8}",
         },
         "typescript": {
             "xfmt": xfmt,
-            "oxfmt": [node / "oxfmt", "--write", "."],
-            "Biome": [
-                node / "biome",
-                "format",
-                "--write",
-                "--line-width=100",
-                "--indent-style=space",
-                ".",
-            ],
-            "Prettier": [node / "prettier", "--write", "--no-config", "--print-width=100", "."],
+            "oxfmt + oxlint": f"{node}/oxfmt --write .; {node}/oxlint .",
+            "Biome": biome,
+            "Prettier + ESLint": f"{prettier}; {eslint}",
         },
         "rust": {
             "xfmt": xfmt,
-            "rustfmt": ["sh", "-c", f"ls */*.rs | xargs -n 30 -P {CORES} {rustfmt}"],
+            "rustfmt + Clippy": "cargo fmt --all; cargo clippy --workspace --offline",
         },
     }
 
 
-def version(command: list) -> str:
-    program = "rustfmt" if command[0] == "sh" else command[0]
-    text = subprocess.run([program, "--version"], capture_output=True, text=True).stdout
-    return next(word.strip(",") for word in text.split() if word[0].isdigit())
+def versions(tools: pathlib.Path, name: str) -> str:
+    folders = [tools / "node_modules/.bin", tools / "py/bin"]
+    path = os.pathsep.join([*map(str, folders), os.environ["PATH"]])
+    found = []
+    for tool in name.split(" + "):
+        program = shutil.which("cargo-clippy" if tool == "Clippy" else tool.lower(), path=path)
+        text = subprocess.run([program, "--version"], capture_output=True, text=True).stdout
+        found.append(f"{tool} {re.search(r'[0-9]+[.][0-9]+[.][0-9]+', text)[0]}")
+    return " + ".join(found)
 
 
-def sample(corpus: pathlib.Path, suffixes: tuple, count: int, folder: pathlib.Path) -> int:
+def sample(corpus: pathlib.Path, suffixes: tuple, count: int, folder: pathlib.Path) -> None:
     def is_usable(file: pathlib.Path) -> bool:
         if file.suffix not in suffixes or not file.is_file() or file.stat().st_size not in SIZES:
             return False
@@ -103,18 +96,33 @@ def sample(corpus: pathlib.Path, suffixes: tuple, count: int, folder: pathlib.Pa
 
     files = sorted(corpus.rglob("*"))
     random.Random(SEED).shuffle(files)
-    shutil.rmtree(folder, ignore_errors=True)
-    folder.mkdir(parents=True)
-    chosen = []
+    copied = 0
     for file in files:
-        if len(chosen) == count:
+        if copied == count:
             break
         if is_usable(file):
-            inside = folder / f"d{len(chosen) // FOLDER_SIZE:03}"
+            inside = folder / f"d{copied // FOLDER_SIZE:03}"
             inside.mkdir(exist_ok=True)
-            chosen.append(file)
-            shutil.copy(file, inside / f"f{len(chosen):05}{file.suffix}")
-    return sum(file.stat().st_size for file in chosen)
+            shutil.copy(file, inside / f"f{copied:05}{file.suffix}")
+            copied += 1
+
+
+def environment(folder: pathlib.Path) -> dict[str, str]:
+    return {**os.environ, "CARGO_TARGET_DIR": str(folder.parent / "target")}
+
+
+def project(folder: pathlib.Path) -> None:
+    """Copies this repository's Rust code in a style that neither xfmt nor rustfmt keeps."""
+    listed = ["git", "ls-files", "*.rs", "*Cargo.toml", "Cargo.lock"]
+    names = subprocess.run(listed, cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    for name in names.split():
+        if not name.startswith("scripts/"):
+            (folder / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(ROOT / name, folder / name)
+    style = ["cargo", "fmt", "--all", "--", "--config", "max_width=70,hard_tabs=true"]
+    warm = ["cargo", "clippy", "--workspace", "--offline", "-q"]
+    for command in (style, warm):
+        subprocess.run(command, cwd=folder, env=environment(folder), check=True)
 
 
 def copy(source: pathlib.Path, target: pathlib.Path) -> None:
@@ -122,16 +130,22 @@ def copy(source: pathlib.Path, target: pathlib.Path) -> None:
     subprocess.run(["cp", "-Rc", source, target], check=True)
 
 
-def time_once(command: list, folder: pathlib.Path) -> float:
-    guard = [GUARD, "--gb", "4", "--seconds", "60", "--", sys.executable, "-c", STOPWATCH]
-    done = subprocess.run([*guard, *command], cwd=folder, capture_output=True, text=True)
+def time_once(command: str, folder: pathlib.Path) -> float:
+    """Marks Rust files as new first, or Cargo would replay its last answer instead of linting."""
+    for file in folder.rglob("*.rs"):
+        file.touch()
+    guard = [GUARD, "--gb", "4", "--seconds", "60", "--"]
+    watched = [*guard, sys.executable, "-c", STOPWATCH, command]
+    done = subprocess.run(
+        watched, cwd=folder, env=environment(folder), capture_output=True, text=True
+    )
     if done.returncode != 0:
-        sys.exit(f"{command[0]} was stopped: {done.stderr}")
-    return float(done.stdout.split()[0])
+        sys.exit(f"{command} was stopped: {done.stderr}")
+    return float(done.stdout)
 
 
 def changed(before: pathlib.Path, after: pathlib.Path) -> int:
-    files = [file.relative_to(before) for file in before.glob("*/*")]
+    files = [file.relative_to(before) for file in before.rglob("*") if file.is_file()]
     return sum((before / file).read_bytes() != (after / file).read_bytes() for file in files)
 
 
@@ -140,43 +154,44 @@ def measure(name: str, options: argparse.Namespace) -> dict:
     tools = commands(options.tools.resolve())[name]
     work = options.work.resolve() / name
     source, folder = work / "source", work / "run"
-    size = sample(options.corpora / name, suffixes, options.files, source)
+    shutil.rmtree(source, ignore_errors=True)
+    source.mkdir(parents=True)
+    if name == "rust":
+        project(source)
+    else:
+        sample(options.corpora / name, suffixes, options.files, source)
+    files = [file for file in source.rglob("*") if file.suffix in suffixes]
     times = {tool: {"first": [], "again": []} for tool in tools}
     rewritten = {}
     for turn in range(options.rounds + 1):
-        order = list(tools)
+        is_warmup = turn == 0
+        order = [
+            tool for tool in tools if tool not in SLOW or (not is_warmup and turn <= SLOW[tool])
+        ]
         random.Random(turn).shuffle(order)
         for tool in order:
-            if turn > SLOW.get(tool, options.rounds):
-                continue
             copy(source, folder)
             first = time_once(tools[tool], folder)
             rewritten[tool] = changed(source, folder)
             again = time_once(tools[tool], folder)
-            if turn > 0:
+            if not is_warmup:
                 times[tool]["first"].append(first)
                 times[tool]["again"].append(again)
     results = {}
     for tool, runs in times.items():
-        summary = {
-            kind: {"median": statistics.median(all), "low": min(all), "high": max(all)}
-            for kind, all in runs.items()
-        }
-        found = "" if tool == "xfmt" else version(tools[tool])
+        found = "" if tool == "xfmt" else versions(options.tools.resolve(), tool)
         results[tool] = {
             "version": found,
             "runs": len(runs["first"]),
             "rewritten": rewritten[tool],
-            **summary,
+            **{
+                case: {"median": statistics.median(all), "low": min(all), "high": max(all)}
+                for case, all in runs.items()
+            },
         }
-        print(f"{name} {tool} {found}: rewrote {rewritten[tool]} of {options.files}", end="")
-        for kind, all in runs.items():
-            print(
-                f", {kind} {statistics.median(all):.3f} s ({min(all):.3f} to {max(all):.3f})",
-                end="",
-            )
-        print(flush=True)
-    return {"label": label, "files": options.files, "megabytes": size / 1e6, "tools": results}
+        print(tool, json.dumps(results[tool]), flush=True)
+    megabytes = sum(file.stat().st_size for file in files) / 1e6
+    return {"label": label, "files": len(files), "megabytes": megabytes, "tools": results}
 
 
 def main() -> None:
@@ -184,7 +199,7 @@ def main() -> None:
     parser.add_argument("corpora", type=pathlib.Path)
     parser.add_argument("tools", type=pathlib.Path)
     parser.add_argument("work", type=pathlib.Path)
-    parser.add_argument("--files", type=int, default=2_000)
+    parser.add_argument("--files", type=int, default=1_500)
     parser.add_argument("--rounds", type=int, default=15)
     parser.add_argument("--only", choices=LANGUAGES)
     options = parser.parse_args()
@@ -192,7 +207,7 @@ def main() -> None:
     chip = subprocess.run(
         ["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True
     )
-    saved["machine"] = f"{chip.stdout.strip()}, {CORES} cores"
+    saved["machine"] = f"{chip.stdout.strip()}, {os.cpu_count()} cores"
     saved["date"] = datetime.date.today().isoformat()
     print("load before:", os.getloadavg())
     for name in [options.only] if options.only else LANGUAGES:

@@ -26,9 +26,9 @@ THEMES = {
         "first": "#e76624",
     },
 }
-CASES = {"again": "Code that is already formatted", "first": "Formatting code for the first time"}
-TICKS = [0.5, 1, 3, 10, 30, 100, 300]
-WIDTH, LEFT, RIGHT = 820, 130, 70
+CASES = {"again": "Code that is already formatted", "first": "Code formatted for the first time"}
+TICKS = [1, 3, 10, 30, 100, 300, 1000]
+WIDTH, LEFT, RIGHT = 820, 165, 70
 TOP, HEADING, ROW, BAR, GAP = 118, 32, 46, 14, 14
 START, END = "<!-- benchmark table -->", "<!-- end of benchmark table -->"
 
@@ -98,19 +98,19 @@ def chart(results: dict, theme: dict) -> str:
         x = across(tick)
         color = theme["muted"] if tick == 1 else theme["grid"]
         grid.append(f'<path stroke="{color}" d="M{x:.1f} {TOP}V{y}"/>')
-        grid.append(text(x, y + 18, f"{tick}×", theme["muted"], 12, 'text-anchor="middle"'))
+        grid.append(text(x, y + 18, f"{tick:,}×", theme["muted"], 12, 'text-anchor="middle"'))
     legend, x = [], 20
     for case, label in CASES.items():
         legend.append(f'<rect x="{x}" y="75" width="12" height="12" rx="3" fill="{theme[case]}"/>')
         legend.append(text(x + 18, 86, label, theme["muted"]))
         x += 235
-    note = f"1× is the same speed as xfmt, and a bar to its left means xfmt is slower. Log scale. {results['machine']}."
+    note = f"1× is the same speed as xfmt. Log scale: each gridline is about 3 times the last. {results['machine']}."
     head = [
         text(20, 32, "How many times faster xfmt is", theme["text"], 18, 'font-weight="600"'),
         text(
             20,
             54,
-            "Whole command, same files. xfmt also lints in its time; the others only format.",
+            "Time to lint and format the same files, using each tool&#8217;s default rules.",
             theme["muted"],
         ),
     ]
@@ -143,7 +143,7 @@ def table(results: dict) -> str:
     for language in results["languages"].values():
         faster = ratios(language)
         for name, tool in language["tools"].items():
-            title = f"**{name}**" if name == "xfmt" else f"{name} {tool['version']}"
+            title = f"**{name}**" if name == "xfmt" else f"{tool['version']}"
             cells = " | ".join(cell(tool, case, faster.get(name, {}).get(case)) for case in CASES)
             lines.append(f"| {language['label']} | {title} | {cells} |")
     return "\n".join(lines)

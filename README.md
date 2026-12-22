@@ -20,10 +20,10 @@ xfmt formats files in place and prints only the lint findings that are left. No 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/benchmark-dark.svg">
-  <img alt="Bar chart of how many times faster xfmt is than Ruff, Black, oxfmt, Biome, Prettier and rustfmt. The numbers are in the table below." src="docs/benchmark-light.svg">
+  <img alt="Bar chart of how many times faster xfmt is at linting and formatting than Ruff, Black with Flake8, oxfmt with oxlint, Biome, Prettier with ESLint, and rustfmt with Clippy. The numbers are in the table below." src="docs/benchmark-light.svg">
 </picture>
 
-On code that is already formatted, which is most runs, xfmt is faster than every tool here. The first time it formats a project, saving the files takes most of the time, so the fastest tools finish close together, and Ruff is slightly ahead of xfmt.
+Every time covers linting and formatting. A formatter that doesn't lint is paired with the linter people usually run beside it. The gap is smaller the first time xfmt formats a project, because saving the files takes most of that time.
 
 <details>
 <summary>Times and method</summary>
@@ -31,18 +31,22 @@ On code that is already formatted, which is most runs, xfmt is faster than every
 <!-- benchmark table -->
 | Language | Tool | Already formatted | xfmt is faster by | First time | xfmt is faster by |
 |---|---|---|---|---|---|
-| Python | **xfmt** | 34 ms (33 ms to 51 ms) |  | 133 ms (119 ms to 158 ms) |  |
-| Python | Ruff 0.17.8 | 58 ms (54 ms to 92 ms) | 1.7× | 110 ms (103 ms to 157 ms) | 0.8× |
-| Python | Black 26.12.0 | 4.8 s (4.6 s to 5.8 s) | 141× | 15.4 s (14.0 s to 16.2 s) | 116× |
-| TypeScript and JavaScript | **xfmt** | 31 ms (24 ms to 54 ms) |  | 151 ms (127 ms to 186 ms) |  |
-| TypeScript and JavaScript | oxfmt 0.84.0 | 73 ms (59 ms to 105 ms) | 2.3× | 173 ms (140 ms to 224 ms) | 1.1× |
-| TypeScript and JavaScript | Biome 2.6.11 | 135 ms (113 ms to 168 ms) | 4.3× | 204 ms (159 ms to 308 ms) | 1.4× |
-| TypeScript and JavaScript | Prettier 3.10.3 | 6.1 s (5.7 s to 7.4 s) | 194× | 6.2 s (5.7 s to 7.2 s) | 41× |
-| Rust | **xfmt** | 45 ms (32 ms to 62 ms) |  | 114 ms (80 ms to 155 ms) |  |
-| Rust | rustfmt 1.11.0-stable | 436 ms (400 ms to 716 ms) | 9.8× | 490 ms (437 ms to 585 ms) | 4.3× |
+| Python | **xfmt** | 35 ms (33 ms to 40 ms) |  | 123 ms (119 ms to 136 ms) |  |
+| Python | Ruff 0.17.8 | 141 ms (132 ms to 149 ms) | 4.0× | 182 ms (176 ms to 211 ms) | 1.5× |
+| Python | Black 26.12.0 + Flake8 7.5.0 | 6.4 s (6.4 s to 7.3 s) | 184× | 13.4 s (13.4 s to 28.0 s) | 109× |
+| TypeScript and JavaScript | **xfmt** | 26 ms (25 ms to 30 ms) |  | 129 ms (121 ms to 144 ms) |  |
+| TypeScript and JavaScript | oxfmt 0.84.0 + oxlint 1.99.0 | 117 ms (113 ms to 127 ms) | 4.5× | 200 ms (190 ms to 263 ms) | 1.6× |
+| TypeScript and JavaScript | Biome 2.6.11 | 232 ms (219 ms to 257 ms) | 8.8× | 286 ms (271 ms to 341 ms) | 2.2× |
+| TypeScript and JavaScript | Prettier 3.10.3 + ESLint 10.17.0 | 8.5 s (8.2 s to 8.7 s) | 324× | 8.8 s (8.6 s to 8.9 s) | 68× |
+| Rust | **xfmt** | 12 ms (11 ms to 14 ms) |  | 26 ms (22 ms to 27 ms) |  |
+| Rust | rustfmt 1.11.0 + Clippy 0.1.100 | 646 ms (633 ms to 883 ms) | 53× | 704 ms (686 ms to 735 ms) | 28× |
 <!-- end of benchmark table -->
 
-Times are medians, with the fastest and slowest run in brackets. Each language uses 1,500 real files, in folders of 15. Every tool runs with its default threads, a line width of 100 and no cache, and the tools take turns. rustfmt has no threads, so it gets one process per core. Black and Prettier ran 3 times and the rest 15 times. Other programs were running on the machine.
+Times are medians, with the fastest and slowest run in brackets. Each tool uses its default rules and threads and no cache, and the tools take turns. Formatters use a line width of 100. Pairs run one after the other. Black with Flake8 and Prettier with ESLint ran 3 times, and the rest 15 times. Other programs were running on the machine.
+
+Python and TypeScript use 1,500 real files each. Clippy only lints projects that compile, so Rust uses xfmt's own source, with its dependencies already compiled.
+
+The linters don't check the same things. Clippy checks types as well, which xfmt doesn't do.
 
 `scripts/benchmark.py` runs the benchmark and `scripts/benchmark_chart.py` redraws the chart and this table.
 
