@@ -1,0 +1,220 @@
+use std::path::Path;
+
+use crate::{Block, Grammar, Quote, Syntax};
+
+const fn line(delimiter: &'static str) -> Quote {
+    Quote {
+        delimiter,
+        escapes: true,
+        multiline: false,
+    }
+}
+
+const fn multiline(delimiter: &'static str) -> Quote {
+    Quote {
+        delimiter,
+        escapes: true,
+        multiline: true,
+    }
+}
+
+const fn raw(delimiter: &'static str) -> Quote {
+    Quote {
+        delimiter,
+        escapes: false,
+        multiline: true,
+    }
+}
+
+const fn block(open: &'static str, close: &'static str) -> Block {
+    Block {
+        open,
+        close,
+        nests: false,
+    }
+}
+
+const fn nested(open: &'static str, close: &'static str) -> Block {
+    Block {
+        open,
+        close,
+        nests: true,
+    }
+}
+
+const C_BLOCK: &[Block] = &[block("/*", "*/")];
+const C_NESTED: &[Block] = &[nested("/*", "*/")];
+const C_QUOTES: &[Quote] = &[line("\""), line("'")];
+const TRIPLE_QUOTES: &[Quote] = &[multiline("\"\"\""), line("\""), line("'")];
+const SHELL_QUOTES: &[Quote] = &[multiline("\""), raw("'")];
+
+const BASE: Syntax = Syntax {
+    name: "",
+    extensions: &[],
+    filenames: &[],
+    line_comments: &[],
+    blocks: &[],
+    quotes: &[],
+    grammar: Grammar::Plain,
+};
+
+const fn c_like(
+    name: &'static str,
+    extensions: &'static [&'static str],
+    grammar: Grammar,
+) -> Syntax {
+    Syntax {
+        name,
+        extensions,
+        line_comments: &["//"],
+        blocks: C_BLOCK,
+        quotes: C_QUOTES,
+        grammar,
+        ..BASE
+    }
+}
+
+pub static LANGUAGES: &[Syntax] = &[
+    Syntax {
+        name: "Python",
+        extensions: &["py", "pyi", "pyw"],
+        line_comments: &["#"],
+        quotes: &[multiline("\"\"\""), multiline("'''"), line("\""), line("'")],
+        grammar: Grammar::Python,
+        ..BASE
+    },
+    Syntax {
+        name: "Rust",
+        extensions: &["rs"],
+        line_comments: &["//"],
+        blocks: C_NESTED,
+        quotes: &[multiline("\"")],
+        grammar: Grammar::Rust,
+        ..BASE
+    },
+    c_like("C", &["c", "h"], Grammar::C),
+    c_like(
+        "C++",
+        &["cc", "cpp", "cxx", "hh", "hpp", "hxx", "ipp"],
+        Grammar::C,
+    ),
+    Syntax {
+        quotes: &[line("\""), line("'"), multiline("`")],
+        ..c_like(
+            "TypeScript",
+            &["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"],
+            Grammar::EcmaScript,
+        )
+    },
+    Syntax {
+        quotes: &[line("\""), line("'"), raw("`")],
+        ..c_like("Go", &["go"], Grammar::Plain)
+    },
+    Syntax {
+        quotes: TRIPLE_QUOTES,
+        ..c_like("Java", &["java"], Grammar::Plain)
+    },
+    Syntax {
+        blocks: C_NESTED,
+        quotes: TRIPLE_QUOTES,
+        ..c_like("Kotlin", &["kt", "kts"], Grammar::Plain)
+    },
+    Syntax {
+        blocks: C_NESTED,
+        quotes: &[multiline("\"\"\""), line("\"")],
+        ..c_like("Swift", &["swift"], Grammar::Plain)
+    },
+    Syntax {
+        quotes: TRIPLE_QUOTES,
+        ..c_like("C#", &["cs"], Grammar::Plain)
+    },
+    c_like("Protocol Buffers", &["proto"], Grammar::Plain),
+    c_like("Zig", &["zig"], Grammar::Plain),
+    Syntax {
+        blocks: C_BLOCK,
+        quotes: C_QUOTES,
+        name: "CSS",
+        extensions: &["css"],
+        ..BASE
+    },
+    Syntax {
+        name: "Shell",
+        extensions: &["sh", "bash", "zsh"],
+        filenames: &[".bashrc", ".zshrc", ".profile"],
+        line_comments: &["#"],
+        quotes: SHELL_QUOTES,
+        grammar: Grammar::WordStartComments,
+        ..BASE
+    },
+    Syntax {
+        name: "YAML",
+        extensions: &["yaml", "yml"],
+        line_comments: &["#"],
+        grammar: Grammar::WordStartComments,
+        ..BASE
+    },
+    Syntax {
+        name: "TOML",
+        extensions: &["toml"],
+        line_comments: &["#"],
+        quotes: &[
+            multiline("\"\"\""),
+            raw("'''"),
+            line("\""),
+            Quote {
+                delimiter: "'",
+                escapes: false,
+                multiline: false,
+            },
+        ],
+        ..BASE
+    },
+    Syntax {
+        name: "Dockerfile",
+        extensions: &["dockerfile"],
+        filenames: &["Dockerfile", "Containerfile"],
+        line_comments: &["#"],
+        quotes: SHELL_QUOTES,
+        grammar: Grammar::WordStartComments,
+        ..BASE
+    },
+    Syntax {
+        name: "Terraform",
+        extensions: &["tf", "tfvars", "hcl"],
+        line_comments: &["#", "//"],
+        blocks: C_BLOCK,
+        quotes: &[line("\"")],
+        ..BASE
+    },
+    Syntax {
+        name: "SQL",
+        extensions: &["sql"],
+        line_comments: &["--"],
+        blocks: C_NESTED,
+        quotes: &[raw("'"), raw("\"")],
+        ..BASE
+    },
+    Syntax {
+        name: "Lua",
+        extensions: &["lua"],
+        line_comments: &["--"],
+        blocks: &[block("--[[", "]]")],
+        quotes: C_QUOTES,
+        ..BASE
+    },
+    Syntax {
+        name: "HTML",
+        extensions: &["html", "htm", "xml", "svg"],
+        blocks: &[block("<!--", "-->")],
+        ..BASE
+    },
+];
+
+pub fn for_path(path: &Path) -> Option<&'static Syntax> {
+    let name = path.file_name()?.to_str()?;
+    let extension = path.extension().and_then(|extension| extension.to_str());
+    LANGUAGES.iter().find(|syntax| {
+        syntax.filenames.contains(&name)
+            || extension.is_some_and(|extension| syntax.extensions.contains(&extension))
+    })
+}
