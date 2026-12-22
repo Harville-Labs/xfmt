@@ -5,10 +5,11 @@ use xfmt_syntax::Syntax;
 use crate::{
     Finding, Rule,
     place::Place,
-    token::{Token, TokenKind},
+    token::{Token, Tokens},
 };
 
 const STRING: &str = "";
+const START_FILTER: usize = 2048;
 
 struct Ban {
     languages: &'static [&'static str],
@@ -149,7 +150,7 @@ pub(crate) fn check(
     path: &Path,
     syntax: &Syntax,
     source: &[u8],
-    tokens: &[Token],
+    tokens: &mut Tokens,
     findings: &mut Vec<Finding>,
 ) {
     let place = Place::of(path);
@@ -162,15 +163,18 @@ pub(crate) fn check(
             _ => true,
         })
         .collect();
-    let mut starts = [false; 256];
+    let mut may_start = [false; START_FILTER];
     for ban in &bans {
-        starts[usize::from(ban.tokens[0].as_bytes()[0])] = true;
+        let code = tokens.interner.intern(ban.tokens[0].as_bytes());
+        may_start[code.0 as usize % START_FILTER] = true;
+        may_start[usize::from(ban.tokens[0].as_bytes()[0])] = true;
     }
+    let tokens = &tokens.list;
     for (index, token) in tokens.iter().enumerate() {
-        if !starts[usize::from(source[token.start()])] {
+        if !may_start[token.code().0 as usize % START_FILTER] {
             continue;
         }
-        let is_member = index > 0 && tokens[index - 1].text(source) == b".";
+        let is_member = index > 0 && tokens[index - 1].code().is(b'.');
         let found = bans.iter().find(|ban| {
             !(is_member && ban.tokens[0] != ":") && matches(source, &tokens[index..], ban.tokens)
         });
@@ -188,7 +192,7 @@ fn matches(source: &[u8], tokens: &[Token], wanted: &[&str]) -> bool {
     tokens.len() >= wanted.len()
         && tokens.iter().zip(wanted).all(|(token, &text)| {
             if text == STRING {
-                token.kind == TokenKind::String
+                token.code().is_string()
             } else {
                 token.text(source) == text.as_bytes()
             }

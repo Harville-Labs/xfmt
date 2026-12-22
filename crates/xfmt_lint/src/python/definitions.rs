@@ -1,0 +1,167 @@
+use crate::code::word;
+
+use super::{
+    Analysis,
+    blocks::BlockKind,
+    expression::Mode,
+    names::{BindingKind, ScopeKind, Use},
+    outline::Outline,
+};
+
+impl Analysis<'_> {
+    pub(super) fn function(
+        &mut self,
+        at: usize,
+        keyword: usize,
+        outline: &Outline,
+        is_overload: bool,
+    ) {
+        let name = keyword + 1;
+        let outer = self.names.current;
+        let mut open = name + 1;
+        if self.code(open).is(b'[') {
+            open = self.type_parameters(open);
+        }
+        if !self.code(name).is_word() || !self.code(open).is(b'(') {
+            self.is_unsure = true;
+            return;
+        }
+        let close = self.brackets.close_of(open);
+        let first_parameter = self.parameter_tokens.len();
+        self.parameters(open + 1, close);
+        self.walk(close + 1, outline.end, Mode::Annotation);
+        let enclosing = std::mem::replace(&mut self.names.current, outer);
+        self.define(name, is_overload);
+        self.names.current = enclosing;
+        self.open_block(BlockKind::Function, at);
+        self.names.open(ScopeKind::Function);
+        if let Some(block) = self.blocks.last_mut() {
+            block.outer_scope = outer;
+            block.is_async = keyword > at;
+        }
+        self.bind_parameters(first_parameter);
+    }
+
+    fn define(&mut self, name: usize, is_overload: bool) {
+        let code = self.code(name);
+        self.names
+            .bind(code, name, BindingKind::Definition, self.block_id());
+        if let Some(binding) = self.names.bindings.last_mut() {
+            binding.is_overload = is_overload;
+        }
+    }
+
+    fn bind_parameters(&mut self, first: usize) {
+        for index in first..self.parameter_tokens.len() {
+            let token = self.parameter_tokens[index];
+            self.names
+                .bind(self.code(token), token, BindingKind::Parameter, 0);
+        }
+        self.parameter_tokens.truncate(first);
+    }
+
+    pub(super) fn type_parameters(&mut self, open: usize) -> usize {
+        let close = self.brackets.close_of(open);
+        self.names.open(ScopeKind::TypeParameters);
+        let first = self.parameter_tokens.len();
+        self.parameters(open + 1, close);
+        self.bind_parameters(first);
+        close + 1
+    }
+
+    fn parameters(&mut self, from: usize, close: usize) {
+        let mut at = from;
+        while at < close {
+            if !self.code(at).is_python_name() {
+                at += 1;
+                continue;
+            }
+            self.parameter_tokens.push(at);
+            at += 1;
+            let annotation = at + 1;
+            if self.code(at).is(b':') {
+                let end = self.end_of_part(at + 1, close, b",=");
+                self.walk(at + 1, end, Mode::Annotation);
+                at = end;
+            }
+            if self.code(at).is(b'=') {
+                let end = self.end_of_part(at + 1, close, b",");
+                if !self.is_stub && !self.is_read_only_type(annotation, at) {
+                    self.check_default(at + 1, end);
+                }
+                self.walk(at + 1, end, Mode::Load);
+                at = end;
+            }
+        }
+    }
+
+    fn end_of_part(&self, from: usize, end: usize, stops: &[u8]) -> usize {
+        let mut at = from;
+        let mut lambdas = 0usize;
+        while at < end {
+            let code = self.code(at);
+            if code.opens() {
+                at = self.brackets.close_of(at);
+            } else if code == word::LAMBDA {
+                lambdas += 1;
+            } else if code.is(b':') {
+                lambdas = lambdas.saturating_sub(1);
+            } else if lambdas == 0 && code.is_any(stops) {
+                return at;
+            }
+            at += 1;
+        }
+        end
+    }
+
+    pub(super) fn class(&mut self, at: usize, outline: &Outline) {
+        let name = at + 1;
+        let outer = self.names.current;
+        let mut bases = name + 1;
+        if self.code(bases).is(b'[') {
+            bases = self.type_parameters(bases);
+        }
+        self.walk(bases, outline.end, Mode::Load);
+        let enclosing = std::mem::replace(&mut self.names.current, outer);
+        self.define(name, false);
+        self.names.current = enclosing;
+        self.open_block(BlockKind::Class, at);
+        self.names.open(ScopeKind::Class);
+        if let Some(block) = self.blocks.last_mut() {
+            block.outer_scope = outer;
+        }
+    }
+
+    pub(super) fn case(&mut self, at: usize, outline: &Outline) -> usize {
+        let end = outline.colon.unwrap_or(outline.end);
+        let mut guard = at + 1;
+        while guard < end && self.code(guard) != word::IF {
+            guard = if self.code(guard).opens() {
+                self.brackets.close_of(guard) + 1
+            } else {
+                guard + 1
+            };
+        }
+        for index in at + 1..guard {
+            self.pattern_name(index);
+        }
+        self.walk(guard + 1, end, Mode::Load);
+        self.open_block(BlockKind::Branch, at);
+        outline.next.min(end + 1)
+    }
+
+    fn pattern_name(&mut self, index: usize) {
+        let code = self.code(index);
+        let next = self.code(index + 1);
+        if !code.is_python_name() || code == word::UNDERSCORE || self.code(index - 1).is(b'.') {
+            return;
+        }
+        if next.is_any(b".(") {
+            let offset = self.tokens[index].start();
+            self.names.refer(code, offset, Use::Code, false);
+        } else if !next.is(b'=') {
+            self.names
+                .bind(code, index, BindingKind::Other, self.block_id());
+        }
+    }
+}

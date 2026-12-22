@@ -1,53 +1,25 @@
 mod banned;
+mod code;
 mod comment;
+mod fstring;
+mod interner;
 mod nesting;
 mod place;
+mod python;
+mod rule;
 mod shape;
 mod token;
+
+pub use rule::Rule;
 
 use std::path::Path;
 
 use memchr::memchr_iter;
 use xfmt_syntax::{Kind, Span, Syntax};
 
-use crate::token::{Token, tokenize};
+use crate::{python::Python, token::Tokens};
 
 const MAX_LINES: usize = 500;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Rule {
-    Comment,
-    Suppression,
-    FileLength,
-    Nesting,
-    SwallowedError,
-    BroadCatch,
-    Placeholder,
-    Debug,
-    SkippedTest,
-    UntypedEscape,
-    ScatteredEnvironment,
-    MergeConflict,
-}
-
-impl Rule {
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Comment => "comment",
-            Self::Suppression => "suppression",
-            Self::FileLength => "file-length",
-            Self::Nesting => "nesting",
-            Self::SwallowedError => "swallowed-error",
-            Self::BroadCatch => "broad-catch",
-            Self::Placeholder => "placeholder",
-            Self::Debug => "debug",
-            Self::SkippedTest => "skipped-test",
-            Self::UntypedEscape => "untyped-escape",
-            Self::ScatteredEnvironment => "scattered-environment",
-            Self::MergeConflict => "merge-conflict",
-        }
-    }
-}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Finding {
@@ -58,7 +30,8 @@ pub struct Finding {
 
 #[derive(Default)]
 pub struct Linter {
-    tokens: Vec<Token>,
+    tokens: Tokens,
+    python: Python,
 }
 
 impl Linter {
@@ -72,10 +45,14 @@ impl Linter {
     ) {
         findings.clear();
         comments_and_length(syntax, source, spans, findings);
-        tokenize(source, spans, &mut self.tokens);
-        banned::check(path, syntax, source, &self.tokens, findings);
-        nesting::check(syntax, source, &self.tokens, findings);
-        shape::check(syntax, source, &self.tokens, findings);
+        self.tokens.read(syntax, source, spans);
+        banned::check(path, syntax, source, &mut self.tokens, findings);
+        shape::check(syntax, source, &self.tokens.list, findings);
+        if syntax.name == "Python" {
+            self.python.check(path, source, &mut self.tokens, findings);
+        } else {
+            nesting::check(syntax, &self.tokens.list, findings);
+        }
         findings.sort_by_key(|finding| finding.offset);
     }
 }

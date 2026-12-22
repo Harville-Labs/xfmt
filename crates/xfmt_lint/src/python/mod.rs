@@ -1,0 +1,171 @@
+mod blocks;
+mod checks;
+mod definitions;
+mod expression;
+mod imports;
+mod literals;
+mod names;
+mod outline;
+mod report;
+mod statement;
+
+use std::path::Path;
+
+use crate::{
+    Finding, Rule,
+    code::Code,
+    interner::Interner,
+    token::{Token, Tokens},
+};
+
+use self::{
+    blocks::{Block, BlockKind, Guarded},
+    expression::Frame,
+    literals::Key,
+    names::Names,
+    outline::Brackets,
+};
+
+#[derive(Default)]
+pub(crate) struct Python {
+    names: Names,
+    brackets: Brackets,
+    frames: Vec<Frame>,
+    blocks: Vec<Block>,
+    keys: Vec<Key>,
+    parameter_tokens: Vec<usize>,
+}
+
+struct Analysis<'a> {
+    source: &'a [u8],
+    tokens: &'a [Token],
+    interner: &'a mut Interner,
+    findings: &'a mut Vec<Finding>,
+    names: &'a mut Names,
+    brackets: &'a mut Brackets,
+    frames: &'a mut Vec<Frame>,
+    blocks: &'a mut Vec<Block>,
+    keys: &'a mut Vec<Key>,
+    parameter_tokens: &'a mut Vec<usize>,
+    is_package_init: bool,
+    is_stub: bool,
+    is_unsure: bool,
+    hides_names: bool,
+    has_star_import: bool,
+    has_open_exports: bool,
+    yields: usize,
+    next_block: u32,
+    is_overload: bool,
+    closed_try: Option<Guarded>,
+}
+
+impl Python {
+    pub(crate) fn check(
+        &mut self,
+        path: &Path,
+        source: &[u8],
+        tokens: &mut Tokens,
+        findings: &mut Vec<Finding>,
+    ) {
+        self.names.clear(tokens.interner.code_count());
+        self.brackets.clear(tokens.list.len());
+        self.keys.clear();
+        self.parameter_tokens.clear();
+        self.blocks.clear();
+        self.blocks.push(Block::module());
+        let mut analysis = Analysis {
+            source,
+            tokens: &tokens.list,
+            interner: &mut tokens.interner,
+            findings,
+            names: &mut self.names,
+            brackets: &mut self.brackets,
+            frames: &mut self.frames,
+            blocks: &mut self.blocks,
+            keys: &mut self.keys,
+            parameter_tokens: &mut self.parameter_tokens,
+            is_package_init: path.file_stem().is_some_and(|stem| stem == "__init__"),
+            is_stub: path.extension().is_some_and(|extension| extension == "pyi"),
+            is_unsure: tokens.has_unread_code,
+            hides_names: false,
+            has_star_import: false,
+            has_open_exports: false,
+            yields: 0,
+            next_block: 1,
+            is_overload: false,
+            closed_try: None,
+        };
+        analysis.run();
+    }
+}
+
+impl Analysis<'_> {
+    fn run(&mut self) {
+        let already_found = self.findings.len();
+        let mut at = 0;
+        while at < self.tokens.len() {
+            let token = self.tokens[at];
+            if token.starts_line() {
+                self.close_blocks(token.indent(self.source));
+            }
+            let outline = self.brackets.outline(self.tokens, at);
+            if !outline.is_balanced {
+                self.is_unsure = true;
+                break;
+            }
+            at = self.statement(at, &outline);
+        }
+        self.close_blocks(0);
+        self.close_module();
+        if self.is_unsure {
+            self.keep_nesting_since(already_found);
+            return;
+        }
+        self.names.resolve();
+        self.report_names();
+    }
+
+    fn keep_nesting_since(&mut self, start: usize) {
+        let mut index = 0;
+        self.findings.retain(|finding| {
+            index += 1;
+            index <= start || finding.rule == Rule::Nesting
+        });
+    }
+
+    fn code(&self, index: usize) -> Code {
+        self.tokens.get(index).map_or(Code::NONE, Token::code)
+    }
+
+    fn text(&self, index: usize) -> &str {
+        let text = self
+            .tokens
+            .get(index)
+            .map_or(&b""[..], |token| token.text(self.source));
+        std::str::from_utf8(text).unwrap_or_default()
+    }
+
+    fn report(&mut self, rule: Rule, index: usize, message: impl Into<String>) {
+        let offset = self.tokens.get(index).map_or(0, Token::start);
+        self.findings.push(Finding {
+            rule,
+            offset,
+            message: message.into(),
+        });
+    }
+
+    fn block(&self) -> &Block {
+        &self.blocks[self.blocks.len() - 1]
+    }
+
+    fn block_id(&self) -> u32 {
+        self.block().id
+    }
+
+    fn open_block(&mut self, kind: BlockKind, header: usize) {
+        let indent = self.tokens[header].indent(self.source);
+        let block = self.block().child(kind, indent, self.next_block);
+        self.next_block += 1;
+        self.blocks.push(block);
+    }
+}

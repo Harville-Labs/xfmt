@@ -97,7 +97,10 @@ fn licenses_shebangs_docs_and_issue_links_are_kept() {
 #[test]
 fn suppressions_and_long_files_are_reported() {
     let long = "x = 1\n".repeat(501);
-    let files = [("a.py", "import os  # noqa\n"), ("b.py", long.as_str())];
+    let files = [
+        ("a.py", "import os  # noqa\n\nos.getcwd()\n"),
+        ("b.py", long.as_str()),
+    ];
     let (_, stdout, code) = xfmt(&files, &["."]);
     assert_eq!(
         (rules(&stdout), code),
@@ -107,7 +110,7 @@ fn suppressions_and_long_files_are_reported() {
 
 #[test]
 fn strings_nested_in_an_interpolation_are_linted_without_crashing() {
-    let source = "x = f\"\"\"{d['a']}  \n{\n    y  # why\n}\"\"\"\n";
+    let source = "d = y = {}\nx = f\"\"\"{d['a']}  \n{\n    y  # why\n}\"\"\"\n";
     let (directory, stdout, _) = xfmt(&[("a.py", source)], &["."]);
     assert_eq!(
         fs::read_to_string(directory.path().join("a.py")).unwrap(),
@@ -121,10 +124,14 @@ fn agent_shortcuts_are_reported_in_every_language() {
     let cases = [
         (
             "a.py",
-            "try:\n    f()\nexcept Exception as e:\n    pass\n",
+            "try:\n    print()\nexcept Exception:\n    pass\n",
             "swallowed-error:",
         ),
-        ("a.py", "try:\n    f()\nexcept:\n    g()\n", "broad-catch:"),
+        (
+            "a.py",
+            "try:\n    print()\nexcept:\n    print()\n",
+            "broad-catch:",
+        ),
         (
             "a.py",
             "import os\n\nx = os.environ[\"A\"]\n",
@@ -132,7 +139,7 @@ fn agent_shortcuts_are_reported_in_every_language() {
         ),
         (
             "a.py",
-            "@pytest.mark.skip\ndef test_a(): ...\n",
+            "import pytest\n\n\n@pytest.mark.skip\ndef test_a(): ...\n",
             "skipped-test:",
         ),
         ("a.ts", "try { f(); } catch (e) {}\n", "swallowed-error:"),
@@ -164,7 +171,7 @@ fn similar_looking_code_is_not_reported() {
     let files = [
         (
             "a.py",
-            "match = 1\nx = \"breakpoint()\"\ntry:\n    f()\nexcept KeyError:\n    y = 1\n",
+            "match = 1\nx = \"breakpoint()\"\ntry:\n    print()\nexcept KeyError:\n    y = 1\n",
         ),
         ("config.py", "import os\n\nx = os.environ[\"A\"]\n"),
         (
@@ -172,7 +179,10 @@ fn similar_looking_code_is_not_reported() {
             "const anyone = { log: 1 };\ntry { f(); } catch (e) { g(e); }\n",
         ),
         ("b.ts", "test.skip(!ready, \"needs a server\");\n"),
-        ("b.py", "try:\n    f()\nexcept TimeoutError:\n    pass\n"),
+        (
+            "b.py",
+            "try:\n    print()\nexcept TimeoutError:\n    pass\n",
+        ),
         ("scripts/c.ts", "console.log(process.env.HOME);\n"),
         (
             "a.go",
@@ -186,7 +196,7 @@ fn similar_looking_code_is_not_reported() {
 
 #[test]
 fn control_flow_nested_past_four_levels_is_reported_once() {
-    let python = "def f():\n    if a:\n        for b in c:\n            while d:\n                with e:\n                    if g:\n                        h()\n";
+    let python = "def f(a, c, d, e, g, h):\n    if a:\n        for _ in c:\n            while d:\n                with e:\n                    if g:\n                        h()\n";
     let rust =
         "fn f() { if a { for b in c { while d { loop { if g { h() } else { i() } } } } } }\n";
     let flat = "const x = { a: { b: { c: { d: { e: { f: 1 } } } } } };\n";
