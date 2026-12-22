@@ -80,12 +80,9 @@ fn starts_block(code: Code) -> bool {
 
 pub(crate) fn report(depth: usize, offset: usize, findings: &mut Vec<Finding>) {
     if depth == MAX_DEPTH + 1 {
-        findings.push(Finding {
-            rule: Rule::Nesting,
-            offset,
-            message: format!(
-                "Nested {depth} levels deep, over the limit of {MAX_DEPTH}. Return early or extract a function."
-            ),
-        });
+        let message = format!(
+            "Nested {depth} levels deep, over the limit of {MAX_DEPTH}. Return early or extract a function."
+        );
+        findings.push(Finding::new(Rule::Nesting, offset, message));
     }
 }

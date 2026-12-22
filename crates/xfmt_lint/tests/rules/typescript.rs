@@ -248,6 +248,6 @@ fn unused_import_reads_types_templates_and_docs() {
         "unused-import",
         1,
         "import { A } from \"a\";\nexport const b = 1;\n",
-        "import React from \"react\";\nimport { A } from \"a\";\nexport const b = <A />;\n",
+        "import { A } from \"a\";\nimport React from \"react\";\nexport const b = <A />;\n",
     );
 }

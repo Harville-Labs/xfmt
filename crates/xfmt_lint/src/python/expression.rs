@@ -259,6 +259,11 @@ impl Analysis<'_> {
             self.names.show_locals();
         }
         self.hides_names |= matches!(code, word::GLOBALS | word::EXEC);
+        self.reads_names_by_text |= match code {
+            word::GLOBALS | word::EXEC | word::EVAL | word::LOCALS => true,
+            word::VARS | word::DIR => next.is(b'(') && self.code(index + 2).is(b')'),
+            _ => false,
+        };
         self.check_call(index, code, next, top.kind == FrameKind::Lambda);
     }
 
@@ -275,7 +280,7 @@ impl Analysis<'_> {
             self.is_unsure = true;
             return;
         }
-        self.check_format_string(index);
+        self.check_format_string(index, from);
         if self.code(index) == Code::STRING && top.names_types {
             self.quoted_type(index, top.is_annotation);
         }

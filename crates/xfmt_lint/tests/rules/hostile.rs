@@ -1,6 +1,9 @@
 use std::time::{Duration, Instant};
 
-use crate::support::{findings, lint};
+use crate::{
+    fixes::fixed,
+    support::{findings, lint},
+};
 
 const LIMIT: Duration = Duration::from_secs(5);
 
@@ -137,5 +140,68 @@ fn every_prefix_of_a_risky_call_is_read_without_failing() {
                 lint(path, &source[end..]);
             }
         }
+    }
+}
+
+/// Fixes the source and checks that both the edits and what they leave behind are read in time.
+fn is_fixed_in_time(path: &str, source: &str) {
+    let start = Instant::now();
+    fixed(path, source);
+    let taken = start.elapsed();
+    assert!(taken < LIMIT, "{path} took {taken:?}: {}", &source[..40]);
+}
+
+#[test]
+fn fixing_a_long_run_of_imports_takes_linear_time() {
+    let many = 50_000;
+    let names = |separator: &str| {
+        let names: Vec<_> = (0..many).rev().map(|n| format!("a{n}")).collect();
+        names.join(separator)
+    };
+    let used: String = (0..many).step_by(2).map(|n| format!("a{n}\n")).collect();
+    for source in [
+        "import a; ".repeat(many) + "\n",
+        format!("import {}\n{used}", names("; import ")),
+        format!("import {}\n{used}", names("\nimport ")),
+        format!("import {}\n{used}", names(", ")),
+        format!("from a import {}\n{used}", names(", ")),
+        format!("from a import {}\n{used}", names("\nfrom a import ")),
+        format!("from a import (\n{},\n)\n{used}", names(",  # why\n")),
+        format!("import b\n{}import a\n", "# why\n".repeat(many)),
+        format!("import {}\n{used}", names("  # fmt: skip\nimport ")),
+        "def f(): import a\n".repeat(many),
+        "x = not a in b\n".repeat(many),
+        "x = [".to_owned() + &"not a in b + c, ".repeat(many) + "]\n",
+    ] {
+        is_fixed_in_time("a.py", &source);
+    }
+    let used: String = (0..many).step_by(2).map(|n| format!("a{n};\n")).collect();
+    for source in [
+        format!("import {{ {} }} from \"a\";\n{used}", names(", ")),
+        format!(
+            "import {{ {} }} from \"a\";\n{used}",
+            names(" } from \"a\";\nimport { ")
+        ),
+        format!(
+            "import {{ {} }} from \"a\"; import b from \"b\";\n",
+            names(" } from \"a\"; import { ")
+        ),
+        format!(
+            "import {{\n{},\n}} from \"a\";\n{used}",
+            names(", // why\n")
+        ),
+        format!(
+            "{}export {{}};\n",
+            "import type a from \"a\";\n".repeat(many)
+        ),
+        "// why\nimport a, { b } from \"b\"; // why\n".repeat(many),
+    ] {
+        is_fixed_in_time("a.ts", &source);
+    }
+    for source in [
+        "A { b: b, ".repeat(many) + &"}".repeat(many),
+        "fn a() { return b; }\n".repeat(many),
+    ] {
+        is_fixed_in_time("a.rs", &source);
     }
 }

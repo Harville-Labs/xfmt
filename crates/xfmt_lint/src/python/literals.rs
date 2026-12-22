@@ -1,6 +1,7 @@
 use crate::{
     Rule,
     code::{Code, word},
+    fix::Edit,
 };
 
 use super::Analysis;
@@ -61,7 +62,7 @@ impl Analysis<'_> {
         self.report(Rule::DuplicateKey, index, message);
     }
 
-    pub(super) fn check_format_string(&mut self, index: usize) {
+    pub(super) fn check_format_string(&mut self, index: usize, from: usize) {
         let mut has_plain = false;
         let mut end = index;
         while self.code(end).is_string() {
@@ -76,13 +77,30 @@ impl Analysis<'_> {
         }
         for string in index..end {
             if self.code(string) == Code::F_STRING_WITHOUT_PLACEHOLDERS {
-                self.report(
+                let is_statement = index == from && self.tokens[index].starts_line();
+                let edits = if is_statement {
+                    Vec::new()
+                } else {
+                    self.without_prefix(string).into_iter().collect()
+                };
+                self.report_with(
                     Rule::EmptyFString,
                     string,
                     "This f-string has no placeholders. Drop the `f`, or add the missing `{}`.",
+                    edits,
                 );
             }
         }
+    }
+
+    /// Turns an f-string without placeholders into a plain string.
+    fn without_prefix(&self, index: usize) -> Option<Edit> {
+        let text = self.text(index);
+        let quote = text.find(['"', '\''])?;
+        let (prefix, string) = text.split_at(quote);
+        let plain = prefix.replace(['f', 'F'], "") + &string.replace("{{", "{").replace("}}", "}");
+        let token = self.tokens[index];
+        (!string.contains("\\N")).then(|| Edit::replace(token.start(), token.end(), plain))
     }
 
     pub(super) fn is_read_only_type(&self, from: usize, end: usize) -> bool {

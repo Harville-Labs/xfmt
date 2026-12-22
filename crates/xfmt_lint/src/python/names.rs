@@ -50,7 +50,8 @@ pub(super) struct Binding {
     references_before: u32,
     first_reference_after: u32,
     next_in_scope: u32,
-    leader: u32,
+    /// The first binding of the same name in the same scope, which stands for the whole group.
+    pub(super) leader: u32,
     outer: u32,
     last_in_group: u32,
     is_used: bool,
@@ -331,6 +332,15 @@ impl Names {
             self.references[id as usize].is_defined = is_defined;
             id = reference.next_in_scope;
         }
+    }
+
+    /// The tokens that bind a name in one of some groups, given in order.
+    pub(super) fn tokens_of_groups(&self, groups: &[u32]) -> Vec<usize> {
+        let bindings = self.bindings.iter();
+        bindings
+            .filter(|binding| groups.binary_search(&binding.leader).is_ok())
+            .map(|binding| binding.token as usize)
+            .collect()
     }
 
     pub(super) fn unused(&self) -> impl Iterator<Item = (&Binding, &Scope)> {

@@ -156,11 +156,7 @@ impl<'a> Scan<'a> {
             .take(4)
             .any(|finding| finding.rule == rule && finding.offset == offset);
         if !is_known {
-            self.findings.push(Finding {
-                rule,
-                offset,
-                message: message.into(),
-            });
+            self.findings.push(Finding::new(rule, offset, message));
         }
     }
 }

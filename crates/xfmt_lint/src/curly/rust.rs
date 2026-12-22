@@ -1,6 +1,7 @@
 use crate::{
     Rule,
     code::{Code, word},
+    fix::Edit,
 };
 
 use super::Analysis;
@@ -13,6 +14,7 @@ const FORMAT: &str =
     "This `format!` has no placeholders. Use `\"...\".to_owned()`, or add the missing `{}`.";
 const RETURN: &str = "The last expression is already the return value. Drop `return` and the `;`.";
 const FIELD: &str = "Write the field name once.";
+const MAX_DEPTH: usize = 64;
 
 impl Analysis<'_> {
     pub(super) fn check_rust(&mut self, index: usize, code: Code) {
@@ -49,7 +51,12 @@ impl Analysis<'_> {
                     && self.previous(index).is_any(b"{,")
                     && self.code(index + 3).is_any(b",}");
                 if is_field && self.is_in_value() && !self.text(index).starts_with('$') {
-                    self.report(Rule::RepeatedField, index, FIELD);
+                    let range = self.tokens[index].start()..self.tokens[index + 2].start();
+                    let is_safe =
+                        self.is_in_plain_value() && !self.input.layout.has_comment(range.clone());
+                    let edit = Edit::delete(range.start, range.end);
+                    let edits = if is_safe { vec![edit] } else { Vec::new() };
+                    self.report_with(Rule::RepeatedField, index, FIELD, edits);
                 }
             }
             _ => {}
@@ -113,7 +120,55 @@ impl Analysis<'_> {
             };
         }
         if self.code(at) == word::RETURN && !self.code(at + 1).is(b';') {
-            self.report(Rule::NeedlessReturn, at, RETURN);
+            let edits = self.without_return(at, close - 1);
+            self.report_with(Rule::NeedlessReturn, at, RETURN, edits);
         }
+    }
+
+    /// Drops a `return` and its semicolon if nothing in the value has to be cleaned up. Before
+    /// Rust 2024 that happens later for a last expression than for a `return`.
+    fn without_return(&self, index: usize, semicolon: usize) -> Vec<Edit> {
+        let is_simple = (index + 1..semicolon).all(|at| {
+            let code = self.code(at);
+            let wraps = code.is(b'(')
+                && (at == index + 1
+                    || self.previous(at).is_any(b"(,&")
+                    || matches!(self.text(at - 1), "Ok" | "Err" | "Some"));
+            let is_value = !code.opens() && !code.closes() && !code.is_any(b"!?*|-<>=;{}#$");
+            let is_plain_word = !matches!(
+                self.text(at),
+                "move" | "async" | "unsafe" | "await" | "break" | "continue" | "return"
+            );
+            wraps || code.is(b')') || (is_value && is_plain_word)
+        });
+        let range = self.tokens[index].start()..self.tokens[semicolon].end();
+        let follows_statement = self.previous(index).is_any(b";{}");
+        if !is_simple || !follows_statement || self.input.layout.has_comment(range) {
+            return Vec::new();
+        }
+        let semicolon = self.tokens[semicolon];
+        vec![
+            Edit::delete(self.tokens[index].start(), self.tokens[index + 1].start()),
+            Edit::delete(semicolon.start(), semicolon.end()),
+        ]
+    }
+
+    /// Whether the braces around a field are those of a value, and not of a type or a macro.
+    fn is_in_plain_value(&self) -> bool {
+        let Some(open) = self.enclosing() else {
+            return false;
+        };
+        let in_macro = self.open.len() > MAX_DEPTH
+            || self
+                .open
+                .iter()
+                .any(|&open| open > 0 && self.previous(open as usize).is(b'!'));
+        let mut start = open - 1;
+        while start > 2 && self.previous(start).is(b':') && self.code(start - 3).is_word() {
+            start -= 3;
+        }
+        let before = self.previous(start);
+        let starts_value = before.is_any(b"=(&|;") || matches!(before, Code::ARROW | word::RETURN);
+        !in_macro && (self.text(open - 1) == "Self" || starts_value)
     }
 }

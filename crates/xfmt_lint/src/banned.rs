@@ -179,11 +179,7 @@ pub(crate) fn check(
             !(is_member && ban.tokens[0] != ":") && matches(source, &tokens[index..], ban.tokens)
         });
         if let Some(ban) = found {
-            findings.push(Finding {
-                rule: ban.rule,
-                offset: token.start(),
-                message: ban.message.to_owned(),
-            });
+            findings.push(Finding::new(ban.rule, token.start(), ban.message));
         }
     }
 }

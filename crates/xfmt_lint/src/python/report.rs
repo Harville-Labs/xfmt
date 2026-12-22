@@ -15,6 +15,7 @@ const REDEFINED: &str =
 impl Analysis<'_> {
     pub(super) fn report_names(&mut self) {
         let mut found = Vec::new();
+        let mut unused_imports = Vec::new();
         for (binding, scope) in self.names.unused() {
             let index = binding.token as usize;
             let name = self.text(index);
@@ -24,6 +25,7 @@ impl Analysis<'_> {
                 BindingKind::Import | BindingKind::Submodule
                     if !self.is_package_init && scope.kind != ScopeKind::Class =>
                 {
+                    unused_imports.push(binding.leader);
                     Some((
                         Rule::UnusedImport,
                         format!(
@@ -42,26 +44,25 @@ impl Analysis<'_> {
             };
             if let Some((rule, message)) = finding {
                 let offset = self.tokens[index].start();
-                found.push(Finding {
-                    rule,
-                    offset,
-                    message,
-                });
+                found.push(Finding::new(rule, offset, message));
             }
         }
         for binding in &self.names.bindings {
             let index = binding.token as usize;
             let name = self.text(index);
             if binding.is_redefined && !name.starts_with('_') {
-                found.push(Finding {
-                    rule: Rule::Redefinition,
-                    offset: self.tokens[index].start(),
-                    message: format!("`{name}` {REDEFINED}"),
-                });
+                let offset = self.tokens[index].start();
+                let message = format!("`{name}` {REDEFINED}");
+                found.push(Finding::new(Rule::Redefinition, offset, message));
             }
         }
         self.undefined(&mut found);
+        let first = self.findings.len();
         self.findings.append(&mut found);
+        if !unused_imports.is_empty() {
+            let tokens = self.names.tokens_of_groups(&unused_imports);
+            self.fix_unused_imports(first, tokens);
+        }
     }
 
     fn undefined(&self, found: &mut Vec<Finding>) {
@@ -81,11 +82,7 @@ impl Analysis<'_> {
                 _ => (Rule::UndefinedName, UNDEFINED),
             };
             let name = name_at(self.source, offset);
-            found.push(Finding {
-                rule,
-                offset,
-                message: format!("`{name}` {problem}"),
-            });
+            found.push(Finding::new(rule, offset, format!("`{name}` {problem}")));
         }
     }
 }

@@ -1,19 +1,26 @@
 mod c;
 mod conditions;
 mod flow;
+mod imports;
+mod order;
 mod rust;
+mod sorting;
 mod typescript;
+mod unused;
 mod usage;
 
 use std::path::Path;
 
-use xfmt_syntax::{Kind, Span, Syntax};
+use xfmt_syntax::{Kind, Syntax};
 
 use crate::{
     Finding, Rule,
     code::{Code, word},
+    compiler::Compilers,
     component::Surroundings,
+    fix::{Edit, Fix},
     interner::Interner,
+    text::Text,
     token::{Token, Tokens},
 };
 
@@ -25,13 +32,15 @@ pub(crate) struct Curly {
     open: Vec<u32>,
     cases: Vec<flow::Case>,
     usage: usage::Usage,
+    imports: Vec<imports::Import>,
+    compilers: Compilers,
 }
 
 pub(crate) struct Input<'a> {
     pub(crate) path: &'a Path,
     pub(crate) syntax: &'a Syntax,
     pub(crate) source: &'a [u8],
-    pub(crate) spans: &'a [Span],
+    pub(crate) layout: Text<'a>,
     /// The rest of the file, when the source is a script inside one.
     pub(crate) surroundings: Option<&'a Surroundings<'a>>,
 }
@@ -39,7 +48,8 @@ pub(crate) struct Input<'a> {
 impl<'a> Input<'a> {
     fn doc_comments(&self) -> impl Iterator<Item = &'a [u8]> {
         let source = self.source;
-        self.spans
+        self.layout
+            .spans
             .iter()
             .filter(|span| span.kind == Kind::BlockComment)
             .map(|span| &source[span.start..span.end])
@@ -54,6 +64,9 @@ struct Analysis<'a> {
     partners: &'a [u32],
     cases: &'a mut Vec<flow::Case>,
     usage: &'a mut usage::Usage,
+    /// The imports at the top level.
+    imports: &'a mut Vec<imports::Import>,
+    compilers: &'a mut Compilers,
     findings: &'a mut Vec<Finding>,
     language: Language,
     directives: u64,
@@ -84,6 +97,7 @@ impl Curly {
         };
         let is_paired = self.pair(&tokens.list, language);
         self.cases.clear();
+        self.imports.clear();
         let mut analysis = Analysis {
             input,
             tokens: &tokens.list,
@@ -91,6 +105,8 @@ impl Curly {
             partners: &self.partners,
             cases: &mut self.cases,
             usage: &mut self.usage,
+            imports: &mut self.imports,
+            compilers: &mut self.compilers,
             findings,
             language,
             directives: 0,
@@ -172,7 +188,10 @@ impl Analysis<'_> {
 
     fn check_file(&mut self) {
         match self.language {
-            Language::TypeScript => self.check_names(),
+            Language::TypeScript => {
+                self.check_names();
+                self.check_import_order();
+            }
             Language::C | Language::Cpp => self.check_header(),
             Language::Rust => {}
         }
@@ -244,10 +263,20 @@ impl Analysis<'_> {
 
     fn report(&mut self, rule: Rule, index: usize, message: impl Into<String>) {
         let offset = self.tokens.get(index).map_or(0, Token::start);
-        self.findings.push(Finding {
-            rule,
-            offset,
-            message: message.into(),
-        });
+        self.findings.push(Finding::new(rule, offset, message));
+    }
+
+    /// Reports a problem along with the edits that solve it. Without edits it has no fix.
+    fn report_with(
+        &mut self,
+        rule: Rule,
+        index: usize,
+        message: impl Into<String>,
+        edits: Vec<Edit>,
+    ) {
+        self.report(rule, index, message);
+        if let Some(finding) = self.findings.last_mut() {
+            finding.fix = Fix::new(edits);
+        }
     }
 }

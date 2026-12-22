@@ -31,6 +31,7 @@ rules! {
     ScatteredEnvironment "scattered-environment"
     MergeConflict "merge-conflict"
     UnusedImport "unused-import"
+    UnsortedImports "unsorted-imports"
     UnusedVariable "unused-variable"
     UndefinedName "undefined-name"
     UndefinedExport "undefined-export"

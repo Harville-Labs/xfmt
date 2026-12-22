@@ -23,8 +23,7 @@ impl Analysis<'_> {
         let code = self.code(at);
         let was_overload = std::mem::take(&mut self.is_overload);
         match code {
-            word::IMPORT => self.import(at + 1, end),
-            word::FROM => self.import_from(at + 1, end),
+            word::IMPORT | word::FROM => self.import_statement(at, outline),
             word::DEF => self.function(at, at, outline, was_overload),
             word::CLASS => self.class(at, outline),
             word::ASYNC => match self.code(at + 1) {
@@ -118,11 +117,8 @@ impl Analysis<'_> {
         if let Ending::DeadCode { offset, yields } = end
             && yields == self.yields
         {
-            self.findings.push(Finding {
-                rule: Rule::Unreachable,
-                offset,
-                message: UNREACHABLE.to_owned(),
-            });
+            self.findings
+                .push(Finding::new(Rule::Unreachable, offset, UNREACHABLE));
         }
     }
 

@@ -30,6 +30,9 @@ impl Analysis<'_> {
             }
             word::VAR if !self.is_member(index) && !self.is_key(index) => self.check_var(index),
             word::NEW if self.code(index + 1) == word::PROMISE => self.check_executor(index),
+            word::IMPORT if self.open.is_empty() && self.starts_line(index) => {
+                self.imports.extend(self.read_import(index));
+            }
             _ if code.is(b'?') => self.check_ternary(index),
             _ => {}
         }

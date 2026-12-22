@@ -1,6 +1,8 @@
 use crate::{
     Rule,
     code::{Code, word},
+    fix::Edit,
+    token::Token,
 };
 
 use super::{Analysis, blocks::BlockKind, outline::Outline};
@@ -142,11 +144,72 @@ impl Analysis<'_> {
             word::IS if self.code(at + 1) != word::NOT => "is not",
             _ => return,
         };
-        self.report(
+        let tail = if self.code(index + 1).is(b'(') && at < self.brackets.close_of(index + 1) {
+            self.brackets.close_of(index + 1) + 1
+        } else {
+            at + 1
+        };
+        let not = self.tokens[index].start()..self.tokens[index + 1].start();
+        let edits = if self.is_compared(tail) || self.layout.has_comment(not.clone()) {
+            Vec::new()
+        } else {
+            let operator = self.tokens[at];
+            vec![
+                Edit::delete(not.start, not.end),
+                Edit::replace(operator.start(), operator.end(), better),
+            ]
+        };
+        self.report_with(
             Rule::NegatedOperator,
             index,
             format!("Write `a {better} b`. `not a ...` reads as if `not` applied to `a`."),
+            edits,
         );
+    }
+
+    /// Whether an expression goes on with a comparison, which would chain with one before it.
+    fn is_compared(&self, from: usize) -> bool {
+        let mut at = from;
+        loop {
+            let code = self.code(at);
+            let is_comparison = code.is_any(b"<>")
+                || matches!(
+                    code,
+                    word::IN
+                        | word::IS
+                        | word::NOT
+                        | Code::EQUAL
+                        | Code::NOT_EQUAL
+                        | Code::AT_LEAST
+                        | Code::AT_MOST
+                );
+            if is_comparison {
+                return true;
+            }
+            let ends = code == Code::NONE
+                || code.closes()
+                || code.is_any(b",;:=")
+                || matches!(
+                    code,
+                    word::AND
+                        | word::OR
+                        | word::IF
+                        | word::ELSE
+                        | word::FOR
+                        | word::ASYNC
+                        | word::AS
+                );
+            let starts_statement = self.tokens.get(at).is_some_and(Token::starts_line)
+                && self.code(at - 1).ends_python_operand();
+            if ends || (starts_statement && !code.is_any(b"+-*/%&|^@.([")) {
+                return false;
+            }
+            at = if code.opens() {
+                self.brackets.close_of(at) + 1
+            } else {
+                at + 1
+            };
+        }
     }
 
     fn operand_end(&self, from: usize) -> usize {

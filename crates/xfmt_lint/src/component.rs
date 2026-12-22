@@ -55,6 +55,9 @@ impl Linter {
             self.code(path, syntax, code, &spans, Some(&surroundings), findings);
             for finding in &mut findings[first..] {
                 finding.offset += embedded.start;
+                if let Some(fix) = &mut finding.fix {
+                    fix.shift(embedded.start);
+                }
             }
             self.scripts.spans = spans;
         }

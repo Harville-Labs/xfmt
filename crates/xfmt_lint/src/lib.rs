@@ -1,19 +1,25 @@
 mod banned;
 mod code;
 mod comment;
+mod compiler;
 mod component;
 mod curly;
 mod data;
+mod fix;
 mod fstring;
 mod interner;
+mod natural;
 mod nesting;
 mod place;
+mod project;
 mod python;
 mod rule;
 mod security;
 mod shape;
+mod text;
 mod token;
 
+pub use fix::{Edit, Fix, apply};
 pub use rule::Rule;
 
 use std::path::Path;
@@ -27,6 +33,7 @@ use crate::{
     curly::{Curly, Input},
     python::Python,
     security::Secrets,
+    text::{LastLine, Text},
     token::Tokens,
 };
 
@@ -37,6 +44,18 @@ pub struct Finding {
     pub rule: Rule,
     pub offset: usize,
     pub message: String,
+    pub fix: Option<Fix>,
+}
+
+impl Finding {
+    pub(crate) fn new(rule: Rule, offset: usize, message: impl Into<String>) -> Self {
+        Self {
+            rule,
+            offset,
+            message: message.into(),
+            fix: None,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -80,22 +99,28 @@ impl Linter {
         comments_and_length(syntax, source, spans, findings);
         self.tokens.read(syntax, source, spans);
         banned::check(path, syntax, source, &mut self.tokens, findings);
+        let layout = Text {
+            source,
+            spans,
+            line: &LastLine::default(),
+        };
         shape::check(syntax, source, &self.tokens.list, findings);
         security::check(path, syntax, source, &self.tokens.list, findings);
         if syntax.name == "Python" {
-            self.python.check(path, source, &mut self.tokens, findings);
+            self.python.check(path, layout, &mut self.tokens, findings);
         } else {
             nesting::check(syntax, &self.tokens.list, findings);
             let input = Input {
                 path,
                 syntax,
                 source,
-                spans,
+                layout,
                 surroundings,
             };
             self.curly.check(&input, &mut self.tokens, findings);
         }
         data::check(&mut self.mistakes, syntax, source, findings);
+        fix::keep_marked_code(&layout, findings);
     }
 }
 
@@ -131,22 +156,15 @@ fn comments_and_length(
         let Some((rule, message)) = comment::judge(syntax, &text, in_header, span.start) else {
             continue;
         };
-        findings.push(Finding {
-            rule,
-            offset: span.start,
-            message: message.to_owned(),
-        });
+        findings.push(Finding::new(rule, span.start, message));
     }
     if syntax.line_limit_applies {
         let lines = memchr_iter(b'\n', source).count();
         if lines > MAX_LINES {
-            findings.push(Finding {
-                rule: Rule::FileLength,
-                offset: 0,
-                message: format!(
-                    "{lines} lines, over the limit of {MAX_LINES}. Split the file by responsibility."
-                ),
-            });
+            let message = format!(
+                "{lines} lines, over the limit of {MAX_LINES}. Split the file by responsibility."
+            );
+            findings.push(Finding::new(Rule::FileLength, 0, message));
         }
     }
 }

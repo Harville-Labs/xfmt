@@ -13,11 +13,7 @@ pub(crate) fn check(
     let kept = findings.len();
     let mut report = |mistake, offset| {
         let (rule, message) = describe(mistake);
-        findings.push(Finding {
-            rule,
-            offset,
-            message: message.to_owned(),
-        });
+        findings.push(Finding::new(rule, offset, message));
     };
     if finder.find(syntax, source, &mut report).is_err() {
         findings.truncate(kept);

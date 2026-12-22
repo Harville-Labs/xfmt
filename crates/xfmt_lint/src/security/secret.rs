@@ -67,11 +67,7 @@ impl Secrets {
             let message = format!(
                 "This is {name}. Anyone who can read this file can use it, so revoke it. Then read the new one from the environment or a secret store."
             );
-            findings.push(Finding {
-                rule: Rule::Secret,
-                offset,
-                message,
-            });
+            findings.push(Finding::new(Rule::Secret, offset, message));
         }
     }
 }

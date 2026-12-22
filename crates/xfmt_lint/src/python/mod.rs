@@ -5,22 +5,31 @@ mod expression;
 mod imports;
 mod literals;
 mod names;
+mod order;
 mod outline;
 mod report;
+mod sorted;
+mod sorting;
 mod statement;
+mod stdlib;
+mod unused;
 
 use std::path::Path;
 
 use crate::{
     Finding, Rule,
     code::Code,
+    fix::{Edit, Fix},
     interner::Interner,
+    project::Project,
+    text::Text,
     token::{Token, Tokens},
 };
 
 use self::{
     blocks::{Block, BlockKind, Guarded},
     expression::Frame,
+    imports::ImportStatement,
     literals::Key,
     names::Names,
     outline::Brackets,
@@ -34,10 +43,14 @@ pub(crate) struct Python {
     blocks: Vec<Block>,
     keys: Vec<Key>,
     parameter_tokens: Vec<usize>,
+    imports: Vec<ImportStatement>,
+    project: Project,
 }
 
 struct Analysis<'a> {
+    path: &'a Path,
     source: &'a [u8],
+    layout: Text<'a>,
     tokens: &'a [Token],
     interner: &'a mut Interner,
     findings: &'a mut Vec<Finding>,
@@ -47,12 +60,15 @@ struct Analysis<'a> {
     blocks: &'a mut Vec<Block>,
     keys: &'a mut Vec<Key>,
     parameter_tokens: &'a mut Vec<usize>,
+    imports: &'a mut Vec<ImportStatement>,
+    project: &'a mut Project,
     is_package_init: bool,
     is_stub: bool,
     is_unsure: bool,
     hides_names: bool,
     has_star_import: bool,
     has_open_exports: bool,
+    reads_names_by_text: bool,
     yields: usize,
     next_block: u32,
     is_overload: bool,
@@ -63,7 +79,7 @@ impl Python {
     pub(crate) fn check(
         &mut self,
         path: &Path,
-        source: &[u8],
+        text: Text,
         tokens: &mut Tokens,
         findings: &mut Vec<Finding>,
     ) {
@@ -71,10 +87,13 @@ impl Python {
         self.brackets.clear(tokens.list.len());
         self.keys.clear();
         self.parameter_tokens.clear();
+        self.imports.clear();
         self.blocks.clear();
         self.blocks.push(Block::module());
         let mut analysis = Analysis {
-            source,
+            path,
+            source: text.source,
+            layout: text,
             tokens: &tokens.list,
             interner: &mut tokens.interner,
             findings,
@@ -84,12 +103,15 @@ impl Python {
             blocks: &mut self.blocks,
             keys: &mut self.keys,
             parameter_tokens: &mut self.parameter_tokens,
+            imports: &mut self.imports,
+            project: &mut self.project,
             is_package_init: path.file_stem().is_some_and(|stem| stem == "__init__"),
             is_stub: path.extension().is_some_and(|extension| extension == "pyi"),
             is_unsure: tokens.has_unread_code,
             hides_names: false,
             has_star_import: false,
             has_open_exports: false,
+            reads_names_by_text: false,
             yields: 0,
             next_block: 1,
             is_overload: false,
@@ -123,6 +145,7 @@ impl Analysis<'_> {
         }
         self.names.resolve();
         self.report_names();
+        self.check_import_order();
     }
 
     fn keep_nesting_since(&mut self, start: usize) {
@@ -147,11 +170,21 @@ impl Analysis<'_> {
 
     fn report(&mut self, rule: Rule, index: usize, message: impl Into<String>) {
         let offset = self.tokens.get(index).map_or(0, Token::start);
-        self.findings.push(Finding {
-            rule,
-            offset,
-            message: message.into(),
-        });
+        self.findings.push(Finding::new(rule, offset, message));
+    }
+
+    /// Reports a problem along with the edits that solve it. Without edits it has no fix.
+    fn report_with(
+        &mut self,
+        rule: Rule,
+        index: usize,
+        message: impl Into<String>,
+        edits: Vec<Edit>,
+    ) {
+        self.report(rule, index, message);
+        if let Some(finding) = self.findings.last_mut() {
+            finding.fix = Fix::new(edits);
+        }
     }
 
     fn block(&self) -> &Block {

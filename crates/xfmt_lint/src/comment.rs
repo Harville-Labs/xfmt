@@ -55,7 +55,7 @@ pub(crate) fn judge(
     offset: usize,
 ) -> Option<(Rule, &'static str)> {
     let body = body(syntax, text);
-    if SUPPRESSIONS.iter().any(|marker| body.contains(marker)) {
+    if silences(body) {
         return Some((Rule::Suppression, SUPPRESSION));
     }
     let is_shebang = offset == 0 && text.starts_with("#!");
@@ -68,6 +68,11 @@ pub(crate) fn judge(
     };
     let kept = is_shebang || is_directive || is_license || is_doc(text) || links_a_constraint(body);
     (!kept).then_some((Rule::Comment, COMMENT))
+}
+
+/// Whether a comment turns off a linter, or a type checker, for the code around it.
+pub(crate) fn silences(text: &str) -> bool {
+    SUPPRESSIONS.iter().any(|marker| text.contains(marker))
 }
 
 fn body<'a>(syntax: &Syntax, text: &'a str) -> &'a str {

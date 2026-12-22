@@ -2,6 +2,7 @@ use crate::{
     Rule,
     code::{Code, word},
     component::Mentions,
+    fix::Edit,
 };
 
 use super::Analysis;
@@ -43,6 +44,21 @@ impl Usage {
     }
 }
 
+/// Walks along the top level of a file, to tell which tokens lie on it. Asked in order.
+#[derive(Default)]
+struct TopLevel {
+    at: usize,
+}
+
+impl TopLevel {
+    fn contains(&mut self, analysis: &Analysis, index: usize) -> bool {
+        while self.at < index {
+            self.at = analysis.close_of(self.at).unwrap_or(self.at) + 1;
+        }
+        self.at == index
+    }
+}
+
 impl Analysis<'_> {
     pub(super) fn check_names(&mut self) {
         self.usage.clear(self.interner.code_count());
@@ -55,6 +71,9 @@ impl Analysis<'_> {
             }
             if code.is_word() {
                 self.note_word(at, code);
+                if matches!(code, word::OF | word::IN) && self.previous(at).is_any(b"]}") {
+                    self.note_pattern(at - 1);
+                }
             } else if code.is(b'=') && self.previous(at).is_any(b"])}") {
                 self.note_pattern(at - 1);
             }
@@ -238,6 +257,8 @@ impl Analysis<'_> {
                 && self.input.syntax.grammar.has_jsx()
                 && matches!(name, "h" | "React")
         };
+        let first_finding = self.findings.len();
+        let mut unused = Vec::new();
         for position in 0..self.usage.imports.len() {
             let index = self.usage.imports[position];
             let code = self.code(index);
@@ -253,10 +274,17 @@ impl Analysis<'_> {
             }
             let message = format!("`{name}` is imported but never used. Delete the import.");
             self.report(Rule::UnusedImport, index, message);
+            unused.push(index);
+        }
+        if !unused.is_empty() {
+            self.fix_unused_imports(first_finding, &unused);
         }
     }
 
     fn report_declarations(&mut self) {
+        let mut top_level = TopLevel::default();
+        let is_module = !self.usage.declarations.is_empty() && self.is_module();
+        let reads_names_by_text = self.usage.has(word::EVAL, USED);
         for position in 0..self.usage.declarations.len() {
             let index = self.usage.declarations[position];
             if self.usage.has(self.code(index), ASSIGNED | IN_TEXT) || self.is_mentioned(index) {
@@ -264,7 +292,22 @@ impl Analysis<'_> {
             }
             let name = self.text(index);
             let message = format!("`{name}` never changes. Declare it with `const`.");
-            self.report(Rule::PreferConst, index - 1, message);
+            let keyword = self.tokens[index - 1];
+            let is_safe = !reads_names_by_text && (is_module || !top_level.contains(self, index));
+            let edit = Edit::replace(keyword.start(), keyword.end(), "const");
+            let edits = if is_safe { vec![edit] } else { Vec::new() };
+            self.report_with(Rule::PreferConst, index - 1, message, edits);
         }
+    }
+
+    /// Whether other files can't see the variables at the top of this one.
+    fn is_module(&self) -> bool {
+        let is_common_module = |index: usize| {
+            matches!(self.code(index), word::EXPORT)
+                || matches!(self.text(index), "require" | "module" | "exports")
+        };
+        self.input.surroundings.is_some()
+            || !self.imports.is_empty()
+            || (0..self.tokens.len()).any(is_common_module)
     }
 }
