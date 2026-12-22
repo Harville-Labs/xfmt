@@ -6,10 +6,10 @@ use std::{
 
 use memchr::memchr;
 use tempfile::NamedTempFile;
-use xfmt_lint::{Finding, lint};
+use xfmt_lint::{Finding, Linter};
 use xfmt_syntax::{Scanner, Span, Syntax};
 
-use crate::{position::Positions, whitespace};
+use crate::{authored, position::Positions, whitespace};
 
 const BINARY_PROBE: usize = 1024;
 
@@ -24,6 +24,7 @@ pub(crate) struct Worker {
     source: Vec<u8>,
     spans: Vec<Span>,
     findings: Vec<Finding>,
+    linter: Linter,
 }
 
 impl Worker {
@@ -36,8 +37,13 @@ impl Worker {
     ) -> io::Result<Vec<String>> {
         self.source.clear();
         File::open(path)?.read_to_end(&mut self.source)?;
+        if u32::try_from(self.source.len()).is_err() {
+            return Err(io::Error::other(
+                "file is over 4 GiB. Exclude it with .gitignore or .ignore.",
+            ));
+        }
         let probe = &self.source[..self.source.len().min(BINARY_PROBE)];
-        if memchr(0, probe).is_some() {
+        if memchr(0, probe).is_some() || authored::is_generated(probe) {
             return Ok(Vec::new());
         }
         self.scan(scanner);
@@ -55,8 +61,8 @@ impl Worker {
                 )),
             }
         }
-        self.findings.clear();
-        lint(syntax, &self.source, &self.spans, &mut self.findings);
+        self.linter
+            .lint(path, syntax, &self.source, &self.spans, &mut self.findings);
         if self.findings.is_empty() {
             return Ok(lines);
         }

@@ -93,3 +93,31 @@ fn links_a_constraint(body: &str) -> bool {
         .any(|rest| rest.starts_with(|first: char| first.is_ascii_digit()));
     is_issue || is_rfc
 }
+
+pub(crate) fn documents_go_api(after: &[u8]) -> bool {
+    let Some(code) = after
+        .split(|&byte| byte == b'\n')
+        .skip(1)
+        .map(<[u8]>::trim_ascii)
+        .find(|line| !line.starts_with(b"//"))
+    else {
+        return false;
+    };
+    if code.starts_with(b"package ") {
+        return true;
+    }
+    let declared = [&b"func "[..], b"type ", b"var ", b"const "]
+        .iter()
+        .find_map(|keyword| code.strip_prefix(*keyword))
+        .unwrap_or(code);
+    let name = if declared.starts_with(b"(") {
+        let receiver = declared
+            .iter()
+            .position(|&byte| byte == b')')
+            .map_or(0, |end| end + 1);
+        declared[receiver..].trim_ascii_start()
+    } else {
+        declared
+    };
+    name.first().is_some_and(u8::is_ascii_uppercase)
+}

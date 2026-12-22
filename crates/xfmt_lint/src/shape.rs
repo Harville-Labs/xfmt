@@ -1,0 +1,76 @@
+use xfmt_syntax::Syntax;
+
+use crate::{Finding, Rule, token::Token};
+
+const SWALLOWED: &str =
+    "This hides the error. Handle the case you expect, or let the error propagate.";
+const PLACEHOLDER: &str = "Implement this now, or delete the code path that reaches it.";
+const CONFLICT: &str = "Resolve this merge conflict.";
+
+pub(crate) fn check(syntax: &Syntax, source: &[u8], tokens: &[Token], findings: &mut Vec<Finding>) {
+    let is_python = syntax.name == "Python";
+    let has_catch = matches!(syntax.name, "TypeScript" | "Java" | "Kotlin" | "C#" | "C++");
+    for (index, token) in tokens.iter().enumerate() {
+        let rest = &tokens[index..];
+        match token.text(source) {
+            b"except" if is_python && swallows_in_python(source, rest) => {
+                push(findings, Rule::SwallowedError, token.start(), SWALLOWED);
+            }
+            b"catch" if has_catch && swallows_in_braces(source, rest) => {
+                push(findings, Rule::SwallowedError, token.start(), SWALLOWED);
+            }
+            b"throw" if has_catch && throws_not_implemented(source, rest) => {
+                push(findings, Rule::Placeholder, token.start(), PLACEHOLDER);
+            }
+            b"<" if source[token.start()..].starts_with(b"<<<<<<< ")
+                && (token.start() == 0 || source[token.start() - 1] == b'\n') =>
+            {
+                push(findings, Rule::MergeConflict, token.start(), CONFLICT);
+            }
+            _ => {}
+        }
+    }
+}
+
+fn swallows_in_python(source: &[u8], tokens: &[Token]) -> bool {
+    let caught = tokens.get(1).map_or(&b""[..], |token| token.text(source));
+    if !matches!(caught, b":" | b"Exception" | b"BaseException") {
+        return false;
+    }
+    let colon = tokens
+        .iter()
+        .take(6)
+        .position(|token| token.text(source) == b":");
+    colon
+        .and_then(|colon| tokens.get(colon + 1))
+        .is_some_and(|body| body.text(source) == b"pass")
+}
+
+fn swallows_in_braces(source: &[u8], tokens: &[Token]) -> bool {
+    let Some(open) = tokens
+        .iter()
+        .take(16)
+        .position(|token| token.text(source) == b"{")
+    else {
+        return false;
+    };
+    tokens
+        .get(open + 1)
+        .is_some_and(|token| token.text(source) == b"}")
+}
+
+fn throws_not_implemented(source: &[u8], tokens: &[Token]) -> bool {
+    tokens.iter().take(6).any(|token| {
+        let text = token.text(source).to_ascii_lowercase();
+        let inner = text.get(1..).unwrap_or_default();
+        inner.starts_with(b"not implemented") || inner.starts_with(b"not yet implemented")
+    })
+}
+
+fn push(findings: &mut Vec<Finding>, rule: Rule, offset: usize, message: &str) {
+    findings.push(Finding {
+        rule,
+        offset,
+        message: message.to_owned(),
+    });
+}

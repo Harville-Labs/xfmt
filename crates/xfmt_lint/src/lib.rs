@@ -1,7 +1,16 @@
+mod banned;
 mod comment;
+mod nesting;
+mod place;
+mod shape;
+mod token;
+
+use std::path::Path;
 
 use memchr::memchr_iter;
 use xfmt_syntax::{Kind, Span, Syntax};
+
+use crate::token::{Token, tokenize};
 
 const MAX_LINES: usize = 500;
 
@@ -10,6 +19,15 @@ pub enum Rule {
     Comment,
     Suppression,
     FileLength,
+    Nesting,
+    SwallowedError,
+    BroadCatch,
+    Placeholder,
+    Debug,
+    SkippedTest,
+    UntypedEscape,
+    ScatteredEnvironment,
+    MergeConflict,
 }
 
 impl Rule {
@@ -18,6 +36,15 @@ impl Rule {
             Self::Comment => "comment",
             Self::Suppression => "suppression",
             Self::FileLength => "file-length",
+            Self::Nesting => "nesting",
+            Self::SwallowedError => "swallowed-error",
+            Self::BroadCatch => "broad-catch",
+            Self::Placeholder => "placeholder",
+            Self::Debug => "debug",
+            Self::SkippedTest => "skipped-test",
+            Self::UntypedEscape => "untyped-escape",
+            Self::ScatteredEnvironment => "scattered-environment",
+            Self::MergeConflict => "merge-conflict",
         }
     }
 }
@@ -29,7 +56,36 @@ pub struct Finding {
     pub message: String,
 }
 
-pub fn lint(syntax: &Syntax, source: &[u8], spans: &[Span], findings: &mut Vec<Finding>) {
+#[derive(Default)]
+pub struct Linter {
+    tokens: Vec<Token>,
+}
+
+impl Linter {
+    pub fn lint(
+        &mut self,
+        path: &Path,
+        syntax: &Syntax,
+        source: &[u8],
+        spans: &[Span],
+        findings: &mut Vec<Finding>,
+    ) {
+        findings.clear();
+        comments_and_length(syntax, source, spans, findings);
+        tokenize(source, spans, &mut self.tokens);
+        banned::check(path, syntax, source, &self.tokens, findings);
+        nesting::check(syntax, source, &self.tokens, findings);
+        shape::check(syntax, source, &self.tokens, findings);
+        findings.sort_by_key(|finding| finding.offset);
+    }
+}
+
+fn comments_and_length(
+    syntax: &Syntax,
+    source: &[u8],
+    spans: &[Span],
+    findings: &mut Vec<Finding>,
+) {
     let mut in_header = true;
     let mut in_script_metadata = false;
     let mut previous_end = 0;
@@ -48,6 +104,9 @@ pub fn lint(syntax: &Syntax, source: &[u8], spans: &[Span], findings: &mut Vec<F
         }
         if in_script_metadata {
             in_script_metadata = text.trim_end() != "# ///";
+            continue;
+        }
+        if syntax.name == "Go" && comment::documents_go_api(&source[span.end..]) {
             continue;
         }
         let Some((rule, message)) = comment::judge(syntax, &text, in_header, span.start) else {

@@ -1,3 +1,4 @@
+mod authored;
 mod file;
 mod position;
 mod whitespace;
@@ -80,7 +81,7 @@ fn run(paths: &[PathBuf], mode: Mode) -> Report {
     let threads = std::thread::available_parallelism().map_or(1, usize::from);
     builder
         .hidden(false)
-        .filter_entry(|entry| entry.file_name() != ".git")
+        .filter_entry(authored::should_visit)
         .threads(threads);
     builder.build_parallel().run(|| {
         let mut worker = Worker::default();
