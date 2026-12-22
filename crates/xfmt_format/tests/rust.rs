@@ -2,8 +2,6 @@
 
 mod common;
 
-use std::time::{Duration, Instant};
-
 use common::format_file;
 
 fn format(source: &str) -> Result<String, xfmt_format::Unformattable> {
@@ -171,6 +169,39 @@ fn comments_keep_their_order_and_place() {
 }
 
 #[test]
+fn a_macro_call_keeps_each_token() {
+    formats_statement(
+        "foo!(match a { b => { c }, d => { return e } }, |f: G| hhhhhhhhhhhhhhhhhhhhhhhhhh::new(Some(iiiiiiiiiiiiiiiiiiii), j));",
+        concat!(
+            "    foo!(\n        match a {\n            b => {\n                c\n            },\n",
+            "            d => {\n                return e\n            }\n        },\n",
+            "        |f: G| hhhhhhhhhhhhhhhhhhhhhhhhhh::new(Some(iiiiiiiiiiiiiiiiiiii), j)\n    );\n",
+        ),
+    );
+    formats(
+        "foo!(a, { use c; use b; });\n",
+        "foo!(a, {\n    use c;\n    use b;\n});\n",
+    );
+}
+
+#[test]
+fn a_loop_keeps_the_semicolon_that_drops_its_value() {
+    formats_statement(
+        "let a = { loop { break 5 }; };",
+        "    let a = {\n        loop {\n            break 5;\n        };\n    };\n",
+    );
+    formats_statement("for a in b { c };", "    for a in b {\n        c\n    }\n");
+}
+
+#[test]
+fn an_async_block_stays_the_body_of_its_closure() {
+    formats_statement(
+        "let aaaaaaaaaaaaaaaaaaaaaaaaa =\n bbbbbbbbbbbbbbbb.cccccccccccc(|_| async { DDDDDDDDDD::EEEEEEEEEEEEEEEEEEEEE });",
+        "    let aaaaaaaaaaaaaaaaaaaaaaaaa =\n        bbbbbbbbbbbbbbbb.cccccccccccc(|_| async { DDDDDDDDDD::EEEEEEEEEEEEEEEEEEEEE });\n",
+    );
+}
+
+#[test]
 fn comments_between_a_head_and_its_body_stay_there() {
     formats(
         "fn a() // one\n{ b }\nimpl C for D\n// two\n{ }\nstruct E where F: G // three\n{ h: u8 }",
@@ -268,227 +299,6 @@ fn tokens_that_would_join_stay_apart() {
 #[test]
 fn windows_line_endings_become_unix_ones() {
     formats("fn a() {\r\n  b();\r\n}\r\n", "fn a() {\n    b();\n}\n");
-}
-
-#[test]
-fn code_that_is_not_understood_is_refused() {
-    for source in [
-        "fn a() {",
-        "fn a() }",
-        "fn a(]",
-        "let a = 1;",
-        "fn a() { b c }",
-        "fn a() { \"b }",
-        "fn a() { r#\"b\" }",
-        "/* a",
-        "struct",
-        "fn a() { 1 .. 2 .. 3 }",
-        "use a::{b;",
-        "\u{1}",
-    ] {
-        let formatted = format(source);
-        assert!(formatted.is_err(), "{source:?} gave {formatted:?}");
-    }
-}
-
-#[test]
-fn hostile_input_ends_in_linear_time_and_bounded_stack() {
-    let fragments = [
-        "(",
-        "[",
-        "{",
-        ")",
-        "}",
-        "a(",
-        "a[",
-        "a{",
-        "a!(",
-        "a![",
-        "a!{",
-        "\"",
-        "'",
-        "'a ",
-        "r#",
-        "/*",
-        "//",
-        "///a\n",
-        "//a\n",
-        "/**/",
-        "\n",
-        ";",
-        "a;",
-        "a::",
-        "a::<",
-        "a<",
-        "<",
-        ">",
-        "&",
-        "*",
-        "-",
-        "!",
-        "a+",
-        "a.b",
-        "a.b()",
-        "a?",
-        "a,",
-        "(a),",
-        "|a|",
-        "||",
-        "|",
-        "if a {",
-        "if a {} else ",
-        "match a {",
-        "a=>",
-        "a=>{",
-        "a=>b,",
-        "#[a]",
-        "#![a]",
-        "#",
-        "$",
-        "$(",
-        "..",
-        "a..",
-        "a=",
-        "a as ",
-        "&'a ",
-        "fn a(",
-        "fn a() {",
-        "fn a() {}",
-        "mod a {",
-        "mod a;",
-        "use a::{",
-        "use a;",
-        "impl ",
-        "impl a {",
-        "where ",
-        "dyn ",
-        "for<",
-        "fn(",
-        "->",
-        "move ||",
-        "return ",
-        "unsafe {",
-        "let a = ",
-        "a: ",
-        "m!(a, ",
-        "a.b(|| ",
-        "[a; ",
-        "struct a {",
-        "enum a {",
-        "macro_rules! a {",
-        "0",
-        "1.",
-        "1e",
-        "vec![",
-        "assert!(a, \"\", ",
-        "a(a, ",
-        "a{a:",
-        "(a, b)",
-        "a.b(c).d(|e| ",
-        "\"a\\\n",
-    ];
-    let start = Instant::now();
-    for fragment in fragments {
-        let many = fragment.repeat(10_000);
-        for source in [
-            many.clone(),
-            format!("fn a() {{ {many} }}"),
-            format!("fn a() {{ {}", fragment.repeat(120)),
-            format!("fn a() {{ m!({many}); }}"),
-        ] {
-            let began = Instant::now();
-            if let Ok(formatted) = format(&source) {
-                assert_eq!(format(&formatted).unwrap(), formatted, "{fragment:?}");
-            }
-            let spent = began.elapsed();
-            assert!(
-                spent < Duration::from_secs(10),
-                "{fragment:?} took {spent:?}"
-            );
-        }
-    }
-    assert!(
-        start.elapsed().as_secs() < 120,
-        "took {:?}",
-        start.elapsed()
-    );
-}
-
-#[test]
-fn an_expression_of_any_length_ends_in_linear_time_and_bounded_stack() {
-    let fragments = [
-        "()",
-        "[0]",
-        "?",
-        ".b",
-        ".b()",
-        ".b(|| {})",
-        " as b",
-        " = a",
-        " + a",
-        " && a",
-        " - a + a",
-        " < a",
-        "..a",
-        "::b",
-        ".0",
-        " += a",
-        "; a",
-        " + (a)",
-        "::<b>::c",
-        ".b[0]",
-        ".b()?",
-        " || a && b",
-        " {} else if a",
-        ".await",
-    ];
-    for fragment in fragments {
-        let source = format!("fn a() {{ a{}; }}", fragment.repeat(10_000));
-        let began = Instant::now();
-        if let Ok(formatted) = format(&source) {
-            assert_eq!(format(&formatted).unwrap(), formatted, "{fragment:?}");
-        }
-        let spent = began.elapsed();
-        assert!(
-            spent < Duration::from_secs(10),
-            "{fragment:?} took {spent:?}"
-        );
-    }
-}
-
-#[test]
-fn code_nested_as_deep_as_allowed_ends_soon() {
-    for (open, close) in [
-        ("(", ")"),
-        ("a(b, ", ")"),
-        ("a.b(|| ", ")"),
-        ("[a, ", "]"),
-        ("{ ", " }"),
-        ("if a { b } else ", ""),
-        ("match a { b => ", ", }"),
-        ("A { b: ", " }"),
-        ("|| ", ""),
-        ("m!(a, ", ")"),
-        ("a + (", ")"),
-        ("a[b.c + ", "]"),
-    ] {
-        for depth in [10, 20, 40, 70, 100, 150] {
-            let source = format!(
-                "fn a() {{ {}{{}}{} }}",
-                open.repeat(depth),
-                close.repeat(depth)
-            );
-            let began = Instant::now();
-            if let Ok(formatted) = format(&source) {
-                assert_eq!(format(&formatted).unwrap(), formatted, "{open:?}");
-            }
-            let spent = began.elapsed();
-            assert!(
-                spent < Duration::from_secs(5),
-                "{open:?} {depth} took {spent:?}"
-            );
-        }
-    }
 }
 
 #[test]

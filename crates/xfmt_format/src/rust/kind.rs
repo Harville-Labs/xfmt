@@ -89,11 +89,6 @@ impl Writer<'_> {
         node.shape == Shape::Block && node.op == node.head
     }
 
-    pub(super) fn is_unsafe_block(&self, node: Node) -> bool {
-        node.shape == Shape::Block
-            && matches!(self.token(node.head).kind, Kind::Unsafe | Kind::Const)
-    }
-
     pub(super) fn is_empty_block(&self, id: Id) -> bool {
         let node = self.tree_node(id);
         node.shape == Shape::Block

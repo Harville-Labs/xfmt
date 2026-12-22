@@ -28,8 +28,6 @@ pub(super) struct Open {
     pub(super) is_group: bool,
     /// A macro call is around it.
     pub(super) is_macro: bool,
-    /// It is the bracket of a macro call.
-    pub(super) is_own_macro: bool,
     /// The first token of the statement being read.
     pub(super) statement: Kind,
     pub(super) starts: bool,
@@ -89,6 +87,9 @@ impl Walk<'_, '_> {
                 run += 1;
                 if (first as usize) < index {
                     continue;
+                }
+                if self.in_macro() {
+                    return Err(self.changed(index));
                 }
                 let (length, comments) = moved::check(self.v, (first, end, count), self.at)
                     .ok_or_else(|| self.changed(index))?;
@@ -252,7 +253,7 @@ impl Walk<'_, '_> {
         if opens_type && self.last == b'<' {
             return false;
         }
-        let in_macro = self.open.last().is_some_and(|top| top.is_macro);
+        let in_macro = self.in_macro();
         if token.kind == Kind::And && !token.has(SPACE) && self.last == b'&' && !in_macro {
             return false;
         }
@@ -310,6 +311,7 @@ impl Walk<'_, '_> {
             Kind::OpenBrace | Kind::Semi | Kind::CloseBrace
         );
         let previous = self.previous;
+        let follows_label = previous == Kind::Colon && self.before_previous == Kind::Lifetime;
         if let Some(top) = self.open.last_mut()
             && (ends || top.starts)
         {
@@ -320,6 +322,11 @@ impl Walk<'_, '_> {
                 top.statement = kind;
             }
             top.starts = false;
+        } else if let Some(top) = self.open.last_mut()
+            && follows_label
+            && top.statement == Kind::Lifetime
+        {
+            top.statement = kind;
         }
     }
 
@@ -336,7 +343,6 @@ impl Walk<'_, '_> {
             commas: 0,
             is_group: kind == Kind::OpenParen && self.starts_group(),
             is_macro: is_macro || inherits,
-            is_own_macro: is_macro,
             statement: Kind::Semi,
             starts: true,
         });

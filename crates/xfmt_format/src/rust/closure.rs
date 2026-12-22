@@ -126,7 +126,7 @@ impl Writer<'_> {
     fn unbraced_body(&self, body: Id, start: usize) -> Id {
         let mut body = body;
         while !self.is_multiline(start)
-            && !self.is_unsafe_block(self.tree_node(body))
+            && self.is_plain_block(self.tree_node(body))
             && let Some(inner) = self.lone_expression(body)
         {
             body = inner;
@@ -164,6 +164,9 @@ impl Writer<'_> {
 
     /// Writes the body with braces that the source does not have.
     fn closure_block(&mut self, body: Id, area: Area) -> Written {
+        if self.tree_node(body).has(IN_MACRO) {
+            return Err(TooWide);
+        }
         let mut root = body;
         while self.tree_node(root).shape == Shape::Chain {
             root = self.kids(root)[0];
@@ -181,10 +184,8 @@ impl Writer<'_> {
         let node = self.tree_node(id);
         let kids = self.kids(id);
         let mut body = kids[kids.len() - 1];
-        let is_braced = self.tree_node(body).shape == Shape::Block;
         if !node.has(IN_MACRO)
-            && is_braced
-            && !self.is_unsafe_block(self.tree_node(body))
+            && self.is_plain_block(self.tree_node(body))
             && let Some(inner) = self.lone_expression(body)
         {
             body = inner;
@@ -215,7 +216,7 @@ impl Writer<'_> {
             }
             return Ok(());
         }
-        if self.condition_breaks(body, inner) {
+        if !node.has(IN_MACRO) && self.condition_breaks(body, inner) {
             return self.closure_block(body, inner);
         }
         self.back(start);

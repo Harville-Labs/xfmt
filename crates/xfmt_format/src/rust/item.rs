@@ -92,6 +92,7 @@ impl Writer<'_> {
             Shape::Impl => self.implementation(id, indent),
             Shape::Trait => self.trait_(id, indent),
             Shape::Module | Shape::ForeignModule => self.module(id, indent),
+            Shape::Import if node.has(super::tree::IN_MACRO) => Err(TooWide),
             Shape::Import => self.import(id, indent),
             Shape::Static => self.constant(id, indent),
             Shape::TypeAlias => self.type_alias(id, indent),

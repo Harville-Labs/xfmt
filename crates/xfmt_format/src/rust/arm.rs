@@ -208,7 +208,12 @@ impl<'a> Writer<'a> {
         let is_block = node.shape == Shape::Block;
         let is_plain = self.is_plain_block(node)
             || is_block && self.token(node.head).kind == super::token::Kind::Lifetime;
-        let comma: &[u8] = if is_plain { b"" } else { b"," };
+        let has_comma = if node.has(IN_MACRO) {
+            self.token(node.end).kind == super::token::Kind::Comma
+        } else {
+            !is_plain
+        };
+        let comma: &[u8] = if has_comma { b"," } else { b"" };
         let head = self.point();
         let reserved = comma.len() + usize::from(self.leaves_block(body));
         let beside = area.after(used).and_then(|area| area.before(reserved));

@@ -9,13 +9,16 @@ impl Walk<'_, '_> {
     /// Whether the source has this bracket and the text does not, though a bracket of the same
     /// kind comes next in the text.
     pub(super) fn is_dropped_anyway(&self, kind: Kind, index: usize) -> bool {
+        if self.in_macro() {
+            return false;
+        }
         match kind {
             Kind::OpenBrace => {
                 self.starts_body() && self.count_run(kind, index) > self.text_run(b'{')
             }
             Kind::OpenParen => {
                 self.count_run(kind, index) > self.text_run(b'(')
-                    && self.starts_group()
+                    && self.may_be_group(index)
                     && self.is_doubled(index)
             }
             Kind::CloseBrace | Kind::CloseParen => {
@@ -40,6 +43,16 @@ impl Walk<'_, '_> {
             .count()
     }
 
+    /// Whether a parenthesis here holds one expression. After `>>` it can also hold arguments, and
+    /// then it matters whether there is a comma.
+    fn may_be_group(&self, index: usize) -> bool {
+        let follows_shift = self.previous == Kind::Gt && self.before_previous == Kind::Gt;
+        let ends = |token: &Token| matches!(token.kind, Kind::Comma | Kind::CloseParen);
+        let next = || self.v.tokens[index..].iter().find(|token| ends(token));
+        self.starts_group()
+            || follows_shift && next().is_some_and(|token| token.kind == Kind::CloseParen)
+    }
+
     /// Whether this parenthesis holds nothing but another pair of them.
     fn is_doubled(&self, index: usize) -> bool {
         let mut depth = 0;
@@ -58,6 +71,23 @@ impl Walk<'_, '_> {
         false
     }
 
+    /// Whether a macro call is around this place. A macro can see each of its tokens, so none
+    /// may change.
+    pub(super) fn in_macro(&self) -> bool {
+        self.open.last().is_some_and(|top| top.is_macro)
+    }
+
+    /// Whether the statement that just ended has the value `()` with or without a semicolon, or
+    /// is an item.
+    fn may_lose_semicolon(&self) -> bool {
+        let statement = self.open.last().map(|top| top.statement);
+        let has_value = matches!(
+            statement,
+            Some(Kind::Loop | Kind::If | Kind::Match | Kind::OpenBrace | Kind::Lifetime)
+        );
+        self.previous != Kind::CloseBrace || !has_value
+    }
+
     fn drops(&mut self, kind: Kind) -> usize {
         self.advance(kind);
         1
@@ -65,16 +95,19 @@ impl Walk<'_, '_> {
 
     /// Whether the source may have this token when the text does not.
     pub(super) fn dropped(&mut self, kind: Kind, next: Kind, index: usize) -> Option<usize> {
+        if self.in_macro() {
+            return None;
+        }
         let top = self.open.last().copied();
         let ends_head = matches!(next, Kind::OpenBrace | Kind::Semi | Kind::Eq | Kind::Where);
         match kind {
             Kind::Comma if next == Kind::Or && self.peek() != b'|' => None,
-            Kind::Comma if self.may_change_comma(next, false) => Some(self.drops(kind)),
+            Kind::Comma if self.may_change_comma(next) => Some(self.drops(kind)),
             Kind::Semi
                 if matches!(
                     self.previous,
                     Kind::CloseBrace | Kind::Semi | Kind::OpenBrace
-                ) =>
+                ) && self.may_lose_semicolon() =>
             {
                 Some(1)
             }
@@ -83,7 +116,7 @@ impl Walk<'_, '_> {
                 self.previous = Kind::FatArrow;
                 Some(1)
             }
-            Kind::OpenParen if self.starts_group() && self.is_doubled(index) => {
+            Kind::OpenParen if self.may_be_group(index) && self.is_doubled(index) => {
                 self.push(kind, Side::Dropped, 0, index);
                 Some(1)
             }
@@ -164,7 +197,7 @@ impl Walk<'_, '_> {
     }
 
     /// Whether a comma before `next` can come or go without changing anything.
-    fn may_change_comma(&self, next: Kind, is_added: bool) -> bool {
+    fn may_change_comma(&self, next: Kind) -> bool {
         let top = self.open.last();
         if self.is_after_arm() {
             return true;
@@ -174,11 +207,7 @@ impl Walk<'_, '_> {
                 next,
                 Kind::Gt | Kind::Or | Kind::OpenBrace | Kind::Semi | Kind::Eq
             );
-        let in_braces = top.is_some_and(|top| top.kind == Kind::OpenBrace);
-        let is_fixed = top.is_some_and(|top| {
-            let is_macro = top.is_macro && (is_added && !in_braces || top.is_own_macro);
-            next.is_close() && (top.is_group && top.commas == 0 || is_macro)
-        });
+        let is_fixed = top.is_some_and(|top| next.is_close() && top.is_group && top.commas == 0);
         is_end && !is_fixed
     }
 
@@ -196,10 +225,13 @@ impl Walk<'_, '_> {
 
     /// Whether the text may have something here that the source does not.
     pub(super) fn added(&mut self, next: Kind) -> bool {
+        if self.in_macro() {
+            return false;
+        }
         let top = self.open.last().copied();
         let byte = self.peek();
         let is_fine = match byte {
-            b',' => self.may_change_comma(next, true),
+            b',' => self.may_change_comma(next),
             b'{' if self.starts_body() => {
                 self.push(Kind::OpenBrace, Side::Added, b'}', 2);
                 self.previous = Kind::OpenBrace;

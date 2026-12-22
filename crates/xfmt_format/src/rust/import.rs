@@ -4,7 +4,7 @@ use super::{
     area::{Area, MAX_WIDTH, TooWide, Written},
     order::{Path, Segment, by_version},
     token::Kind,
-    tree::{Id, NONE, Node, Shape},
+    tree::{IN_MACRO, Id, NONE, Node, Shape},
     writer::Writer,
 };
 
@@ -38,7 +38,7 @@ impl<'a> Writer<'a> {
         };
         let is_fixed =
             |at: u32| matches!(self.text(at), b"macro_use" | b"rustfmt" | b"rustfmt_skip");
-        is_kind && !(node.first..node.head).any(is_fixed)
+        is_kind && !node.has(IN_MACRO) && !(node.first..node.head).any(is_fixed)
     }
 
     /// Writes items in order, each with the comments at the end of its line.

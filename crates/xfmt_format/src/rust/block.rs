@@ -1,7 +1,7 @@
 use super::{
     area::{Area, STEP, TooWide, Written},
     token::Kind,
-    tree::{EXTRA, Id, NONE, SPLIT, Shape},
+    tree::{EXTRA, IN_MACRO, Id, NONE, SPLIT, Shape},
     writer::Writer,
 };
 
@@ -164,8 +164,9 @@ impl Writer<'_> {
         let area = Area::line(indent);
         let inner = self.tree_node(value);
         let shape = inner.shape;
-        let is_loop = matches!(shape, Shape::While | Shape::For | Shape::Loop);
-        let has_semicolon = node.op != NONE && !is_loop || self.leaves_block(value);
+        let in_macro = inner.has(IN_MACRO);
+        let drops = matches!(shape, Shape::While | Shape::For) && !in_macro;
+        let has_semicolon = node.op != NONE && !drops || !in_macro && self.leaves_block(value);
         if node.first != node.head {
             self.attributes(node.first, node.head, indent)?;
         }

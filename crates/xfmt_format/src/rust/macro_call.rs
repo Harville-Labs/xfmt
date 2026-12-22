@@ -6,7 +6,7 @@ use super::{
     pair::Between,
     parse::LIST_WIDTH,
     token::{Kind, MULTILINE},
-    tree::{EXTRA, IN_MACRO, Id, PARSED, SPLIT, Shape},
+    tree::{EXTRA, IN_MACRO, Id, Node, PARSED, SPLIT},
     writer::Writer,
 };
 
@@ -37,15 +37,15 @@ impl Writer<'_> {
             for (index, &item) in self.kids(id).iter().enumerate() {
                 let node = self.tree_node(item);
                 self.lead(node.first, area.margin() + STEP, index == 0);
-                if node.shape == Shape::Import {
-                    self.verbatim(node.first, node.end);
-                } else {
-                    self.item(item, area.margin() + STEP);
-                }
+                self.item(item, area.margin() + STEP);
             }
             self.comments_in_lines(self.unwritten_comments(close), area.margin() + STEP, false);
             self.new_line(area.margin());
             self.put(self.text(close));
+            if !node.has(IN_MACRO) && !self.has_same_tokens(node, start.at) {
+                self.back(start);
+                self.verbatim(node.head, node.end);
+            }
             return Ok(());
         }
         let is_vec = self.text(node.head) == b"vec" && open - node.head == 2;
@@ -83,7 +83,21 @@ impl Writer<'_> {
             is_code: true,
             brackets: is_vec.then_some((b"[", b"]")),
         };
-        self.bracketed(list, area)
+        self.bracketed(list, area)?;
+        if !is_vec && !node.has(IN_MACRO) && !self.has_same_tokens(node, start.at) {
+            self.back(start);
+            self.verbatim(node.head, node.end);
+        }
+        Ok(())
+    }
+
+    /// Whether the text from `start` on differs from the source of the node only in its spaces.
+    fn has_same_tokens(&self, node: Node, start: usize) -> bool {
+        let from = self.token(node.head).start as usize;
+        let until = self.token(node.end - 1).end as usize;
+        let is_shown = |byte: &&u8| !byte.is_ascii_whitespace();
+        let old = self.source[from..until].iter().filter(is_shown);
+        old.eq(self.out[start..].iter().filter(is_shown))
     }
 
     fn is_empty_group(&self, open: u32, close: u32) -> bool {
