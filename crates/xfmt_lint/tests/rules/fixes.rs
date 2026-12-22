@@ -9,7 +9,7 @@ pub fn fixed(path: &str, source: &str) -> String {
         };
         source = String::from_utf8(next).unwrap();
     }
-    panic!("fixes never settle:\n{source}");
+    unreachable!("fixes never settle:\n{source}");
 }
 
 pub fn assert_fixed(path: &str, cases: &[(&str, &str)]) {
@@ -103,6 +103,8 @@ fn a_last_return_of_a_plain_value_is_dropped() {
         &[
             "fn f() -> u8 {\n    return a.lock().b;\n}\n",
             "fn f() -> u8 {\n    #[cfg(a)]\n    return 1;\n}\n",
+            "macro_rules! a {\n    () => { fn f() -> u8 { return 1; } };\n}\n",
+            "a! { fn f() -> u8 { return 1; } }\n",
             "fn f() -> u8 {\n    return 1 /* why */;\n}\n",
         ],
     );

@@ -143,7 +143,11 @@ impl Analysis<'_> {
         });
         let range = self.tokens[index].start()..self.tokens[semicolon].end();
         let follows_statement = self.previous(index).is_any(b";{}");
-        if !is_simple || !follows_statement || self.input.layout.has_comment(range) {
+        if !is_simple
+            || !follows_statement
+            || self.is_in_macro()
+            || self.input.layout.has_comment(range)
+        {
             return Vec::new();
         }
         let semicolon = self.tokens[semicolon];
@@ -153,22 +157,25 @@ impl Analysis<'_> {
         ]
     }
 
+    /// Whether this may be the text of a macro, which can read tokens in any way it likes.
+    fn is_in_macro(&self) -> bool {
+        let opens_macro = |open: usize| {
+            self.previous(open).is(b'!') || (open > 1 && self.previous(open - 1).is(b'!'))
+        };
+        self.open.len() > MAX_DEPTH || self.open.iter().any(|&open| opens_macro(open as usize))
+    }
+
     /// Whether the braces around a field are those of a value, and not of a type or a macro.
     fn is_in_plain_value(&self) -> bool {
         let Some(open) = self.enclosing() else {
             return false;
         };
-        let in_macro = self.open.len() > MAX_DEPTH
-            || self
-                .open
-                .iter()
-                .any(|&open| open > 0 && self.previous(open as usize).is(b'!'));
         let mut start = open - 1;
         while start > 2 && self.previous(start).is(b':') && self.code(start - 3).is_word() {
             start -= 3;
         }
         let before = self.previous(start);
         let starts_value = before.is_any(b"=(&|;") || matches!(before, Code::ARROW | word::RETURN);
-        !in_macro && (self.text(open - 1) == "Self" || starts_value)
+        !self.is_in_macro() && (self.text(open - 1) == "Self" || starts_value)
     }
 }
