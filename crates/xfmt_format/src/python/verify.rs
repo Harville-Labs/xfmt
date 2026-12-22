@@ -5,9 +5,9 @@ use super::{
     lex::{End, Lexer, Unit},
     node::{Shape, Tree},
     plan,
-    suite::settle_head,
     token::{Comment, Kind, Token},
     value,
+    write::settle_head,
 };
 use crate::Unformattable;
 
@@ -23,8 +23,8 @@ pub(super) struct Verifier {
 }
 
 impl Verifier {
-    /// Fails unless `text` holds the unit's tokens, structure and comments. `tree` is empty for
-    /// a unit without expressions.
+    /// Fails unless `text` holds the unit's tokens, structure and comments, and returns whether a
+    /// comment moved past a token. `tree` is empty for a unit without expressions.
     pub(super) fn check(
         &mut self,
         scanner: &Scanner,
@@ -32,12 +32,13 @@ impl Verifier {
         unit: &Unit,
         tree: &Tree,
         text: &[u8],
-    ) -> Result<(), Unformattable> {
+    ) -> Result<bool, Unformattable> {
         let mut formatted = self.unit.take().unwrap_or_else(Unit::new);
         let is_same = self.reads_back(scanner, source, unit, tree, text, &mut formatted);
+        let moved = is_same && !anchors(unit).eq(anchors(&formatted));
         self.unit = Some(formatted);
         if is_same {
-            return Ok(());
+            return Ok(moved);
         }
         Err(Unformattable {
             offset: unit.tokens[0].start as usize,
@@ -123,6 +124,19 @@ fn layout_tokens(tokens: &[Token]) -> usize {
         .iter()
         .take_while(|token| matches!(token.kind, Kind::OpenParen | Kind::CloseParen | Kind::Comma))
         .count()
+}
+
+/// Counts the tokens before each comment, ignoring those that the style may add or drop.
+fn anchors(unit: &Unit) -> impl Iterator<Item = usize> + '_ {
+    let mut at = 0;
+    let mut count = 0;
+    unit.comments.iter().map(move |comment| {
+        for token in &unit.tokens[at..comment.before as usize] {
+            count += usize::from(layout_tokens(std::slice::from_ref(token)) == 0);
+        }
+        at = comment.before as usize;
+        count
+    })
 }
 
 fn strings(tokens: &[Token]) -> usize {

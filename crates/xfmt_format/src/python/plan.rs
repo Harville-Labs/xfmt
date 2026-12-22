@@ -3,6 +3,7 @@ use super::{
     lex::Unit,
     node::{Links, NONE, Shape, Tree},
     parse::Parser,
+    precedence::Precedence,
     token::Kind,
 };
 use crate::Unformattable;
@@ -223,7 +224,7 @@ fn with_item_list(parser: &mut Parser) -> Result<u32, Unformattable> {
         let value = parser.named()?;
         if parser.kind() == Kind::As {
             parser.at += 1;
-            let target = parser.binary(super::parse::Precedence::BitwiseOr)?;
+            let target = parser.binary(Precedence::BitwiseOr)?;
             parser.tree.node(value).next = target;
         }
         let item = parser.tree.add(Shape::Item, first, parser.at - 1);

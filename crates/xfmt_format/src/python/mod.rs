@@ -1,3 +1,5 @@
+mod assignment;
+mod atom;
 mod blanks;
 mod chain;
 mod docstring;
@@ -6,11 +8,13 @@ mod fstring;
 mod head;
 mod layout;
 mod lex;
+mod lexeme;
 mod literal;
 mod node;
 mod parentheses;
 mod parse;
 mod plan;
+mod precedence;
 mod spacing;
 mod statement;
 mod strings;
@@ -19,5 +23,6 @@ mod token;
 mod value;
 mod verbatim;
 mod verify;
+mod write;
 
 pub(crate) use suite::Suite;

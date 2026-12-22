@@ -1,4 +1,4 @@
-use memchr::{memchr, memrchr};
+use memchr::{memchr, memchr_iter, memrchr};
 use xfmt_layout::write_spaces;
 
 const TAB: usize = 8;
@@ -12,6 +12,9 @@ pub(crate) fn write(text: &[u8], indent: usize, out: &mut Vec<u8>) {
     let quote = text[open];
     let is_triple = text.len() >= open + 6 && text[open + 1] == quote && text[open + 2] == quote;
     let marks = if is_triple { 3 } else { 1 };
+    if has_escaped_newline(text) {
+        return out.extend_from_slice(text);
+    }
     let quotes = &text[open..open + marks];
     let body = &text[open + marks..text.len() - marks];
     out.extend_from_slice(&text[..open + marks]);
@@ -34,7 +37,7 @@ pub(crate) fn write(text: &[u8], indent: usize, out: &mut Vec<u8>) {
         && !is_blank
     {
         let last_start = memrchr(b'\n', rest).map_or(0, |newline| newline + 1);
-        write_lines(rest, ends_in_backslash(first), indent, out);
+        write_lines(rest, indent, out);
         if trim_end(&rest[last_start..]).is_empty() {
             write_spaces(out, indent);
             return out.extend_from_slice(quotes);
@@ -47,24 +50,24 @@ pub(crate) fn write(text: &[u8], indent: usize, out: &mut Vec<u8>) {
     out.extend_from_slice(quotes);
 }
 
-fn write_lines(rest: &[u8], is_continued: bool, indent: usize, out: &mut Vec<u8>) {
-    let mut continues = is_continued;
+/// Whether a backslash ends a line, which makes the line breaks part of the text's layout.
+fn has_escaped_newline(text: &[u8]) -> bool {
+    memchr_iter(b'\\', text).any(|at| {
+        let rest = text[at + 1..].iter();
+        let next = rest.copied().find(|&byte| byte == b'\n' || !is_space(byte));
+        next == Some(b'\n')
+    })
+}
+
+fn write_lines(rest: &[u8], indent: usize, out: &mut Vec<u8>) {
     let common = rest
         .split(|&byte| byte == b'\n')
-        .filter(|line| {
-            let is_free = std::mem::replace(&mut continues, ends_in_backslash(line));
-            !is_free && !trim_end(line).is_empty()
-        })
+        .filter(|line| !trim_end(line).is_empty())
         .map(|line| indentation(line).0)
         .min()
         .unwrap_or(0);
-    let mut continues = is_continued;
     for line in rest.split(|&byte| byte == b'\n') {
         out.push(b'\n');
-        if std::mem::replace(&mut continues, ends_in_backslash(line)) {
-            out.extend_from_slice(trim_end(line));
-            continue;
-        }
         let (width, length) = indentation(line);
         let content = trim_end(&line[length.min(line.len())..]);
         if !content.is_empty() {

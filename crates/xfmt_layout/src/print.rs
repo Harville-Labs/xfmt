@@ -226,7 +226,7 @@ impl Printer {
             Kind::Hug => self.choose_hug(doc, at, cursor),
             Kind::Assignment => self.choose_assignment(doc, at, cursor),
         };
-        set_mode(doc, at, mode);
+        set_mode(doc, at, mark(group, mode, outer));
         mode
     }
 
@@ -385,7 +385,7 @@ impl Printer {
                     } else {
                         frame
                     };
-                    set_mode(doc, at, frame.mode);
+                    set_mode(doc, at, mark(element, frame.mode, frame.mode));
                     self.measured.push(frame);
                 }
                 Tag::Close => {
@@ -411,6 +411,17 @@ impl Printer {
             at += 1;
         }
         true
+    }
+}
+
+/// The mode to record for a group. A hug on a line that must stay whole is recorded as broken,
+/// so that the group inside it follows that line instead of breaking by itself.
+fn mark(group: Element, mode: Mode, outer: Mode) -> Mode {
+    let is_free = group.flags & (FORCED | INNER_FORCED) == 0;
+    if group.kind == Kind::Hug && outer == Mode::Flat && is_free {
+        Mode::Broken
+    } else {
+        mode
     }
 }
 

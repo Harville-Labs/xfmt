@@ -3,7 +3,7 @@ use xfmt_layout::{Breaks, Group};
 use super::{
     layout::{Layout, Level},
     node::{NONE, Node, Shape},
-    parse::Precedence,
+    precedence::Precedence,
     token::Kind,
 };
 
@@ -281,7 +281,8 @@ impl Layout<'_> {
         for at in node.first as usize + 1..end - usize::from(self.kind(end - 1) == Kind::Comma) {
             self.spaced_token(at);
         }
-        self.spaced_token(end);
+        self.space_or_comment_line(end);
+        self.token(end);
         self.space_or_comment_line(self.start(self.tree.get(target.next)));
         self.expression(target.next);
     }

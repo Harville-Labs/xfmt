@@ -4,7 +4,7 @@ use super::{
     chain::is_link,
     layout::{Layout, Level},
     node::{NONE, Node, Shape},
-    parse::Precedence,
+    precedence::Precedence,
     token::Kind,
 };
 
