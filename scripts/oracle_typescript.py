@@ -22,7 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 from oracle import ROOT, changed_lines, percent
 
 EXTENSIONS = {".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs"}
-BATCH = 400
+BATCH = 200
 WORKERS = 2
 LARGEST = 1_000_000
 BIOME = {
@@ -52,7 +52,7 @@ def batches(items: list) -> list[list]:
 
 def guarded(options: argparse.Namespace, command: list, **rest) -> subprocess.CompletedProcess:
     environment = {**os.environ, "BIOME_THREADS": "1", "XFMT_THREADS": "1"}
-    guard = [options.guard, "--gb", "1.5", "--seconds", "100", "--"]
+    guard = [options.guard, "--gb", "1.5", "--seconds", "60", "--"]
     settings = {"capture_output": True, "text": True, "env": environment, **rest}
     return subprocess.run([*guard, *command], check=False, **settings)
 
