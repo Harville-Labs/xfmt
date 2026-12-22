@@ -121,10 +121,10 @@ pub static LANGUAGES: &[Syntax] = &[
         grammar: Grammar::Rust,
         ..BASE
     },
-    c_like("C", &["c", "h"], Grammar::C),
+    c_like("C", &["c"], Grammar::C),
     c_like(
         "C++",
-        &["cc", "cpp", "cxx", "hh", "hpp", "hxx", "ipp"],
+        &["cc", "cpp", "cxx", "h", "hh", "hpp", "hxx", "ipp"],
         Grammar::C,
     ),
     TYPESCRIPT,
