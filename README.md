@@ -104,3 +104,7 @@ reason = "The examples teach through their comments."
 ```
 
 Paths use `.gitignore` syntax. xfmt already skips ignored files, generated files, `migrations`, `node_modules`, `vendor` and `third_party`.
+
+## License
+
+[MIT](LICENSE)
