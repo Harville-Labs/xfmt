@@ -290,3 +290,17 @@ fn a_config_mistake_stops_the_run_before_any_file_changes() {
         );
     }
 }
+
+#[test]
+fn scripts_in_a_component_are_formatted_and_linted_in_place() {
+    let source = "<p  >a</p>\n<script lang=\"ts\">\nexport let a:any=1\n</script>\n";
+    let formatted = "<p  >a</p>\n<script lang=\"ts\">\n  export let a: any = 1;\n</script>\n";
+    let (directory, stdout, code) = xfmt(&[("a.svelte", source)], &["."]);
+    assert!(
+        stdout.starts_with("./a.svelte:3:15 untyped-escape:"),
+        "{stdout}"
+    );
+    assert_eq!(code, 1);
+    let written = fs::read_to_string(directory.path().join("a.svelte")).unwrap();
+    assert_eq!(written, formatted);
+}

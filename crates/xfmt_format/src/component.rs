@@ -103,6 +103,9 @@ fn closes_script(text: &[u8]) -> bool {
 
 /// Finds an offset of a text without carriage returns in the text that has them.
 fn offset_with_carriage_returns(source: &[u8], offset: usize) -> usize {
-    let kept = source.iter().enumerate().filter(|(_, byte)| **byte != b'\r');
+    let kept = source
+        .iter()
+        .enumerate()
+        .filter(|(_, byte)| **byte != b'\r');
     kept.map(|(at, _)| at).nth(offset).unwrap_or(source.len())
 }

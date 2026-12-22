@@ -12,6 +12,7 @@ use xfmt_syntax::{Kind, Span, Syntax};
 use crate::{
     Finding, Rule,
     code::{Code, word},
+    component::Surroundings,
     interner::Interner,
     token::{Token, Tokens},
 };
@@ -31,6 +32,8 @@ pub(crate) struct Input<'a> {
     pub(crate) syntax: &'a Syntax,
     pub(crate) source: &'a [u8],
     pub(crate) spans: &'a [Span],
+    /// The rest of the file, when the source is a script inside one.
+    pub(crate) surroundings: Option<&'a Surroundings<'a>>,
 }
 
 impl<'a> Input<'a> {

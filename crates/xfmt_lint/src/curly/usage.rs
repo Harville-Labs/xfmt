@@ -1,6 +1,7 @@
 use crate::{
     Rule,
     code::{Code, word},
+    component::Mentions,
 };
 
 use super::Analysis;
@@ -8,6 +9,8 @@ use super::Analysis;
 const USED: u8 = 1;
 const ASSIGNED: u8 = 2;
 const IN_TEXT: u8 = 4;
+/// Svelte's own style declares what these return with `let`.
+const RUNES: &[&str] = &["$derived", "$props"];
 const LONGEST_PATTERN: usize = 64;
 const LONGEST_DECLARATION: usize = 256;
 
@@ -16,6 +19,7 @@ pub(super) struct Usage {
     marks: Vec<u8>,
     imports: Vec<usize>,
     declarations: Vec<usize>,
+    mentions: Mentions,
 }
 
 impl Usage {
@@ -24,6 +28,7 @@ impl Usage {
         self.marks.resize(codes, 0);
         self.imports.clear();
         self.declarations.clear();
+        self.mentions.clear();
     }
 
     fn mark(&mut self, code: Code, mark: u8) {
@@ -59,6 +64,7 @@ impl Analysis<'_> {
         let has_unused = self.usage.imports.iter().any(is_candidate);
         if has_unused || !self.usage.declarations.is_empty() {
             self.note_text();
+            self.note_surroundings();
         }
         self.report_imports();
         self.report_declarations();
@@ -155,7 +161,12 @@ impl Analysis<'_> {
             if code.is(b',') {
                 return;
             }
-            has_value |= code.is(b'=');
+            if code.is(b'=') {
+                if self.input.surroundings.is_some() && RUNES.contains(&self.text(at + 1)) {
+                    return;
+                }
+                has_value = true;
+            }
             at = if code.is_any(b"([{") {
                 let Some(close) = self.close_of(at) else {
                     return;
@@ -191,19 +202,55 @@ impl Analysis<'_> {
         }
     }
 
+    /// Notes the names that the rest of a component uses, or that its framework reads from here.
+    fn note_surroundings(&mut self) {
+        let Some(surroundings) = self.input.surroundings else {
+            return;
+        };
+        self.usage.mentions.read(surroundings);
+        let mut is_export = false;
+        for index in 0..self.tokens.len() {
+            let code = self.code(index);
+            if code.is(b'{') {
+                is_export = self.previous(index) == word::EXPORT;
+            } else if code.is(b'}') {
+                is_export = false;
+            } else if code.is_word() && (is_export || self.text(index).starts_with('$')) {
+                let name = self.tokens[index].text(self.input.source);
+                self.usage.mentions.add(name);
+            }
+        }
+    }
+
+    fn is_mentioned(&self, index: usize) -> bool {
+        let name = self.tokens[index].text(self.input.source);
+        self.input.surroundings.is_some() && self.usage.mentions.contains(name)
+    }
+
     fn report_imports(&mut self) {
         let is_script = self
             .input
             .path
             .extension()
             .is_some_and(|extension| ["tsx", "jsx", "js"].iter().any(|jsx| extension == *jsx));
+        let is_jsx_factory = |name: &str| {
+            self.input.surroundings.is_some()
+                && self.input.syntax.grammar.has_jsx()
+                && matches!(name, "h" | "React")
+        };
         for position in 0..self.usage.imports.len() {
             let index = self.usage.imports[position];
             let code = self.code(index);
-            if self.usage.has(code, USED | IN_TEXT) || (is_script && code == word::REACT) {
+            if self.usage.has(code, USED | IN_TEXT)
+                || (is_script && code == word::REACT)
+                || self.is_mentioned(index)
+            {
                 continue;
             }
             let name = self.text(index);
+            if is_jsx_factory(name) {
+                continue;
+            }
             let message = format!("`{name}` is imported but never used. Delete the import.");
             self.report(Rule::UnusedImport, index, message);
         }
@@ -212,7 +259,7 @@ impl Analysis<'_> {
     fn report_declarations(&mut self) {
         for position in 0..self.usage.declarations.len() {
             let index = self.usage.declarations[position];
-            if self.usage.has(self.code(index), ASSIGNED | IN_TEXT) {
+            if self.usage.has(self.code(index), ASSIGNED | IN_TEXT) || self.is_mentioned(index) {
                 continue;
             }
             let name = self.text(index);

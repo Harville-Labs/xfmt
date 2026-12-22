@@ -101,9 +101,7 @@ fn value_end<V: FnMut(Span)>(
     from: usize,
     has_expressions: bool,
 ) -> Option<usize> {
-    let quote = run
-        .byte(from)
-        .filter(|byte| matches!(byte, b'"' | b'\''));
+    let quote = run.byte(from).filter(|byte| matches!(byte, b'"' | b'\''));
     let mut at = from + usize::from(quote.is_some());
     loop {
         let rest = run.source.get(at..)?;
@@ -113,8 +111,7 @@ fn value_end<V: FnMut(Span)>(
             None => rest.iter().enumerate().position(|(index, byte)| {
                 byte.is_ascii_whitespace()
                     || *byte == b'>'
-                    || has_expressions
-                        && (*byte == b'{' || rest[index..].starts_with(b"/>"))
+                    || has_expressions && (*byte == b'{' || rest[index..].starts_with(b"/>"))
             }),
         };
         at += offset?;

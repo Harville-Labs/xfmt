@@ -1,6 +1,7 @@
 mod banned;
 mod code;
 mod comment;
+mod component;
 mod curly;
 mod data;
 mod fstring;
@@ -18,9 +19,10 @@ use std::path::Path;
 
 use memchr::memchr_iter;
 use xfmt_format::MistakeFinder;
-use xfmt_syntax::{Kind, Span, Syntax};
+use xfmt_syntax::{Grammar, Kind, Span, Syntax};
 
 use crate::{
+    component::{Scripts, Surroundings},
     curly::{Curly, Input},
     python::Python,
     token::Tokens,
@@ -41,6 +43,7 @@ pub struct Linter {
     python: Python,
     curly: Curly,
     mistakes: MistakeFinder,
+    scripts: Scripts,
 }
 
 impl Linter {
@@ -53,6 +56,23 @@ impl Linter {
         findings: &mut Vec<Finding>,
     ) {
         findings.clear();
+        if let Grammar::Component(framework) = syntax.grammar {
+            self.scripts(path, framework, source, findings);
+        } else {
+            self.code(path, syntax, source, spans, None, findings);
+        }
+        findings.sort_by_key(|finding| finding.offset);
+    }
+
+    fn code(
+        &mut self,
+        path: &Path,
+        syntax: &Syntax,
+        source: &[u8],
+        spans: &[Span],
+        surroundings: Option<&Surroundings>,
+        findings: &mut Vec<Finding>,
+    ) {
         comments_and_length(syntax, source, spans, findings);
         self.tokens.read(syntax, source, spans);
         banned::check(path, syntax, source, &mut self.tokens, findings);
@@ -66,11 +86,11 @@ impl Linter {
                 syntax,
                 source,
                 spans,
+                surroundings,
             };
             self.curly.check(&input, &mut self.tokens, findings);
         }
         data::check(&mut self.mistakes, syntax, source, findings);
-        findings.sort_by_key(|finding| finding.offset);
     }
 }
 

@@ -1,5 +1,6 @@
 #![allow(clippy::unwrap_used)]
 
+mod component;
 mod data;
 mod hostile;
 mod native;

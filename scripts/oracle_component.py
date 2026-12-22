@@ -128,11 +128,7 @@ def main() -> None:
     files = sorted(str(path.relative_to(options.corpus)) for path in paths if path.is_file())
     if options.sample:
         files = random.Random(options.seed).sample(files, options.sample)
-    small = [
-        file
-        for file in files
-        if (options.corpus / file).stat().st_size <= typescript.LARGEST
-    ]
+    small = [file for file in files if (options.corpus / file).stat().st_size <= typescript.LARGEST]
 
     shutil.rmtree(options.work / "expected", ignore_errors=True)
     formatted = prettier(options, small)

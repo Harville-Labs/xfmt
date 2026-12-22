@@ -42,9 +42,7 @@ function vueScripts(source) {
       return [];
     }
     const { start, end } = block.loc;
-    return [
-      { name, start: start.offset, end: end.offset, extension: extension(block.attrs) },
-    ];
+    return [{ name, start: start.offset, end: end.offset, extension: extension(block.attrs) }];
   });
 }
 

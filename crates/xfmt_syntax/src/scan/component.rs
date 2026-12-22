@@ -11,6 +11,9 @@ const VOID_ELEMENTS: &[&[u8]] = &[
     b"link", b"meta", b"param", b"source", b"track", b"wbr",
 ];
 
+/// One for the module and one for each instance.
+const MOST_SCRIPTS: usize = 2;
+
 /// A top-level script with code in it. The range excludes the tags.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Script {
@@ -184,6 +187,12 @@ impl<'a> Walk<'a> {
             && has_code
             && let Some(dialect) = tag.dialect()
         {
+            if self.component.scripts.len() == MOST_SCRIPTS {
+                return Err(Malformed {
+                    offset: start,
+                    reason: "a component can only have two scripts",
+                });
+            }
             self.component.scripts.push(Script {
                 dialect,
                 start: tag.end,
@@ -200,7 +209,8 @@ impl<'a> Walk<'a> {
 
     /// Whether everything up to the closing tag is text.
     fn is_raw(&self, name: &[u8], tag: &Tag, is_root: bool) -> bool {
-        let is_other_language = name == b"template" && !matches!(tag.language, None | Some(b"html"));
+        let is_other_language =
+            name == b"template" && !matches!(tag.language, None | Some(b"html"));
         match self.framework {
             _ if matches!(name, b"script" | b"style" | b"textarea") => true,
             _ if is_root && is_other_language => true,
