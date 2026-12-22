@@ -19,6 +19,7 @@ use super::{
 use crate::Unformattable;
 
 const MAX_DEPTH: u32 = 160;
+const MAX_LINKS: u32 = 50;
 
 #[derive(Debug, Clone, Copy)]
 struct Cover {
@@ -235,6 +236,13 @@ impl Parser<'_, '_> {
         let id = read(self);
         self.depth -= 1;
         id
+    }
+
+    /// Gives up on a long chain of a kind that is read and written one inside the other.
+    fn limit_links(&mut self, count: u32) {
+        if count > MAX_LINKS {
+            self.fail("this code is nested too deeply");
+        }
     }
 
     fn name(&mut self) -> u32 {

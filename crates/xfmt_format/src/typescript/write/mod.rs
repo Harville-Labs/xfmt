@@ -62,6 +62,9 @@ pub(crate) struct Writer<'a> {
     pub(crate) next_comment: usize,
     next_comment_start: u32,
     path: Vec<u32>,
+    /// How many nodes hold the one being written, and where they were too many.
+    depth: u32,
+    pub(crate) too_deep_at: Option<u32>,
     /// The links of the chains being written, and the groups that they break into.
     links: Vec<u32>,
     link_groups: Vec<Range<usize>>,
@@ -97,6 +100,8 @@ impl<'a> Writer<'a> {
             next_comment: 0,
             next_comment_start: comments.first().map_or(NONE, |comment| comment.start),
             path: Vec::new(),
+            depth: 0,
+            too_deep_at: None,
             links: Vec::new(),
             link_groups: Vec::new(),
             operands: Vec::new(),

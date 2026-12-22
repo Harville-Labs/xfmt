@@ -121,6 +121,12 @@ impl Script {
             }
             let (out_start, first_comment) = (out.len(), writer.next_comment);
             writer.top_level_statement(at, start_of(node.next));
+            if let Some(offset) = writer.too_deep_at {
+                return Err(Unformattable {
+                    offset: offset as usize,
+                    reason: "this code is nested too deeply",
+                });
+            }
             self.printer.print(writer.doc, source, setting.indent, out);
             let statement = Parsed {
                 source,
@@ -186,6 +192,9 @@ impl Check {
                 setting.dialect,
             );
             writer.top_level_statement(first, text.len() as u32);
+            if writer.too_deep_at.is_some() {
+                return Err(fault("this code is nested too deeply"));
+            }
             self.text.clear();
             self.printer
                 .print(writer.doc, text, setting.indent, &mut self.text);

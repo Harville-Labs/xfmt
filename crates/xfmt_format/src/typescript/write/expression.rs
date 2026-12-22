@@ -7,6 +7,9 @@ use super::{
     Place, Writer,
 };
 
+/// How many nodes may hold each other, which bounds the stack.
+const MAX_DEPTH: u32 = 600;
+
 impl<'a> Writer<'a> {
     /// Writes a node with its comments and the parentheses it needs.
     pub(super) fn node(&mut self, id: u32) {
@@ -28,6 +31,16 @@ impl<'a> Writer<'a> {
     }
 
     fn uncommented(&mut self, id: u32, node: &Node, is_off: bool) {
+        if self.depth >= MAX_DEPTH {
+            self.too_deep_at.get_or_insert(node.start);
+            return;
+        }
+        self.depth += 1;
+        self.with_parentheses(id, node, is_off);
+        self.depth -= 1;
+    }
+
+    fn with_parentheses(&mut self, id: u32, node: &Node, is_off: bool) {
         let needs_parentheses = self.needs_parentheses(id, node);
         if needs_parentheses && !is_off && self.is_used_at_once(id, node) {
             self.word("(");

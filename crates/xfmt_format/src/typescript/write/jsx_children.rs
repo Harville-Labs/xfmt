@@ -180,12 +180,14 @@ impl Writer<'_> {
                 .split(|&byte| is_space(byte))
                 .filter(|word| !word.is_empty())
         };
+        let next = self.tree.nodes.get(node.next as usize).unwrap_or(node);
         if first > 0 {
             let has_newline = text[..first].contains(&b'\n');
             let length = words().next().map_or(0, <[u8]>::len);
             parts.push(Part::Nothing);
             parts.push(if has_newline {
-                spaced_separator(length, newlines > 0)
+                let stays_apart = length == last - first && is_self_closing(next);
+                spaced_separator(length, newlines > 0 && !stays_apart)
             } else {
                 Part::Space
             });
@@ -209,10 +211,10 @@ impl Writer<'_> {
         }
         let length = words().next_back().map_or(0, <[u8]>::len);
         if last == text.len() {
-            let next = self.tree.nodes.get(node.next as usize).unwrap_or(node);
             parts.push(self.tight_separator(length, node, next));
         } else if text[last..].contains(&b'\n') {
-            parts.push(spaced_separator(length, newlines > 0));
+            let stays_apart = is_self_closing(next);
+            parts.push(spaced_separator(length, newlines > 0 && !stays_apart));
         } else {
             parts.push(Part::Space);
         }
@@ -220,13 +222,16 @@ impl Writer<'_> {
 
     /// What goes between a word and an element that touch.
     fn tight_separator(&self, length: usize, node: &Node, next: &Node) -> Part {
-        let is_closed = |node: &Node| node.kind == Kind::Element && node.has(flag::SELF_CLOSING);
-        if (is_closed(node) || is_closed(next)) && length != 1 {
+        if (is_self_closing(node) || is_self_closing(next)) && length != 1 {
             Part::Hard
         } else {
             Part::Soft
         }
     }
+}
+
+fn is_self_closing(node: &Node) -> bool {
+    node.kind == Kind::Element && node.has(flag::SELF_CLOSING)
 }
 
 fn is_space(byte: u8) -> bool {

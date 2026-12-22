@@ -144,6 +144,7 @@ impl Parser<'_, '_> {
         if self.is_open_arrow(left) {
             return left;
         }
+        let mut casts = 0;
         loop {
             let op = self.binary_operator();
             let precedence = op.precedence();
@@ -152,6 +153,8 @@ impl Parser<'_, '_> {
             }
             self.bump();
             if matches!(op, Kind::As | Kind::Satisfies) {
+                casts += 1;
+                self.limit_links(casts);
                 let annotation = self.type_();
                 let mut node = self.node(Shape::Cast, start);
                 node.op = op;
@@ -160,7 +163,11 @@ impl Parser<'_, '_> {
                 continue;
             }
             let is_right_associative = op == Kind::Power;
-            let right = self.binary(precedence - u8::from(is_right_associative));
+            let right = if is_right_associative {
+                self.nested(|p| p.binary(precedence - 1))
+            } else {
+                self.binary(precedence)
+            };
             let mut node = self.node(Shape::Binary, start);
             node.op = op;
             (node.a, node.b) = (left, right);

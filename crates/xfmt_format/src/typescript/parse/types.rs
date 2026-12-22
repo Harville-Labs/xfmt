@@ -230,7 +230,10 @@ impl Parser<'_, '_> {
     fn postfix_type(&mut self) -> u32 {
         let start = self.start();
         let mut left = self.primary_type();
+        let mut links = 0;
         while self.is(Kind::OpenBracket) && !self.after_newline() {
+            links += 1;
+            self.limit_links(links);
             self.bump();
             let index = if self.is(Kind::CloseBracket) {
                 NONE
@@ -292,7 +295,10 @@ impl Parser<'_, '_> {
     pub(super) fn qualified(&mut self) -> u32 {
         let start = self.start();
         let mut left = self.name();
+        let mut links = 0;
         while self.eat(Kind::Dot) {
+            links += 1;
+            self.limit_links(links);
             let right = if self.is(Kind::Private) {
                 self.leaf(Shape::Private)
             } else {

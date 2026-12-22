@@ -5,8 +5,13 @@ use std::path::Path;
 use xfmt_format::{Formatter, Unformattable};
 use xfmt_syntax::{Scanner, for_path};
 
+#[allow(dead_code)]
 pub fn format(source: &str) -> Result<String, Unformattable> {
-    let syntax = for_path(Path::new("a.py")).unwrap().1;
+    format_file("a.py", source)
+}
+
+pub fn format_file(file: &str, source: &str) -> Result<String, Unformattable> {
+    let syntax = for_path(Path::new(file)).unwrap().1;
     let scanner = Scanner::new(syntax);
     let mut spans = Vec::new();
     scanner.scan(source.as_bytes(), |span| spans.push(span));
@@ -20,6 +25,13 @@ pub fn format(source: &str) -> Result<String, Unformattable> {
 #[allow(dead_code)]
 #[track_caller]
 pub fn formats(source: &str, expected: &str) {
-    assert_eq!(format(source).unwrap(), expected, "formatting\n{source}");
-    assert_eq!(format(expected).unwrap(), expected, "formatting it again");
+    file_formats("a.py", source, expected);
+}
+
+#[allow(dead_code)]
+#[track_caller]
+pub fn file_formats(file: &str, source: &str, expected: &str) {
+    let format = |source| format_file(file, source).unwrap();
+    assert_eq!(format(source), expected, "formatting\n{source}");
+    assert_eq!(format(expected), expected, "formatting it again");
 }

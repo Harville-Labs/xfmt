@@ -149,12 +149,14 @@ impl<'a> Lexer<'a> {
         let byte = self.byte(start);
         let mut word = Word::Other;
         let kind = if is_word(byte) && !byte.is_ascii_digit() {
-            let length = self.word_length(start);
-            self.at += length;
-            word = Word::of(&self.source[start..], length);
+            self.at += self.word_length(start);
+            if !self.source[start..self.at].is_ascii() {
+                self.trim_word(start);
+            }
             if self.byte(self.at) == b'\\' {
-                word = Word::Other;
                 self.escaped_word(start);
+            } else {
+                word = Word::of(&self.source[start..], self.at - start);
             }
             Kind::Word
         } else {
@@ -180,11 +182,27 @@ impl<'a> Lexer<'a> {
             .unwrap_or(rest.len())
     }
 
+    /// Ends a word at the first space that is not ASCII, which its bytes do not tell apart.
+    #[cold]
+    fn trim_word(&mut self, start: usize) {
+        for at in start..self.at {
+            if matches!(self.byte(at), 0xC2 | 0xE2 | 0xEF) {
+                let word_end = std::mem::replace(&mut self.at, at);
+                if self.wide_space() != Some(0) {
+                    return;
+                }
+                self.at = word_end;
+            }
+        }
+    }
+
     /// Finds the end of a name that has an escaped letter, such as `\u0061` or `\u{61}`.
     #[cold]
     fn escaped_word(&mut self, start: usize) {
         loop {
-            self.at += self.word_length(self.at.min(self.source.len()));
+            let part = self.at.min(self.source.len());
+            self.at = part + self.word_length(part);
+            self.trim_word(part);
             let rest = &self.source[self.at..];
             if !rest.starts_with(b"\\") {
                 return;
