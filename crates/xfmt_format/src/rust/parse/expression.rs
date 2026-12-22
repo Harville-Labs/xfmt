@@ -245,7 +245,9 @@ impl Parser<'_> {
         let op = self.at as u32;
         self.expect(Kind::Eq)?;
         self.gap();
+        self.enter()?;
         let value = self.operation(COMPARE)?;
+        self.leave();
         self.waiting.push(value);
         Ok(self.close(mark, Shape::Let, FLAT, op))
     }

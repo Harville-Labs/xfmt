@@ -244,6 +244,10 @@ impl Walk<'_, '_> {
         if opens_type && self.last == b'<' {
             return false;
         }
+        let in_macro = self.open.last().is_some_and(|top| top.is_macro);
+        if token.kind == Kind::And && !token.has(SPACE) && self.last == b'&' && !in_macro {
+            return false;
+        }
         if is_word(self.last) {
             return is_word(next) || matches!(next, b'"' | b'\'' | b'#');
         }

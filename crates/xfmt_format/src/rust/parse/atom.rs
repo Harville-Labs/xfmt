@@ -77,12 +77,17 @@ impl Parser<'_> {
             && self.tokens[inner.first as usize].comments
                 == self.tokens[mark.first as usize].comments
             && self.tokens[last + 1].comments == self.tokens[last].comments;
-        if is_nested && inner.has(FLAT) && inner.end - inner.first < 2 * LIST_WIDTH as u32 {
+        let drops = is_nested && inner.has(FLAT) && inner.end - inner.first < 2 * LIST_WIDTH as u32;
+        if drops {
             self.drop_pair(inner.first as usize, last);
             self.at -= 1;
             self.bump();
         }
-        let flags = if is_nested { FLAT | EXTRA } else { FLAT };
+        let flags = if is_nested {
+            flat_if(drops) | EXTRA
+        } else {
+            FLAT
+        };
         Ok(self.close(mark, Shape::Paren, flags, mark.first))
     }
 

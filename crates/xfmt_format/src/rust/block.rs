@@ -54,8 +54,9 @@ impl Writer<'_> {
         let margin = area.margin();
         self.block_prefix(id);
         let statements = self.kids(id);
-        if statements.is_empty() {
-            return self.empty_block(close, area);
+        let is_empty = |&id: &Id| self.tree_node(id).shape == Shape::Empty;
+        if statements.iter().all(is_empty) {
+            return self.empty_block(node.op, close, area);
         }
         if let Some(piece) = self.memory.recall(id, margin).cloned() {
             self.paste(&piece);
@@ -76,8 +77,9 @@ impl Writer<'_> {
         Ok(())
     }
 
-    fn empty_block(&mut self, close: u32, area: Area) -> Written {
-        let comments = self.comments_before(close);
+    fn empty_block(&mut self, open: u32, close: u32, area: Area) -> Written {
+        let (from, to) = (self.token(open).comments, self.token(close).comments);
+        let comments = &self.comments[from as usize..to as usize];
         self.put(b"{");
         let first = comments.first();
         if let (1, Some(&comment)) = (comments.len(), first) {

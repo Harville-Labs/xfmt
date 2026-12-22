@@ -26,6 +26,8 @@ pub(super) type Parsed<T = Id> = Result<T, Unformattable>;
 
 /// How deep code can nest before it is refused.
 const MAX_DEPTH: usize = 160;
+/// How many levels of nodes code can have before it is refused.
+const MAX_HEIGHT: u16 = 500;
 /// How many tokens may be read again, for each token in the file, while guessing what a macro
 /// holds.
 const RETRIES_PER_TOKEN: usize = 12;
@@ -105,7 +107,12 @@ impl<'a> Parser<'a> {
             let item = self.item()?;
             self.waiting.push(item);
         }
-        Ok(self.close(mark, Shape::File, 0, NONE))
+        let root = self.close(mark, Shape::File, 0, NONE);
+        if self.tree.node(root).height > MAX_HEIGHT {
+            self.at = 0;
+            return self.problem("the code is nested too deeply");
+        }
+        Ok(root)
     }
 
     fn kind(&self) -> Kind {
