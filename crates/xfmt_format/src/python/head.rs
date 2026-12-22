@@ -29,35 +29,6 @@ pub(crate) enum Head {
 }
 
 impl Head {
-    pub(crate) fn of(word: &[u8]) -> Self {
-        match word {
-            b"def" => Self::Def,
-            b"class" => Self::Class,
-            b"if" => Self::If,
-            b"elif" => Self::Elif,
-            b"else" => Self::Else,
-            b"for" => Self::For,
-            b"while" => Self::While,
-            b"with" => Self::With,
-            b"try" => Self::Try,
-            b"except" => Self::Except,
-            b"finally" => Self::Finally,
-            b"match" => Self::Match,
-            b"case" => Self::Case,
-            b"type" => Self::TypeAlias,
-            b"return" => Self::Return,
-            b"raise" => Self::Raise,
-            b"assert" => Self::Assert,
-            b"del" => Self::Del,
-            b"import" => Self::Import,
-            b"from" => Self::From,
-            b"global" | b"nonlocal" => Self::Global,
-            b"pass" | b"break" | b"continue" => Self::Word,
-            b"async" => Self::Async,
-            _ => Self::Expression,
-        }
-    }
-
     pub(crate) fn is_compound(self) -> bool {
         matches!(
             self,

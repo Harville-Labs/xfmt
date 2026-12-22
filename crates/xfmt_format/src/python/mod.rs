@@ -25,6 +25,7 @@ mod token;
 mod value;
 mod verbatim;
 mod verify;
+mod words;
 mod write;
 
 pub(crate) use suite::Suite;

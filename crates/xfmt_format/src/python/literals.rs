@@ -28,7 +28,7 @@ pub(super) fn number_end(source: &[u8], start: usize) -> Option<usize> {
     ends.then_some(at)
 }
 
-/// Returns where a string on one line ends if its prefix, quotes and escapes need no change.
+/// Returns where a string on one line ends if its prefix and escapes need no change and double quotes suit it.
 pub(super) fn string_end(source: &[u8], start: usize, quote: usize) -> Option<usize> {
     let (is_raw, has_fields) = match source[start..quote] {
         [] | [b'b'] => (false, false),
@@ -37,13 +37,12 @@ pub(super) fn string_end(source: &[u8], start: usize, quote: usize) -> Option<us
         [b'r', b'f'] => (true, true),
         _ => return None,
     };
-    if source[quote] != b'"' {
-        return None;
-    }
+    let mark = source[quote];
     let mut at = quote + 1;
     loop {
         match *source.get(at)? {
-            b'"' => break,
+            byte if byte == mark => break,
+            b'"' if mark == b'\'' => return None,
             b'\n' => return None,
             b'\\' => {
                 let next = *source.get(at + 1)?;
@@ -58,7 +57,7 @@ pub(super) fn string_end(source: &[u8], start: usize, quote: usize) -> Option<us
             _ => at += 1,
         }
     }
-    let is_triple = at == quote + 1 && source.get(at + 1) == Some(&b'"');
+    let is_triple = at == quote + 1 && source.get(at + 1) == Some(&mark);
     (!is_triple).then_some(at + 1)
 }
 

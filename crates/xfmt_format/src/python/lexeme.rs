@@ -7,6 +7,7 @@ use super::{
     lex::{CLASS, DIGIT, Lexer, QUOTE, Unit, WORD},
     strings,
     token::{Kind, MULTILINE, TRIPLE, Token},
+    words::Word,
 };
 use crate::Unformattable;
 
@@ -31,26 +32,24 @@ impl Lexer<'_> {
 
     pub(super) fn word(&mut self, unit: &mut Unit, doc: &mut Doc) -> Result<(), Unformattable> {
         let start = self.at;
-        let length = self.source[start..]
-            .iter()
-            .position(|&byte| !matches!(CLASS[usize::from(byte)], WORD | DIGIT))
-            .unwrap_or(self.source.len() - start);
-        let end = start + length;
-        let word = &self.source[start..end];
+        let word = Word::at(self.source, start);
+        let end = word.end;
+        let length = end - start;
         if length <= 2 && CLASS[usize::from(self.byte(end))] == QUOTE {
             self.at = end;
             return self.string(unit, doc, start);
         }
-        let kind = Kind::of_word(word);
+        let kind = word.kind();
         self.push(unit, kind, start, end);
         if unit.tokens.len() == 1 {
-            unit.head = Head::of(word);
+            unit.head = word.head();
         } else if unit.tokens.len() == 2 && unit.head == Head::Async {
-            unit.head = Head::of(word);
+            unit.head = word.head();
         }
-        if kind == Kind::Name && !word.is_ascii() {
+        let text = &self.source[start..end];
+        if kind == Kind::Name && !text.is_ascii() {
             let last = unit.tokens.len() - 1;
-            unit.tokens[last].width = display_width(word) as u32;
+            unit.tokens[last].width = display_width(text) as u32;
         }
         Ok(())
     }

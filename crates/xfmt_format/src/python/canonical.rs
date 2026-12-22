@@ -3,13 +3,14 @@ use super::{
     lex::{BLANK, CLASS, DIGIT, End, QUOTE, WORD},
     literals,
     token::Kind,
+    words::Word,
 };
 
 const LIMIT: usize = 100;
 const INDENT: usize = 4;
 const MAX_DEPTH: usize = 16;
 
-/// A statement whose bytes are already what the formatter would write.
+/// A statement whose bytes are already what the formatter would write, but for some quotes.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Canonical {
     pub(super) head: Head,
@@ -95,6 +96,23 @@ impl Bracket {
     }
 }
 
+/// What a check needs that is worth keeping between statements.
+#[derive(Debug)]
+pub(super) struct Buffers {
+    outer: [Bracket; MAX_DEPTH],
+    /// Where single quotes have to become double ones.
+    pub(super) quotes: Vec<usize>,
+}
+
+impl Default for Buffers {
+    fn default() -> Self {
+        Self {
+            outer: [Bracket::at(Place::Statement, Kind::End); MAX_DEPTH],
+            quotes: Vec::new(),
+        }
+    }
+}
+
 struct Reader<'a> {
     source: &'a [u8],
     at: usize,
@@ -102,7 +120,7 @@ struct Reader<'a> {
     /// The first byte on the line after its indentation.
     first: usize,
     indent: usize,
-    outer: [Bracket; MAX_DEPTH],
+    buffers: &'a mut Buffers,
     depth: usize,
     current: Bracket,
     head: Head,
@@ -126,14 +144,21 @@ struct Reader<'a> {
 
 /// Reads a statement that starts at `start`, `indent` columns into its line. Returns nothing
 /// for a statement that has to change, and for any that this quick check does not cover.
-pub(super) fn read(source: &[u8], start: usize, indent: usize, hug: bool) -> Option<Canonical> {
+pub(super) fn read(
+    source: &[u8],
+    start: usize,
+    indent: usize,
+    hug: bool,
+    buffers: &mut Buffers,
+) -> Option<Canonical> {
+    buffers.quotes.clear();
     let mut reader = Reader {
         source,
         at: start,
         line_start: start - indent,
         first: start,
         indent,
-        outer: [Bracket::at(Place::Statement, Kind::End); MAX_DEPTH],
+        buffers,
         depth: 0,
         current: Bracket::at(Place::Statement, Kind::End),
         head: Head::Expression,
@@ -187,7 +212,7 @@ impl Reader<'_> {
                     Kind::Number
                 }
                 QUOTE => {
-                    self.at = literals::string_end(self.source, start, start)?;
+                    self.string(start, start)?;
                     Kind::String
                 }
                 _ if byte == b'\n' => {
@@ -222,28 +247,32 @@ impl Reader<'_> {
         }
     }
 
+    fn string(&mut self, start: usize, quote: usize) -> Option<()> {
+        self.at = literals::string_end(self.source, start, quote)?;
+        if self.source[quote] == b'\'' {
+            self.buffers.quotes.extend([quote, self.at - 1]);
+        }
+        Some(())
+    }
+
     fn word(&mut self, start: usize) -> Option<Kind> {
-        let rest = &self.source[start..];
-        let length = rest
-            .iter()
-            .position(|&byte| !matches!(CLASS[usize::from(byte)], WORD | DIGIT))
-            .unwrap_or(rest.len());
-        let end = start + length;
-        let word = &rest[..length];
+        let word = Word::at(self.source, start);
+        let end = word.end;
+        let length = end - start;
         if length <= 2 && CLASS[usize::from(self.byte(end))] == QUOTE {
-            self.at = literals::string_end(self.source, start, end)?;
+            self.string(start, end)?;
             return Some(Kind::String);
         }
         self.at = end;
         if self.count == 0 {
-            self.head = Head::of(word);
+            self.head = word.head();
             if matches!(self.head, Head::Match | Head::Case | Head::TypeAlias) {
                 return None;
             }
         } else if self.count == 1 && self.head == Head::Async {
-            self.head = Head::of(word);
+            self.head = word.head();
         }
-        Some(Kind::of_word(word))
+        Some(word.kind())
     }
 
     /// Whether a token has a space before it, or nothing where the quick check gives up. It
@@ -529,7 +558,7 @@ impl Reader<'_> {
         if self.depth == MAX_DEPTH {
             return None;
         }
-        self.outer[self.depth] = self.current;
+        self.buffers.outer[self.depth] = self.current;
         self.depth += 1;
         self.current = Bracket {
             is_doubtful,
@@ -567,7 +596,7 @@ impl Reader<'_> {
         self.needs_operator = closed.is_doubtful && closed.commas == 0;
         self.is_simple_operand = false;
         self.depth -= 1;
-        self.current = self.outer[self.depth];
+        self.current = self.buffers.outer[self.depth];
         self.after_explosion |= closed.exploded;
         self.current.simple &= self.previous == Kind::OpenParen;
         Some(())
@@ -599,7 +628,7 @@ impl Reader<'_> {
     /// own: everything around it on this line has to stay as it is.
     fn explode(&mut self) -> Option<()> {
         let mut inner = self.current;
-        for outer in self.outer[..self.depth].iter().rev() {
+        for outer in self.buffers.outer[..self.depth].iter().rev() {
             if !outer.simple {
                 return None;
             }
@@ -628,7 +657,7 @@ impl Reader<'_> {
             Place::Collection => bracket.commas == 0,
             _ => false,
         };
-        let outer = self.outer[self.depth - 1];
+        let outer = self.buffers.outer[self.depth - 1];
         let stands_alone = outer.place == Place::Statement || outer.exploded;
         if !shares_line || !stands_alone || bracket.has_lines || self.after_explosion {
             return None;

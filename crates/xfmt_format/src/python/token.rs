@@ -54,70 +54,33 @@ pub(crate) enum Kind {
 }
 
 impl Kind {
-    /// Tells a word's kind; anything that is not a keyword is a name.
-    pub(crate) fn of_word(word: &[u8]) -> Self {
-        match word {
-            b"and" => Self::And,
-            b"or" => Self::Or,
-            b"not" => Self::Not,
-            b"in" => Self::In,
-            b"is" => Self::Is,
-            b"if" => Self::If,
-            b"else" => Self::Else,
-            b"for" => Self::For,
-            b"as" => Self::As,
-            b"from" => Self::From,
-            b"import" => Self::Import,
-            b"lambda" => Self::Lambda,
-            b"yield" => Self::Yield,
-            b"await" => Self::Await,
-            b"async" => Self::Async,
-            b"elif" | b"while" | b"with" | b"def" | b"class" | b"return" | b"raise" | b"assert"
-            | b"del" | b"global" | b"nonlocal" | b"pass" | b"break" | b"continue" | b"try"
-            | b"except" | b"finally" => Self::Keyword,
-            _ => Self::Name,
-        }
-    }
-
     /// Reads the operator or bracket that starts with these bytes, and its length.
     pub(crate) fn of_operator(byte: u8, second: u8, third: u8) -> Option<(Self, usize)> {
-        Some(match (byte, second, third) {
-            (b'(', ..) => (Self::OpenParen, 1),
-            (b'[', ..) => (Self::OpenBracket, 1),
-            (b'{', ..) => (Self::OpenBrace, 1),
-            (b')', ..) => (Self::CloseParen, 1),
-            (b']', ..) => (Self::CloseBracket, 1),
-            (b'}', ..) => (Self::CloseBrace, 1),
-            (b',', ..) => (Self::Comma, 1),
-            (b':', b'=', _) => (Self::Walrus, 2),
-            (b':', ..) => (Self::Colon, 1),
-            (b'.', b'.', b'.') => (Self::Ellipsis, 3),
-            (b'.', ..) => (Self::Dot, 1),
-            (b'=', b'=', _) | (b'!' | b'<' | b'>', b'=', _) => (Self::Compare, 2),
-            (b'=', ..) => (Self::Assign, 1),
-            (b'-', b'>', _) => (Self::Arrow, 2),
-            (b'*', b'*', b'=') | (b'/', b'/', b'=') | (b'<', b'<', b'=') | (b'>', b'>', b'=') => {
-                (Self::AugmentedAssign, 3)
+        let kind = SINGLE[usize::from(byte)];
+        if !DOUBLES[usize::from(second)] || kind as u8 <= Self::Comma as u8 {
+            return (kind != Self::End).then_some((kind, 1));
+        }
+        let pair = match (byte, second) {
+            (b':', b'=') => Self::Walrus,
+            (b'-', b'>') => Self::Arrow,
+            (b'.', b'.') if third == b'.' => return Some((Self::Ellipsis, 3)),
+            (b'=' | b'!' | b'<' | b'>', b'=') => Self::Compare,
+            (b'*' | b'/' | b'<' | b'>', _) if byte == second => {
+                if third == b'=' {
+                    return Some((Self::AugmentedAssign, 3));
+                }
+                match byte {
+                    b'*' => Self::DoubleStar,
+                    b'/' => Self::DoubleSlash,
+                    _ => Self::Shift,
+                }
             }
-            (b'+' | b'-' | b'*' | b'/' | b'%' | b'&' | b'|' | b'^' | b'@', b'=', _) => {
-                (Self::AugmentedAssign, 2)
+            (b'+' | b'-' | b'*' | b'/' | b'%' | b'&' | b'|' | b'^' | b'@', b'=') => {
+                Self::AugmentedAssign
             }
-            (b'*', b'*', _) => (Self::DoubleStar, 2),
-            (b'*', ..) => (Self::Star, 1),
-            (b'/', b'/', _) => (Self::DoubleSlash, 2),
-            (b'/', ..) => (Self::Slash, 1),
-            (b'<', b'<', _) | (b'>', b'>', _) => (Self::Shift, 2),
-            (b'<' | b'>', ..) => (Self::Compare, 1),
-            (b'+', ..) => (Self::Plus, 1),
-            (b'-', ..) => (Self::Minus, 1),
-            (b'~', ..) => (Self::Tilde, 1),
-            (b'%', ..) => (Self::Percent, 1),
-            (b'&', ..) => (Self::Ampersand, 1),
-            (b'|', ..) => (Self::Pipe, 1),
-            (b'^', ..) => (Self::Caret, 1),
-            (b'@', ..) => (Self::At, 1),
-            _ => return None,
-        })
+            _ => return (kind != Self::End).then_some((kind, 1)),
+        };
+        Some((pair, 2))
     }
 
     pub(crate) fn ends_operand(self) -> bool {
@@ -135,6 +98,53 @@ impl Kind {
         )
     }
 }
+
+/// The kind of each byte that is an operator or bracket by itself.
+static SINGLE: [Kind; 256] = {
+    let mut table = [Kind::End; 256];
+    let singles = [
+        (b'(', Kind::OpenParen),
+        (b'[', Kind::OpenBracket),
+        (b'{', Kind::OpenBrace),
+        (b')', Kind::CloseParen),
+        (b']', Kind::CloseBracket),
+        (b'}', Kind::CloseBrace),
+        (b',', Kind::Comma),
+        (b':', Kind::Colon),
+        (b'.', Kind::Dot),
+        (b'=', Kind::Assign),
+        (b'*', Kind::Star),
+        (b'/', Kind::Slash),
+        (b'<', Kind::Compare),
+        (b'>', Kind::Compare),
+        (b'+', Kind::Plus),
+        (b'-', Kind::Minus),
+        (b'~', Kind::Tilde),
+        (b'%', Kind::Percent),
+        (b'&', Kind::Ampersand),
+        (b'|', Kind::Pipe),
+        (b'^', Kind::Caret),
+        (b'@', Kind::At),
+    ];
+    let mut at = 0;
+    while at < singles.len() {
+        table[singles[at].0 as usize] = singles[at].1;
+        at += 1;
+    }
+    table
+};
+
+/// The bytes that can be the second one of an operator.
+static DOUBLES: [bool; 256] = {
+    let mut table = [false; 256];
+    let seconds = *b"=.*/<>";
+    let mut at = 0;
+    while at < seconds.len() {
+        table[seconds[at] as usize] = true;
+        at += 1;
+    }
+    table
+};
 
 pub(crate) const MULTILINE: u8 = 1;
 pub(crate) const TRIPLE: u8 = 2;

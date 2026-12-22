@@ -37,6 +37,7 @@ pub(crate) struct Suite {
     pub(super) stack: Vec<u32>,
     pub(super) opens: Option<Scope>,
     pub(super) verifier: Verifier,
+    canonical: canonical::Buffers,
 }
 
 impl Suite {
@@ -197,14 +198,19 @@ impl Suite {
             lexer.at = span + 1;
             return Ok(true);
         }
-        let Some(found) = canonical::read(source, start, indent, style.hug) else {
+        let Some(found) = canonical::read(source, start, indent, style.hug, &mut self.canonical)
+        else {
             return Ok(false);
         };
         unit.head = found.head;
         unit.end = found.end_kind;
         self.space_out(source, unit, depth, false, out);
         write_spaces(out, indent);
+        let written = out.len();
         out.extend_from_slice(&source[start..found.end]);
+        for quote in &self.canonical.quotes {
+            out[written + quote - start] = b'"';
+        }
         let stub = found.is_stub.then_some(Stub { comment: None });
         self.end_unit(unit, stub, out);
         self.finish(unit);
