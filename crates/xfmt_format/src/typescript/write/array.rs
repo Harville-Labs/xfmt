@@ -45,12 +45,12 @@ impl Writer<'_> {
         self.list(node.a, |w, item, child| {
             w.group(Group::Fits, |w| w.node(item));
             if child.next == NONE {
+                w.trailing_last(child.end, node.end - 1);
                 match child.kind {
                     Kind::Hole => w.word(","),
                     Kind::Spread if w.is_array_pattern() => {}
                     _ => w.doc.word_when(",", When::BROKEN),
                 }
-                w.trailing_last(child.end, node.end - 1);
                 return;
             }
             let next = w.get(child.next).start;
@@ -64,10 +64,11 @@ impl Writer<'_> {
     }
 
     fn is_array_pattern(&self) -> bool {
-        self.path.last().is_some_and(|&id| self.is_pattern(id))
+        self.is_pattern_above(0)
     }
 
     fn numbers(&mut self, node: &Node) {
+        self.leading(self.get(node.a).start);
         self.group(Group::Fill, |w| {
             w.list(node.a, |w, item, child| {
                 w.group(Group::Item, |w| {

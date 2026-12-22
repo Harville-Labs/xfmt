@@ -18,12 +18,33 @@ pub(super) fn should_flatten(parent: Token, child: Token) -> bool {
 
 impl Writer<'_> {
     pub(super) fn needs_parentheses(&self, id: u32, node: &Node) -> bool {
-        if id == self.wrapped_head {
+        if id == self.wrapped_head || node.has(flag::PARENTHESIZED) && self.is_type_cast(node) {
             return true;
         }
         self.path
             .last()
             .is_some_and(|&parent| self.needs_parentheses_in(id, node, parent))
+    }
+
+    /// Whether a JSDoc comment gives the parenthesized expression a type.
+    fn is_type_cast(&self, node: &Node) -> bool {
+        let before = self.source[..node.start as usize].trim_ascii_end();
+        let Some(before) = before.strip_suffix(b"(") else {
+            return false;
+        };
+        let end = before.trim_ascii_end().len();
+        let index = self
+            .comments
+            .partition_point(|comment| comment.start < end as u32);
+        let Some(comment) = index.checked_sub(1).map(|index| self.comments[index]) else {
+            return false;
+        };
+        let text = self.slice(comment.start, comment.end);
+        comment.end as usize == end
+            && text.starts_with(b"/**")
+            && [&b"@type"[..], b"@satisfies"]
+                .iter()
+                .any(|tag| memchr::memmem::find(text, tag).is_some())
     }
 
     fn needs_parentheses_in(&self, id: u32, node: &Node, parent_id: u32) -> bool {
@@ -39,7 +60,10 @@ impl Writer<'_> {
             );
         let is_callee = is_first && matches!(parent.kind, Kind::Call | Kind::New);
         let is_operand = is_object
-            || matches!(parent.kind, Kind::Unary | Kind::Update | Kind::Await | Kind::Binary)
+            || matches!(
+                parent.kind,
+                Kind::Unary | Kind::Update | Kind::Await | Kind::Binary
+            )
             || is_first && parent.kind == Kind::Cast
             || !is_first && parent.kind == Kind::TypeAssertion;
         let is_test = is_first && parent.kind == Kind::Conditional;
@@ -54,14 +78,20 @@ impl Writer<'_> {
             ),
             Kind::Assignment => match parent.kind {
                 Kind::ExpressionStatement | Kind::For | Kind::Assignment => false,
-                Kind::Sequence => !self.path.iter().rev().nth(1).is_some_and(|&outer| {
-                    matches!(self.kind(outer), Some(Kind::ExpressionStatement | Kind::For))
-                }),
+                Kind::Sequence => !self
+                    .path
+                    .iter()
+                    .rev()
+                    .nth(1)
+                    .is_some_and(|&outer| self.is(outer, Kind::For)),
+                Kind::Property => !self.is_pattern_above(1),
+                Kind::Array => !self.is_pattern_above(0),
                 _ => true,
             },
             Kind::Yield | Kind::Await => {
                 let is_await = node.kind == Kind::Await && parent.kind == Kind::Await;
-                is_operand && !is_await || is_callee || is_test || is_superclass
+                let is_spread = parent.kind == Kind::Spread;
+                is_operand && !is_await || is_callee || is_test || is_superclass || is_spread
             }
             Kind::Conditional => {
                 let is_spread = matches!(parent.kind, Kind::Spread | Kind::ExportDefault);
@@ -108,7 +138,7 @@ impl Writer<'_> {
         let is_cast = node.kind == Kind::Cast;
         match parent.kind {
             Kind::Cast => is_first && !is_cast,
-            Kind::Conditional => is_cast,
+            Kind::Conditional => is_cast || node.op == Token::Coalesce,
             Kind::Call
             | Kind::New
             | Kind::Heritage
@@ -155,7 +185,7 @@ impl Writer<'_> {
         match node.kind {
             Kind::FunctionType | Kind::ConditionalType => is_element || is_member || is_checked,
             Kind::Union => is_element || parent.kind == Kind::Intersection,
-            Kind::Intersection => is_element,
+            Kind::Intersection => is_element || parent.kind == Kind::Union,
             Kind::Infer | Kind::TypeOperator => {
                 is_element && parent.kind != Kind::TypeOperator
                     || node.kind == Kind::Infer && node.b != NONE && is_member

@@ -135,10 +135,11 @@ impl Writer<'_> {
                 w.list(node.a, |w, item, child| {
                     w.node(item);
                     if child.next == NONE {
+                        w.trailing_last(child.end, node.end - 1);
                         if child.kind != Kind::RestType && !child.has(flag::REST) {
                             w.doc.word_when(",", When::BROKEN);
                         }
-                        return w.trailing_last(child.end, node.end - 1);
+                        return;
                     }
                     let next = w.get(child.next).start;
                     w.trailing(child.end, next);
@@ -316,12 +317,13 @@ impl Writer<'_> {
                 w.list(node.a, |w, item, child| {
                     w.node(item);
                     if child.next == NONE {
+                        w.trailing_last(child.end, node.end - 1);
                         if is_ambiguous {
                             w.word(",");
                         } else if allows_comma {
                             w.doc.word_when(",", When::BROKEN);
                         }
-                        return w.trailing_last(child.end, node.end - 1);
+                        return;
                     }
                     w.trailing(child.end, w.get(child.next).start);
                     w.word(",");

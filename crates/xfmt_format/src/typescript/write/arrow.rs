@@ -63,7 +63,6 @@ impl Writer<'_> {
         }
         let is_conditional = body.kind == Kind::Conditional && self.wrapped_head == NONE;
         let has_soft_line = !is_chained
-            && !self.has_comment_before(body.start)
             && (matches!(place, Place::Hugged(_))
                 || self.parent_kind() == Some(Kind::JsxExpression));
         let contents = |w: &mut Self| {
@@ -139,7 +138,7 @@ impl Writer<'_> {
         let heads = self.doc.open(Group::Fits);
         self.doc.indent(When::ALWAYS);
         if breaks_first {
-            self.doc.line(false, When::ALWAYS);
+            self.doc.line(is_assigned, When::ALWAYS);
         }
         self.doc.open(Group::Fits);
         let mut last = *node;

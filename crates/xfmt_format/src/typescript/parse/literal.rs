@@ -60,7 +60,9 @@ impl Parser<'_, '_> {
         let mut items = Links::new();
         while !matches!(self.kind(), Kind::CloseBracket | Kind::End) {
             if self.is(Kind::Comma) {
-                let hole = self.tree.add(Node::new(Shape::Hole, self.start(), self.start()));
+                let hole = self
+                    .tree
+                    .add(Node::new(Shape::Hole, self.start(), self.start()));
                 items.push(self.tree, hole);
                 self.bump();
                 continue;

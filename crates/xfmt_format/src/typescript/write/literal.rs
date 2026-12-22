@@ -1,9 +1,7 @@
 use memchr::{memchr, memchr2, memchr2_iter};
 
 use super::{
-    super::{
-        node::{Kind, NONE},
-    },
+    super::node::{Kind, NONE},
     Writer,
 };
 
@@ -36,7 +34,8 @@ impl Writer<'_> {
             return self.doc.long_text(self.source, node.start, node.end);
         }
         self.word("\"");
-        self.doc.long_text(self.source, node.start + 1, node.end - 1);
+        self.doc
+            .long_text(self.source, node.start + 1, node.end - 1);
         self.word("\"");
     }
 
@@ -49,6 +48,18 @@ impl Writer<'_> {
         self.word("\"");
         self.doc.long_text(self.source, start + 1, end - 1);
         self.word("\"");
+    }
+
+    /// Writes a regular expression with its flags in alphabetical order.
+    pub(super) fn regex(&mut self, start: u32, end: u32) {
+        let raw = self.slice(start, end);
+        let flags = memchr::memrchr(b'/', raw).map_or(raw.len(), |slash| slash + 1);
+        if raw[flags..].is_sorted() {
+            return self.doc.text(self.source, start, end);
+        }
+        let mut text = raw.to_vec();
+        text[flags..].sort_unstable();
+        self.doc.scratch(&text);
     }
 
     pub(super) fn number(&mut self, start: u32, end: u32) {
@@ -129,7 +140,11 @@ pub(crate) fn requote(content: &[u8], quote: u8, out: &mut Vec<u8>) {
 }
 
 pub(crate) fn normalize_number(raw: &[u8], out: &mut Vec<u8>) {
-    let is_based = raw.len() > 1 && raw[0] == b'0' && raw[1].is_ascii_alphabetic() && raw[1] != b'e' && raw[1] != b'E';
+    let is_based = raw.len() > 1
+        && raw[0] == b'0'
+        && raw[1].is_ascii_alphabetic()
+        && raw[1] != b'e'
+        && raw[1] != b'E';
     if is_based {
         out.extend(raw.iter().map(u8::to_ascii_lowercase));
         return;

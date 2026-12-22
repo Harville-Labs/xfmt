@@ -54,7 +54,8 @@ impl Writer<'_> {
     fn inner(&mut self, id: u32, node: &Node) {
         let place = std::mem::replace(&mut self.place, Place::Elsewhere);
         match node.kind {
-            Kind::Name | Kind::Private | Kind::Regex => self.doc.text(self.source, node.start, node.end),
+            Kind::Name | Kind::Private => self.doc.text(self.source, node.start, node.end),
+            Kind::Regex => self.regex(node.start, node.end),
             Kind::Number => self.number(node.start, node.end),
             Kind::String => self.string(node.start, node.end),
             Kind::Template => self.template(node),
@@ -63,7 +64,7 @@ impl Writer<'_> {
             }
             Kind::Hole => {}
             Kind::Array => self.array(node),
-            Kind::Object => self.object(id, node),
+            Kind::Object => self.object(node),
             Kind::Property => self.property(node),
             Kind::Shorthand => self.shorthand(node),
             Kind::Spread if self.parent_kind() == Some(Kind::Element) => self.jsx_spread(node),

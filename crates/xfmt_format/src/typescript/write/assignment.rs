@@ -6,7 +6,7 @@ use super::{
     Place, WIDTH, Writer,
 };
 
-const LONGEST_SHORT_KEY: usize = 2;
+const LONGEST_SHORT_KEY: usize = 4;
 
 /// Both sides of anything that gives a value to a name.
 #[derive(Debug, Clone, Copy)]
@@ -63,12 +63,7 @@ impl Writer<'_> {
         }
     }
 
-    pub(super) fn assigned(
-        &mut self,
-        node: &Node,
-        side: Side,
-        write_left: impl FnOnce(&mut Self),
-    ) {
+    pub(super) fn assigned(&mut self, node: &Node, side: Side, write_left: impl FnOnce(&mut Self)) {
         if side.right == NONE {
             return write_left(self);
         }
@@ -203,8 +198,10 @@ impl Writer<'_> {
         if is_text || self.is_poorly_breakable(side.right) {
             return Layout::AfterOperator;
         }
-        let is_fluid = matches!(node.kind, Kind::Declarator | Kind::Assignment | Kind::TypeAlias)
-            || !can_break_left;
+        let is_fluid = matches!(
+            node.kind,
+            Kind::Declarator | Kind::Assignment | Kind::TypeAlias
+        ) || !can_break_left;
         let _ = WIDTH;
         if can_break_left {
             Layout::LeftSide
@@ -223,10 +220,11 @@ impl Writer<'_> {
         let (_, parent) = self.ancestor(0)?;
         let is_inside = node.kind == Kind::Assignment
             && matches!(parent.kind, Kind::Assignment | Kind::Declarator);
-        let is_long = is_inside || !is_tail && {
-            let next = self.tree.get(right.b);
-            next.kind == Kind::Assignment
-        };
+        let is_long = is_inside
+            || !is_tail && {
+                let next = self.tree.get(right.b);
+                next.kind == Kind::Assignment
+            };
         let is_long = is_long
             && (!is_tail
                 || self.ancestor(1).is_some_and(|(_, outer)| {
@@ -292,8 +290,7 @@ impl Writer<'_> {
             Kind::Declarator | Kind::Assignment => {
                 self.is_complex_pattern(node.a)
                     || node.kind == Kind::Declarator
-                        && (self.has_complex_annotation(node.b)
-                            || self.is_generic_arrow(node.c))
+                        && (self.has_complex_annotation(node.b) || self.is_generic_arrow(node.c))
             }
             Kind::TypeAlias => {
                 node.b != NONE
@@ -307,8 +304,7 @@ impl Writer<'_> {
     }
 
     fn is_generic_arrow(&self, id: u32) -> bool {
-        self.is(id, Kind::ArrowFunction)
-            && self.tree.get(self.tree.get(id).a).a != NONE
+        self.is(id, Kind::ArrowFunction) && self.tree.get(self.tree.get(id).a).a != NONE
     }
 
     fn is_complex_pattern(&self, id: u32) -> bool {

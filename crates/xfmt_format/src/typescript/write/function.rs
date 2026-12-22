@@ -126,10 +126,7 @@ impl Writer<'_> {
         has_plain_types
             && parameters.a != NONE
             && self.tree.get(parameters.a).next == NONE
-            && matches!(
-                self.kind(node.c),
-                Some(Kind::ObjectType | Kind::MappedType)
-            )
+            && matches!(self.kind(node.c), Some(Kind::ObjectType | Kind::MappedType))
     }
 
     pub(super) fn parameters(&mut self, node: &Node, id: u32) {
@@ -161,10 +158,10 @@ impl Writer<'_> {
             w.list(node.a, |w, item, child| {
                 w.node(item);
                 if child.next == NONE {
+                    w.trailing_last(child.end, close);
                     if !child.has(flag::REST) {
                         w.doc.word_when(",", When::BROKEN);
                     }
-                    w.trailing_last(child.end, close);
                     return;
                 }
                 w.trailing(child.end, w.get(child.next).start);

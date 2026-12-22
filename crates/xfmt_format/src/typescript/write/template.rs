@@ -15,11 +15,10 @@ impl Writer<'_> {
             }
             let previous = w.source[..part.start as usize].trim_ascii_end().len() as u32;
             let next = w.get(part.next).start;
-            let is_plain = matches!(part.kind, Kind::Name | Kind::Member | Kind::TypeName);
-            let has_newline = w.has_newline(previous, part.start) || w.has_newline(part.start, next);
-            let has_comment = w.has_comment_in(previous, next);
+            let has_newline =
+                w.has_newline(previous, part.start) || w.has_newline(part.start, next);
             w.word("${");
-            if has_newline && (!is_plain || has_comment) {
+            if has_newline {
                 w.group(Group::Fits, |w| {
                     w.bracketed(When::ALWAYS, |w| {
                         w.node(item);

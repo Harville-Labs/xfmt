@@ -19,6 +19,11 @@ const FLAGS =
   ts.NodeFlags.OptionalChain |
   ts.NodeFlags.Namespace |
   ts.NodeFlags.GlobalAugmentation;
+const LOGICAL = new Set([
+  Kind.AmpersandAmpersandToken,
+  Kind.BarBarToken,
+  Kind.QuestionQuestionToken,
+]);
 const DROPPED = new Set([Kind.EmptyStatement, Kind.SemicolonClassElement]);
 const BODIES = new Set([
   Kind.IfStatement,
@@ -77,6 +82,18 @@ function jsxChildren(node, source) {
   return parts;
 }
 
+function bare(node) {
+  return ts.isParenthesizedExpression(node) ? bare(node.expression) : node;
+}
+
+/** Lists the operands of `a && (b && c)`, which means the same however it is grouped. */
+function operands(node, operator) {
+  const inner = bare(node);
+  return ts.isBinaryExpression(inner) && inner.operatorToken.kind === operator
+    ? [...operands(inner.left, operator), ...operands(inner.right, operator)]
+    : [inner];
+}
+
 function shape(root, rootParent, source) {
   const out = [];
   const visit = (node, parent) => {
@@ -102,6 +119,18 @@ function shape(root, rootParent, source) {
         out.push(`name ${node.text}`);
         return;
       }
+    }
+    if (ts.isBinaryExpression(node) && LOGICAL.has(node.operatorToken.kind)) {
+      const operator = node.operatorToken.kind;
+      out.push(`${kind} ${operator}`);
+      operands(node, operator).forEach((operand) => visit(operand, node));
+      out.push("end");
+      return;
+    }
+    if (kind === Kind.RegularExpressionLiteral) {
+      const flags = node.text.lastIndexOf("/") + 1;
+      out.push(node.text.slice(0, flags) + [...node.text.slice(flags)].sort().join(""));
+      return;
     }
     const extra = PROPERTIES.filter((name) => node[name]).map((name) => `${name}=${node[name]}`);
     const text = typeof node.text === "string" && kind !== Kind.SourceFile ? node.text : "";

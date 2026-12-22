@@ -435,9 +435,7 @@ impl Parser<'_, '_> {
         let first = self.primary();
         let callee = self.suffixes(callee_start, first, false);
         let (callee, types) = match self.tree.nodes.get(callee as usize) {
-            Some(node)
-                if node.kind == Shape::Instantiation && !node.has(flag::PARENTHESIZED) =>
-            {
+            Some(node) if node.kind == Shape::Instantiation && !node.has(flag::PARENTHESIZED) => {
                 (node.a, node.b)
             }
             _ => (callee, NONE),

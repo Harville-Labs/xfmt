@@ -64,7 +64,10 @@ impl Writer<'_> {
 
     pub(super) fn starts_line(&self, position: u32) -> bool {
         let before = &self.source[..position as usize];
-        let last = before.iter().rev().find(|byte| !matches!(byte, b' ' | b'\t'));
+        let last = before
+            .iter()
+            .rev()
+            .find(|byte| !matches!(byte, b' ' | b'\t'));
         last.is_none_or(|&byte| byte == b'\n')
     }
 
@@ -142,7 +145,9 @@ impl Writer<'_> {
     }
 
     pub(super) fn is_switch(&self, comment: Comment) -> bool {
-        let text = self.slice(comment.start + 2, comment.end).trim_ascii_start();
+        let text = self
+            .slice(comment.start + 2, comment.end)
+            .trim_ascii_start();
         MARKERS.iter().any(|marker| text.starts_with(marker))
     }
 
@@ -182,17 +187,21 @@ impl Writer<'_> {
 
     /// Whether only spaces and comments lie between a comment and `until`.
     fn is_only_space(&self, comment: Comment, until: u32) -> bool {
+        let is_empty = |text: &[u8]| {
+            text.iter()
+                .all(|byte| byte.is_ascii_whitespace() || *byte == b'(')
+        };
         let mut from = comment.end;
         for next in &self.comments[self.next_comment + 1..] {
             if next.start >= until {
                 break;
             }
-            if !self.slice(from, next.start).trim_ascii().is_empty() {
+            if !is_empty(self.slice(from, next.start)) {
                 return false;
             }
             from = next.end;
         }
-        self.slice(from, until).trim_ascii().is_empty()
+        is_empty(self.slice(from, until))
     }
 
     fn trail(&mut self, comment: Comment) {

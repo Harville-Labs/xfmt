@@ -22,6 +22,9 @@ impl Writer<'_> {
         if id == NONE {
             return true;
         }
+        if depth >= DEEPEST_SIMPLE_CALL {
+            return false;
+        }
         let node = self.tree.get(id);
         match node.kind {
             Kind::Regex => {
@@ -37,6 +40,7 @@ impl Writer<'_> {
                     self.is_simple_argument(part, depth + 1)
                 }
             }),
+            Kind::Tagged => self.is_simple_argument(node.c, depth),
             Kind::Object => self.tree.list(node.a).all(|member| {
                 let member = self.tree.get(member);
                 match member.kind {
@@ -52,9 +56,6 @@ impl Writer<'_> {
                 .list(node.a)
                 .all(|item| self.is_simple_argument(item, depth + 1)),
             Kind::Call | Kind::New => {
-                if depth >= DEEPEST_SIMPLE_CALL {
-                    return false;
-                }
                 let arguments = self.tree.get(node.c).a;
                 self.is_simple_argument(node.a, depth)
                     && self

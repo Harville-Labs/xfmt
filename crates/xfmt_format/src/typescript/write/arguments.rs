@@ -68,10 +68,11 @@ impl Writer<'_> {
 
     fn after_argument(&mut self, node: &Node, child: &Node, allows_comma: bool) {
         if child.next == NONE {
+            self.trailing_last(child.end, node.end - 1);
             if allows_comma {
                 self.doc.word_when(",", When::BROKEN);
             }
-            return self.trailing_last(child.end, node.end - 1);
+            return;
         }
         let next = self.get(child.next).start;
         self.trailing(child.end, next);
@@ -182,9 +183,9 @@ impl Writer<'_> {
             return false;
         }
         match body.kind {
-            Kind::Block | Kind::Object | Kind::Array | Kind::Cast | Kind::Element => true,
+            Kind::Block | Kind::Object | Kind::Array | Kind::Element => true,
             Kind::ArrowFunction => self.can_hug_arrow(body, true),
-            Kind::Call | Kind::Conditional | Kind::New => !is_inner,
+            Kind::Call | Kind::Conditional => !is_inner,
             _ => false,
         }
     }

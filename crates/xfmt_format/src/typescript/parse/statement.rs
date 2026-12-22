@@ -136,12 +136,8 @@ impl Parser<'_, '_> {
             Word::Using if self.peek(|p| starts_name(p) && !p.word().is_reserved()) => {
                 self.variables_statement(start)
             }
-            Word::Await if self.starts_await_using() => {
-                self.variables_statement(start)
-            }
-            Word::Async
-                if self.peek(|p| p.is_word(Word::Function) && !p.after_newline()) =>
-            {
+            Word::Await if self.starts_await_using() => self.variables_statement(start),
+            Word::Async if self.peek(|p| p.is_word(Word::Function) && !p.after_newline()) => {
                 self.bump();
                 let id = self.function(flag::STATEMENT | flag::ASYNC);
                 if id != NONE {

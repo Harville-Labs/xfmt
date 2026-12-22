@@ -197,7 +197,10 @@ impl<'a> Lexer<'a> {
     fn symbol(&mut self, start: usize, byte: u8, newline: bool) -> Kind {
         self.fuel = self.fuel.saturating_sub(1);
         if self.fuel == 0 {
-            self.fail(start, "this file is too ambiguous to read in reasonable time");
+            self.fail(
+                start,
+                "this file is too ambiguous to read in reasonable time",
+            );
             return Kind::End;
         }
         let (second, third) = (self.byte(start + 1), self.byte(start + 2));
@@ -321,8 +324,8 @@ impl<'a> Lexer<'a> {
     }
 
     fn number(&mut self, start: usize) -> Kind {
-        let is_prefixed = self.source[start] == b'0'
-            && matches!(self.byte(start + 1) | 0x20, b'x' | b'b' | b'o');
+        let is_prefixed =
+            self.source[start] == b'0' && matches!(self.byte(start + 1) | 0x20, b'x' | b'b' | b'o');
         let mut has_dot = is_prefixed;
         let mut at = start;
         loop {

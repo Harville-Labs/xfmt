@@ -50,10 +50,8 @@ impl Writer<'_> {
             .count();
         let has_element = children.clone().any(|child| self.is(child, Kind::Element));
         let has_attributes = node.c != NONE && self.get(node.c).next != NONE;
-        let is_broken = has_element
-            || has_attributes
-            || expressions > 1
-            || parts.contains(&Part::Hard);
+        let is_broken =
+            has_element || has_attributes || expressions > 1 || parts.contains(&Part::Hard);
         let group = if is_broken {
             Group::Broken
         } else {
@@ -102,7 +100,8 @@ impl Writer<'_> {
             let is_leading = index == 1 && parts[0] == Part::Nothing;
             if part == Part::Space && (is_leading || index == last || ends_line) {
                 self.doc.word_when(SPACE, When::group(outer, BROKEN));
-                self.doc.word_when(" ", When::group(outer, super::super::layout::FLAT));
+                self.doc
+                    .word_when(" ", When::group(outer, super::super::layout::FLAT));
                 if is_leading && index != last {
                     self.doc.line(false, When::ALWAYS);
                 }
@@ -249,8 +248,7 @@ fn simplify(parts: &[Part], has_text: bool) -> Vec<Part> {
         kept.push(part);
         while let [.., third, second, first] = kept[..] {
             let is_gap = second == Part::Nothing;
-            let is_pair_of_hard =
-                first == Part::Hard && is_gap && third == Part::Hard && has_text;
+            let is_pair_of_hard = first == Part::Hard && is_gap && third == Part::Hard && has_text;
             let is_line_before_space = first.is_break() && is_gap && third == Part::Space;
             let is_double_space = first == Part::Space && is_gap && third == Part::Space;
             let is_space_before_line = first == Part::Space && is_gap && third.is_break();

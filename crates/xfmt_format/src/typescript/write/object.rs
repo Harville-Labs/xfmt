@@ -8,8 +8,8 @@ use super::{
 };
 
 impl Writer<'_> {
-    pub(super) fn object(&mut self, id: u32, node: &Node) {
-        let is_pattern = self.is_pattern(id);
+    pub(super) fn object(&mut self, node: &Node) {
+        let is_pattern = self.is_pattern_above(0);
         let is_parameter = is_pattern && self.is_whole_parameter();
         let is_broken = if is_pattern {
             !is_parameter && self.has_nested_pattern(node.a)
@@ -55,8 +55,6 @@ impl Writer<'_> {
             } else {
                 Group::Fits
             });
-        } else if is_broken {
-            self.doc.break_parent();
         }
         self.word("{");
         self.doc.indent(When::BROKEN);
@@ -64,8 +62,8 @@ impl Writer<'_> {
         self.list(node.a, |w, item, member| {
             w.node(item);
             if member.next == NONE {
-                separate(w, true);
                 w.trailing_last(member.end, node.end - 1);
+                separate(w, true);
                 w.closing(node.end - 1);
                 return;
             }
@@ -87,27 +85,34 @@ impl Writer<'_> {
         }
     }
 
-    pub(super) fn is_pattern(&self, id: u32) -> bool {
-        let mut inner = id;
-        for &outer in self.path.iter().rev().skip(1) {
+    /// Whether the object or array `distance` above the end of the path is a pattern.
+    pub(super) fn is_pattern_above(&self, distance: usize) -> bool {
+        let mut nodes = self.path.iter().rev().skip(distance).copied().peekable();
+        let Some(mut inner) = nodes.next() else {
+            return false;
+        };
+        while let Some(outer) = nodes.next() {
             let node = self.tree.get(outer);
-            match node.kind {
-                Kind::Property if node.b == inner => {}
-                Kind::Object | Kind::Array | Kind::Spread => {}
-                Kind::Assignment if node.a == inner => {}
-                Kind::Shorthand => return false,
-                Kind::Declarator | Kind::Parameter | Kind::Catch => return node.a == inner,
-                Kind::ForIn | Kind::ForOf => return node.a == inner,
-                _ => return false,
-            }
-            if node.kind == Kind::Assignment {
-                let parent = self.path.iter().rev().skip_while(|&&at| at != outer).nth(1);
-                let is_default = parent.is_some_and(|&at| {
-                    matches!(self.kind(at), Some(Kind::Property | Kind::Array))
-                });
-                if !is_default {
-                    return true;
+            let goes_on = match node.kind {
+                Kind::Property => node.b == inner,
+                Kind::Object | Kind::Array | Kind::Spread => true,
+                Kind::Assignment => {
+                    let is_default = matches!(
+                        nodes.peek().and_then(|&above| self.kind(above)),
+                        Some(Kind::Property | Kind::Array)
+                    );
+                    if !is_default || node.a != inner {
+                        return node.a == inner;
+                    }
+                    true
                 }
+                Kind::Declarator | Kind::Parameter | Kind::Catch | Kind::ForIn | Kind::ForOf => {
+                    return node.a == inner;
+                }
+                _ => false,
+            };
+            if !goes_on {
+                return false;
             }
             inner = outer;
         }

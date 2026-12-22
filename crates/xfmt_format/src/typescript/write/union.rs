@@ -42,10 +42,8 @@ impl Writer<'_> {
         }
         let parent = self.ancestor(0).map(|(_, parent)| parent);
         let parent_kind = parent.map(|parent| parent.kind);
-        let has_wrapper = self.needs_parentheses(id, node) && self.path.len() > 1 && {
-            let parent = parent.unwrap_or(*node);
-            self.type_needs_parentheses(id, node, &parent)
-        };
+        let has_wrapper =
+            parent.is_some_and(|parent| self.type_needs_parentheses(id, node, &parent));
         let is_lone_argument = matches!(parent_kind, Some(Kind::TypeArguments | Kind::Tuple));
         let is_indented = !is_lone_argument
             && !matches!(parent_kind, Some(Kind::TypeAssertion))
@@ -57,25 +55,28 @@ impl Writer<'_> {
                 w.doc.indent(When::ALWAYS);
                 w.doc.word_when("(", When::BROKEN);
                 w.doc.line(false, When::ALWAYS);
-                w.union_members(node, false);
+                w.union_members(node);
                 w.doc.dedent(When::ALWAYS);
                 w.doc.line(false, When::ALWAYS);
                 w.doc.word_when(")", When::BROKEN);
             } else if has_wrapper {
-                w.indented(|w| w.union_members(node, true));
+                w.indented(|w| {
+                    w.doc.line(false, When::ALWAYS);
+                    w.union_members(node);
+                });
                 w.doc.line(false, When::ALWAYS);
             } else if is_indented {
-                w.indented(|w| w.union_members(node, true));
+                w.indented(|w| {
+                    w.doc.line(false, When::ALWAYS);
+                    w.group(Group::Fits, |w| w.union_members(node));
+                });
             } else {
-                w.union_members(node, false);
+                w.union_members(node);
             }
         });
     }
 
-    fn union_members(&mut self, node: &Node, starts_line: bool) {
-        if starts_line {
-            self.doc.line(false, When::ALWAYS);
-        }
+    fn union_members(&mut self, node: &Node) {
         self.list(node.a, |w, item, child| {
             if item == node.a {
                 w.doc.word_when("| ", When::BROKEN);

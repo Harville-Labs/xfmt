@@ -32,6 +32,7 @@ pub(crate) struct Printer {
     suffixes: Vec<(u32, u32)>,
     column: usize,
     indent: usize,
+    line_indent: usize,
     limit: usize,
     at_line_start: bool,
     remeasures: bool,
@@ -42,7 +43,7 @@ impl Printer {
         self.frames.clear();
         self.frames.push(Frame::new(BROKEN));
         self.suffixes.clear();
-        (self.column, self.indent) = (indent, indent);
+        (self.column, self.indent, self.line_indent) = (indent, indent, indent);
         self.limit = LIMIT;
         self.at_line_start = true;
         self.remeasures = false;
@@ -55,7 +56,7 @@ impl Printer {
 
     fn write(&mut self, bytes: &[u8], width: usize, out: &mut Vec<u8>) {
         if self.at_line_start {
-            write_spaces(out, self.indent);
+            write_spaces(out, self.line_indent);
             self.at_line_start = false;
         }
         out.extend_from_slice(bytes);
@@ -69,7 +70,7 @@ impl Printer {
         }
         out.extend_from_slice(if count > 1 { b"\n\n" } else { b"\n" });
         self.at_line_start = true;
-        self.column = self.indent;
+        (self.column, self.line_indent) = (self.indent, self.indent);
         self.remeasures = true;
     }
 
@@ -79,7 +80,11 @@ impl Printer {
             if !self.at_line_start && out.last() != Some(&b' ') {
                 out.push(b' ');
             }
-            self.write(source[start as usize..end as usize].trim_ascii_end(), 0, out);
+            self.write(
+                source[start as usize..end as usize].trim_ascii_end(),
+                0,
+                out,
+            );
         }
         self.suffixes.clear();
     }
@@ -133,17 +138,11 @@ impl Printer {
             Tag::Indent => {
                 if applies(doc, element, self.mode()) {
                     self.indent += INDENT;
-                    self.column += if self.at_line_start { INDENT } else { 0 };
                 }
             }
             Tag::Dedent => {
                 if applies(doc, element, self.mode()) {
                     self.indent = self.indent.saturating_sub(INDENT);
-                    self.column = if self.at_line_start {
-                        self.indent
-                    } else {
-                        self.column
-                    };
                 }
             }
             Tag::Only => {
@@ -170,8 +169,8 @@ impl Printer {
         let is_flat = outer != BROKEN && !self.remeasures;
         let mode = match group.value {
             kind::ITEM => {
-                let fits = group.flags & FORCED == 0
-                    && self.column + doc.width_of_group(at) <= self.limit;
+                let fits =
+                    group.flags & FORCED == 0 && self.column + doc.width_of_group(at) <= self.limit;
                 if fits { FLAT } else { BROKEN }
             }
             kind::SEPARATOR => self.separator(doc, at),

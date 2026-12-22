@@ -31,9 +31,8 @@ impl Parser<'_, '_> {
             return self.function_type();
         }
         let check = self.union();
-        let goes_on = !self.no_conditional_type
-            && self.is_word(Word::Extends)
-            && !self.after_newline();
+        let goes_on =
+            !self.no_conditional_type && self.is_word(Word::Extends) && !self.after_newline();
         if !goes_on {
             return check;
         }
@@ -112,8 +111,7 @@ impl Parser<'_, '_> {
         let asserts = self.is_word(Word::Asserts)
             && self.peek(|p| p.is(Kind::Word) && !p.after_newline() && !p.is_word(Word::Is));
         let is_predicate = asserts
-            || self.is(Kind::Word)
-                && self.peek(|p| p.is_word(Word::Is) && !p.after_newline());
+            || self.is(Kind::Word) && self.peek(|p| p.is_word(Word::Is) && !p.after_newline());
         if !is_predicate {
             return self.type_();
         }

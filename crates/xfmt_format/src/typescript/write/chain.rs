@@ -142,11 +142,12 @@ impl Writer<'_> {
         let is_member = |index: usize| matches!(kind(index), Some(Kind::Member | Kind::Index));
         let mut at = 1;
         while at < links.len()
-            && (matches!(kind(at), Some(Kind::Call | Kind::NonNull)) || self.is_literal_index(links[at]))
+            && (matches!(kind(at), Some(Kind::Call | Kind::NonNull))
+                || self.is_literal_index(links[at]))
         {
             at += 1;
         }
-        if kind(0) != Some(Kind::Call) {
+        if !(0..at).any(|index| kind(index) == Some(Kind::Call)) {
             while at + 1 < links.len() && is_member(at) && is_member(at + 1) {
                 at += 1;
             }

@@ -212,7 +212,9 @@ impl Writer<'_> {
 
     fn operator_position(&self, from: u32, operator: Token) -> u32 {
         let mut at = from;
-        let first = self.comments.partition_point(|comment| comment.start < from);
+        let first = self
+            .comments
+            .partition_point(|comment| comment.start < from);
         for comment in &self.comments[first..] {
             if let Some(found) = find(self.slice(at, comment.start), operator) {
                 return at + found;
@@ -221,7 +223,6 @@ impl Writer<'_> {
         }
         find(&self.source[at as usize..], operator).map_or(at, |found| at + found)
     }
-
 }
 
 fn find(text: &[u8], operator: Token) -> Option<u32> {

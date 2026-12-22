@@ -10,8 +10,8 @@ impl Writer<'_> {
     pub(super) fn conditional(&mut self, id: u32, node: &Node) {
         let parent = self.ancestor(0);
         let is_same = |parent: &Node| parent.kind == node.kind;
-        let is_test = parent
-            .is_some_and(|(_, parent)| is_same(&parent) && self.branches(&parent)[0] == id);
+        let is_test =
+            parent.is_some_and(|(_, parent)| is_same(&parent) && self.branches(&parent)[0] == id);
         let is_nested = !is_test && parent.is_some_and(|(_, parent)| is_same(&parent));
         let is_object = node.kind == Kind::Conditional
             && parent.is_some_and(|(_, parent)| parent.kind == Kind::Member && parent.a == id);
@@ -43,41 +43,47 @@ impl Writer<'_> {
     fn conditional_chain(&mut self, id: u32, node: &Node, has_jsx: bool, is_nested: bool) {
         let depth = self.path.len();
         let (mut at, mut current) = (id, *node);
-        let mut is_alternate = false;
+        let mut indents = 0;
         loop {
             if at != id {
                 self.path.push(at);
             }
             let [test, consequent, alternate] = self.branches(&current);
-            self.conditional_test(&current, test, is_alternate);
-            let is_indented = !has_jsx && !is_nested;
-            if is_indented {
+            self.conditional_test(&current, test, at != id);
+            let starts_level = at == id || !self.style.hug;
+            if !has_jsx && starts_level && (at != id || !is_nested) {
                 self.doc.indent(When::ALWAYS);
+                indents += 1;
             }
             self.trailing(self.test_end(&current), self.get(consequent).start);
-            self.doc.line(true, When::ALWAYS);
+            self.branch_line(has_jsx);
             self.word("? ");
             self.branch(consequent, has_jsx, current.kind);
             self.trailing(self.get(consequent).end, self.get(alternate).start);
-            self.doc.line(true, When::ALWAYS);
+            self.branch_line(has_jsx);
             self.word(": ");
             let next = self.get(alternate);
-            let goes_on = next.kind == current.kind;
-            if !goes_on {
+            if next.kind != current.kind {
                 self.branch(alternate, has_jsx, current.kind);
-            } else if self.has_comment_before(next.start) {
-                self.leading_on_own_line(next.start);
-            }
-            if is_indented {
-                self.doc.dedent(When::ALWAYS);
-            }
-            if !goes_on {
                 break;
             }
+            if self.has_comment_before(next.start) {
+                self.leading_on_own_line(next.start);
+            }
             (at, current) = (alternate, next);
-            is_alternate = true;
+        }
+        for _ in 0..indents {
+            self.doc.dedent(When::ALWAYS);
         }
         self.path.truncate(depth);
+    }
+
+    fn branch_line(&mut self, has_jsx: bool) {
+        if has_jsx {
+            self.word(" ");
+        } else {
+            self.doc.line(true, When::ALWAYS);
+        }
     }
 
     fn test_end(&self, node: &Node) -> u32 {

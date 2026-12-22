@@ -184,12 +184,12 @@ impl Writer<'_> {
         if node.a == NONE {
             return self.empty("{", "}", node.end);
         }
-        let only = self.get(node.a);
-        let is_lone_import = only.next == NONE
-            && self.parent_kind() == Some(Kind::Import)
+        let is_lone = self.get(node.a).next == NONE
             && !self.has_comment_in(node.start, node.end)
-            && self.ancestor(0).is_some_and(|(_, import)| import.a == NONE);
-        if is_lone_import {
+            && self
+                .ancestor(0)
+                .is_some_and(|(_, parent)| parent.kind != Kind::Import || parent.a == NONE);
+        if is_lone {
             self.word("{ ");
             self.node(node.a);
             return self.word(" }");
@@ -201,8 +201,8 @@ impl Writer<'_> {
             w.list(node.a, |w, item, child| {
                 w.node(item);
                 if child.next == NONE {
-                    w.doc.word_when(",", When::BROKEN);
                     w.trailing_last(child.end, node.end - 1);
+                    w.doc.word_when(",", When::BROKEN);
                     w.closing(node.end - 1);
                     return;
                 }

@@ -43,7 +43,9 @@ enum Place {
     /// The argument that breaks alone when the named group hugs it.
     Hugged(Id),
     /// The right side of an assignment.
-    Assigned { breaks_chain: bool },
+    Assigned {
+        breaks_chain: bool,
+    },
 }
 
 /// Turns a tree into documents, one top-level statement at a time.
@@ -197,7 +199,11 @@ pub(crate) fn write_statements(
     let mut at = first;
     while at != NONE {
         let node = *writer.tree.get(at);
-        let next = writer.tree.nodes.get(node.next as usize).map(|next| next.start);
+        let next = writer
+            .tree
+            .nodes
+            .get(node.next as usize)
+            .map(|next| next.start);
         writer.doc.clear();
         writer.top_level_statement(at, &node, next.unwrap_or(end));
         printer.print(writer.doc, writer.source, indent, out);

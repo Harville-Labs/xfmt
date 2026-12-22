@@ -53,9 +53,9 @@ pub(crate) fn verify(
 fn first_changed_comment(before: Parsed, after: Parsed) -> Option<usize> {
     let mut formatted = after.comments.iter();
     for &comment in before.comments {
-        let is_same = formatted.next().is_some_and(|&other| {
-            is_same_comment(before.comment(comment), after.comment(other))
-        });
+        let is_same = formatted
+            .next()
+            .is_some_and(|&other| is_same_comment(before.comment(comment), after.comment(other)));
         if !is_same {
             return Some(comment.start as usize);
         }
@@ -105,9 +105,8 @@ fn is_same_node(
         return false;
     }
     match old.kind {
-        Kind::Name | Kind::Private | Kind::Regex | Kind::TemplateText => {
-            before.text(old) == after.text(new)
-        }
+        Kind::Name | Kind::Private | Kind::TemplateText => before.text(old) == after.text(new),
+        Kind::Regex => is_same_regex(before.text(old), after.text(new)),
         Kind::String => is_same_string(before.text(old), after.text(new)),
         Kind::Number => is_same_number(before.text(old), after.text(new)),
         Kind::Directive => {
@@ -174,6 +173,17 @@ fn is_same_key(before: Parsed, after: Parsed, old: u32, new: u32) -> bool {
         (Kind::Number, Kind::Number) => is_same_number(left, right),
         (left_kind, right_kind) => left_kind == right_kind && left == right,
     }
+}
+
+/// The order of a regular expression's flags has no meaning.
+fn is_same_regex(before: &[u8], after: &[u8]) -> bool {
+    let split = |text: &[u8]| {
+        let flags = memchr::memrchr(b'/', text).map_or(text.len(), |slash| slash + 1);
+        let mut sorted = text[flags..].to_vec();
+        sorted.sort_unstable();
+        (text[..flags].to_vec(), sorted)
+    };
+    before == after || split(before) == split(after)
 }
 
 fn is_same_number(before: &[u8], after: &[u8]) -> bool {

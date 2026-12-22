@@ -20,12 +20,16 @@ impl Writer<'_> {
             Kind::For => self.for_statement(node),
             Kind::ForIn | Kind::ForOf => self.for_each(node),
             Kind::While => {
-                self.condition("while (", node.a);
-                self.loop_body(node.b, true);
+                self.group(Group::Fits, |w| {
+                    w.condition("while (", node.a);
+                    w.loop_body(node.b, true);
+                });
             }
             Kind::DoWhile => {
-                self.word("do");
-                self.loop_body(node.a, true);
+                self.group(Group::Fits, |w| {
+                    w.word("do");
+                    w.loop_body(node.a, true);
+                });
                 let body = self.get(node.a);
                 if body.kind == Kind::Block {
                     self.word(" ");
@@ -36,11 +40,13 @@ impl Writer<'_> {
                 self.word(";");
             }
             Kind::With => {
-                self.condition("with (", node.a);
-                self.loop_body(node.b, true);
+                self.group(Group::Fits, |w| {
+                    w.condition("with (", node.a);
+                    w.loop_body(node.b, true);
+                });
             }
-            Kind::Return => self.jump("return", node.a),
-            Kind::Throw => self.jump("throw", node.a),
+            Kind::Return => self.jump("return", node),
+            Kind::Throw => self.jump("throw", node),
             Kind::Break | Kind::Continue => {
                 self.word(if node.kind == Kind::Break {
                     "break"
@@ -184,12 +190,10 @@ impl Writer<'_> {
             }
             Kind::Empty => self.word(";"),
             _ => {
-                self.group(Group::Fits, |w| {
-                    w.indented(|w| {
-                        w.doc.line(true, When::ALWAYS);
-                        w.leading_on_own_line(node.start);
-                        w.node(id);
-                    });
+                self.indented(|w| {
+                    w.doc.line(true, When::ALWAYS);
+                    w.leading_on_own_line(node.start);
+                    w.node(id);
                 });
             }
         }
@@ -202,8 +206,10 @@ impl Writer<'_> {
             if at != id {
                 self.path.push(at);
             }
-            self.condition("if (", current.a);
-            self.loop_body(current.b, false);
+            self.group(Group::Fits, |w| {
+                w.condition("if (", current.a);
+                w.loop_body(current.b, false);
+            });
             if current.c == NONE {
                 break;
             }
@@ -222,7 +228,7 @@ impl Writer<'_> {
             }
             self.word("else");
             if next.kind != Kind::If {
-                self.loop_body(current.c, false);
+                self.group(Group::Fits, |w| w.loop_body(current.c, false));
                 break;
             }
             self.word(" ");
@@ -253,6 +259,7 @@ impl Writer<'_> {
             self.word("for (;;)");
             return self.loop_body(node.d, true);
         }
+        self.doc.open(Group::Fits);
         self.word("for (");
         self.group(Group::Fits, |w| {
             w.bracketed(When::ALWAYS, |w| {
@@ -265,6 +272,7 @@ impl Writer<'_> {
         });
         self.word(")");
         self.loop_body(node.d, true);
+        self.doc.close();
     }
 
     fn for_part(&mut self, id: u32) {
@@ -273,6 +281,7 @@ impl Writer<'_> {
     }
 
     fn for_each(&mut self, node: &Node) {
+        self.doc.open(Group::Fits);
         self.word(if node.has(flag::ASYNC) {
             "for await ("
         } else {
@@ -287,18 +296,19 @@ impl Writer<'_> {
         self.node(node.b);
         self.word(")");
         self.loop_body(node.c, false);
+        self.doc.close();
     }
 
-    fn jump(&mut self, word: &'static str, value: u32) {
+    fn jump(&mut self, word: &'static str, node: &Node) {
         self.word(word);
-        if value != NONE {
+        if node.a != NONE {
             self.word(" ");
-            self.jump_value(value);
+            self.jump_value(node.a, node.end);
         }
         self.word(";");
     }
 
-    fn jump_value(&mut self, id: u32) {
+    fn jump_value(&mut self, id: u32, end: u32) {
         let node = self.get(id);
         let head = self.leftmost_or_self(id);
         let start = self.get(head).start.min(node.start);
@@ -321,7 +331,10 @@ impl Writer<'_> {
         }
         self.group(Group::Fits, |w| {
             w.doc.word_when("(", When::BROKEN);
-            w.bracketed(When::ALWAYS, |w| w.node(id));
+            w.bracketed(When::ALWAYS, |w| {
+                w.node(id);
+                w.trailing_last(node.end, end);
+            });
             w.doc.word_when(")", When::BROKEN);
         });
     }
