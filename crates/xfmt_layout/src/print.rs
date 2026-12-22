@@ -265,7 +265,9 @@ impl Printer {
                 return Mode::Flat;
             }
             let left = (doc.elements[value].before - doc.elements[at].before) as usize;
-            if cursor.column + left < cursor.page.limit && self.fits_alone(doc, value, cursor) {
+            let can_break = doc.elements[at..value].iter().any(|e| e.tag == Tag::Line);
+            let has_room = cursor.column + left < cursor.page.limit;
+            if has_room && (can_break || self.fits_alone(doc, value, cursor)) {
                 doc.elements[value].byte = 2;
                 return Mode::Flat;
             }

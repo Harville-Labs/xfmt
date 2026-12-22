@@ -32,7 +32,7 @@ def normalize_docstrings(tree: ast.AST) -> ast.AST:
             continue
         match node.body:
             case [ast.Expr(value=ast.Constant(value=str(text)) as constant), *_]:
-                lines = text.expandtabs().strip().splitlines()
+                lines = text.strip().splitlines()
                 constant.value = "\n".join(line.strip() for line in lines)
     return tree
 

@@ -41,6 +41,7 @@ fn literals_take_one_form() {
             "x = 0XaB + 1E5 + .5 + 5. + 1J",
             "x = 0xAB + 1e5 + 0.5 + 5.0 + 1j\n",
         ),
+        ("x = f'{a:<{b[\"c\"]}}'", "x = f\"{a:<{b['c']}}\"\n"),
         ("x = f'{a[\"b\"]}'", "x = f\"{a['b']}\"\n"),
     ];
     for (source, expected) in cases {
@@ -132,5 +133,22 @@ fn soft_keywords_are_keywords_only_where_python_reads_them_so() {
     formats(
         "match = 1\nmatch(x)\ntype = 2\nmatch x:\n  case [a,b]: pass\ntype A=int",
         "match = 1\nmatch(x)\ntype = 2\nmatch x:\n    case [a, b]:\n        pass\ntype A = int\n",
+    );
+}
+
+#[test]
+fn a_last_comma_in_a_loop_target_opens_the_brackets_around_it() {
+    formats(
+        "x = [a for b, (c, d,) in e]",
+        "x = [\n    a\n    for b, (\n        c,\n        d,\n    ) in e\n]\n",
+    );
+}
+
+#[test]
+fn a_long_value_moves_to_its_own_line_before_its_target_breaks() {
+    let text = "a".repeat(90);
+    formats(
+        &format!("table['key'] = '{text}'"),
+        &format!("table[\"key\"] = (\n    \"{text}\"\n)\n"),
     );
 }

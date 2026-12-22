@@ -278,8 +278,15 @@ impl Layout<'_> {
         }
         let end = self.after(target);
         self.token(node.first as usize);
-        for at in node.first as usize + 1..end - usize::from(self.kind(end - 1) == Kind::Comma) {
-            self.spaced_token(at);
+        let mut id = target.child;
+        while id != NONE {
+            let item = self.tree.get(id);
+            self.space_or_comment_line(self.start(item));
+            self.expression(id);
+            if item.next != NONE {
+                self.token(self.after(item));
+            }
+            id = item.next;
         }
         self.space_or_comment_line(end);
         self.token(end);
