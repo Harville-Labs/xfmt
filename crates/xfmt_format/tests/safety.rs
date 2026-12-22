@@ -204,3 +204,17 @@ fn hostile_input_ends_in_linear_time_and_bounded_stack() {
     }
     assert!(start.elapsed().as_secs() < 60, "took {:?}", start.elapsed());
 }
+
+#[test]
+fn a_backslash_right_before_a_replacement_field_is_kept() {
+    formats("x = f'\\{y}'\n", "x = f\"\\{y}\"\n");
+    formats("x = rf'a\\{y}\\\\'\n", "x = rf\"a\\{y}\\\\\"\n");
+}
+
+#[test]
+fn a_long_string_that_opens_at_the_end_of_the_file_is_not_an_empty_one() {
+    for source in ["x = \"\"\"", "x = \"\"\"\"", "x = '''''"] {
+        let problem = format(source).unwrap_err();
+        assert_eq!(problem.reason, "this string is never closed", "{source}");
+    }
+}

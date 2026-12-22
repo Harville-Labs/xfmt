@@ -94,7 +94,7 @@ impl Lexer<'_> {
             return self.fail(next.start, "a comment is inside an f-string");
         }
         let text = &self.source[quote..end];
-        let triple = text.len() >= 6 && text[1] == text[0] && text[2] == text[0];
+        let triple = text.len() > 2 && text[1] == text[0] && text[2] == text[0];
         let marks = if triple { 3 } else { 1 };
         if text.len() < 2 * marks || text[text.len() - marks..].iter().any(|&b| b != text[0]) {
             return self.fail(quote, "this string is never closed");
