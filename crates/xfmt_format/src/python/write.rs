@@ -12,6 +12,7 @@ use super::{
     spacing::{self, Shape},
     suite::{INDENT, Suite, is_switch},
     token::{Comment, Kind, MULTILINE},
+    verify::changed,
 };
 use crate::{Style, Unformattable};
 
@@ -52,6 +53,9 @@ impl Suite {
             && !unit.has_inner_comment
             && self.fits(source, unit, indent, body)
         {
+            if !self.verifier.keeps_tokens(source, unit, &self.doc) {
+                return Err(changed(unit));
+            }
             for token in &unit.tokens {
                 if token.space {
                     out.push(b' ');

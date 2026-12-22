@@ -1,16 +1,15 @@
 use memchr::{memchr, memchr2};
 
-use super::{fstring, strings::Prefix, token::Token};
+use super::{fstring, strings::Prefix};
 
 /// Marks a replacement field. The byte cannot occur in UTF-8 text.
 const FIELD: u8 = 0xFF;
 
 /// Reduces adjacent string literals to a form that is equal exactly when their values are. The
 /// formatter's own string code is not used, so that a mistake there shows up as a difference.
-pub(super) fn of_strings(source: &[u8], tokens: &[Token], out: &mut Vec<u8>) {
+pub(super) fn of_strings<'a>(texts: impl IntoIterator<Item = &'a [u8]>, out: &mut Vec<u8>) {
     out.clear();
-    for token in tokens {
-        let text = token.source(source);
+    for text in texts {
         let Some(quote) = memchr2(b'"', b'\'', text) else {
             return out.extend_from_slice(text);
         };
@@ -97,12 +96,20 @@ fn escape(body: &[u8], at: usize, kinds: Prefix, out: &mut Vec<u8>) -> usize {
 }
 
 /// Copies a replacement field without its spaces, except between words, and with one kind of
-/// quote.
+/// quote. A format specification, and a field that prints its own source with `=`, stay as they
+/// are because their spaces count.
 fn field(text: &[u8], out: &mut Vec<u8>) {
+    let (code, specification) = text.split_at(code_length(text));
+    let shown = code.strip_suffix(b"}").unwrap_or(code).trim_ascii_end();
+    let shown = shown.strip_suffix(b"!r").unwrap_or(shown).trim_ascii_end();
+    if shown.ends_with(b"=") {
+        out.extend_from_slice(text);
+        return;
+    }
     let is_word = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'_' || byte >= 0x80;
     let mut has_gap = false;
     let mut in_number = false;
-    for &byte in text {
+    for (at, &byte) in code.iter().enumerate() {
         if byte.is_ascii_whitespace() {
             has_gap = true;
             continue;
@@ -111,6 +118,12 @@ fn field(text: &[u8], out: &mut Vec<u8>) {
             has_gap && is_word(byte) && out.last().is_some_and(|&last| is_word(last));
         if splits_words {
             out.push(b' ');
+        }
+        let has_digit = code.get(at + 1).is_some_and(u8::is_ascii_digit);
+        if byte == b'.' && (in_number && !has_gap) != has_digit {
+            out.extend_from_slice(if has_digit { b"0." } else { b".0" });
+            in_number = true;
+            continue;
         }
         let starts_word = has_gap || !out.last().is_some_and(|&last| is_word(last));
         in_number = is_word(byte)
@@ -126,6 +139,24 @@ fn field(text: &[u8], out: &mut Vec<u8>) {
             _ => byte,
         });
     }
+    out.extend_from_slice(specification);
+}
+
+/// Returns the length of a replacement field up to its format specification.
+fn code_length(field: &[u8]) -> usize {
+    let mut depth = 0;
+    let mut quote = None;
+    for (at, &byte) in field.iter().enumerate() {
+        match (byte, quote) {
+            (_, Some(open)) => quote = Some(open).filter(|&open| open != byte),
+            (b'"' | b'\'', None) => quote = Some(byte),
+            (b'(' | b'[' | b'{', None) => depth += 1,
+            (b')' | b']' | b'}', None) => depth -= 1,
+            (b':', None) if depth == 1 => return at,
+            _ => {}
+        }
+    }
+    field.len()
 }
 
 /// Whether two number literals have the same value, given that only case, a `+` in the

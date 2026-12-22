@@ -51,7 +51,7 @@ struct Bracket {
     /// Every element is on a line of its own.
     exploded: bool,
     /// Bytes on the line that an exploded bracket starts on, up to the bracket.
-    header: usize,
+    header: u32,
     has_lines: bool,
     /// Several elements share the line after the bracket.
     is_shared: bool,
@@ -59,7 +59,7 @@ struct Bracket {
     is_left: bool,
     /// Bytes in the strings on the lines before this one, where the contents are nothing but
     /// strings that Python joins.
-    strings: usize,
+    strings: u32,
     /// The parentheses are needed only around a tuple or part of an expression.
     is_doubtful: bool,
     /// The operand being read follows a unary operator.
@@ -69,9 +69,9 @@ struct Bracket {
     /// A bound in this slice is more than one token.
     has_long_bound: bool,
     lambdas: u8,
-    commas: u32,
+    commas: u16,
     /// Tokens since the last comma or colon.
-    tokens: u32,
+    tokens: u16,
     /// Whether what came before a bracket in this element lets the bracket hug or explode.
     simple: bool,
 }
@@ -337,7 +337,7 @@ impl Reader<'_> {
             Kind::Comma => {
                 self.current.annotated = false;
                 self.end_slice()?;
-                self.current.commas += 1;
+                self.current.commas = self.current.commas.saturating_add(1);
                 let is_lost = self.after_explosion && !self.current.exploded;
                 self.after_explosion = false;
                 let is_shared = self.current.exploded && !self.ends_line();
@@ -427,7 +427,7 @@ impl Reader<'_> {
                 self.current.simple = self.depth > 0;
             }
             Kind::Assign => self.current.simple = true,
-            _ => self.current.tokens += u32::from(!unary),
+            _ => self.current.tokens = self.current.tokens.saturating_add(u16::from(!unary)),
         }
         self.is_exponent &= unary
             || matches!(
@@ -566,7 +566,7 @@ impl Reader<'_> {
             }
             self.current.simple |= imports;
         }
-        self.current.tokens += 2;
+        self.current.tokens = self.current.tokens.saturating_add(2);
         if self.depth == MAX_DEPTH {
             return None;
         }
@@ -621,7 +621,7 @@ impl Reader<'_> {
             return None;
         }
         if self.previous.opens() && !self.current.exploded {
-            self.current.header = end - self.line_start;
+            self.current.header = (end - self.line_start) as u32;
             self.explode()?;
         } else if !self.current.exploded {
             return None;
@@ -632,7 +632,7 @@ impl Reader<'_> {
             self.current.has_lines = true;
         } else if self.joins_next_string() {
             let has_prefix = !matches!(self.byte(self.first), b'"' | b'\'');
-            self.current.strings += end - self.first - 2 - usize::from(has_prefix);
+            self.current.strings += (end - self.first - 2 - usize::from(has_prefix)) as u32;
             self.current.tokens = 0;
             self.previous = LINE_START;
         } else {
@@ -696,12 +696,12 @@ impl Reader<'_> {
         }
         if bracket.strings > 0 {
             let is_string = bracket.tokens == 1 && self.previous == Kind::String;
-            if !is_string || bracket.strings + end - self.line_start <= LIMIT {
+            if !is_string || bracket.strings as usize + end - self.line_start <= LIMIT {
                 return None;
             }
         }
         self.current.is_left = true;
-        self.joined = Some(bracket.header + bracket.strings + end - self.first);
+        self.joined = Some((bracket.header + bracket.strings) as usize + end - self.first);
         Some(())
     }
 

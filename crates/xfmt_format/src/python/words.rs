@@ -92,6 +92,7 @@ const fn slot(packed: u64) -> usize {
 
 impl Word {
     /// Reads the word at `start`, which must hold at least one letter, digit or underscore.
+    #[inline]
     pub(super) fn at(source: &[u8], start: usize) -> Self {
         let mut at = start;
         while let Some(chunk) = source.get(at..).and_then(<[u8]>::first_chunk::<CHUNK>) {

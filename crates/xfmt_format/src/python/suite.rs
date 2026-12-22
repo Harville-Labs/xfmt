@@ -170,7 +170,8 @@ impl Suite {
         }
         let depth = self.enter(lexer, unit, start)?;
         let indent = unit.column as usize;
-        if indent != depth * INDENT {
+        let is_spaces = start >= indent && source[start - indent..start].iter().all(|&b| b == b' ');
+        if indent != depth * INDENT || !is_spaces {
             return Ok(false);
         }
         let is_docstring = self.is_docstring_place();
@@ -207,9 +208,8 @@ impl Suite {
         unit.head = found.head;
         unit.end = found.end_kind;
         self.space_out(source, unit, depth, false, out);
-        write_spaces(out, indent);
-        let written = out.len();
-        out.extend_from_slice(&source[start..found.end]);
+        let written = out.len() + indent;
+        out.extend_from_slice(&source[start - indent..found.end]);
         for quote in &self.canonical.quotes {
             out[written + quote - start] = b'"';
         }

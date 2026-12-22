@@ -2,7 +2,7 @@ use xfmt_layout::Doc;
 use xfmt_syntax::{Scanner, Span};
 
 use super::{
-    lex::{End, Lexer, Unit},
+    lex::{CLASS, DIGIT, End, Lexer, QUOTE, Unit, WORD},
     node::{Shape, Tree},
     plan,
     token::{Comment, Kind, Token},
@@ -38,12 +38,34 @@ impl Verifier {
         let moved = is_same && !anchors(unit).eq(anchors(&formatted));
         self.unit = Some(formatted);
         if is_same {
-            return Ok(moved);
+            Ok(moved)
+        } else {
+            Err(changed(unit))
         }
-        Err(Unformattable {
-            offset: unit.tokens[0].start as usize,
-            reason: "xfmt could not format this statement without changing it",
+    }
+
+    /// Whether the tokens printed as they stand keep their values and stay apart.
+    pub(super) fn keeps_tokens(&mut self, source: &[u8], unit: &Unit, doc: &Doc) -> bool {
+        let is_word = |byte: &u8| matches!(CLASS[usize::from(*byte)], WORD | DIGIT | QUOTE);
+        let mut touches = false;
+        unit.tokens.iter().all(|token| {
+            let written = doc.bytes(source, token.text());
+            let is_apart = token.space || !touches || !written.first().is_some_and(is_word);
+            touches = written.last().is_some_and(is_word);
+            is_apart && (!token.scratch || self.keeps_value(token.source(source), written, token))
         })
+    }
+
+    fn keeps_value(&mut self, old: &[u8], new: &[u8], token: &Token) -> bool {
+        match token.kind {
+            Kind::Number => value::is_same_number(old, new),
+            Kind::String => {
+                value::of_strings([old], &mut self.before);
+                value::of_strings([new], &mut self.after);
+                self.before == self.after
+            }
+            _ => old == new,
+        }
     }
 
     fn reads_back(
@@ -97,8 +119,14 @@ impl Verifier {
                 let new_end = right + strings(&formatted[right..]);
                 let is_same = old_end - left == 1 && new_end - right == 1 && old_text == new_text;
                 if !is_same {
-                    value::of_strings(source, &tokens[left..old_end], &mut self.before);
-                    value::of_strings(text, &formatted[right..new_end], &mut self.after);
+                    let old = tokens[left..old_end]
+                        .iter()
+                        .map(|token| token.source(source));
+                    value::of_strings(old, &mut self.before);
+                    let new = formatted[right..new_end]
+                        .iter()
+                        .map(|token| token.source(text));
+                    value::of_strings(new, &mut self.after);
                     if self.before != self.after {
                         return false;
                     }
@@ -114,6 +142,13 @@ impl Verifier {
             left += 1;
             right += 1;
         }
+    }
+}
+
+pub(super) fn changed(unit: &Unit) -> Unformattable {
+    Unformattable {
+        offset: unit.tokens[0].start as usize,
+        reason: "xfmt could not format this statement without changing it",
     }
 }
 
