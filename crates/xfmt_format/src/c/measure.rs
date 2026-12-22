@@ -23,7 +23,8 @@ pub(super) fn measure(
         let mut must_break = false;
         if at > first {
             let left = tokens[at - 1];
-            must_break = breaks_between(&left, &token) || template == Some(at);
+            let follows = tokens[at + 1].newlines > 0;
+            must_break = breaks_between(&left, &token, follows) || template == Some(at);
             space = !must_break && spacing::space_before(source, tokens, at, first);
         }
         forced += u32::from(must_break || spans_lines(source, &token));
@@ -94,7 +95,8 @@ fn ends_with_comma(tokens: &[Token], close: usize) -> bool {
     last.is_some_and(|last| last.kind == Kind::Comma)
 }
 
-fn breaks_between(left: &Token, right: &Token) -> bool {
+/// Whether a break must stay between two tokens, where a line feed may follow the second.
+fn breaks_between(left: &Token, right: &Token, ends_line: bool) -> bool {
     if left.is_directive() && right.is_comment() {
         return right.newlines > 0;
     }
@@ -103,7 +105,7 @@ fn breaks_between(left: &Token, right: &Token) -> bool {
     }
     left.is_island()
         || right.is_island()
-        || right.is_comment() && right.newlines > 0
+        || right.is_comment() && right.newlines > 0 && ends_line
         || left.kind == Kind::String && right.kind == Kind::String
 }
 

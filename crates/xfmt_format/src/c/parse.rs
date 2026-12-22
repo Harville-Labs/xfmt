@@ -375,10 +375,11 @@ pub(super) fn continues_comment(source: &[u8], tokens: &[Token], at: usize) -> b
     let (above, comment) = (&tokens[at - 1], &tokens[at]);
     let opens = above.newlines == 0
         && at >= 2
-        && matches!(
-            tokens[at - 2].kind,
-            Kind::OpenParen | Kind::OpenSquare | Kind::OpenBrace | Kind::Colon
-        );
+        && (tokens[at - 2].is_directive()
+            || matches!(
+                tokens[at - 2].kind,
+                Kind::OpenParen | Kind::OpenSquare | Kind::OpenBrace | Kind::Colon
+            ));
     above.kind == Kind::LineComment
         && comment.kind == Kind::LineComment
         && comment.newlines == 1

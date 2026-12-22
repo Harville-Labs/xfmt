@@ -366,12 +366,16 @@ impl Page<'_> {
     /// Returns a declared function's name when the text up to its parentheses is too wide.
     fn name_to_break_before(&self, from: usize, to: usize) -> Option<usize> {
         let mut open = from;
+        let mut name = None;
         while open < to && self.tokens[open].role != Role::DeclarationOpen {
+            if open > from && self.tokens[open].role == Role::StartOfName {
+                name = Some(open);
+            }
             open = self.close_of(open, to).unwrap_or(open) + 1;
         }
         if open >= to || self.fits(from, open, 0) || !self.is_whole(from, open) {
             return None;
         }
-        (from + 1..open).find(|&at| self.tokens[at].role == Role::StartOfName)
+        name
     }
 }
