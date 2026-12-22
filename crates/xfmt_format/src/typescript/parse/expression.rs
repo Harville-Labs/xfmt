@@ -266,6 +266,29 @@ impl Parser<'_, '_> {
         self.suffixes(start, first, true)
     }
 
+    fn after_type_arguments(
+        &mut self,
+        start: u32,
+        left: u32,
+        types: u32,
+        allows_call: bool,
+        is_optional: bool,
+    ) -> u32 {
+        match self.kind() {
+            Kind::OpenParen if allows_call => self.call(start, left, types),
+            Kind::Template => self.tagged(start, left, types),
+            _ if is_optional => {
+                self.fail("a call is missing after these type arguments");
+                NONE
+            }
+            _ => {
+                let mut node = self.node(Shape::Instantiation, start);
+                (node.a, node.b) = (left, types);
+                self.tree.add(node)
+            }
+        }
+    }
+
     fn suffixes(&mut self, start: u32, first: u32, allows_call: bool) -> u32 {
         let mut left = first;
         loop {
@@ -293,19 +316,7 @@ impl Parser<'_, '_> {
                     let Some(types) = self.guess(Self::type_arguments_in_expression) else {
                         return left;
                     };
-                    match self.kind() {
-                        Kind::OpenParen if allows_call => self.call(start, left, types),
-                        Kind::Template => self.tagged(start, left, types),
-                        _ if is_optional => {
-                            self.fail("a call is missing after these type arguments");
-                            return NONE;
-                        }
-                        _ => {
-                            let mut node = self.node(Shape::Instantiation, start);
-                            (node.a, node.b) = (left, types);
-                            self.tree.add(node)
-                        }
-                    }
+                    self.after_type_arguments(start, left, types, allows_call, is_optional)
                 }
                 Kind::Not if self.has_types && !self.after_newline() && !is_optional => {
                     self.bump();

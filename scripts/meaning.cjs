@@ -107,7 +107,8 @@ function shape(root, rootParent, source) {
   const visit = (node, parent) => {
     const kind = node.kind;
     if (kind === Kind.ParenthesizedExpression) {
-      const isDirective = parent.kind === Kind.ExpressionStatement && ts.isStringLiteral(node.expression);
+      const isDirective =
+        parent.kind === Kind.ExpressionStatement && ts.isStringLiteral(node.expression);
       if (isDirective) {
         out.push("not a directive");
       }
@@ -122,11 +123,10 @@ function shape(root, rootParent, source) {
     if (DROPPED.has(kind) && !BODIES.has(parent.kind)) {
       return;
     }
-    if (ts.isStringLiteral(node) || ts.isIdentifier(node) || ts.isNumericLiteral(node)) {
-      if (isPropertyName(node, parent)) {
-        out.push(`name ${node.text}`);
-        return;
-      }
+    const hasText = ts.isStringLiteral(node) || ts.isIdentifier(node) || ts.isNumericLiteral(node);
+    if (hasText && isPropertyName(node, parent)) {
+      out.push(`name ${node.text}`);
+      return;
     }
     if (ts.isBinaryExpression(node) && LOGICAL.has(node.operatorToken.kind)) {
       const operator = node.operatorToken.kind;

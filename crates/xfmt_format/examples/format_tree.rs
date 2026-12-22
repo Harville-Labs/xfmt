@@ -18,7 +18,7 @@ use xfmt_syntax::{Scanner, for_path};
 
 fn main() -> io::Result<()> {
     let mut arguments = std::env::args().skip(1);
-    let usage = || io::Error::other("usage: format_tree INPUT OUTPUT hug|oracle");
+    let usage = || io::Error::other("usage: format_tree INPUT OUTPUT hug|oracle [THREADS]");
     let input = PathBuf::from(arguments.next().ok_or_else(usage)?);
     let output = PathBuf::from(arguments.next().ok_or_else(usage)?);
     let hug = arguments.next().ok_or_else(usage)? == "hug";
@@ -26,8 +26,7 @@ fn main() -> io::Result<()> {
     let next = AtomicUsize::new(0);
     let report = Mutex::new(Vec::new());
     std::panic::set_hook(Box::new(|_| {}));
-    let threads = std::env::var("XFMT_THREADS").ok();
-    let threads = threads.and_then(|threads| threads.parse().ok());
+    let threads = arguments.next().and_then(|threads| threads.parse().ok());
     let threads = threads
         .unwrap_or_else(|| thread::available_parallelism().map_or(1, std::num::NonZero::get));
     thread::scope(|scope| {

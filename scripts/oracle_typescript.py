@@ -51,7 +51,7 @@ def batches(items: list) -> list[list]:
 
 
 def guarded(options: argparse.Namespace, command: list, **rest) -> subprocess.CompletedProcess:
-    environment = {**os.environ, "BIOME_THREADS": "1", "XFMT_THREADS": "1"}
+    environment = {**os.environ, "BIOME_THREADS": "1"}
     guard = [options.guard, "--gb", "1.5", "--seconds", "60", "--"]
     settings = {"capture_output": True, "text": True, "env": environment, **rest}
     return subprocess.run([*guard, *command], check=False, **settings)
@@ -107,7 +107,7 @@ def run_xfmt(options: argparse.Namespace, files: list[str], name: str, style: st
     binary = ROOT / "target/oracle/examples/format_tree"
 
     def run(batch: list[str]) -> dict[str, str]:
-        command = [binary, options.corpus, output, style]
+        command = [binary, options.corpus, output, style, "1"]
         result = guarded(options, command, input="\n".join(batch))
         if result.returncode != 0:
             if len(batch) == 1:
