@@ -166,5 +166,7 @@ words! {
     UNDEFINED "undefined" UNREACHABLE "unreachable" UNSAFE "unsafe" USE "use" VAR "var"
     VOID "void" VSPRINTF "vsprintf" VOLATILE "volatile" LOWER_TRUE "true" LOWER_FALSE "false"
     LOWER_SELF "Self" INSTANCEOF "instanceof" DELETE "delete" ENUM "enum" INTERFACE "interface"
-    NAMESPACE "namespace" MACRO_RULES "macro_rules" ALLOCA "alloca" ATOI "atoi" OF "of"
+    NAMESPACE "namespace" NTH "nth" MACRO_RULES "macro_rules" OF "of" PROMISE "Promise"
+    MEMSET "memset" REACT "React" USING "using" STD "std" UNION_TYPE "union" TYPEDEF "typedef"
+    DECLARE "declare" EXTENDS "extends"
 }

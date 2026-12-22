@@ -1,6 +1,7 @@
 mod banned;
 mod code;
 mod comment;
+mod curly;
 mod fstring;
 mod interner;
 mod nesting;
@@ -17,7 +18,11 @@ use std::path::Path;
 use memchr::memchr_iter;
 use xfmt_syntax::{Kind, Span, Syntax};
 
-use crate::{python::Python, token::Tokens};
+use crate::{
+    curly::{Curly, Input},
+    python::Python,
+    token::Tokens,
+};
 
 const MAX_LINES: usize = 500;
 
@@ -32,6 +37,7 @@ pub struct Finding {
 pub struct Linter {
     tokens: Tokens,
     python: Python,
+    curly: Curly,
 }
 
 impl Linter {
@@ -52,6 +58,13 @@ impl Linter {
             self.python.check(path, source, &mut self.tokens, findings);
         } else {
             nesting::check(syntax, &self.tokens.list, findings);
+            let input = Input {
+                path,
+                syntax,
+                source,
+                spans,
+            };
+            self.curly.check(&input, &mut self.tokens, findings);
         }
         findings.sort_by_key(|finding| finding.offset);
     }

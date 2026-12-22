@@ -66,7 +66,7 @@ const fn classes() -> [Class; 256] {
             classes[index] = Class::Space;
         } else if byte.is_ascii_digit() {
             classes[index] = Class::Digit;
-        } else if byte.is_ascii_alphabetic() || byte == b'_' || byte >= 0x80 {
+        } else if byte.is_ascii_alphabetic() || matches!(byte, b'_' | b'$') || byte >= 0x80 {
             classes[index] = Class::Word;
         }
         index += 1;

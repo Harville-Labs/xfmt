@@ -16,7 +16,7 @@ const NAN: &str = "NaN never equals anything, itself included. Use `math.isnan(.
 
 impl Analysis<'_> {
     pub(super) fn check_operator(&mut self, index: usize, from: usize, to: usize, code: Code) {
-        if code.is_any(b"?$`") {
+        if code.is_any(b"?`") {
             self.is_unsure = true;
             return;
         }

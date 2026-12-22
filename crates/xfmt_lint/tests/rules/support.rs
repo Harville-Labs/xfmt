@@ -1,9 +1,9 @@
 use std::path::Path;
 
-use xfmt_lint::Linter;
+use xfmt_lint::{Finding, Linter};
 use xfmt_syntax::{Scanner, for_path};
 
-pub fn lint(path: &str, source: &str) -> Vec<(&'static str, usize)> {
+pub fn findings(path: &str, source: &str) -> Vec<Finding> {
     let path = Path::new(path);
     let (_, syntax) = for_path(path).unwrap();
     let mut spans = Vec::new();
@@ -11,6 +11,10 @@ pub fn lint(path: &str, source: &str) -> Vec<(&'static str, usize)> {
     let mut findings = Vec::new();
     Linter::default().lint(path, syntax, source.as_bytes(), &spans, &mut findings);
     findings
+}
+
+pub fn lint(path: &str, source: &str) -> Vec<(&'static str, usize)> {
+    findings(path, source)
         .iter()
         .map(|finding| {
             let line = source[..finding.offset].matches('\n').count() + 1;

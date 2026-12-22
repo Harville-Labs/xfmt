@@ -42,7 +42,7 @@ fn clean_files_print_nothing_and_exit_zero() {
 fn one_run_formats_and_reports_comments_across_languages() {
     let files = [
         ("a.py", "x = 1   \n# why"),
-        ("b.ts", "let x = 1; // why\n"),
+        ("b.ts", "const x = 1; // why\n"),
         ("c.yaml", "a: 1 # why\n"),
     ];
     let (directory, stdout, code) = xfmt(&files, &["."]);
@@ -87,7 +87,7 @@ fn licenses_shebangs_docs_and_issue_links_are_kept() {
             "#!/usr/bin/env python3\n# Copyright 2026 Harville Labs\nx = 1\n",
         ),
         ("b.rs", "/// Adds one.\npub fn f() {}\n"),
-        ("c.ts", "// https://github.com/a/b/issues/1\nlet x = 1;\n"),
+        ("c.ts", "// https://github.com/a/b/issues/1\nconst x = 1;\n"),
         ("d.py", "# /// script\n# dependencies = []\n# ///\nx = 1\n"),
     ];
     let (_, stdout, code) = xfmt(&files, &["."]);

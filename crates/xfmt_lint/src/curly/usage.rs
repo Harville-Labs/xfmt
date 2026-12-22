@@ -1,0 +1,223 @@
+use crate::{
+    Rule,
+    code::{Code, word},
+};
+
+use super::Analysis;
+
+const USED: u8 = 1;
+const ASSIGNED: u8 = 2;
+const IN_TEXT: u8 = 4;
+const LONGEST_PATTERN: usize = 64;
+const LONGEST_DECLARATION: usize = 256;
+
+#[derive(Default)]
+pub(super) struct Usage {
+    marks: Vec<u8>,
+    imports: Vec<usize>,
+    declarations: Vec<usize>,
+}
+
+impl Usage {
+    fn clear(&mut self, codes: usize) {
+        self.marks.clear();
+        self.marks.resize(codes, 0);
+        self.imports.clear();
+        self.declarations.clear();
+    }
+
+    fn mark(&mut self, code: Code, mark: u8) {
+        if let Some(marks) = self.marks.get_mut(code.0 as usize) {
+            *marks |= mark;
+        }
+    }
+
+    fn has(&self, code: Code, mark: u8) -> bool {
+        let marks = self.marks.get(code.0 as usize).copied();
+        marks.unwrap_or(u8::MAX) & mark != 0
+    }
+}
+
+impl Analysis<'_> {
+    pub(super) fn check_names(&mut self) {
+        self.usage.clear(self.interner.code_count());
+        let mut at = 0;
+        while at < self.tokens.len() {
+            let code = self.code(at);
+            if code == word::IMPORT && self.starts_import(at) {
+                at = self.import(at + 1);
+                continue;
+            }
+            if code.is_word() {
+                self.note_word(at, code);
+            } else if code.is(b'=') && self.previous(at).is_any(b"])}") {
+                self.note_pattern(at - 1);
+            }
+            at += 1;
+        }
+        let is_candidate = |&index: &usize| !self.usage.has(self.code(index), USED);
+        let has_unused = self.usage.imports.iter().any(is_candidate);
+        if has_unused || !self.usage.declarations.is_empty() {
+            self.note_text();
+        }
+        self.report_imports();
+        self.report_declarations();
+    }
+
+    fn starts_import(&self, index: usize) -> bool {
+        self.tokens[index].starts_line()
+            && !self.previous(index).is(b'.')
+            && !self.code(index + 1).is_any(b"(.:")
+    }
+
+    fn import(&mut self, from: usize) -> usize {
+        let mut at = from;
+        if self.code(at) == word::TYPE
+            && !matches!(self.code(at + 1), word::FROM)
+            && !self.code(at + 1).is_any(b",=")
+        {
+            at += 1;
+        }
+        while at < self.tokens.len() {
+            let code = self.code(at);
+            if code.is_string() {
+                return at + 1;
+            }
+            if code.is_any(b"=;") {
+                return at;
+            }
+            if code == word::FROM && self.code(at + 1).is_string() {
+                return at + 2;
+            }
+            let is_binding = code.is_word()
+                && self.code(at + 1) != word::AS
+                && !(code == word::TYPE && self.code(at + 1).is_word())
+                && !(code == word::AS && !self.previous(at).is_any(b"{,"));
+            if is_binding {
+                self.usage.imports.push(at);
+            }
+            at += 1;
+        }
+        at
+    }
+
+    fn note_word(&mut self, index: usize, code: Code) {
+        let is_spread = index > 1 && self.code(index - 2).is(b'.');
+        if self.previous(index).is(b'.') && !is_spread {
+            return;
+        }
+        self.usage.mark(code, USED);
+        let previous = self.previous(index);
+        if previous == word::LET {
+            self.note_declaration(index);
+            return;
+        }
+        let next = self.code(index + 1);
+        let after = self.code(index + 2);
+        let is_repeated = next == after && next.is_any(b"+-?<>*");
+        let is_logical = next.is_any(b"|&>") && matches!(after, Code::UPDATE | Code::AT_LEAST);
+        let is_prefixed = previous.is_any(b"+-") && index > 1 && self.code(index - 2) == previous;
+        let is_loop = previous.is(b'(') && matches!(next, word::OF | word::IN);
+        let is_direct = next.is_any(b"=!") || next == Code::UPDATE;
+        if is_direct || is_repeated || is_logical || is_prefixed || is_loop {
+            self.usage.mark(code, ASSIGNED);
+        }
+    }
+
+    fn note_pattern(&mut self, close: usize) {
+        let open = self.partner(close).unwrap_or(close);
+        if close - open > LONGEST_PATTERN || open == close {
+            self.usage.declarations.clear();
+            return;
+        }
+        for index in open..close {
+            self.usage.mark(self.tokens[index].code(), ASSIGNED);
+        }
+    }
+
+    fn note_declaration(&mut self, name: usize) {
+        let is_exported = name > 1 && matches!(self.code(name - 2), word::EXPORT | word::DECLARE);
+        let is_loop = name > 1 && self.code(name - 2).is(b'(');
+        if is_exported || is_loop || !self.code(name + 1).is_any(b"=:") {
+            return;
+        }
+        let mut has_value = false;
+        let mut at = name + 1;
+        while at < name + LONGEST_DECLARATION {
+            let code = self.code(at);
+            let ends_line = self
+                .tokens
+                .get(at)
+                .is_none_or(|token| token.starts_line() && token.code().is_word());
+            if code.is(b';') || ends_line {
+                break;
+            }
+            if code.is(b',') {
+                return;
+            }
+            has_value |= code.is(b'=');
+            at = if code.is_any(b"([{") {
+                let Some(close) = self.close_of(at) else {
+                    return;
+                };
+                close + 1
+            } else {
+                at + 1
+            };
+        }
+        if has_value {
+            self.usage.declarations.push(name);
+        }
+    }
+
+    fn note_text(&mut self) {
+        let is_word = |byte: &u8| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'$');
+        let mut found = Vec::new();
+        let strings = self
+            .tokens
+            .iter()
+            .filter(|token| token.code().is_string())
+            .map(|token| token.text(self.input.source))
+            .filter(|text| memchr::memchr(b'{', text).is_some());
+        for text in strings.chain(self.input.doc_comments()) {
+            for word in text.split(|byte| !is_word(byte)) {
+                if !word.is_empty() {
+                    found.push(self.interner.intern(word));
+                }
+            }
+        }
+        for code in found {
+            self.usage.mark(code, IN_TEXT);
+        }
+    }
+
+    fn report_imports(&mut self) {
+        let is_script = self
+            .input
+            .path
+            .extension()
+            .is_some_and(|extension| ["tsx", "jsx", "js"].iter().any(|jsx| extension == *jsx));
+        for position in 0..self.usage.imports.len() {
+            let index = self.usage.imports[position];
+            let code = self.code(index);
+            if self.usage.has(code, USED | IN_TEXT) || (is_script && code == word::REACT) {
+                continue;
+            }
+            let name = self.text(index);
+            let message = format!("`{name}` is imported but never used. Delete the import.");
+            self.report(Rule::UnusedImport, index, message);
+        }
+    }
+
+    fn report_declarations(&mut self) {
+        for position in 0..self.usage.declarations.len() {
+            let index = self.usage.declarations[position];
+            if self.usage.has(self.code(index), ASSIGNED | IN_TEXT) {
+                continue;
+            }
+            let name = self.text(index);
+            let message = format!("`{name}` never changes. Declare it with `const`.");
+            self.report(Rule::PreferConst, index - 1, message);
+        }
+    }
+}

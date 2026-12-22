@@ -1,0 +1,250 @@
+mod c;
+mod conditions;
+mod flow;
+mod rust;
+mod typescript;
+mod usage;
+
+use std::path::Path;
+
+use xfmt_syntax::{Kind, Span, Syntax};
+
+use crate::{
+    Finding, Rule,
+    code::{Code, word},
+    interner::Interner,
+    token::{Token, Tokens},
+};
+
+const UNPAIRED: u32 = u32::MAX;
+
+#[derive(Default)]
+pub(crate) struct Curly {
+    partners: Vec<u32>,
+    open: Vec<u32>,
+    cases: Vec<flow::Case>,
+    usage: usage::Usage,
+}
+
+pub(crate) struct Input<'a> {
+    pub(crate) path: &'a Path,
+    pub(crate) syntax: &'a Syntax,
+    pub(crate) source: &'a [u8],
+    pub(crate) spans: &'a [Span],
+}
+
+impl<'a> Input<'a> {
+    fn doc_comments(&self) -> impl Iterator<Item = &'a [u8]> {
+        let source = self.source;
+        self.spans
+            .iter()
+            .filter(|span| span.kind == Kind::BlockComment)
+            .map(|span| &source[span.start..span.end])
+            .filter(|text| text.starts_with(b"/**"))
+    }
+}
+
+struct Analysis<'a> {
+    input: &'a Input<'a>,
+    tokens: &'a [Token],
+    interner: &'a mut Interner,
+    partners: &'a [u32],
+    cases: &'a mut Vec<flow::Case>,
+    usage: &'a mut usage::Usage,
+    findings: &'a mut Vec<Finding>,
+    language: Language,
+    directives: u64,
+    open: &'a mut Vec<u32>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Language {
+    TypeScript,
+    Rust,
+    C,
+    Cpp,
+}
+
+impl Curly {
+    pub(crate) fn check(
+        &mut self,
+        input: &Input,
+        tokens: &mut Tokens,
+        findings: &mut Vec<Finding>,
+    ) {
+        let language = match input.syntax.name {
+            "TypeScript" => Language::TypeScript,
+            "Rust" => Language::Rust,
+            "C" => Language::C,
+            "C++" => Language::Cpp,
+            _ => return,
+        };
+        let is_paired = self.pair(&tokens.list, language);
+        self.cases.clear();
+        let mut analysis = Analysis {
+            input,
+            tokens: &tokens.list,
+            interner: &mut tokens.interner,
+            partners: &self.partners,
+            cases: &mut self.cases,
+            usage: &mut self.usage,
+            findings,
+            language,
+            directives: 0,
+            open: &mut self.open,
+        };
+        if is_paired {
+            analysis.open.clear();
+            analysis.run();
+        }
+        analysis.check_file();
+    }
+
+    fn pair(&mut self, tokens: &[Token], language: Language) -> bool {
+        self.partners.clear();
+        self.partners.resize(tokens.len(), UNPAIRED);
+        self.open.clear();
+        let has_directives = matches!(language, Language::C | Language::Cpp);
+        let mut in_directive = false;
+        for (index, token) in tokens.iter().enumerate() {
+            let code = token.code();
+            if has_directives && token.starts_line() {
+                in_directive = code.is(b'#');
+            }
+            if in_directive || code.is_word() {
+                continue;
+            }
+            let position = u32::try_from(index).unwrap_or(UNPAIRED);
+            if code.is_any(b"([{") {
+                self.open.push(position);
+                continue;
+            }
+            let opener = match code {
+                _ if code.is(b')') => b'(',
+                _ if code.is(b']') => b'[',
+                _ if code.is(b'}') => b'{',
+                _ => continue,
+            };
+            let Some(open) = self.open.pop() else {
+                return false;
+            };
+            if !tokens[open as usize].code().is(opener) {
+                return false;
+            }
+            self.partners[open as usize] = position;
+            self.partners[index] = open;
+        }
+        self.open.is_empty()
+    }
+}
+
+impl Analysis<'_> {
+    fn run(&mut self) {
+        let has_directives = matches!(self.language, Language::C | Language::Cpp);
+        let mut in_directive = false;
+        for index in 0..self.tokens.len() {
+            let token = self.tokens[index];
+            let code = token.code();
+            if has_directives && token.starts_line() {
+                in_directive = code.is(b'#');
+                self.directives += u64::from(in_directive);
+            }
+            if in_directive {
+                continue;
+            }
+            if code.is_any(b")]}") {
+                self.open.pop();
+            }
+            self.check_flow(index, code);
+            match self.language {
+                Language::TypeScript => self.check_typescript(index, code),
+                Language::Rust => self.check_rust(index, code),
+                Language::C | Language::Cpp => self.check_c(index, code),
+            }
+            if code.is_any(b"([{") {
+                self.open.push(u32::try_from(index).unwrap_or(UNPAIRED));
+            }
+        }
+    }
+
+    fn check_file(&mut self) {
+        match self.language {
+            Language::TypeScript => self.check_names(),
+            Language::C | Language::Cpp => self.check_header(),
+            Language::Rust => {}
+        }
+    }
+
+    fn code(&self, index: usize) -> Code {
+        self.tokens.get(index).map_or(Code::NONE, Token::code)
+    }
+
+    fn starts_line(&self, index: usize) -> bool {
+        self.tokens.get(index).is_some_and(Token::starts_line)
+    }
+
+    fn previous(&self, index: usize) -> Code {
+        index
+            .checked_sub(1)
+            .map_or(Code::NONE, |previous| self.code(previous))
+    }
+
+    fn partner(&self, index: usize) -> Option<usize> {
+        let partner = *self.partners.get(index)?;
+        (partner != UNPAIRED).then_some(partner as usize)
+    }
+
+    fn enclosing(&self) -> Option<usize> {
+        self.open.last().map(|&open| open as usize)
+    }
+
+    fn close_of(&self, open: usize) -> Option<usize> {
+        self.partner(open).filter(|&close| close > open)
+    }
+
+    fn text(&self, index: usize) -> &str {
+        let text = self
+            .tokens
+            .get(index)
+            .map_or(&b""[..], |token| token.text(self.input.source));
+        std::str::from_utf8(text).unwrap_or_default()
+    }
+
+    fn is_followed_by_comment(&self, index: usize) -> bool {
+        let start = self.tokens[index].end();
+        let end = self
+            .tokens
+            .get(index + 1)
+            .map_or(self.input.source.len(), Token::start);
+        !self.input.source[start..end]
+            .iter()
+            .all(u8::is_ascii_whitespace)
+    }
+
+    fn is_member(&self, index: usize) -> bool {
+        self.previous(index).is(b'.')
+            || (self.previous(index) == Code::ARROW
+                && matches!(self.language, Language::C | Language::Cpp))
+    }
+
+    fn is_key(&self, index: usize) -> bool {
+        if self.language != Language::TypeScript || self.code(index) == word::DEFAULT {
+            return false;
+        }
+        let next = self.code(index + 1);
+        let is_method = next.is(b'(')
+            && self
+                .close_of(index + 1)
+                .is_some_and(|close| self.code(close + 1).is(b':'));
+        next.is_any(b":?") || is_method
+    }
+
+    fn report(&mut self, rule: Rule, index: usize, message: impl Into<String>) {
+        let offset = self.tokens.get(index).map_or(0, Token::start);
+        self.findings.push(Finding {
+            rule,
+            offset,
+            message: message.into(),
+        });
+    }
+}
