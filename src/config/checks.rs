@@ -1,4 +1,7 @@
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Component, Path, PathBuf},
+    time::Duration,
+};
 
 use serde::Deserialize;
 use toml::Spanned;
@@ -6,17 +9,23 @@ use xfmt_lint::{Forbidden, Linter, Rule};
 use xfmt_syntax::{Syntax, for_path};
 
 use super::{hints::spot_of, mistake::Mistake, settings::globs};
-use crate::check::{Check, Kind};
+use crate::check::{Check, Kind, Program};
+
+/// How long a program may take without a `timeout` of its own.
+const TIME_LIMIT: Duration = Duration::from_secs(60);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 pub(super) struct CheckSettings {
     name: Spanned<String>,
-    message: Spanned<String>,
+    message: Option<Spanned<String>>,
     paths: Option<Spanned<Vec<Spanned<String>>>>,
     forbid: Option<Spanned<Texts>>,
     forbid_import: Option<Spanned<Texts>>,
     run: Option<Spanned<Texts>>,
+    fix: Option<Spanned<Texts>>,
+    directory: Option<Spanned<String>>,
+    timeout: Option<Spanned<u32>>,
     bad: Option<Spanned<Texts>>,
     good: Option<Spanned<Texts>>,
 }
@@ -47,7 +56,7 @@ pub(super) fn read(text: &str, settings: &[CheckSettings]) -> Result<Vec<Check>,
         let name = entry.name.get_ref();
         let problem = if !is_kebab_case(name) {
             "has to be in lower case, with `-` between the words".to_owned()
-        } else if name == "format" || Rule::from_name(name).is_some() {
+        } else if name == crate::file::FORMAT || Rule::from_name(name).is_some() {
             "is the name of a rule in xfmt. Choose another".to_owned()
         } else if checks.iter().any(|check| check.name == *name) {
             "is the name of two checks. Give each its own".to_owned()
@@ -70,9 +79,18 @@ fn is_kebab_case(name: &str) -> bool {
 
 impl CheckSettings {
     fn read(&self, text: &str, linter: &mut Linter) -> Result<Check, Mistake> {
-        if self.message.get_ref().trim().is_empty() {
-            let message = "Say in `message` what to do instead.".to_owned();
-            return Err(Mistake::at(&self.message, message));
+        let message = self.text()?;
+        if self.run.is_none() {
+            let directory = self
+                .directory
+                .as_ref()
+                .map(|value| ("directory", value.span()));
+            let timeout = self.timeout.as_ref().map(|value| ("timeout", value.span()));
+            let fix = self.fix.as_ref().map(|value| ("fix", value.span()));
+            if let Some((key, span)) = directory.or(timeout).or(fix) {
+                let message = format!("Only a check with `run` has a `{key}`. Delete it.");
+                return Err(Mistake::at(&Spanned::new(span, ()), message));
+            }
         }
         let kind = match (&self.forbid, &self.forbid_import, &self.run) {
             (Some(patterns), None, None) => {
@@ -82,7 +100,10 @@ impl CheckSettings {
                 let read: Reader = |_, modules, languages| Forbidden::modules(modules, languages);
                 Kind::Code(self.forbidden(linter, modules, read)?)
             }
-            (None, None, Some(program)) => Kind::Script(self.program(program)?),
+            (None, None, Some(program)) => Kind::Script {
+                run: self.program(program)?,
+                fix: self.fix.as_ref().map(|fix| self.program(fix)).transpose()?,
+            },
             _ => {
                 let message = format!(
                     "`{}` needs one of `forbid`, `forbid-import` and `run`.",
@@ -95,7 +116,7 @@ impl CheckSettings {
         let paths = paths.map(|paths| globs(&with_folders(paths.get_ref())));
         Ok(Check {
             name: self.name.get_ref().clone(),
-            message: self.message.get_ref().trim().to_owned(),
+            message: message.to_owned(),
             spot: spot_of(text, &self.name),
             paths: paths.transpose()?,
             allowed: Vec::new(),
@@ -104,25 +125,76 @@ impl CheckSettings {
         })
     }
 
-    fn program(&self, program: &Spanned<Texts>) -> Result<Vec<String>, Mistake> {
+    fn program(&self, program: &Spanned<Texts>) -> Result<Program, Mistake> {
         if let Some(examples) = self.bad.as_ref().or(self.good.as_ref()) {
             let message = "Only `forbid` and `forbid-import` have examples. Test the script \
                            itself, and delete this."
                 .to_owned();
             return Err(Mistake::at(examples, message));
         }
-        let is_command = matches!(program.get_ref(), Texts::One(text) if text.contains(' '));
-        let words = program.get_ref().list();
-        if is_command {
-            let words: Vec<_> = words[0].split_whitespace().collect();
-            let message = format!("No shell reads `run`. Write its words as a list: {words:?}.");
+        let (words, command) = match program.get_ref() {
+            Texts::One(text) if text.trim().contains(char::is_whitespace) => {
+                let words = ["sh", "-c", text.trim()].map(str::to_owned);
+                (words.to_vec(), Some(text.trim().to_owned()))
+            }
+            Texts::One(text) => (vec![text.trim().to_owned()], None),
+            Texts::Many(words) => (words.clone(), None),
+        };
+        if words.first().is_none_or(String::is_empty) {
+            let message = "Write a command, such as `uv run ty check`, or name a script, such as \
+                           `scripts/check-names.sh`."
+                .to_owned();
             return Err(Mistake::at(program, message));
         }
-        if words.first().is_none_or(|first| first.is_empty()) {
-            let message = "Name a program, such as `scripts/check-names.sh`.".to_owned();
-            return Err(Mistake::at(program, message));
+        Ok(Program {
+            words,
+            command,
+            folder: self.folder()?,
+            limit: self.limit()?,
+        })
+    }
+
+    fn folder(&self) -> Result<PathBuf, Mistake> {
+        let Some(directory) = &self.directory else {
+            return Ok(PathBuf::new());
+        };
+        let folder = Path::new(directory.get_ref().trim_start_matches('/'));
+        if folder
+            .components()
+            .any(|part| matches!(part, Component::ParentDir))
+        {
+            let message = "`directory` is a folder below the root of the repository.".to_owned();
+            return Err(Mistake::at(directory, message));
         }
-        Ok(words.into_iter().map(str::to_owned).collect())
+        Ok(folder.to_owned())
+    }
+
+    fn limit(&self) -> Result<Duration, Mistake> {
+        match &self.timeout {
+            Some(timeout) if *timeout.get_ref() == 0 => {
+                let message = "`timeout` is a number of seconds, from 1.".to_owned();
+                Err(Mistake::at(timeout, message))
+            }
+            Some(timeout) => Ok(Duration::from_secs((*timeout.get_ref()).into())),
+            None => Ok(TIME_LIMIT),
+        }
+    }
+
+    /// Reads what to print. The output of a program can speak for itself.
+    fn text(&self) -> Result<&str, Mistake> {
+        let text = self.message.as_ref().map(|text| text.get_ref().trim());
+        match (text, &self.message) {
+            (Some(""), Some(message)) => {
+                let text = "Say in `message` what to do instead.".to_owned();
+                Err(Mistake::at(message, text))
+            }
+            (None, _) if self.run.is_none() => {
+                let name = self.name.get_ref();
+                let text = format!("`{name}` needs a `message` that says what to do instead.");
+                Err(Mistake::at(&self.name, text))
+            }
+            (text, _) => Ok(text.unwrap_or_default()),
+        }
     }
 
     /// Reads what the check forbids, and proves it with the examples.

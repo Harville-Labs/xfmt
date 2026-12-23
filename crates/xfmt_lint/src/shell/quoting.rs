@@ -6,6 +6,8 @@ const LIST: &str =
 const OPERAND: &str =
     "This test breaks when the value is empty or has spaces. Put it in double quotes.";
 const PATH: &str = "This splits at spaces and expands `*`. Put it in double quotes.";
+const OUTPUT: &str =
+    "The output of this command splits at spaces and expands `*`. Put it in double quotes.";
 const ROOT: &str =
     "If the variable is empty, this deletes from the root of the disk. Write `${name:?}`.";
 
@@ -41,6 +43,8 @@ const TAKES_ANYTHING: &[&[u8]] = &[
 const TAKES_PATHS: &[&[u8]] = &[
     b"cd", b"pushd", b"rm", b"mv", b"cp", b"ln", b"mkdir", b"rmdir", b"touch",
 ];
+/// Commands that print one word on every machine.
+const ALWAYS_PRINTS: &[&[u8]] = &[b"date", b"id", b"nproc", b"uname", b"whoami"];
 const SYSTEM_FOLDERS: &[&[u8]] = &[
     b"", b"*", b"bin", b"boot", b"dev", b"etc", b"home", b"lib", b"opt", b"sbin", b"usr", b"var",
 ];
@@ -92,6 +96,9 @@ fn simple(code: &Code, names: &Names, command: &Command, findings: &mut Vec<Find
         return;
     }
     for word in arguments {
+        if TAKES_PATHS.contains(&name) && command_inside(code.text(word)).is_some() {
+            findings.push(Finding::new(Rule::UnquotedVariable, word.start, OUTPUT));
+        }
         let Some(expansion) = expansion(code.text(word)) else {
             continue;
         };
@@ -127,8 +134,13 @@ fn lists<'a>(
 /// Checks the words of a `[ ... ]`, where a missing word changes what the others mean.
 fn operands(code: &Code, names: &Names, words: &[&Word], findings: &mut Vec<Finding>) {
     for (index, word) in words.iter().enumerate() {
-        let Some(expansion) = expansion(code.text(word)) else {
-            continue;
+        let text = code.text(word);
+        let can_be_empty = match (expansion(text), command_inside(text)) {
+            (Some(expansion), _) => {
+                !names.is_never_empty(expansion.name) && !is_number(expansion.name)
+            }
+            (None, Some(command)) => !ALWAYS_PRINTS.contains(&command),
+            (None, None) => false,
         };
         let next = words
             .get(index + 1)
@@ -139,7 +151,7 @@ fn operands(code: &Code, names: &Names, words: &[&Word], findings: &mut Vec<Find
         let is_operand = COMPARISONS.contains(&next)
             || COMPARISONS.contains(&before)
             || CHECKS.contains(&before);
-        if is_operand && !names.is_never_empty(expansion.name) && !is_number(expansion.name) {
+        if is_operand && can_be_empty {
             findings.push(Finding::new(Rule::UnquotedVariable, word.start, OPERAND));
         }
     }
@@ -209,6 +221,16 @@ fn expansion(word: &[u8]) -> Option<Expansion<'_>> {
         is_list: matches!(text[0], b'@' | b'*'),
         is_guarded: false,
     })
+}
+
+/// Returns the name of the command in a `$(...)` without quotes that a word starts with.
+fn command_inside(word: &[u8]) -> Option<&[u8]> {
+    let inner = word.strip_prefix(b"$(")?;
+    if inner.starts_with(b"(") {
+        return None;
+    }
+    let ends = |byte: &u8| byte.is_ascii_whitespace() || *byte == b')';
+    inner.trim_ascii_start().split(ends).next()
 }
 
 fn is_position(name: &[u8]) -> bool {

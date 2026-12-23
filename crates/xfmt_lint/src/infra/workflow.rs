@@ -5,7 +5,7 @@ use memchr::memmem;
 use crate::{Finding, Rule};
 
 use super::{
-    image::{MOVING, is_moving},
+    Pins, hash,
     lines::{Line, indent, lines},
 };
 
@@ -48,7 +48,7 @@ pub(crate) fn is_workflow(path: &Path) -> bool {
             .is_some_and(|folder| folder.ends_with(".github/workflows"))
 }
 
-pub(super) fn check(source: &[u8], findings: &mut Vec<Finding>) {
+pub(super) fn check(source: &[u8], pins: Pins, findings: &mut Vec<Finding>) {
     let mut script_indent = None;
     let has_ignored = holds(source, IGNORED);
     let has_secrets = runs_with_secrets(source);
@@ -72,14 +72,8 @@ pub(super) fn check(source: &[u8], findings: &mut Vec<Finding>) {
                 script_indent = Some(line.indent);
             }
             b"run" | b"script" => check_script(line.value, line.value_offset, findings),
-            b"uses" => check_action(value, line.value_offset, findings),
-            b"image" | b"container" if is_moving(value) => {
-                findings.push(Finding::new(
-                    Rule::UnpinnedVersion,
-                    line.value_offset,
-                    MOVING,
-                ));
-            }
+            b"uses" => check_action(value, line.value_offset, pins, findings),
+            b"image" | b"container" => pins.check_image(value, line.value_offset, findings),
             b"ref" if has_secrets && holds_any(value, PULL_REQUEST_CODE) => {
                 findings.push(Finding::new(
                     Rule::UntrustedCheckout,
@@ -109,10 +103,14 @@ fn without_dash(line: &[u8]) -> &[u8] {
     line.strip_prefix(b"- ").unwrap_or(line)
 }
 
-fn check_action(action: &[u8], offset: usize, findings: &mut Vec<Finding>) {
+fn check_action(action: &[u8], offset: usize, pins: Pins, findings: &mut Vec<Finding>) {
     if let Some(image) = action.strip_prefix(b"docker://") {
-        if is_moving(image) {
-            findings.push(Finding::new(Rule::UnpinnedVersion, offset, MOVING));
+        pins.check_image(image, offset, findings);
+        return;
+    }
+    if pins.by_hash {
+        if hash::lacks_commit(action) {
+            findings.push(Finding::new(Rule::UnpinnedVersion, offset, hash::ACTION));
         }
         return;
     }

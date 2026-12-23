@@ -180,3 +180,85 @@ fn code_after_an_exit_and_repeated_patterns_never_run() {
     let broken = "case $1 in\na | b) c ;;\nb) d ;;\nesac\n";
     assert_only("a.sh", "duplicate-case", 3, broken, fine);
 }
+
+#[test]
+fn the_output_of_a_command_is_quoted_where_it_can_split() {
+    let rule = "unquoted-variable";
+    let bad = [
+        "cp $(a b) c\n",
+        "cd $(dirname $0)/..\n",
+        "[ $(a) = b ]\n",
+        "[ -n $(a) ]\n",
+    ];
+    assert_fires("a.sh", rule, &bad);
+    let good = [
+        "cp \"$(a b)\" c\n",
+        "kill $(a)\n",
+        "[ $(uname) = b ]\n",
+        "cp $((1 + 2)) c\n",
+    ];
+    assert_silent("a.sh", rule, &good);
+}
+
+#[test]
+fn a_trap_reads_its_values_when_it_runs() {
+    let rule = "early-expansion";
+    let bad = ["trap \"exit $?\" EXIT\n", "trap \"rm $a\" EXIT\na=$(b)\n"];
+    assert_fires("a.sh", rule, &bad);
+    let good = [
+        "trap 'exit $?' EXIT\n",
+        "trap \"exit \\$?\" EXIT\n",
+        "a=$(b)\ntrap \"rm $a\" EXIT\n",
+        "f() {\n  trap \"rm $a\" EXIT\n}\na=$(b)\n",
+    ];
+    assert_silent("a.sh", rule, &good);
+}
+
+#[test]
+fn a_status_is_read_before_another_command_replaces_it() {
+    let rule = "lost-status";
+    let bad = [
+        "a\necho b\nif [ $? -ne 0 ]; then c; fi\n",
+        "a; printf b; [[ $? = 0 ]]\n",
+    ];
+    assert_fires("a.sh", rule, &bad);
+    let good = [
+        "a\nif [ $? -ne 0 ]; then b; fi\n",
+        "a && echo b\nif [ $? -ne 0 ]; then c; fi\n",
+        "echo b >c\nif [ $? -ne 0 ]; then d; fi\n",
+        "echo a\nexit $?\n",
+    ];
+    assert_silent("a.sh", rule, &good);
+}
+
+#[test]
+fn a_value_is_not_a_format() {
+    let rule = "format-arguments";
+    let bad = ["printf \"$1\\n\"\n", "a=$(b)\nprintf \"c $a\"\n"];
+    assert_fires("a.sh", rule, &bad);
+    let good = [
+        "printf '%s\\n' \"$1\"\n",
+        "red='\\033[31m'\nprintf \"${red}a\"\n",
+        "a=$(b)\nprintf \"$a\" c\n",
+        "printf \"$0 a\"\n",
+    ];
+    assert_silent("a.sh", rule, &good);
+}
+
+#[test]
+fn a_misspelled_variable_is_reported() {
+    let rule = "undefined-name";
+    let bad = [
+        "#!/bin/sh\nname=$1\na \"$nmae\"\n",
+        "#!/bin/sh\nname=$1\na \"$names\"\n",
+    ];
+    assert_fires("a.sh", rule, &bad);
+    let good = [
+        "name=$1\na \"$nmae\"\n",
+        "#!/bin/sh\n. b\nname=$1\na \"$nmae\"\n",
+        "#!/bin/sh\nname=$1\na \"${nmae:-b}\"\n",
+        "#!/bin/sh\nname=$1\na '$nmae'\n",
+        "#!/bin/sh\nname=$1\na \"$other\"\n",
+    ];
+    assert_silent("a.sh", rule, &good);
+}

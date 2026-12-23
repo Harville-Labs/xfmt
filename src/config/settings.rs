@@ -9,6 +9,7 @@ use xfmt_lint::Rule;
 use super::{
     Allowance, Config,
     checks::{self, CheckSettings},
+    design::Design,
     hints::{self, Hints},
     mistake::Mistake,
     paths::{Changes, Override, PathSettings},
@@ -24,9 +25,13 @@ struct Settings {
     _required_version: Option<IgnoredAny>,
     #[serde(default)]
     safety_comments: bool,
+    #[serde(default)]
+    pin_by_hash: bool,
     line_endings: Option<Ending>,
     used_elsewhere: hints::List,
     provided_packages: hints::List,
+    #[serde(default)]
+    design: Design,
     indent_width: Option<Spanned<i64>>,
     line_width: Option<Spanned<i64>>,
     #[serde(default)]
@@ -45,6 +50,7 @@ struct Settings {
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 struct LimitSettings {
     file_lines: Option<NonZero<usize>>,
+    component_lines: Option<NonZero<usize>>,
     nesting: Option<NonZero<usize>>,
     function_lines: Option<NonZero<usize>>,
     parameters: Option<NonZero<usize>>,
@@ -77,7 +83,10 @@ pub(crate) fn parse(text: &str) -> Result<Config, Mistake> {
         settings.line_width.as_ref(),
         &settings.limits,
     )?;
-    let mut defaults = PathSettings::default();
+    let mut defaults = PathSettings {
+        pins_by_hash: settings.pin_by_hash,
+        ..PathSettings::default()
+    };
     top.apply(&mut defaults);
     let overrides = settings
         .overrides
@@ -132,6 +141,7 @@ pub(crate) fn parse(text: &str) -> Result<Config, Mistake> {
         keeps_safety_comments: settings.safety_comments,
         line_endings: settings.line_endings,
         hints: Hints::read(text, &settings.used_elsewhere, &settings.provided_packages)?,
+        design: settings.design.read()?,
         defaults,
         overrides,
         exclude: Some(exclude),
@@ -154,6 +164,7 @@ fn changes(
             .map(|width| within("line-width", width, &Style::LINE_WIDTHS))
             .transpose()?,
         file_lines: limits.file_lines.map(NonZero::get),
+        component_lines: limits.component_lines.map(NonZero::get),
         nesting: limits.nesting.map(NonZero::get),
         function_lines: limits.function_lines.map(NonZero::get),
         parameters: limits.parameters.map(NonZero::get),

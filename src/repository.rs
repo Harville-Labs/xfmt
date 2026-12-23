@@ -10,6 +10,7 @@ use xfmt_repo::{Known, Surroundings, View};
 use crate::{
     Report,
     config::{self, Config},
+    design,
     file::Line,
     listing::Listing,
     surroundings::{Ignores, Inside, add_unread, narrow, portable, read_imported},
@@ -99,23 +100,35 @@ pub(crate) fn check(report: &mut Report, paths: &[PathBuf], config: &Config) {
     }
     known.sort_unstable_by(|left, right| left.path.cmp(&right.path));
     known.dedup_by(|left, right| left.path == right.path);
-    let has_links = known
-        .iter()
-        .any(|file| !file.summary.links.links.is_empty());
+    let sheets = std::mem::take(&mut report.sheets).into_iter();
+    let mut sheets: Vec<_> = sheets
+        .map(|(path, is_tailwind)| (scope.resolve(&path), is_tailwind))
+        .collect();
+    let asks_about_others = known.iter().any(|file| {
+        let summary = &file.summary;
+        !summary.links.links.is_empty()
+            || !summary.results.dropped.is_empty()
+            || design::has_markup(&file.shown)
+    });
     if let Some(root) = scope.root.as_ref()
         && scope.view == View::Part
-        && has_links
+        && asks_about_others
         && let Some(mut listing) = listing_of(root, report.listing.take())
     {
+        design::add_unread(&listing.files, &mut sheets);
         add_unread(listing.files, &mut known);
         known.sort_unstable_by(|left, right| left.path.cmp(&right.path));
         skipped.append(&mut listing.skipped);
     }
+    let styles = design::styles(sheets, &skipped.files, config, |path| scope.resolve(path));
+    let root = scope.root.as_deref().map(portable).unwrap_or_default();
     let ignores = Ignores::default();
     let surroundings = Surroundings {
         is_ignored: &|path, is_folder_known| ignores.cover(Path::new(path), is_folder_known),
         narrow: &|search| narrow(&skipped.files, &inside, search),
         view: scope.view,
+        styles: &styles,
+        root: &root,
     };
     if let Some(root) = scope.root.as_ref()
         && scope.view == View::Part
@@ -197,7 +210,7 @@ fn add(report: &mut Report, config: &Config, known: &[Known], problems: Vec<xfmt
         let last = report.lines[..after].last_mut();
         if let Some((_, others)) = last.filter(|(other, _)| other == path) {
             others.append(&mut lines);
-            others.sort_by_key(|line| (line.rule != "format", line.spot));
+            others.sort_by_key(|line| (line.rule != crate::file::FORMAT, line.spot));
         } else {
             lines.sort_by_key(|line| line.spot);
             report.lines.push((path.clone(), lines));

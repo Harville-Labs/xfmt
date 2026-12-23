@@ -4,12 +4,16 @@ use xfmt_lint::{Finding, Linter};
 use xfmt_syntax::{Scanner, for_path};
 
 pub fn findings(path: &str, source: &str) -> Vec<Finding> {
+    findings_of(&mut Linter::default(), path, source)
+}
+
+pub fn findings_of(linter: &mut Linter, path: &str, source: &str) -> Vec<Finding> {
     let path = Path::new(path);
     let (_, syntax) = for_path(path).unwrap();
     let mut spans = Vec::new();
     Scanner::new(syntax).scan(source.as_bytes(), |span| spans.push(span));
     let mut findings = Vec::new();
-    Linter::default().lint(path, syntax, source.as_bytes(), &spans, &mut findings);
+    linter.lint(path, syntax, source.as_bytes(), &spans, &mut findings);
     findings
 }
 

@@ -1,7 +1,7 @@
 # Command line
 
 ```sh
-xfmt [--check] [--safety-comments] [--no-scripts] [PATHS]...
+xfmt [--check] [--only NAME]... [--skip NAME]... [--safety-comments] [--no-scripts] [PATHS]...
 ```
 
 `PATHS` are files or folders. Without any, xfmt takes the current folder.
@@ -9,8 +9,10 @@ xfmt [--check] [--safety-comments] [--no-scripts] [PATHS]...
 | Option | What it does |
 |---|---|
 | `--check` | Changes nothing, and reports unformatted files as findings. Use it in CI. |
+| `--only NAME` | Reports only one [rule](rules.md) or [custom check](custom-checks.md#one-check-at-a-time), and changes nothing. Repeat it for more. |
+| `--skip NAME` | Leaves out one custom check, because [another job of your CI](ci.md#jobs-with-their-own-tools) runs it. Repeat it for more. |
 | `--safety-comments` | Keeps `// SAFETY:` comments above `unsafe` Rust code. [The setting](configuration.md#keep-safety-comments) also reaches editors. |
-| `--no-scripts` | Skips the scripts of [custom checks](custom-checks.md#run-a-script). Use it in a repository you don't trust. |
+| `--no-scripts` | Skips the commands of [custom checks](custom-checks.md#run-a-command). Use it in a repository you don't trust. |
 | `--lsp` | Serves an [editor](editors.md). |
 | `--licenses` | Prints the licenses of xfmt and of gofmt, which the Go formatter follows. |
 | `--version` | Prints the version. |

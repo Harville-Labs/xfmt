@@ -34,6 +34,7 @@ fn dropped_errors_are_reported() {
             "if err != nil {\n}",
             "json.Unmarshal(b, &a)",
             "os.WriteFile(a, b, 0o600)",
+            "defer os.Chdir(a)",
             "g, _ := os.Open(a)\ng.Close()",
             "r, _ := http.NewRequest(\"GET\", a, nil)\nr.Do()",
         ],
@@ -467,4 +468,17 @@ fn repetitive_or_cut_code_takes_linear_time() {
 fn a_skipped_test_needs_a_reason() {
     fires("skipped-test", &[], &["t.Skip()", "t.SkipNow()"]);
     silent("skipped-test", &[], &["t.Skip(\"needs a database\")"]);
+}
+
+#[test]
+fn every_way_to_read_the_environment_is_reported() {
+    let reads = [
+        "os.Getenv(\"A\")",
+        "os.LookupEnv(\"A\")",
+        "os.Environ()",
+        "os.ExpandEnv(\"$A\")",
+    ];
+    for read in reads {
+        fires("scattered-environment", &["os"], &[&format!("a({read})\n")]);
+    }
 }

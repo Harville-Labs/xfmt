@@ -6,6 +6,7 @@ mod component;
 mod curly;
 mod custom;
 mod data;
+pub mod design;
 mod fallback;
 mod fix;
 mod fstring;
@@ -39,8 +40,8 @@ pub use python::is_standard_module;
 pub use rule::Rule;
 pub use safety::allow_safety_comments;
 pub use summary::{
-    Definition, Function, Kind as DefinitionKind, Link, LinkKind, Links, Spot, Summary, Wanted,
-    file_stems, name_hash, names_in,
+    Callable, Definition, Dropped, Function, Holder, Kind as DefinitionKind, Link, LinkKind, Links,
+    Results, Spot, Summary, Wanted, file_stems, name_hash, names_in,
 };
 
 use std::{borrow::Cow, path::Path};
@@ -86,6 +87,8 @@ impl Finding {
 #[derive(Default)]
 pub struct Linter {
     pub limits: Limits,
+    /// Whether actions and images need a hash, and not only a version.
+    pub pins_by_hash: bool,
     tokens: Tokens,
     python: Python,
     curly: Curly,
@@ -146,7 +149,10 @@ impl Linter {
             self.code(path, syntax, source, spans, None, findings);
         }
         if syntax.name == "Go" {
-            self.go.check(path, source, go_file, self.limits, findings);
+            let dropped = self.go.check(path, source, go_file, self.limits, findings);
+            if let Some(summary) = &mut self.summary {
+                summary.results.dropped = dropped;
+            }
         }
         self.secrets.check(path, source, findings);
         findings.sort_by_key(|finding| finding.offset);
@@ -176,7 +182,10 @@ impl Linter {
         };
         shape::check(syntax, source, &self.tokens, findings);
         security::check(path, syntax, source, &self.tokens, findings);
-        infra::check(path, syntax, source, &self.tokens.list, findings);
+        let pins = infra::Pins {
+            by_hash: self.pins_by_hash,
+        };
+        infra::check(path, syntax, source, &self.tokens.list, pins, findings);
         proof::check(path, syntax, source, &self.tokens, findings);
         if syntax.name == "Python" {
             self.python.limits = self.limits;
@@ -267,6 +276,9 @@ fn comments_and_length(
             in_header = false;
             continue;
         }
+        if syntax.name == "Go" && go_docs.contain(source, span.end) {
+            continue;
+        }
         let text = String::from_utf8_lossy(&source[span.start..span.end]);
         if text.trim_end() == "# /// script" {
             in_script_metadata = true;
@@ -274,9 +286,6 @@ fn comments_and_length(
         }
         if in_script_metadata {
             in_script_metadata = text.trim_end() != "# ///";
-            continue;
-        }
-        if syntax.name == "Go" && go_docs.contain(source, span.end) {
             continue;
         }
         let Some((rule, message)) = comment::judge(syntax, &text, in_header, span.start) else {

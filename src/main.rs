@@ -1,11 +1,13 @@
 mod authored;
 mod check;
 mod config;
+mod design;
 mod endings;
 mod file;
 mod listing;
 mod lsp;
 mod needles;
+mod places;
 mod position;
 mod print;
 mod project;
@@ -26,7 +28,9 @@ use std::{
 
 use clap::Parser;
 use ignore::WalkState;
+use memchr::memmem;
 use xfmt_format::Formatter;
+use xfmt_lint::Rule;
 use xfmt_repo::Known;
 use xfmt_syntax::{LANGUAGES, Scanner};
 
@@ -60,14 +64,20 @@ struct Arguments {
     /// Keep `// SAFETY:` comments above `unsafe` Rust code
     #[arg(long)]
     safety_comments: bool,
-    /// Don't run the scripts that `xfmt.toml` lists as checks, for code you don't trust
+    /// Report only this rule or custom check, and change nothing. Repeat it for more
+    #[arg(long, value_name = "NAME", conflicts_with = "no_scripts")]
+    only: Vec<String>,
+    /// Leave out this custom check, because another job of your CI runs it. Repeat it for more
+    #[arg(long, value_name = "NAME", conflicts_with = "only")]
+    skip: Vec<String>,
+    /// Don't run the commands that `xfmt.toml` lists as checks, for code you don't trust
     #[arg(long)]
     no_scripts: bool,
     /// Print the licenses of xfmt and of the code it builds on
     #[arg(long)]
     licenses: bool,
     /// Serve an editor over stdin and stdout with the Language Server Protocol
-    #[arg(long, conflicts_with_all = ["paths", "check", "safety_comments", "no_scripts"])]
+    #[arg(long, conflicts_with_all = ["paths", "check", "safety_comments", "no_scripts", "only", "skip"])]
     lsp: bool,
 }
 
@@ -81,6 +91,8 @@ struct Report {
     known: Vec<Known>,
     /// What the run didn't read, apart from what it didn't even look into.
     skipped: Skipped,
+    /// The CSS files, and whether each one names Tailwind.
+    sheets: Vec<(PathBuf, bool)>,
     /// The project around the paths, if it had to be looked at.
     listing: Option<Listing>,
 }
@@ -91,7 +103,17 @@ impl Report {
         self.errors.append(&mut other.errors);
         self.waiting.append(&mut other.waiting);
         self.known.append(&mut other.known);
+        self.sheets.append(&mut other.sheets);
         self.skipped.append(&mut other.skipped);
+    }
+}
+
+impl Report {
+    fn keep(&mut self, is_wanted: &dyn Fn(&str) -> bool) {
+        for (_, lines) in &mut self.lines {
+            lines.retain(|line| is_wanted(&line.rule));
+        }
+        self.lines.retain(|(_, lines)| !lines.is_empty());
     }
 }
 
@@ -128,7 +150,7 @@ fn main() -> ExitCode {
     if arguments.lsp {
         return lsp::serve();
     }
-    let mode = if arguments.check {
+    let mode = if arguments.check || !arguments.only.is_empty() {
         Mode::Check
     } else {
         Mode::Write
@@ -141,6 +163,14 @@ fn main() -> ExitCode {
         }
     };
     let mut report = Report::default();
+    let mut unknown = arguments.only.clone();
+    unknown.retain(|name| name != file::FORMAT && Rule::from_name(name).is_none());
+    unknown.extend_from_slice(&arguments.skip);
+    let is_wanted = |name: &str| {
+        let is_name = |other: &String| other == name;
+        let only = &arguments.only;
+        !arguments.skip.iter().any(is_name) && (only.is_empty() || only.iter().any(is_name))
+    };
     while let Some(project) = projects.next() {
         let Project {
             paths,
@@ -148,6 +178,7 @@ fn main() -> ExitCode {
             is_named,
         } = project;
         config.keeps_safety_comments |= arguments.safety_comments;
+        unknown.retain(|name| config.checks().iter().all(|check| check.name != *name));
         let config = Arc::new(config);
         let nested = Arc::new(Nested::default());
         let mut found = run(&paths, mode, &config, &nested);
@@ -155,7 +186,11 @@ fn main() -> ExitCode {
         if strays.is_empty() {
             found.skipped.append(&mut nested.take_skipped());
             repository::check(&mut found, &paths, &config);
-            scripts::check(&mut found, &config, is_named && !arguments.no_scripts);
+            let runs_scripts = is_named && !arguments.no_scripts;
+            if runs_scripts && mode == Mode::Write {
+                scripts::fix(&mut found, &config, &is_wanted);
+            }
+            scripts::check(&mut found, &config, runs_scripts, &is_wanted);
         } else {
             found.lines.clear();
         }
@@ -166,6 +201,11 @@ fn main() -> ExitCode {
         found.errors.extend(errors);
         report.take_from(&mut found);
     }
+    report.keep(&is_wanted);
+    let unknown = unknown
+        .iter()
+        .map(|name| format!("`xfmt.toml` has no check `{name}`. Correct `--only` or `--skip`."));
+    report.errors.extend(unknown);
     report.lines.sort_by(|left, right| left.0.cmp(&right.0));
     report.errors.sort();
     let mut stdout = io::stdout().lock();
@@ -266,6 +306,10 @@ fn pass(
                 ending: Some(ending),
             };
             let result = worker.process(&job, formatters[index].as_mut(), mode, votes);
+            if syntax.name == "CSS" {
+                let names_tailwind = memmem::find(&worker.source, b"tailwindcss").is_some();
+                report.sheets.push((path.to_owned(), names_tailwind));
+            }
             let known = worker.summary.take().map(|summary| Known {
                 path: String::new(),
                 shown: path.to_owned(),

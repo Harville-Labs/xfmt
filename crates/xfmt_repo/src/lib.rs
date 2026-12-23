@@ -4,6 +4,8 @@ mod cache;
 mod conventions;
 mod copies;
 mod dead;
+mod design;
+mod dropped;
 mod hashing;
 mod imports;
 mod manifest;
@@ -20,10 +22,12 @@ use xfmt_lint::{Definition, Rule, Spot, Summary};
 
 pub use crate::{
     cache::Cache,
+    design::{DesignSettings, Styles},
     parallel::{Work, in_parallel},
 };
 use crate::{
-    dead::Repository, imports::Imports, manifest::Manifests, parallel::beside, tree::Tree,
+    dead::Repository, design::Design, imports::Imports, manifest::Manifests, parallel::beside,
+    tree::Tree,
 };
 
 /// A file of the repository and what is in it.
@@ -78,6 +82,9 @@ pub struct Surroundings<'a> {
     /// Removes what is mentioned by files without a summary.
     pub narrow: &'a (dyn Fn(&mut Search) + Sync),
     pub view: View,
+    pub styles: &'a Styles,
+    /// The root of the repository, or nothing if there is none.
+    pub root: &'a str,
 }
 
 impl Surroundings<'_> {
@@ -113,17 +120,28 @@ fn check_uses(files: &[Known], surroundings: &Surroundings) -> Vec<Problem> {
         || manifests(files, surroundings.view),
     );
     let imports = Imports::new(&tree, &manifests, modules, surroundings);
-    let uses = imports.check(&mut problems);
-    if surroundings.view == View::Part {
-        return problems;
-    }
-    let repository = Repository {
-        tree: &tree,
-        manifests: &manifests,
-        uses: &uses,
-        surroundings,
+    let compare = || {
+        let uses = imports.check(&mut problems);
+        let design = Design {
+            tree: &tree,
+            manifests: &manifests,
+            styles: surroundings.styles,
+            root: surroundings.root,
+        };
+        design.check(&mut problems);
+        if surroundings.view == View::Part {
+            return;
+        }
+        let repository = Repository {
+            tree: &tree,
+            manifests: &manifests,
+            uses: &uses,
+            surroundings,
+        };
+        repository.check(&mut problems);
     };
-    repository.check(&mut problems);
+    let (mut dropped, ()) = beside(|| dropped::check(&tree), compare);
+    problems.append(&mut dropped);
     problems
 }
 
@@ -133,7 +151,11 @@ pub fn unread(files: &[Known], surroundings: &Surroundings) -> Vec<usize> {
     let tree = Tree::new(files);
     let manifests = manifests(files, surroundings.view);
     let modules = python::Resolver::new(&tree);
-    Imports::new(&tree, &manifests, modules, surroundings).unread()
+    let mut unread = Imports::new(&tree, &manifests, modules, surroundings).unread();
+    unread.extend(dropped::unread(&tree));
+    unread.sort_unstable();
+    unread.dedup();
+    unread
 }
 
 fn manifests(files: &[Known], view: View) -> Manifests {

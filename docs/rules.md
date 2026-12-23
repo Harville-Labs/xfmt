@@ -69,7 +69,7 @@ Each of them leaves alone what it can't be sure of.
 | Rule | Files | What it reports |
 |---|---|---|
 | `untrusted-checkout` | GitHub Actions | A workflow on `pull_request_target` that checks out the code of the pull request, unless an `environment` has to approve it |
-| `unpinned-version` | GitHub Actions, Dockerfiles, Kubernetes manifests | An action named by a branch, such as `@main`, or an image with `latest` or no tag |
+| `unpinned-version` | GitHub Actions, Dockerfiles, Kubernetes manifests | An action named by a branch, such as `@main`, or an image with `latest` or no tag. [`pin-by-hash`](configuration.md#pin-by-hash) asks for a hash |
 | `public-access` | Terraform for AWS | A port other than 80 and 443 that is open to the whole internet, or `publicly_accessible = true` |
 
 An image from no known registry may be one you build yourself, so an `image` without a tag is only reported when it is a well-known one such as `python` or `node`.
@@ -87,7 +87,7 @@ An image from no known registry may be one you build yourself, so an `image` wit
 | `identical-branches` | Rust, C, C++, Go | An `if` and its `else` that do the same |
 | `single-iteration` | Rust, C, C++, Go | A loop that always stops in its first round |
 | `duplicate-key` | Python, YAML, TOML, JSON, CSS | A key set twice in one place, a TOML table defined twice, or a CSS property set twice without being a fallback |
-| `useless-expression` | Python, TypeScript | A line that does nothing, such as `a == b` or `expect(a).toBeNull;` |
+| `useless-expression` | Python, TypeScript, Go | A line that does nothing, such as `a == b` or `expect(a).toBeNull;`. In Go, a function of the standard library whose result is dropped, such as `strings.TrimSpace(name)` |
 | `useless-catch` | Python, TypeScript | An `except` or `catch` that only raises the error again |
 | `missing-raise` | Python, TypeScript | `ValueError("...")` or `new Error("...")` on its own |
 | `missing-interpolation` | Python, TypeScript | `"no {name}"` in an error or a log line, without the `f` or the backticks |
@@ -97,7 +97,7 @@ An image from no known registry may be one you build yourself, so an `image` wit
 | `collapsible-if` | TypeScript, Rust, C, C++ | An `if` in an `if` or `else` that could be one |
 | `empty-block` | TypeScript, C, C++, Go, CSS | An `if` with nothing in it, or with a `;` right after its condition. In CSS, a rule, `@media`, `@supports` or `@container` with nothing in it |
 | `self-assignment` | Python, Go | `a = a` |
-| `format-arguments` | Python, Go | A text with more or fewer placeholders than values |
+| `format-arguments` | Python, Go, shell | A text with more or fewer placeholders than values. In shell, a value inside the format of `printf`. |
 | `strip-characters` | Python, Go | `a.lstrip("data:")` or `strings.TrimLeft(a, "data:")`, which removes any of those characters |
 | `empty-format` | Rust, Go | `format!` or `fmt.Sprintf` without placeholders |
 | `missing-timeout` | Python, Go | `requests.get(...)` without a `timeout`, `http.Get(...)`, or an `http.Client` without a `Timeout`, which wait forever when the server doesn't answer |
@@ -167,14 +167,17 @@ An image from no known registry may be one you build yourself, so an `image` wit
 | `copied-lock` | A parameter or receiver that copies a `sync.Mutex`, or a struct in the same file that holds one |
 | `late-wait-group` | `wg.Add(1)` inside the goroutine that `wg.Wait()` should wait for |
 | `bare-duration` | `time.Sleep(10)`, which waits 10 nanoseconds |
+| `unread-assignment` | A value that nothing reads, such as an `err` that the next line replaces. It leaves out variables that a closure captures, that have their address taken, or whose methods are called. |
+| `ineffective-break` | `break` at the end of a `case` in a loop, which only leaves the `select` or `switch`. It leaves out a `case` in a `switch` with nothing but `break`. |
 
 In Go, `swallowed-error` reports:
 
 - `if err != nil {}` with nothing in it
-- `json.Unmarshal`, `os.WriteFile`, `os.Rename` and the like on a line of their own. Write `_ =` before one whose error really doesn't matter.
+- `json.Unmarshal`, `os.WriteFile`, `os.Rename` and the like on a line of their own, also after `go` or `defer`. Write `_ =` before one whose error really doesn't matter.
+- The same for a function or method that the repository declares, if it can return an error. A run on [some files](command-line.md#part-of-a-repository) reads the packages that those files call.
 - `_` in place of the error when the other value is `nil` after a failure, as in `file, _ := os.Open(path)`
 
-It doesn't report every error that is ignored. For that, use [errcheck](https://github.com/kisielk/errcheck), which knows the types.
+It doesn't report every error that is ignored. It leaves out `Close`, functions that print, tests, and an exported method of a value whose type isn't written in the same function, as in `s.store.Save()`.
 
 ## C and C++
 
@@ -194,12 +197,16 @@ It doesn't report every error that is ignored. For that, use [errcheck](https://
 
 | Rule | What it reports |
 |---|---|
-| `unquoted-variable` | `$@`, `$1`, `$dir/file` or an operand of `[ ... ]` without double quotes |
+| `unquoted-variable` | `$@`, `$1`, `$dir/file`, `cp $(...)` or an operand of `[ ... ]` without double quotes |
 | `unsafe-delete` | `rm -rf "$dir/"`, which deletes from the root of the disk if `dir` is empty |
 | `unchecked-cd` | A `cd` that can fail in a script without `set -e`, so the next commands run in the wrong folder |
 | `masked-failure` | `local a=$(...)` or `export a=$(...)`, which hides a failure from `set -e` |
+| `lost-status` | `$?` in a test after an `echo` or `printf`, which already replaced the status |
+| `early-expansion` | `trap "exit $?"`, or another value that the shell reads before the trap runs |
 | `raw-read` | `while read a` without `-r`, which drops backslashes |
 | `bash-in-sh` | Something that only Bash has in a script that starts with `#!/bin/sh` |
+
+`undefined-name` reports a variable that a script never sets if its name is one letter away from one that it does set. A script that reads other files with `.` or `eval` is left alone.
 
 `unquoted-variable` skips variables that the script only sets to plain words or numbers, and names that sound like a list, such as `flags`.
 
@@ -217,3 +224,20 @@ It doesn't report every error that is ignored. For that, use [errcheck](https://
 | `overridden-property` | A property that a shorthand further down in the same rule sets again, such as `padding-left` above `padding` |
 | `unknown-property` | A property that CSS doesn't have, such as `text-size`. Names with a leading `-` are never reported. |
 | `invalid-value` | A color such as `#abcde`, or a unit that CSS doesn't have, such as `10xp` |
+
+## Tailwind and design systems
+
+These rules look at the classes in Svelte, Vue, JSX and TSX, and in calls such as `cn(...)`, `clsx(...)`, `cva(...)` and `tv(...)`. They need no settings, no `node_modules` and no Node. Editors don't show them yet, like the rules across files.
+
+| Rule | What it reports |
+|---|---|
+| `restyled-component` | A class that changes the color, type, inner spacing, shape, effects or motion of a component from the design system, such as `<Button class="bg-red-500">`. Classes for layout, such as `mt-2` or `w-full`, are fine. |
+| `unknown-class` | A class that Tailwind makes no CSS for, such as `itmes-center`, `hvoer:p-2` or a color that the theme doesn't have |
+| `dynamic-class` | A class that code puts together, such as `` `bg-${color}` ``, which Tailwind never sees. A choice between whole names is fine. |
+
+- **Tailwind** is found by a CSS file with `@import "tailwindcss"`. It counts for the components of the same package, which is the nearest folder with a `package.json`. Tailwind 3 isn't supported, so projects that use it get no findings.
+- **The design system** is the `ui` folder in shadcn's `components.json`. The components in it can use each other as they like.
+- **Known classes** are those of Tailwind 4 and `tw-animate-css`, what `@theme`, `@utility` and `@custom-variant` add, and every class that a style sheet or a selector in the repository names.
+- **If a plugin, a `@config` or a style sheet from a package can add more classes**, `unknown-class` only reports a name that is one letter away from a known one.
+
+[Two settings](configuration.md#describe-the-design-system) add what xfmt can't find by itself.

@@ -1,6 +1,6 @@
 # Replace your tools
 
-Use one formatter per language. Two will keep undoing each other's layout, so remove the old one from your editor, hooks and CI when you add xfmt. A linter can stay next to xfmt.
+Use one formatter per language. Two will keep undoing each other's layout, so remove the old one from your editor, hooks and CI when you add xfmt. Tools that do what xfmt can't, such as type checkers, become [a check](custom-checks.md#run-a-command) in `xfmt.toml`. Then `xfmt .` runs them too, and there is one command and one list of findings.
 
 | Tool | Replace it? |
 |---|---|
@@ -9,9 +9,11 @@ Use one formatter per language. Two will keep undoing each other's layout, so re
 | Stylelint with its recommended rules | Mostly. See below. |
 | Flake8, `ruff check` with its default rules | Mostly. See below. |
 | golangci-lint | Mostly. See below. |
-| `ruff check` with many more rules, ESLint with plugins, Clippy, clang-tidy | Only if you don't need the rules that xfmt lacks |
+| `ruff check` with many more rules, ESLint with plugins, clang-tidy | Only if you don't need the rules that xfmt lacks |
+| ShellCheck | Mostly. [Compare what xfmt finds](rules.md). |
 | Knip, Vulture, deptry, jscpd | Mostly. [Compare what xfmt finds](rules.md#across-files). |
-| ty, mypy, Pyright, `tsc`, compilers | No. xfmt knows no types. |
+| ty, mypy, Pyright, `tsc`, Clippy, `go vet`, cargo-deny | No. They know types or dependencies, and xfmt doesn't, but it can [run them for you](custom-checks.md#run-a-command). |
+| SwiftLint, swift-format | No. xfmt doesn't format Swift. It can [run them, and let them repair files](custom-checks.md#repair-files). |
 
 ## Keep the layout you have
 
@@ -60,12 +62,12 @@ xfmt reports many of the mistakes that golangci-lint finds by default, and some 
 
 | On by default | What xfmt doesn't report |
 |---|---|
-| `errcheck` | Most ignored errors. xfmt reports only [the ones that lose data or crash](rules.md#go). |
+| `errcheck` | Ignored errors of other modules, apart from [the ones that lose data or crash](rules.md#go), and of methods whose receiver has no clear type |
 | `govet` | What needs types, such as a wrong type for `%d` or a lock copied from another file. `go test` runs the most important of these checks. |
-| `ineffassign`, `unused` | Assignments that nothing reads, and functions that nothing calls outside `main` and `internal` packages |
+| `unused` | Struct fields that nothing reads, and functions that nothing calls outside `main` and `internal` packages |
 | `staticcheck` | What needs types, such as a function that is deprecated |
 
-If you need those, keep golangci-lint and drop its formatters.
+`go vet` covers some of these. Run it as [a check](custom-checks.md).
 
 ## Stylelint
 

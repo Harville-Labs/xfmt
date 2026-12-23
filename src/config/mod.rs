@@ -1,4 +1,5 @@
 mod checks;
+mod design;
 mod hints;
 mod mistake;
 mod paths;
@@ -13,6 +14,7 @@ use std::{
 
 use ignore::gitignore::Gitignore;
 use xfmt_lint::Rule;
+use xfmt_repo::DesignSettings;
 use xfmt_syntax::Syntax;
 
 use self::{hints::Hints, paths::Override, settings::parse};
@@ -37,6 +39,7 @@ pub(crate) struct Config {
     pub(crate) keeps_safety_comments: bool,
     pub(crate) line_endings: Option<Ending>,
     pub(crate) hints: Hints,
+    pub(crate) design: DesignSettings,
     defaults: PathSettings,
     overrides: Vec<Override>,
     root: Option<PathBuf>,
@@ -163,12 +166,6 @@ impl Config {
             .iter()
             .filter(|check| check.applies_to(&path, syntax));
         checks.collect()
-    }
-
-    /// Whether a path from the root is in a folder or a file that the settings exclude.
-    pub(crate) fn excludes_below(&self, path: &Path) -> bool {
-        let exclude = self.exclude.as_ref();
-        exclude.is_some_and(|exclude| covers(exclude, path, false))
     }
 
     /// Returns how to print a path from the root, if it is one of those that the run is about.

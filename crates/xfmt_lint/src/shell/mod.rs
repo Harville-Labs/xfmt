@@ -6,6 +6,7 @@ mod names;
 mod quoting;
 mod status;
 mod structure;
+mod values;
 
 use xfmt_format::shell::{Kind as TokenKind, Script};
 use xfmt_syntax::{Kind, Span};
@@ -56,6 +57,7 @@ impl Shell {
         names::check(&code, &names, findings);
         quoting::check(&code, &names, findings);
         status::check(&code, findings);
+        values::check(&code, &names, findings);
         structure::check(&code, findings);
         dialect::check(&code, &self.script, findings);
     }

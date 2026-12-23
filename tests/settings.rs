@@ -182,3 +182,24 @@ fn a_run_needs_the_version_that_the_settings_ask_for() {
         assert!(output.contains("one exact version"), "{vague}: {output}");
     }
 }
+
+#[test]
+fn hashes_and_whole_components_are_checked_on_request() {
+    let workflow =
+        "on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: a/b@v1\n";
+    let component = "<script>\n</script>\n\n<p>a</p>\n<p>b</p>\n";
+    let files = [
+        (".github/workflows/a.yml", workflow),
+        ("a.svelte", component),
+    ];
+    let of = |settings| check(&[files[0], files[1], ("xfmt.toml", settings)], &["."]).1;
+    let is_reported = |text: &str| {
+        (
+            text.contains("unpinned-version"),
+            text.contains("file-length"),
+        )
+    };
+    assert_eq!(is_reported(&of("")), (false, false));
+    let asked = of("pin-by-hash = true\nlimits = { component-lines = 4 }\n");
+    assert_eq!(is_reported(&asked), (true, true), "{asked}");
+}

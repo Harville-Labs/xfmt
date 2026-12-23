@@ -71,7 +71,7 @@ impl<'a> Writer<'a, '_> {
     fn write(&mut self) -> Result<(), Unformattable> {
         let mut is_first = true;
         let mut is_off = false;
-        while let Some(piece) = self.sheet.next()? {
+        while let Some(piece) = self.sheet.next_piece()? {
             let opens = piece.kind == PieceKind::Statement(End::Block);
             let depth = self.sheet.depth - usize::from(opens);
             let indent = depth * self.indent_width;
@@ -129,7 +129,7 @@ impl<'a> Writer<'a, '_> {
         }
         let outside = self.sheet.depth - 1;
         while self.sheet.depth > outside {
-            self.sheet.next()?;
+            self.sheet.next_piece()?;
         }
         let text = &self.sheet.source[piece.start..self.sheet.at];
         self.out.extend_from_slice(text);

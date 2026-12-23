@@ -10,6 +10,7 @@ mod fallback;
 mod fixes;
 mod go;
 mod go_functions;
+mod go_paths;
 mod hidden;
 mod hostile;
 mod infrastructure;

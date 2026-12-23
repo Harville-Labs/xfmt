@@ -3,6 +3,8 @@
 pub struct Limits {
     /// Lines in a file.
     pub file_lines: usize,
+    /// Lines in a component, together with its markup and styles.
+    pub component_lines: Option<usize>,
     /// Levels of nested blocks.
     pub nesting: usize,
     /// Lines of code in a function.
@@ -17,6 +19,7 @@ impl Default for Limits {
     fn default() -> Self {
         Self {
             file_lines: 500,
+            component_lines: None,
             nesting: 4,
             function_lines: 100,
             parameters: 7,

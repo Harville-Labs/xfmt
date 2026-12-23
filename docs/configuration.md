@@ -5,7 +5,7 @@ xfmt works without any. Every rule is on, and the layout has two settings: how d
 What you can change goes in `xfmt.toml` at the root of the repository. A mistake in it stops the run before any file changes.
 
 ```toml
-required-version = "0.2.1"
+required-version = "0.3.0"
 indent-width = 2
 line-width = 120
 exclude = ["generated/", "vendor/**/*.css"]
@@ -35,12 +35,12 @@ Every run uses the `xfmt.toml` next to `.git`, in any folder, for any paths, and
 A new version of xfmt can add rules and change the layout. With `required-version`, everyone on the team gets the same result:
 
 ```toml
-required-version = "0.2.1"
+required-version = "0.3.0"
 ```
 
 Any other version stops with exit code 2, says which one the repository needs, and links to it. An editor shows the same message in `xfmt.toml` and doesn't format.
 
-It is one exact version, not a range, because two versions in a range can disagree about the same file. To upgrade, change it in one commit together with the version in [CI](ci.md) and the pre-commit hook, and with what the new version changes in your files. Versions before 0.2.1 don't know this key and stop with `unknown field`.
+It is one exact version, not a range, because two versions in a range can disagree about the same file. To upgrade, change it in one commit together with the version in [CI](ci.md) and the pre-commit hook, and with what the new version changes in your files. Versions before 0.3.0 don't know this key and stop with `unknown field`.
 
 ## Indentation and line width
 
@@ -155,14 +155,32 @@ provided-packages = ["acme_sdk", "@acme/sdk"]
 
 xfmt already knows [many of these cases](rules.md#across-files), so fix the code first. A run on the whole repository reports an entry that matches nothing any more as `stale-setting`.
 
+## Describe the design system
+
+xfmt finds Tailwind and shadcn's components [by itself](rules.md#tailwind-and-design-systems). If your design system is somewhere else, or something outside the repository declares classes, say so:
+
+```toml
+[design]
+components = ["/src/parts/", "@acme/ui"]
+classes = ["prose", "legal-*"]
+```
+
+- **`components`** lists folders and packages whose components keep their look. A folder starts with `/`, which is the root of the repository. A package is written as the code imports it.
+- **`classes`** lists classes that `unknown-class` and `dynamic-class` leave alone. `*` at the end stands for any ending.
+
+All three rules need Tailwind 4 in the same package.
+
 ## Limits
 
 | Key in `[limits]` | Default | Rule |
 |---|---|---|
 | `file-lines` | 500 | `file-length` |
+| `component-lines` | None | `file-length` |
 | `nesting` | 4 | `nesting` |
 | `function-lines` | 100 | `function-length` |
 | `parameters` | 7 | `parameter-count` |
+
+`file-lines` counts only the scripts of a Svelte or Vue component. Set `component-lines` to limit the whole file, with its markup and styles.
 
 `function-lines` counts the lines that start a statement. Blank lines, comments, the entries of a list, the arguments of a call and markup don't count, and a function with its own name doesn't count towards the one around it.
 
@@ -181,6 +199,16 @@ Set it in a large repository. Otherwise a run on a few files, such as a commit h
 ## Keep safety comments
 
 The `comment` rule reports `// SAFETY:` comments like any other. With `safety-comments = true`, they may stay directly above `unsafe` Rust code. Anywhere else, they are still reported.
+
+## Pin by hash
+
+The `unpinned-version` rule accepts a version, such as `actions/checkout@v7` or `node:24`. Its owner can still move that tag to other code. With `pin-by-hash = true`, GitHub Actions need a full commit hash, and images in workflows and Dockerfiles need a digest:
+
+```yaml
+- uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+```
+
+Renovate and Dependabot can update both.
 
 ## What you can't change
 

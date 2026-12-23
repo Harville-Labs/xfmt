@@ -9,6 +9,7 @@ pub(crate) struct PathSettings {
     pub(crate) formats: bool,
     pub(crate) style: Style,
     pub(crate) limits: Limits,
+    pub(crate) pins_by_hash: bool,
 }
 
 impl Default for PathSettings {
@@ -17,6 +18,7 @@ impl Default for PathSettings {
             formats: true,
             style: Style::default(),
             limits: Limits::default(),
+            pins_by_hash: false,
         }
     }
 }
@@ -28,6 +30,7 @@ pub(crate) struct Changes {
     pub(crate) indent_width: Option<usize>,
     pub(crate) line_width: Option<usize>,
     pub(crate) file_lines: Option<usize>,
+    pub(crate) component_lines: Option<usize>,
     pub(crate) nesting: Option<usize>,
     pub(crate) function_lines: Option<usize>,
     pub(crate) parameters: Option<usize>,
@@ -39,8 +42,10 @@ impl Changes {
             formats,
             style,
             limits,
+            ..
         } = settings;
         *formats = self.formats.unwrap_or(*formats);
+        limits.component_lines = self.component_lines.or(limits.component_lines);
         style.indent_width = self.indent_width.or(style.indent_width);
         for (change, setting) in [
             (self.line_width, &mut style.line_width),

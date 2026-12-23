@@ -1,6 +1,7 @@
 use std::{
-    path::Path,
+    path::{Path, PathBuf},
     sync::atomic::{AtomicBool, Ordering},
+    time::Duration,
 };
 
 use ignore::gitignore::Gitignore;
@@ -13,7 +14,7 @@ use crate::config::covers;
 #[derive(Debug)]
 pub(crate) struct Check {
     pub(crate) name: String,
-    /// What to print about each place that breaks it.
+    /// What to print about each place that breaks it. A program may leave it empty.
     pub(crate) message: String,
     /// Where it is in the settings.
     pub(crate) spot: Spot,
@@ -28,8 +29,32 @@ pub(crate) struct Check {
 #[derive(Debug)]
 pub(crate) enum Kind {
     Code(Forbidden),
-    /// A program and its arguments.
-    Script(Vec<String>),
+    Script {
+        run: Program,
+        /// Repairs what it can before `run` judges the rest.
+        fix: Option<Program>,
+    },
+}
+
+/// Something to run that decides whether the project passes.
+#[derive(Debug)]
+pub(crate) struct Program {
+    /// Its name and its arguments.
+    pub(crate) words: Vec<String>,
+    /// The command as written, if a shell reads it.
+    pub(crate) command: Option<String>,
+    /// Where it starts, from the root.
+    pub(crate) folder: PathBuf,
+    pub(crate) limit: Duration,
+}
+
+impl Program {
+    pub(crate) fn name(&self) -> &str {
+        let command = self.command.as_deref();
+        command
+            .or_else(|| self.words.first().map(String::as_str))
+            .unwrap_or_default()
+    }
 }
 
 impl Check {

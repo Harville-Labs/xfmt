@@ -6,6 +6,7 @@ use crate::Rule;
 const EMPTY: &str = "This drops the error. Return it with context, as in `fmt.Errorf(\"read config: %w\", err)`, or handle it.";
 const BLANK: &str = "`_` drops the error, and the other value is `nil` when this fails, so using it crashes. Check it: `if err != nil { return err }`.";
 const UNUSED: &str = "Nothing checks this error, so the program goes on without the data. Check it: `if err := ...; err != nil { return err }`. If it really doesn't matter, write `_ =` before it.";
+const UNCHECKED: &str = "Nothing checks the error of this call, because `go` and `defer` drop it. Handle it in a function: `defer func() { if err := ...; err != nil { ... } }()`. If it really doesn't matter, write `_ =` before the call there.";
 const PANIC: &str = "This stops the whole program, although the function can return the error. Return it: `return fmt.Errorf(\"read config: %w\", err)`.";
 const PLACEHOLDER: &str = "Implement this now, or delete the code path that reaches it.";
 
@@ -55,17 +56,18 @@ impl<'a> Check<'a> {
             return;
         }
         match self.tree().node(statement) {
-            Node::Expression(value) => {
-                let is_dropped = self
-                    .call(value)
-                    .is_some_and(|call| lists(LOSES_DATA, &call));
-                if is_dropped {
-                    self.report(Rule::SwallowedError, value, UNUSED);
+            Node::Expression(value) | Node::Go(value) | Node::Defer(value) => {
+                let Some(call) = self.call(value) else { return };
+                if lists(LOSES_DATA, &call) {
+                    let is_waiting = !matches!(self.tree().node(statement), Node::Expression(_));
+                    let message = if is_waiting { UNCHECKED } else { UNUSED };
+                    self.report(Rule::SwallowedError, value, message);
                 }
+                self.check_dropped_result(value, &call);
             }
             Node::Assign { left, right, .. } => {
-                let checks_nil = next.is_some_and(|next| self.source_of(next).contains("= nil"));
-                if !checks_nil && self.drops_nil(left, right) {
+                let checks_nil = || next.is_some_and(|next| self.source_of(next).contains("= nil"));
+                if self.drops_nil(left, right) && !checks_nil() {
                     self.report(Rule::SwallowedError, statement, BLANK);
                 }
             }
@@ -148,7 +150,7 @@ impl<'a> Check<'a> {
         .any(|words| text.starts_with(words))
             && !text.contains("implemented for ");
         if is_unfinished {
-            if !self.traits.is_for_some_systems && !self.is_one_line_function(id) {
+            if !self.traits().is_for_some_systems && !self.is_one_line_function(id) {
                 self.report(Rule::Placeholder, id, PLACEHOLDER);
             }
         } else if step.returns_error && !self.may_panic(id) && self.holds_error(argument) {

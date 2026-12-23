@@ -131,6 +131,12 @@ fn a_mistake_in_a_check_stops_the_run_and_says_what_to_change() {
             "Test the script itself",
         ),
         ("forbid =", "forbid-import =", "isn't a module"),
+        ("message = \"Use the logger.\"\n", "", "needs a `message`"),
+        (
+            "forbid =",
+            "timeout = 9\nforbid =",
+            "Only a check with `run`",
+        ),
     ] {
         let settings = NO_PRINT.replace(from, to);
         let folder = folder(&with(&settings, &[("src/a.py", "x  = 1\n")]));
@@ -141,10 +147,10 @@ fn a_mistake_in_a_check_stops_the_run_and_says_what_to_change() {
         assert_eq!(text, "x  = 1\n");
     }
     let twice = [NO_PRINT, NO_PRINT].concat();
-    let words = NUMBERED.replace("[\"sh\", \"check.sh\"]", "\"sh check.sh\"");
+    let nothing = NUMBERED.replace("[\"sh\", \"check.sh\"]", "\" \"");
     for (settings, problem) in [
         (twice, "is the name of two checks"),
-        (words, "Write its words as a list: [\"sh\", \"check.sh\"]"),
+        (nothing, "Write a command, such as `uv run ty check`"),
     ] {
         let folder = folder(&with(&settings, &[]));
         let (code, _, errors) = run(folder.path(), &["."]);
@@ -245,4 +251,128 @@ fn scripts_of_a_repository_inside_another_only_run_when_it_is_named() {
     assert_eq!(run(folder.path(), &["."]).0, Some(0));
     assert_eq!(run(folder.path(), &["inner"]).0, Some(1));
     assert_eq!(run(folder.path(), &[".", "inner"]).0, Some(1));
+}
+
+const TYPES: &str = "[[check]]\nname = \"types\"\nrun = \"RUN\"\n";
+
+#[test]
+fn a_shell_reads_a_command_and_the_tool_speaks_for_itself() {
+    let command = "test -f a.py && echo 'a.py:1:5: Not an int.' | cat >&2; false";
+    let settings = TYPES.replace("RUN", command);
+    let folder = folder(&with(&settings, &[("a.py", "x = 1\n")]));
+    let expected = "./a.py:1:5 types: Not an int.\n";
+    let result = (Some(1), expected.to_owned(), String::new());
+    assert_eq!(run(folder.path(), &["."]), result);
+
+    let settings = TYPES.replace("RUN", "echo Broken && exit 3");
+    fs::write(folder.path().join("xfmt.toml"), settings).unwrap();
+    let expected = "./xfmt.toml:2:8 types: `echo Broken && exit 3` failed.\n    Broken\n";
+    assert_eq!(run(folder.path(), &["."]).1, expected);
+}
+
+#[test]
+fn a_command_runs_in_its_directory() {
+    let settings = TYPES.replace(
+        "RUN\"",
+        "echo 'src/a.py(1,2): No.' && false\"\ndirectory = \"web\"",
+    );
+    let folder = folder(&with(&settings, &[("web/src/a.py", "x = 1\n")]));
+    let expected = "./web/src/a.py:1:2 types: No.\n";
+    assert_eq!(run(folder.path(), &["."]).1, expected);
+}
+
+#[test]
+fn a_command_that_cannot_run_or_takes_too_long_fails_the_run() {
+    for (settings, problem) in [
+        (
+            "no-such-program --all\"",
+            "`no-such-program --all` can't run",
+        ),
+        (
+            "true && true\"\ndirectory = \"none\"",
+            "There is no folder `none`",
+        ),
+        ("true && true\"\ndirectory = \"../a\"", "below the root"),
+        ("exec sleep 20\"\ntimeout = 1", "stopped after 1 seconds"),
+        ("true && true\"\ntimeout = 0", "a number of seconds"),
+    ] {
+        let settings = TYPES.replace("RUN\"", settings);
+        let folder = folder(&with(&settings, &[]));
+        let (code, _, errors) = run(folder.path(), &["."]);
+        assert!(code == Some(2) && errors.contains(problem), "{errors}");
+    }
+}
+
+#[test]
+fn only_the_named_checks_run_and_nothing_changes() {
+    let types = TYPES.replace("RUN", "echo 'a.py:1:1: Bad.' && false");
+    let other = "\n[[check]]\nname = \"slow\"\nrun = \"touch ran && false\"\n";
+    let source = "x  = 1\nbreakpoint()\n";
+    let files = [("a.py", source)];
+    let folder = folder(&with(&[&*types, other].concat(), &files));
+    let (code, findings, _) = run(folder.path(), &["--only", "types"]);
+    assert_eq!((code, &*findings), (Some(1), "./a.py:1:1 types: Bad.\n"));
+    assert!(!folder.path().join("ran").exists());
+    let text = fs::read_to_string(folder.path().join("a.py")).unwrap();
+    assert_eq!(text, source);
+
+    let (_, findings, _) = run(folder.path(), &["--only", "format", "--only", "slow"]);
+    assert_eq!(findings.lines().count(), 2, "{findings}");
+    let (_, findings, _) = run(folder.path(), &["--check", "--skip", "slow"]);
+    assert!(
+        findings.contains(" debug: ") && !findings.contains(" slow: "),
+        "{findings}"
+    );
+    let (code, _, errors) = run(folder.path(), &["--check", "--skip", "debug"]);
+    assert!(
+        code == Some(2) && errors.contains("no check `debug`"),
+        "{errors}"
+    );
+    let (code, _, errors) = run(folder.path(), &["--only", "typos"]);
+    assert!(
+        code == Some(2) && errors.contains("no check `typos`"),
+        "{errors}"
+    );
+}
+
+#[test]
+fn a_tool_repairs_files_before_it_judges_them() {
+    let settings = "[[check]]\nname = \"swift\"\nrun = \"grep -n bad a.swift && exit 1 || true\"\nfix = \"sed s/bad/good/ a.swift > b && cp b a.swift\"\n";
+    let folder = folder(&with(settings, &[("a.swift", "let bad = 1\n")]));
+    let (code, findings, _) = run(folder.path(), &["--check", "."]);
+    assert!(
+        code == Some(1) && findings.contains(" swift: "),
+        "{findings}"
+    );
+    let (code, _, _) = run(folder.path(), &["--no-scripts", "."]);
+    assert_eq!(code, Some(0));
+    assert_eq!(
+        fs::read_to_string(folder.path().join("a.swift")).unwrap(),
+        "let bad = 1\n"
+    );
+    let (code, findings, errors) = run(folder.path(), &["."]);
+    assert_eq!(
+        (code, findings.as_str(), errors.as_str()),
+        (Some(0), "", "")
+    );
+    assert_eq!(
+        fs::read_to_string(folder.path().join("a.swift")).unwrap(),
+        "let good = 1\n"
+    );
+}
+
+#[test]
+fn only_a_named_exception_hides_what_a_command_finds() {
+    let settings =
+        "exclude = [\"/old/\"]\n\n[[check]]\nname = \"banned\"\nrun = \"! grep -rn P256 old\"\n";
+    let files = [("old/a.swift", "let key = P256()\n")];
+    let excluded = folder(&with(settings, &files));
+    let (code, findings, _) = run(excluded.path(), &["--check", "."]);
+    assert_eq!(code, Some(1), "{findings}");
+    assert!(findings.contains("old/a.swift:1:1 banned: "), "{findings}");
+    let allow =
+        "\n[[allow]]\nrule = \"banned\"\npaths = [\"/old/\"]\nreason = \"It predates the rule.\"\n";
+    let settings = [settings, allow].concat();
+    let allowed = folder(&with(&settings, &files));
+    assert_eq!(run(allowed.path(), &["--check", "."]).0, Some(0));
 }

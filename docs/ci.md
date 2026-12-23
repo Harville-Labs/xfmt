@@ -1,6 +1,6 @@
 # Continuous integration
 
-Check the whole repository with `xfmt --check`. The [pre-commit hook](#pre-commit) checks the files of each commit, and CI makes sure that nothing got past it. `xfmt --check` changes nothing, prints one line per finding, and exits with 1 if there is any. It needs no network, configuration, cache or language toolchain, except for what your own [scripts](custom-checks.md#run-a-script) need.
+Check the whole repository with `xfmt --check`. The [pre-commit hook](#pre-commit) checks the files of each commit, and CI makes sure that nothing got past it. `xfmt --check` changes nothing, prints one line per finding, and exits with 1 if there is any. It needs no network, configuration, cache or language toolchain, except for what your own [commands](custom-checks.md#run-a-command) need.
 
 ## GitHub Actions
 
@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: Harville-Labs/xfmt@v0.2.1
+      - uses: Harville-Labs/xfmt@v0.3.0
 ```
 
 The action downloads the xfmt release of the same version, compares its checksum, and runs `xfmt --check`. Findings show up on the changed lines of a pull request. GitHub shows at most ten of them per step, and the log has them all.
@@ -31,13 +31,39 @@ The action downloads the xfmt release of the same version, compares its checksum
 
 It runs on Linux and macOS runners. Later steps of the job can call `xfmt` too. To pin the action, use a commit hash instead of the tag. It then installs the version of that commit. If you set [`required-version`](configuration.md#pin-the-version), use the tag of the same version.
 
+### Jobs with their own tools
+
+If `xfmt.toml` [runs other tools](custom-checks.md#run-a-command), either install them in the job before xfmt, or give them a job of their own:
+
+```yaml
+jobs:
+  xfmt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Harville-Labs/xfmt@v0.3.0
+        with:
+          args: --skip types
+
+  types:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - uses: Harville-Labs/xfmt@v0.3.0
+        with:
+          args: --only types
+```
+
+The first job runs every check except `types`, so it needs no Python, and a check that you add later runs there without a change to your CI. On your computer, `xfmt .` still runs everything.
+
 ## GitLab CI
 
 ```yaml
 xfmt:
   image: alpine:3
   variables:
-    XFMT_VERSION: v0.2.1
+    XFMT_VERSION: v0.3.0
   before_script:
     - apk add --no-cache curl
     - curl -fsSL "https://github.com/Harville-Labs/xfmt/releases/download/$XFMT_VERSION/xfmt-x86_64-unknown-linux-musl.tar.gz" | tar -xz -C /usr/local/bin
@@ -52,7 +78,7 @@ The same three commands work in any other system. Name a version instead of `lat
 ```yaml
 repos:
   - repo: https://github.com/Harville-Labs/xfmt
-    rev: v0.2.1
+    rev: v0.3.0
     hooks:
       - id: xfmt
 ```
@@ -79,7 +105,7 @@ The full run in CI compares all files [with each other](rules.md#across-files). 
 
 - **`dead-code` and `unused-file`.** Whether anything uses a function takes all files to tell.
 - **Copies of code in files that the commit doesn't touch.** The hook compares only the files of the commit.
-- **Scripts of [custom checks](custom-checks.md#where-checks-run) without `paths`.** The hook runs only those whose `paths` match a file of the commit.
+- **Commands of [custom checks](custom-checks.md#where-checks-run) without `paths`.** The hook runs only those whose `paths` match a file of the commit.
 - **What a commit breaks elsewhere.** If you delete a function that an untouched file imports, the hook passes, and CI reports `missing-export` in the file that imports it.
 
 Give `xfmt --check` the root of the repository in CI, not a list of changed files.

@@ -2,15 +2,16 @@ use std::path::Path;
 
 use crate::{code::word, token::Token};
 
-use super::{
-    Script, Spots, code_at,
-    links::{Kind, Links},
-    names::Names,
-};
+use super::{Script, Spots, Summary, code_at, links::Kind, names::Names, results};
 
-/// Notes the functions and types of a Go file that it doesn't use itself, unless other programs
-/// can use them.
-pub(super) fn read(script: Script, tokens: &[Token], names: &Names, links: &mut Links) {
+/// How many brackets there are around a type in `type (...)`.
+const GROUP_DEPTH: usize = 1;
+
+/// Notes what a Go file declares that can be called, and the functions and types that it doesn't use
+/// itself, unless other programs can use them.
+pub(super) fn read(script: Script, tokens: &[Token], names: &Names, summary: &mut Summary) {
+    let links = &mut summary.links;
+    let callables = &mut summary.results.callables;
     let is_for_others = !is_internal(script.path) && !is_program(&script, tokens);
     let mut spots = Spots::new(script.source, script.start);
     let mut depth = 0usize;
@@ -27,8 +28,15 @@ pub(super) fn read(script: Script, tokens: &[Token], names: &Names, links: &mut 
         let kind = match code {
             word::FUNC => Kind::Function,
             word::TYPE => Kind::Type,
+            word::INTERFACE | word::STRUCT if depth <= GROUP_DEPTH => {
+                results::members(script.source, tokens, index, callables);
+                continue;
+            }
             _ => continue,
         };
+        if kind == Kind::Function && depth == 0 && token.starts_line() {
+            callables.extend(results::function(script.source, tokens, index));
+        }
         let name = index + 1;
         if depth > 0 || !token.starts_line() || !code_at(tokens, name).is_word() {
             continue;

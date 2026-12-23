@@ -4,7 +4,7 @@ mod scan;
 pub use languages::{LANGUAGES, for_path, script, shell};
 pub use scan::{
     Kind, Scanner, Span,
-    component::{Component, ComponentReader, Malformed, Script},
+    component::{ClassAttribute, Component, ComponentReader, Malformed, Script},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

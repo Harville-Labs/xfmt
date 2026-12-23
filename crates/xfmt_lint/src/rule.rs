@@ -1,6 +1,6 @@
 macro_rules! rules {
     ($($rule:ident $name:literal)*) => {
-        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
         pub enum Rule { $($rule),* }
 
         impl Rule {
@@ -118,6 +118,8 @@ rules! {
     UnsafeDelete "unsafe-delete"
     UncheckedCd "unchecked-cd"
     MaskedFailure "masked-failure"
+    LostStatus "lost-status"
+    EarlyExpansion "early-expansion"
     RawRead "raw-read"
     BashInSh "bash-in-sh"
     FunctionLength "function-length"
@@ -144,4 +146,9 @@ rules! {
     DeadCode "dead-code"
     UnusedFile "unused-file"
     StaleSetting "stale-setting"
+    RestyledComponent "restyled-component"
+    UnknownClass "unknown-class"
+    DynamicClass "dynamic-class"
+    UnreadAssignment "unread-assignment"
+    IneffectiveBreak "ineffective-break"
 }

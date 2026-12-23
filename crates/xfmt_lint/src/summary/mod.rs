@@ -7,6 +7,7 @@ mod links;
 mod names;
 mod outline;
 mod python;
+mod results;
 mod script;
 
 use std::{ops::Range, path::Path};
@@ -21,6 +22,7 @@ use crate::{
 
 pub use self::links::{Definition, Kind, Link, LinkKind, Links, Wanted};
 pub use self::names::{file_stems, name_hash, names_in};
+pub use self::results::{Callable, Dropped, Holder, Results};
 use self::{
     fingerprint::Fingerprints,
     names::Names,
@@ -63,7 +65,7 @@ pub struct Spot {
 
 impl Spot {
     /// The place right after a text.
-    pub(crate) fn after(text: &[u8]) -> Self {
+    pub fn after(text: &[u8]) -> Self {
         let start = Self { line: 1, column: 1 };
         Spots::new(text, start).locate(text.len())
     }
@@ -92,6 +94,7 @@ pub struct Summary {
     /// Its functions, unless it is a sample, which can copy others.
     pub functions: Vec<Function>,
     pub links: Links,
+    pub results: Results,
     /// Whether a script lists its own packages in a comment at its top.
     pub has_own_packages: bool,
 }
@@ -103,6 +106,7 @@ impl Summary {
         cut(&mut self.files);
         cut(&mut self.functions);
         self.links.cut();
+        self.results.cut();
         self
     }
 }
@@ -165,7 +169,7 @@ impl Summarizer {
                 summary.has_own_packages = memmem::find(script.source, b"# /// script").is_some();
                 python::Reader::new(script, &tokens.list, &self.names, links).read();
             }
-            "Go" => go::read(script, &tokens.list, &self.names, links),
+            "Go" => go::read(script, &tokens.list, &self.names, summary),
             _ => {}
         }
         summary.mentions.extend(self.names.mentions());
@@ -223,7 +227,7 @@ fn is_test(script: &Script, tokens: &[Token], body: &Body) -> bool {
 }
 
 /// Turns offsets into places. It is quick if each one is near the last.
-struct Spots<'a> {
+pub(crate) struct Spots<'a> {
     source: &'a [u8],
     start: Spot,
     at: usize,
@@ -233,7 +237,7 @@ struct Spots<'a> {
 }
 
 impl<'a> Spots<'a> {
-    fn new(source: &'a [u8], start: Spot) -> Self {
+    pub(crate) fn new(source: &'a [u8], start: Spot) -> Self {
         Self {
             source,
             start,
@@ -243,7 +247,7 @@ impl<'a> Spots<'a> {
         }
     }
 
-    fn locate(&mut self, offset: usize) -> Spot {
+    pub(crate) fn locate(&mut self, offset: usize) -> Spot {
         let is_back = offset < self.at;
         let between = &self.source[offset.min(self.at)..offset.max(self.at)];
         let lines = memchr_iter(b'\n', between).count();
