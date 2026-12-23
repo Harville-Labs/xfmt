@@ -11,7 +11,7 @@ use crate::{
     config::{self, Config},
     file::Line,
     listing::Listing,
-    surroundings::{Ignores, add_unread, narrow, portable, read_imported},
+    surroundings::{Ignores, Inside, add_unread, narrow, portable, read_imported},
 };
 
 /// Which part of a repository a run is about.
@@ -76,6 +76,9 @@ pub(crate) fn check(report: &mut Report, paths: &[PathBuf], config: &Config) {
         return;
     }
     let scope = Scope::new(paths);
+    let is_part = scope.view == View::Part;
+    let folders = std::mem::take(&mut skipped.folders);
+    let inside = Inside::list(if is_part { Vec::new() } else { folders });
     for file in &mut known {
         file.path = portable(&scope.resolve(&file.shown));
     }
@@ -96,7 +99,7 @@ pub(crate) fn check(report: &mut Report, paths: &[PathBuf], config: &Config) {
     let ignores = Ignores::default();
     let surroundings = Surroundings {
         is_ignored: &|path, is_folder_known| ignores.cover(Path::new(path), is_folder_known),
-        narrow: &|search| narrow(&skipped, search),
+        narrow: &|search| narrow(&skipped.files, &inside, search),
         view: scope.view,
     };
     if let Some(root) = scope.root.as_ref()

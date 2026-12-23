@@ -4,6 +4,7 @@ mod endings;
 mod file;
 mod listing;
 mod lsp;
+mod needles;
 mod position;
 mod print;
 mod project;

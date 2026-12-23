@@ -3,11 +3,8 @@ use std::{
     fs::File,
     io::Read,
     path::{Path, PathBuf},
-    sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-    },
-    thread,
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    thread::{self, JoinHandle},
 };
 
 use ignore::{
@@ -15,11 +12,11 @@ use ignore::{
     gitignore::{Gitignore, GitignoreBuilder},
 };
 use memchr::memchr;
-use xfmt_lint::{Summary, file_stems, name_hash, names_in};
+use xfmt_lint::{Summary, file_stems, names_in};
 use xfmt_repo::{Cache, Known, Search, Surroundings, Work, in_parallel};
 use xfmt_syntax::{LANGUAGES, Scanner};
 
-use crate::{authored, file::Worker};
+use crate::{authored, file::Worker, needles::Needles};
 
 const LARGEST_TEXT: u64 = 2_000_000;
 /// Lists of packages that a tool writes. They name everything, and use nothing.
@@ -32,6 +29,7 @@ const SILENT: &[&str] = &[
     ".wasm", ".webp", ".woff", ".woff2", ".zip",
 ];
 const PROBE: usize = 1024;
+const LISTING_THREADS: usize = 4;
 
 /// The path with `/` between its folders.
 pub(crate) fn portable(path: &Path) -> String {
@@ -122,130 +120,84 @@ impl Skipped {
     }
 }
 
-/// Removes the names and files from a search that skipped files mention.
-pub(crate) fn narrow(skipped: &Skipped, search: &mut Search) {
-    let (names, files) = (Needles::new(&search.names), Needles::new(&search.files));
-    let look = |path: &Path, text: &mut Vec<u8>| {
-        if read_text(path, text).is_none() {
-            return;
-        }
-        names.find(names_in(text));
-        if path.extension().is_none_or(|extension| extension != "md") {
-            files.find(file_stems(text));
-        }
-    };
-    let look_inside = || {
-        let Some((first, rest)) = skipped.folders.split_first() else {
-            return;
-        };
-        let mut builder = WalkBuilder::new(first);
-        for folder in rest {
-            builder.add(folder);
-        }
-        builder.hidden(false).threads(threads());
-        builder.filter_entry(|entry| {
-            let name = entry.file_name();
-            name != ".git" && name != "node_modules"
-        });
-        builder.build_parallel().run(|| {
-            let mut text = Vec::new();
-            Box::new(move |entry| {
-                if let Ok(entry) = entry
-                    && entry.file_type().is_some_and(|kind| kind.is_file())
-                {
-                    look(entry.path(), &mut text);
-                }
-                WalkState::Continue
-            })
-        });
-    };
-    thread::scope(|scope| {
-        if !skipped.folders.is_empty() {
-            scope.spawn(look_inside);
-        }
-        in_parallel(skipped.files.len(), Work::Reads, |range| {
-            let mut text = Vec::new();
-            for path in &skipped.files[range] {
-                look(path, &mut text);
+/// Lists the files in skipped folders while a run does something else.
+pub(crate) struct Inside(Mutex<Option<JoinHandle<Vec<PathBuf>>>>);
+
+impl Inside {
+    pub(crate) fn list(folders: Vec<PathBuf>) -> Self {
+        let mut folders = folders.into_iter();
+        let listing = folders.next().map(|first| {
+            let mut builder = WalkBuilder::new(first);
+            for folder in folders {
+                builder.add(folder);
             }
+            thread::spawn(move || files_in(&mut builder))
         });
+        Self(Mutex::new(listing))
+    }
+
+    /// Waits for the files. It returns them once.
+    fn take(&self) -> Vec<PathBuf> {
+        let listing = lock(&self.0).take();
+        listing
+            .and_then(|listing| listing.join().ok())
+            .unwrap_or_default()
+    }
+}
+
+fn files_in(builder: &mut WalkBuilder) -> Vec<PathBuf> {
+    let files = Mutex::new(Vec::new());
+    builder.hidden(false).threads(LISTING_THREADS);
+    builder.filter_entry(|entry| {
+        let name = entry.file_name();
+        name != ".git" && name != "node_modules"
+    });
+    builder.build_parallel().run(|| {
+        Box::new(|entry| {
+            if let Ok(entry) = entry
+                && entry.file_type().is_some_and(|kind| kind.is_file())
+                && !is_silent(entry.path())
+            {
+                lock(&files).push(entry.into_path());
+            }
+            WalkState::Continue
+        })
+    });
+    files.into_inner().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn lock<T>(shared: &Mutex<T>) -> MutexGuard<'_, T> {
+    shared.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Removes the names and files from a search that skipped files mention.
+pub(crate) fn narrow(skipped: &[PathBuf], inside: &Inside, search: &mut Search) {
+    let (names, files) = (Needles::new(&search.names), Needles::new(&search.files));
+    let mut paths = inside.take();
+    let skipped = skipped.iter().filter(|path| !is_silent(path));
+    paths.extend(skipped.cloned());
+    in_parallel(paths.len(), Work::Reads, |range| {
+        let mut text = Vec::new();
+        for path in &paths[range] {
+            if read_text(path, &mut text).is_some() {
+                names.find(names_in(&text));
+                files.find(file_stems(&text));
+            }
+        }
     });
     search.names = names.missing();
     search.files = files.missing();
 }
 
-/// Texts to look for in many files, by their hashes.
-struct Needles<'a> {
-    texts: &'a [String],
-    /// For each byte, the lengths of the texts that start with it, as bits.
-    lengths: [u64; 256],
-    hashes: Vec<u32>,
-    found: Vec<AtomicBool>,
-}
-
-impl<'a> Needles<'a> {
-    fn new(texts: &'a [String]) -> Self {
-        let hashes = texts.iter().map(|text| name_hash(text.as_bytes()));
-        let mut hashes: Vec<_> = hashes.collect();
-        hashes.sort_unstable();
-        let mut lengths = [0; 256];
-        for text in texts {
-            if let Some(&first) = text.as_bytes().first() {
-                lengths[usize::from(first)] |= length_bit(text.as_bytes());
-            }
-        }
-        Self {
-            texts,
-            lengths,
-            found: hashes.iter().map(|_| AtomicBool::new(false)).collect(),
-            hashes,
-        }
-    }
-
-    fn find<'t>(&self, words: impl Iterator<Item = &'t [u8]>) {
-        if self.texts.is_empty() {
-            return;
-        }
-        let may_match =
-            |word: &&[u8]| self.lengths[usize::from(word[0])] & length_bit(word) != 0;
-        for word in words.filter(may_match) {
-            if let Some(found) = self.of(word) {
-                found.store(true, Ordering::Relaxed);
-            }
-        }
-    }
-
-    fn of(&self, word: &[u8]) -> Option<&AtomicBool> {
-        let hash = name_hash(word);
-        let first = self.hashes.partition_point(|&other| other < hash);
-        (self.hashes.get(first) == Some(&hash)).then(|| &self.found[first])
-    }
-
-    /// The texts that were in no file.
-    fn missing(&self) -> Vec<String> {
-        let is_missing = |text: &&String| {
-            let found = self.of(text.as_bytes());
-            found.is_none_or(|found| !found.load(Ordering::Relaxed))
-        };
-        self.texts.iter().filter(is_missing).cloned().collect()
-    }
-}
-
-/// Stands for the length of a text. All long ones share a bit.
-fn length_bit(text: &[u8]) -> u64 {
-    1 << text.len().min(63)
+/// Whether the name of a file says that it can't mention code.
+fn is_silent(path: &Path) -> bool {
+    let name = path.file_name().unwrap_or_default().as_encoded_bytes();
+    let mut endings = LOCKS.iter().chain(SILENT);
+    name.is_empty() || endings.any(|ending| name.ends_with(ending.as_bytes()))
 }
 
 /// Reads a file into `text`, or returns `None` if it can't mention code.
 fn read_text(path: &Path, text: &mut Vec<u8>) -> Option<()> {
-    let name = path.file_name()?.to_string_lossy();
-    if LOCKS
-        .iter()
-        .chain(SILENT)
-        .any(|ending| name.ends_with(ending))
-    {
-        return None;
-    }
     let mut file = File::open(path).ok()?;
     let size = file.metadata().ok()?.len();
     if size > LARGEST_TEXT {
@@ -295,8 +247,4 @@ impl Ignores {
             builder.build().ok().map(Arc::new)
         })
     }
-}
-
-fn threads() -> usize {
-    thread::available_parallelism().map_or(1, usize::from)
 }
