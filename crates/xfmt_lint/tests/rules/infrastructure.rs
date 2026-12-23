@@ -373,4 +373,20 @@ fn a_project_may_ask_for_hashes() {
         "FROM node:24@{digest} AS a\nFROM scratch\nCOPY --from=a /c /c\nCOPY --from=0 /d /d\n"
     );
     assert_eq!(count("Dockerfile", &stages), 0);
+    for hidden in [
+        "FROM a:${B}",
+        "FROM $A",
+        "FROM a-${B} AS a",
+        "COPY --from=a:$B /c /c",
+    ] {
+        assert_eq!(
+            count("Dockerfile", &format!("ARG A=b:1\n{hidden}\n")),
+            1,
+            "{hidden}"
+        );
+    }
+    let chosen = format!(
+        "ARG C=node:24@{digest}\nFROM scratch AS a-arm64\nFROM a-${{B}} AS a\nFROM $C\nCOPY --from=a /c /c\n"
+    );
+    assert_eq!(count("Dockerfile", &chosen), 0);
 }
