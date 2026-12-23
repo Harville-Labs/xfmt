@@ -15,6 +15,7 @@ mod placeholder;
 mod project;
 mod python;
 mod rule;
+mod safety;
 mod security;
 mod shape;
 mod test_module;
@@ -23,6 +24,7 @@ mod token;
 
 pub use fix::{Edit, Fix, apply};
 pub use rule::Rule;
+pub use safety::allow_safety_comments;
 
 use std::path::Path;
 

@@ -39,8 +39,11 @@ struct Arguments {
     /// Report unformatted files instead of rewriting them, for CI
     #[arg(long)]
     check: bool,
+    /// Keep `// SAFETY:` comments above `unsafe` Rust code
+    #[arg(long)]
+    safety_comments: bool,
     /// Serve an editor over stdin and stdout with the Language Server Protocol
-    #[arg(long, conflicts_with_all = ["paths", "check"])]
+    #[arg(long, conflicts_with_all = ["paths", "check", "safety_comments"])]
     lsp: bool,
 }
 
@@ -61,7 +64,10 @@ fn main() -> ExitCode {
         Mode::Write
     };
     let config = match Config::load(&arguments.paths) {
-        Ok(config) => Arc::new(config),
+        Ok(mut config) => {
+            config.keeps_safety_comments |= arguments.safety_comments;
+            Arc::new(config)
+        }
         Err(error) => {
             eprintln!("xfmt: {error}");
             return ExitCode::from(FAILED);
@@ -118,6 +124,7 @@ fn run(paths: &[PathBuf], mode: Mode, config: &Arc<Config>) -> Report {
                 syntax,
                 scanner: &scanners[index],
                 allowed: &config.allowed_rules(path),
+                keeps_safety_comments: config.keeps_safety_comments,
             };
             match worker.process(&job, formatters[index].as_mut(), mode) {
                 Ok(lines) if lines.is_empty() => {}

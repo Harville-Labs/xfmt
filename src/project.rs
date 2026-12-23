@@ -21,6 +21,7 @@ pub(crate) struct Assignment {
     pub(crate) language: usize,
     pub(crate) syntax: &'static Syntax,
     pub(crate) allowed: Vec<Rule>,
+    pub(crate) keeps_safety_comments: bool,
 }
 
 /// Finds the project that holds a file and returns how a run there treats the file, or `None` if
@@ -49,6 +50,7 @@ pub(crate) fn assign(
     let path = Path::new(".").join(file.strip_prefix(&folder).unwrap_or(file));
     Ok(Some(Assignment {
         allowed: config.allowed_rules(file),
+        keeps_safety_comments: config.keeps_safety_comments,
         folder,
         path,
         language,
@@ -66,6 +68,7 @@ pub(crate) fn assign_unsaved(name: &str) -> Option<Assignment> {
         language,
         syntax,
         allowed: Vec::new(),
+        keeps_safety_comments: false,
     })
 }
 
