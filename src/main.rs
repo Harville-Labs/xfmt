@@ -42,7 +42,6 @@ const XFMT_LICENSE: &str = include_str!("../LICENSE");
 const CLEAN: u8 = 0;
 const FINDINGS: u8 = 1;
 const FAILED: u8 = 2;
-const OUTPUT_BUFFER: usize = 1 << 16;
 
 /// Format every file in place and print what still breaks the rules.
 #[derive(Parser)]
@@ -149,7 +148,7 @@ fn main() -> ExitCode {
     }
     report.lines.sort_by(|left, right| left.0.cmp(&right.0));
     report.errors.sort();
-    let mut stdout = io::BufWriter::with_capacity(OUTPUT_BUFFER, io::stdout().lock());
+    let mut stdout = io::stdout().lock();
     let printed = print::print(&report.lines, &mut stdout);
     for error in &report.errors {
         eprintln!("xfmt: {error}");

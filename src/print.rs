@@ -4,17 +4,31 @@ use std::{
     path::PathBuf,
 };
 
+use xfmt_repo::{Work, in_parallel};
+
 use crate::file::Line;
+
+/// How many files are turned into text before that is written.
+const ROUND: usize = 1024;
 
 /// Writes one line for each finding.
 pub(crate) fn print(files: &[(PathBuf, Vec<Line>)], to: &mut impl Write) -> io::Result<()> {
+    for round in files.chunks(ROUND) {
+        let texts = in_parallel(round.len(), Work::Looks, |range| lines_of(&round[range]));
+        for text in texts {
+            to.write_all(text.as_bytes())?;
+        }
+    }
+    to.flush()
+}
+
+fn lines_of(files: &[(PathBuf, Vec<Line>)]) -> String {
     let (mut line_digits, mut column_digits) = (NumBuffer::new(), NumBuffer::new());
     let mut text = String::new();
     for (path, lines) in files {
         let path = path.to_string_lossy();
         for line in lines {
-            text.clear();
-            let parts = [
+            text.extend([
                 &path,
                 ":",
                 line.spot.line.format_into(&mut line_digits),
@@ -25,12 +39,10 @@ pub(crate) fn print(files: &[(PathBuf, Vec<Line>)], to: &mut impl Write) -> io::
                 ": ",
                 &line.message,
                 "\n",
-            ];
-            text.extend(parts);
-            to.write_all(text.as_bytes())?;
+            ]);
         }
     }
-    to.flush()
+    text
 }
 
 #[cfg(test)]
