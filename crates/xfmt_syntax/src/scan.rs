@@ -1,5 +1,6 @@
 pub(crate) mod component;
 mod jsx;
+mod yaml;
 
 use memchr::{memchr, memchr2, memchr3, memmem};
 
@@ -43,7 +44,7 @@ impl Scanner {
         if syntax.grammar == Grammar::Rust {
             starts.push(b'\'');
         }
-        if syntax.grammar.has_jsx() {
+        if syntax.grammar.has_jsx() || syntax.grammar == Grammar::Hcl {
             starts.push(b'<');
         }
         starts.sort_unstable();
@@ -59,7 +60,16 @@ impl Scanner {
         }
     }
 
-    pub fn scan(&self, source: &[u8], visit: impl FnMut(Span)) {
+    pub fn scan(&self, source: &[u8], mut visit: impl FnMut(Span)) {
+        if self.syntax.grammar == Grammar::Yaml {
+            return yaml::comments(source, |start, end| {
+                visit(Span {
+                    kind: Kind::LineComment,
+                    start,
+                    end,
+                });
+            });
+        }
         let mut run = Run {
             scanner: self,
             source,
@@ -143,6 +153,7 @@ impl<V: FnMut(Span)> Run<'_, V> {
             (Grammar::Rust, b'"') => self.rust_raw_end(start),
             (Grammar::C, b'"') => self.cpp_raw_end(start),
             (Grammar::C, b'\'') if self.is_digit_separator(start) => return start + 1,
+            (Grammar::Hcl, b'<') => self.heredoc_end(start),
             (Grammar::EcmaScript(_), b'/') => self.regex_end(start),
             _ => None,
         };
@@ -399,6 +410,23 @@ impl<V: FnMut(Span)> Run<'_, V> {
             self.find(open, &close)
                 .map_or(self.source.len(), |end| end + close.len()),
         )
+    }
+
+    fn heredoc_end(&self, start: usize) -> Option<usize> {
+        let line_end = self.line_end(start);
+        let opener = self.source[start..line_end].strip_prefix(b"<<")?;
+        let name = opener.strip_prefix(b"-").unwrap_or(opener).trim_ascii_end();
+        if name.is_empty() || !name.iter().copied().all(is_word) {
+            return None;
+        }
+        let mut at = line_end;
+        while let Some(newline) = self.find(at, b"\n") {
+            at = self.line_end(newline + 1);
+            if self.source[newline + 1..at].trim_ascii() == name {
+                return Some(at);
+            }
+        }
+        Some(self.source.len())
     }
 
     fn is_digit_separator(&self, start: usize) -> bool {

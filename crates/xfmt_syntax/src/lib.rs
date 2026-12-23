@@ -11,6 +11,9 @@ pub use scan::{
 pub enum Grammar {
     Plain,
     WordStartComments,
+    Yaml,
+    /// HCL, where `<<EOF` starts a block of text.
+    Hcl,
     Python,
     Rust,
     C,

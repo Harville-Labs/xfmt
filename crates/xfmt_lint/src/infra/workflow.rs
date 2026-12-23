@@ -38,7 +38,7 @@ const PULL_REQUEST_CODE: &[&[u8]] = &[
     b"refs/pull/",
 ];
 
-pub(super) fn is_workflow(path: &Path) -> bool {
+pub(crate) fn is_workflow(path: &Path) -> bool {
     let is_action = path
         .file_stem()
         .is_some_and(|name| name.eq_ignore_ascii_case("action"));

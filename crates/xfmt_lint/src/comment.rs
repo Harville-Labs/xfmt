@@ -22,6 +22,9 @@ const SUPPRESSIONS: &[&str] = &[
     "NOLINT",
     "nolint",
     "shellcheck disable",
+    "swiftlint:disable",
+    "nosemgrep",
+    "gitleaks:allow",
 ];
 
 const DIRECTIVES: &[&str] = &[
@@ -39,6 +42,8 @@ const DIRECTIVES: &[&str] = &[
     "#__PURE__",
     "-*- coding",
     "/ <reference",
+    "renovate:",
+    "swiftlint:enable",
 ];
 
 const LICENSE_MARKERS: &[&str] = &[
@@ -66,8 +71,24 @@ pub(crate) fn judge(
         let lower = body.to_ascii_lowercase();
         LICENSE_MARKERS.iter().any(|marker| lower.contains(marker))
     };
-    let kept = is_shebang || is_directive || is_license || is_doc(text) || links_a_constraint(body);
+    let is_pin = syntax.name == "YAML" && is_version(body);
+    let kept = is_shebang
+        || is_pin
+        || is_directive
+        || is_license
+        || is_doc(text)
+        || links_a_constraint(body);
     (!kept).then_some((Rule::Comment, COMMENT))
+}
+
+/// Whether a comment is only a version, such as the `# v4.2.0` after the hash of a GitHub action.
+/// Dependabot and Renovate read it and keep it up to date.
+fn is_version(body: &str) -> bool {
+    let numbers = body.trim_end();
+    let numbers = numbers.strip_prefix('v').unwrap_or(numbers);
+    let mut parts = numbers.split('.');
+    let is_number = |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
+    parts.all(is_number) && (body.starts_with('v') || numbers.contains('.'))
 }
 
 /// Whether a comment turns off a linter, or a type checker, for the code around it.

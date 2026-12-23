@@ -274,3 +274,36 @@ fn repeated_sql_statements_take_linear_time() {
     }
     assert!(started.elapsed() < std::time::Duration::from_secs(20));
 }
+
+#[test]
+fn a_comment_that_another_tool_reads_is_no_prose() {
+    let pin = "steps:\n  - uses: a/b@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n";
+    assert_silent(".github/workflows/a.yml", "comment", &[pin]);
+    assert_fires(
+        "a.yml",
+        "comment",
+        &["a: 1 # v7.0.1 fixes it\n", "a: 1 # 12\n"],
+    );
+    let renovate = "# renovate: datasource=docker depName=a\nFROM a:1.2.3\n";
+    assert_silent("Dockerfile", "comment", &[renovate]);
+    assert_fires("a.py", "suppression", &["f(a)  # nosemgrep: rule\n"]);
+    assert_fires("a.toml", "suppression", &["key = \"a\" # gitleaks:allow\n"]);
+    assert_fires("a.swift", "suppression", &["// swiftlint:disable rule\n"]);
+}
+
+#[test]
+fn a_workflow_script_is_read_as_shell() {
+    let script = "jobs:\n  a:\n    steps:\n      - run: |\n          LINES\n      - uses: a/b@v1\n";
+    let with = |lines: &str| script.replace("LINES", lines);
+    let title = with("echo \"Pull request #$NUMBER # is\" ${{ a.b || 'c # d' }}");
+    assert_silent(WORKFLOW, "comment", &[&title]);
+    let heredoc = with("cat <<EOF\n          # Title\n          EOF\n          echo a");
+    assert_silent(WORKFLOW, "comment", &[&heredoc]);
+    for comment in ["# Why.\n          echo a", "echo a # Why."] {
+        assert_fires(WORKFLOW, "comment", &[&with(comment)]);
+        let found = lint(WORKFLOW, &with(comment));
+        assert!(found.contains(&("comment", 5)), "{found:?}");
+    }
+    let manifest = "data:\n  README.md: |\n    # Title\n    issue #1 # b\n  a: \"b # c\"\n";
+    assert_silent("a.yaml", "comment", &[manifest]);
+}

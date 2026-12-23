@@ -198,7 +198,7 @@ pub static LANGUAGES: &[Syntax] = &[
         trims_whitespace: false,
         extensions: &["yaml", "yml"],
         line_comments: &["#"],
-        grammar: Grammar::WordStartComments,
+        grammar: Grammar::Yaml,
         ..BASE
     },
     Syntax {
@@ -234,6 +234,7 @@ pub static LANGUAGES: &[Syntax] = &[
         line_comments: &["#", "//"],
         blocks: C_BLOCK,
         quotes: &[line("\"")],
+        grammar: Grammar::Hcl,
         ..BASE
     },
     Syntax {

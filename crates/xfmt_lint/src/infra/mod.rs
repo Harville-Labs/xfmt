@@ -3,9 +3,13 @@
 mod dockerfile;
 mod image;
 mod lines;
+mod script;
 mod sql;
 mod terraform;
 mod workflow;
+
+pub(crate) use script::comments as script_comments;
+pub(crate) use workflow::is_workflow;
 
 use std::path::Path;
 
