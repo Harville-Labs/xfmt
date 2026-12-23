@@ -1,21 +1,15 @@
 #![allow(clippy::unwrap_used)]
 
+mod support;
+
 use std::{fs, path::Path, process::Command};
 
 use tempfile::TempDir;
 
+use self::support::folder;
+
 const UNSORTED: &str = "import sys\nimport json\nimport os\n\nprint(sys.argv, os.name)\n";
 const SORTED: &str = "import os\nimport sys\n\nprint(sys.argv, os.name)\n";
-
-fn project(files: &[(&str, &str)]) -> TempDir {
-    let directory = TempDir::new().unwrap();
-    for (name, contents) in files {
-        let path = directory.path().join(name);
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(path, contents).unwrap();
-    }
-    directory
-}
 
 fn xfmt(directory: &Path, arguments: &[&str]) -> String {
     let output = Command::new(env!("CARGO_BIN_EXE_xfmt"))
@@ -36,20 +30,21 @@ fn one_run_fixes_what_it_can_and_a_second_run_changes_nothing() {
         ("a.py", UNSORTED),
         (
             "b.ts",
-            "import { z,\n  y, x } from './b';\nimport a from 'a';\nlet w = a(z, x);\nexport default w;\n",
+            "import { z,\n  y, x } from './e';\nimport a from 'a';\nlet w = a(z, x);\nexport default w;\n",
         ),
         (
             "c.svelte",
             "<script>\nimport B from './b';\nimport { a } from 'a';\n</script>\n<B>{a}</B>\n",
         ),
         ("d.rs", "fn f() -> u8 {\n    return 1;\n}\n"),
+        ("e.ts", "export const x = 1;\nexport const z = 2;\n"),
     ];
-    let directory = project(&files);
+    let directory = folder(&files);
     let expected = [
         ("a.py", SORTED),
         (
             "b.ts",
-            "import a from \"a\";\nimport { x, z } from \"./b\";\nconst w = a(z, x);\nexport default w;\n",
+            "import a from \"a\";\nimport { x, z } from \"./e\";\nconst w = a(z, x);\nexport default w;\n",
         ),
         (
             "c.svelte",
@@ -67,7 +62,7 @@ fn one_run_fixes_what_it_can_and_a_second_run_changes_nothing() {
 
 #[test]
 fn check_reports_what_a_run_would_fix_and_changes_nothing() {
-    let directory = project(&[("a.py", UNSORTED)]);
+    let directory = folder(&[("a.py", UNSORTED)]);
     let stdout = xfmt(directory.path(), &["--check", "."]);
     assert!(stdout.contains("a.py:1:1 unsorted-imports: "), "{stdout}");
     assert!(stdout.contains("a.py:2:8 unused-import: "), "{stdout}");
@@ -82,7 +77,7 @@ fn an_allowed_rule_fixes_nothing() {
         ("a.py", UNSORTED),
         ("b.py", UNSORTED),
     ];
-    let directory = project(&files);
+    let directory = folder(&files);
     assert_eq!(xfmt(directory.path(), &["."]), "");
     assert_eq!(
         read(&directory, "a.py"),
@@ -103,7 +98,7 @@ fn files_that_xfmt_may_not_or_cannot_format_get_no_fixes() {
         ("generated.py", generated.as_str()),
         ("broken.py", broken.as_str()),
     ];
-    let directory = project(&files);
+    let directory = folder(&files);
     xfmt(directory.path(), &["."]);
     for (name, contents) in files {
         assert_eq!(read(&directory, name), contents);

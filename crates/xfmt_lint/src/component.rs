@@ -1,10 +1,11 @@
 use std::{
     collections::HashSet,
     hash::{BuildHasherDefault, Hasher},
+    ops::Range,
     path::Path,
 };
 
-use xfmt_syntax::{ComponentReader, Dialect, Framework, Scanner, Span, script};
+use xfmt_syntax::{ComponentReader, Dialect, Framework, Scanner, Span, Syntax, script};
 
 use crate::{Finding, Linter, security::check_raw_tags};
 
@@ -19,9 +20,17 @@ pub(crate) struct Scripts {
 /// Everything in a component except the script that is being read.
 pub(crate) struct Surroundings<'a> {
     framework: Framework,
-    before: &'a [u8],
+    pub(crate) before: &'a [u8],
     after: &'a [u8],
     has_external_markup: bool,
+}
+
+/// A script and what is around it.
+struct Embedded<'a> {
+    syntax: &'static Syntax,
+    code: &'a [u8],
+    spans: &'a [Span],
+    surroundings: &'a Surroundings<'a>,
 }
 
 impl Linter {
@@ -32,10 +41,47 @@ impl Linter {
         source: &[u8],
         findings: &mut Vec<Finding>,
     ) {
+        let scripts = self.each_script(framework, source, |linter, start, script| {
+            let first = findings.len();
+            let Embedded {
+                syntax,
+                code,
+                spans,
+                surroundings,
+            } = script;
+            linter.code(path, syntax, code, spans, Some(surroundings), findings);
+            for finding in &mut findings[first..] {
+                finding.offset += start;
+                if let Some(fix) = &mut finding.fix {
+                    fix.shift(start);
+                }
+            }
+        });
+        if framework == Framework::Svelte
+            && let Some(scripts) = scripts
+        {
+            check_raw_tags(path, source, &scripts, findings);
+        }
+    }
+
+    /// Reads the scripts of a component only to sum it up.
+    pub(crate) fn read_scripts(&mut self, path: &Path, framework: Framework, source: &[u8]) {
+        self.each_script(framework, source, |linter, _, script| {
+            linter.tokens.read(script.syntax, script.code, script.spans);
+            linter.summarize(path, script.syntax, script.code, Some(script.surroundings));
+        });
+    }
+
+    /// Hands over each script with where it starts, and returns where they are, or `None` if the
+    /// component can't be read.
+    fn each_script(
+        &mut self,
+        framework: Framework,
+        source: &[u8],
+        mut visit: impl FnMut(&mut Self, usize, &Embedded),
+    ) -> Option<Vec<Range<usize>>> {
         let reader = cached(&mut self.scripts.readers, framework, ComponentReader::new);
-        let Ok(component) = reader.read(source) else {
-            return;
-        };
+        let component = reader.read(source).ok()?;
         let mut scripts = Vec::new();
         for embedded in component.scripts {
             scripts.push(embedded.start..embedded.end);
@@ -53,19 +99,17 @@ impl Linter {
                 after: &source[embedded.end..],
                 has_external_markup: component.has_external_markup,
             };
-            let first = findings.len();
-            self.code(path, syntax, code, &spans, Some(&surroundings), findings);
-            for finding in &mut findings[first..] {
-                finding.offset += embedded.start;
-                if let Some(fix) = &mut finding.fix {
-                    fix.shift(embedded.start);
-                }
-            }
+            let script = Embedded {
+                syntax,
+                code,
+                spans: &spans,
+                surroundings: &surroundings,
+            };
+            visit(self, embedded.start, &script);
             self.scripts.spans = spans;
         }
-        if framework == Framework::Svelte {
-            check_raw_tags(path, source, &scripts, findings);
-        }
+        self.sum_up_markup(source, &scripts);
+        Some(scripts)
     }
 }
 

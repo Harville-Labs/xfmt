@@ -17,6 +17,8 @@ const MAX_EXTENDS: usize = 8;
 /// What the `tsconfig.json` files of a project say about unused imports.
 #[derive(Default)]
 pub(crate) struct Compilers {
+    /// The folder that paths start from.
+    pub(crate) base: PathBuf,
     folders: HashMap<PathBuf, bool>,
 }
 
@@ -36,7 +38,7 @@ impl Compilers {
         if let Some(&known) = self.folders.get(folder) {
             return known;
         }
-        let is_dropped = fs::canonicalize(folder.join(".")).is_ok_and(|folder| {
+        let is_dropped = fs::canonicalize(self.base.join(folder).join(".")).is_ok_and(|folder| {
             let nearest = folder
                 .ancestors()
                 .map(configs)

@@ -4,13 +4,12 @@ use std::{
     sync::Arc,
 };
 
-use xfmt_format::Style;
-use xfmt_lint::{Limits, Rule};
+use xfmt_lint::Rule;
 use xfmt_syntax::{Syntax, for_path};
 
 use crate::{
     authored,
-    config::{self, Config, ConfigError},
+    config::{self, Config, ConfigError, PathSettings},
     select,
 };
 
@@ -23,8 +22,7 @@ pub(crate) struct Assignment {
     pub(crate) syntax: &'static Syntax,
     pub(crate) allowed: Vec<Rule>,
     pub(crate) keeps_safety_comments: bool,
-    pub(crate) limits: Limits,
-    pub(crate) style: Style,
+    pub(crate) settings: PathSettings,
 }
 
 /// Finds the project that holds a file and returns how a run there treats the file, or `None` if
@@ -34,12 +32,14 @@ pub(crate) fn assign(
     file: &Path,
     workspace: Option<&Path>,
 ) -> Result<Option<Assignment>, ConfigError> {
-    let folder = config::project_folder(file).or(workspace).or(file.parent());
+    let folder = file.parent().and_then(config::project_root);
+    let folder = folder.or(workspace).or(file.parent());
     let Some(folder) = folder.map(Path::to_owned) else {
         return Ok(None);
     };
     let targets = [folder];
     let config = Arc::new(Config::load(&targets)?);
+    config.reject_strays_above(file)?;
     let [folder] = targets;
     let language = if file.exists() {
         find(&folder, file, &config)
@@ -54,8 +54,7 @@ pub(crate) fn assign(
     Ok(Some(Assignment {
         allowed: config.allowed_rules(file),
         keeps_safety_comments: config.keeps_safety_comments,
-        limits: config.limits,
-        style: config.style,
+        settings: config.settings(file),
         folder,
         path,
         language,
@@ -74,8 +73,7 @@ pub(crate) fn assign_unsaved(name: &str) -> Option<Assignment> {
         syntax,
         allowed: Vec::new(),
         keeps_safety_comments: false,
-        limits: Limits::default(),
-        style: Style::default(),
+        settings: PathSettings::default(),
     })
 }
 
@@ -97,7 +95,9 @@ pub(crate) fn resolve(file: &Path) -> PathBuf {
 fn find(folder: &Path, file: &Path, config: &Arc<Config>) -> Option<(usize, &'static Syntax)> {
     let wanted = file.to_owned();
     let paths = [folder.to_owned()];
-    let walker = select::walker(&paths, config, move |path| wanted.starts_with(path))?;
+    let walker = select::walker(&paths, config, &Arc::default(), move |path| {
+        wanted.starts_with(path)
+    })?;
     walker
         .build()
         .flatten()

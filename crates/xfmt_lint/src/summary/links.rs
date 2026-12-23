@@ -1,0 +1,122 @@
+//! What a file takes from other modules, and what it offers them.
+
+use super::Spot;
+
+/// An import of another module.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Link {
+    pub spot: Spot,
+    pub kind: LinkKind,
+    /// Whether the code is ready for the module to be missing, or only a type checker reads it.
+    pub is_optional: bool,
+    from: (u32, u32),
+    wanted: (u32, u32),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LinkKind {
+    /// `import a`, or `import "a"`.
+    Module,
+    /// `from a import b`, or `import { b } from "a"`.
+    Names,
+    /// `export * from "a"`, or `from a import *`.
+    Everything,
+    /// The text can be a pattern, or a path that is only looked at.
+    Mention,
+}
+
+/// A name that an import asks a module for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Wanted {
+    pub spot: Spot,
+    pub name: u32,
+}
+
+/// A name that a file defines at its top level and uses nowhere.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Definition {
+    pub spot: Spot,
+    pub name: u32,
+    pub kind: Kind,
+    /// Whether other files can use it without going against its author's wish.
+    pub is_public: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Function,
+    Class,
+    Constant,
+    Type,
+}
+
+/// Imports and exports of one file.
+#[derive(Debug, Clone, Default)]
+pub struct Links {
+    pub links: Vec<Link>,
+    pub unused: Vec<Definition>,
+    /// The names that other files can import, sorted.
+    pub exports: Vec<u32>,
+    /// Whether there can be more exports than those.
+    pub has_open_exports: bool,
+    /// The modules that `declare module "a"` describes.
+    pub declared: Vec<Box<str>>,
+    wanted: Vec<Wanted>,
+    text: String,
+}
+
+impl Links {
+    /// The module as the import writes it.
+    pub fn from(&self, link: &Link) -> &str {
+        let range = link.from.0 as usize..link.from.1 as usize;
+        self.text.get(range).unwrap_or_default()
+    }
+
+    pub fn wanted(&self, link: &Link) -> &[Wanted] {
+        let range = link.wanted.0 as usize..link.wanted.1 as usize;
+        self.wanted.get(range).unwrap_or_default()
+    }
+
+    pub fn exports(&self, name: u32) -> bool {
+        self.has_open_exports || self.exports.binary_search(&name).is_ok()
+    }
+
+    pub(super) fn shrink_to_fit(&mut self) {
+        self.links.shrink_to_fit();
+        self.unused.shrink_to_fit();
+        self.exports.shrink_to_fit();
+        self.wanted.shrink_to_fit();
+        self.text.shrink_to_fit();
+    }
+
+    pub(super) fn add(
+        &mut self,
+        spot: Spot,
+        kind: LinkKind,
+        from: impl IntoIterator<Item = char>,
+        is_optional: bool,
+    ) {
+        let start = narrow(self.text.len());
+        self.text.extend(from);
+        let wanted = narrow(self.wanted.len());
+        self.links.push(Link {
+            spot,
+            kind,
+            is_optional,
+            from: (start, narrow(self.text.len())),
+            wanted: (wanted, wanted),
+        });
+    }
+
+    /// Adds a name to the import that was added last.
+    pub(super) fn want(&mut self, spot: Spot, name: u32) {
+        self.wanted.push(Wanted { spot, name });
+        if let Some(link) = self.links.last_mut() {
+            link.wanted.1 = narrow(self.wanted.len());
+        }
+    }
+}
+
+fn narrow(length: usize) -> u32 {
+    u32::try_from(length).unwrap_or(u32::MAX)
+}

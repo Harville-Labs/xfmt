@@ -151,7 +151,7 @@ fn agent_shortcuts_are_reported_in_every_language() {
             "skipped-test:",
         ),
         ("a.ts", "try { f(); } catch (e) {}\n", "swallowed-error:"),
-        ("a.ts", "const x = y as any;\n", "untyped-escape:"),
+        ("a.ts", "f(y as any);\n", "untyped-escape:"),
         ("a.ts", "it.skip(\"a\", f);\n", "skipped-test:"),
         ("a.ts", "it.only(\"a\", f);\n", "skipped-test:"),
         (
@@ -184,7 +184,7 @@ fn similar_looking_code_is_not_reported() {
         ("config.py", "import os\n\nx = os.environ[\"A\"]\n"),
         (
             "a.ts",
-            "const anyone = { log: 1 };\ntry { f(); } catch (e) { g(e); }\n",
+            "const anyone = { log: 1 };\ntry { f(anyone); } catch (e) { g(e); }\n",
         ),
         ("b.ts", "test.skip(!ready, \"needs a server\");\n"),
         (
@@ -207,7 +207,7 @@ fn control_flow_nested_past_four_levels_is_reported_once() {
     let python = "def f(a, c, d, e, g, h):\n    if a:\n        for _ in c:\n            while d:\n                with e:\n                    if g:\n                        h()\n";
     let rust =
         "fn f() { if a { for b in c { while d { loop { if g { h() } else { i() } } } } } }\n";
-    let flat = "const x = { a: { b: { c: { d: { e: { f: 1 } } } } } };\n";
+    let flat = "f({ a: { b: { c: { d: { e: { f: 1 } } } } } });\n";
     let chain = "if (a) { b(); } else if (c) { d(); } else if (e) { f(); } else if (g) { h(); } else if (i) { j(); }\n";
     let files = [
         ("a.py", python),

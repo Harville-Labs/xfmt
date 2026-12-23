@@ -20,6 +20,7 @@ mod statement;
 mod stdlib;
 mod unused;
 
+pub use self::stdlib::is_standard as is_standard_module;
 use std::path::Path;
 
 use crate::{
@@ -54,7 +55,7 @@ pub(crate) struct Python {
     keys: Vec<Key>,
     parameter_tokens: Vec<usize>,
     imports: Vec<ImportStatement>,
-    project: Project,
+    pub(crate) project: Project,
     conditions: Vec<Condition>,
     splices: Vec<Splice>,
 }

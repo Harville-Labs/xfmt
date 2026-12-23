@@ -2,9 +2,10 @@
 
 xfmt works without any. Every rule is on, and the layout has two settings: how deep a level is and how wide a line may be.
 
-What you can change goes in `xfmt.toml` at the root of the repository. xfmt uses the nearest one above the files, and a mistake in it stops the run before any file changes.
+What you can change goes in `xfmt.toml` at the root of the repository. A mistake in it stops the run before any file changes.
 
 ```toml
+required-version = "0.2.0"
 indent-width = 2
 line-width = 120
 exclude = ["generated/", "vendor/**/*.css"]
@@ -19,6 +20,27 @@ rule = "comment"
 paths = ["docs/examples/**"]
 reason = "The examples teach through their comments."
 ```
+
+## One file per repository
+
+Every run uses the `xfmt.toml` next to `.git`, in any folder, for any paths, and in the editor. So a file always gets the same settings.
+
+- **An `xfmt.toml` further down** stops the run with exit code 2, and xfmt says where its settings belong. A run on other files doesn't notice it.
+- **A repository inside another**, such as a submodule or a worktree, has its own settings. A run on the outer one also goes through the inner one, unless Git ignores it or `exclude` lists it.
+- **Paths from several repositories** in one run each get the settings of their own.
+- **Without a `.git`**, the root is the outermost folder with an `xfmt.toml`.
+
+## Pin the version
+
+A new version of xfmt can add rules and change the layout. With `required-version`, everyone on the team gets the same result:
+
+```toml
+required-version = "0.2.0"
+```
+
+Any other version stops with exit code 2, says which one the repository needs, and links to it. An editor shows the same message in `xfmt.toml` and doesn't format.
+
+It is one exact version, not a range, because two versions in a range can disagree about the same file. To upgrade, change it in one commit together with the version in [CI](ci.md) and the pre-commit hook, and with what the new version changes in your files. Versions before 0.2.0 don't know this key and stop with `unknown field`.
 
 ## Indentation and line width
 
@@ -44,6 +66,46 @@ Some things have a depth or width of their own:
 
 Changing `indent-width` moves nearly every line of a repository, so do it in a commit of its own. A Python file with `# fmt: off` inside a block that would have to move stays unformatted, and xfmt says so.
 
+## Settings for some paths
+
+Each `[[override]]` changes settings for the files that its `paths` match, in `.gitignore` syntax from the root of the repository:
+
+```toml
+line-width = 100
+
+[[override]]
+paths = ["/legacy/"]
+line-width = 120
+limits = { file-lines = 2000, nesting = 6 }
+
+[[override]]
+paths = ["/legacy/reports/**"]
+limits = { file-lines = 5000 }
+```
+
+It takes `indent-width`, `line-width`, any key of [`[limits]`](#limits), and [`format`](#lint-without-formatting). Every other setting holds for the whole repository.
+
+If several match a file, the later one wins, key by key. A file in `legacy/reports` may have 5000 lines here, and keeps the line width and nesting of `legacy`. `/legacy/` means the folder at the root, and `legacy/` every folder of that name.
+
+## Lint without formatting
+
+If another formatter owns some files, such as Prettier, turn formatting off for them. All other rules stay on:
+
+```toml
+[[override]]
+paths = ["/web/"]
+format = false
+```
+
+xfmt then never writes these files:
+
+- It leaves whitespace and line endings alone, and `--check` doesn't report them.
+- It doesn't fix findings by itself. It reports the ones it would have [fixed](fix-differences.md), and you fix them.
+- It doesn't report `unsorted-imports`, since the order of imports is up to the other formatter.
+- Formatting in an editor does nothing.
+
+To turn off linting too, [exclude](#exclude-files) the files.
+
 ## Exclude files
 
 `exclude` lists files that xfmt neither formats nor lints, in `.gitignore` syntax. It already [leaves many files alone](command-line.md#files-xfmt-leaves-alone).
@@ -62,6 +124,20 @@ reason = "We split files by feature, not by size."
 ```
 
 There is no comment that silences a rule on one line, because an agent would use it. An exception is made where a reviewer sees it.
+
+## What xfmt can't see
+
+`dead-code` and `undeclared-package` know only the repository. If something outside it matters, say so:
+
+```toml
+used-elsewhere = ["render_widget", "/plugins/"]
+provided-packages = ["acme_sdk", "@acme/sdk"]
+```
+
+- **`used-elsewhere`** lists code that something else calls, such as a plugin host. An entry is the name of a function, class, type or constant, or a path in `.gitignore` syntax. A path has a `/`, `*` or `.` in it, and also turns off `unused-file`.
+- **`provided-packages`** lists packages that the project doesn't declare because something else installs them, such as a base image. Write them as the code imports them.
+
+xfmt already knows [many of these cases](rules.md#across-files), so fix the code first. A run on the whole repository reports an entry that matches nothing any more as `stale-setting`.
 
 ## Limits
 
@@ -95,6 +171,8 @@ The `comment` rule reports `// SAFETY:` comments like any other. With `safety-co
 | Fixed | Value |
 |---|---|
 | Indentation character | Spaces. There is no setting for tabs. Go alone has them, as gofmt writes them. |
+| Settings in subfolders | One `xfmt.toml` per repository, with [`[[override]]`](#settings-for-some-paths) for some paths. |
+| How much a finding counts | Every finding fails the run. There are no warnings, and no comment silences one line. |
 | Everything else about the layout, such as quotes, trailing commas and where a line breaks | One style for each language |
 
 The layout pages, such as [the one for Python](python-differences.md), show where the result differs from the formatter you use now.

@@ -23,7 +23,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from oracle import ROOT
 from oracle_config import report
-from oracle_typescript import BIOME, FAILED, LARGEST, WORKERS, batches, guarded
+from oracle_typescript import BIOME, FAILED, LARGEST, WORKERS, batches, guarded, run_checker
 
 DATA = {".json", ".jsonc", ".json5", ".webmanifest", ".code-workspace"}
 NAMES = {".babelrc", ".eslintrc", ".jshintrc", ".nycrc", ".prettierrc", ".swcrc"}
@@ -124,18 +124,11 @@ def meanings(options: argparse.Namespace, files: list[str]) -> dict[str, str]:
         else:
             pending.append(f"{file}\t{before}\t{after}")
 
-    def run(command: list, batch: list[str]) -> list[str]:
-        result = guarded(options, command, input="\n".join(batch))
-        if result.returncode == 0:
-            return result.stdout.splitlines()
-        if len(batch) == 1:
-            return [f"checker failed\t{batch[0].split(chr(9))[0]}"]
-        middle = len(batch) // 2
-        return run(command, batch[:middle]) + run(command, batch[middle:])
-
     with ThreadPoolExecutor(WORKERS) as pool:
         for command in checkers:
-            results = pool.map(lambda batch, c=command: run(c, batch), batches(pending))
+            results = pool.map(
+                lambda batch, c=command: run_checker(options, c, batch), batches(pending)
+            )
             for line in (line for lines in results for line in lines):
                 status, file = line.split("\t")
                 if statuses.get(file, "same") in ("same", "unparseable"):

@@ -40,12 +40,12 @@ impl Engine {
         self.worker.source.extend_from_slice(text.as_bytes());
         let job = Job {
             path: &file.path,
+            place: &file.path,
             syntax: file.syntax,
             scanner: &self.scanners[file.language],
             allowed: &file.allowed,
             keeps_safety_comments: file.keeps_safety_comments,
-            limits: file.limits,
-            style: file.style,
+            settings: file.settings,
             ending: None,
         };
         let formatter = self.formatters[file.language].as_mut();

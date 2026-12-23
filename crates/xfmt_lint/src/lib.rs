@@ -26,14 +26,20 @@ mod safety;
 mod security;
 mod shape;
 mod shell;
+mod summary;
 mod test_module;
 mod text;
 mod token;
 
 pub use fix::{Edit, Fix, apply};
 pub use limits::Limits;
+pub use python::is_standard_module;
 pub use rule::Rule;
 pub use safety::allow_safety_comments;
+pub use summary::{
+    Definition, Function, Kind as DefinitionKind, Link, LinkKind, Links, Spot, Summary, Wanted,
+    file_stems, name_hash, names_in,
+};
 
 use std::path::Path;
 
@@ -48,6 +54,7 @@ use crate::{
     python::Python,
     security::Secrets,
     shell::Shell,
+    summary::Summarizer,
     text::{LastLine, Text},
     token::Tokens,
 };
@@ -82,9 +89,20 @@ pub struct Linter {
     scripts: Scripts,
     secrets: Secrets,
     shell: Shell,
+    summarizer: Summarizer,
+    summary: Option<Summary>,
 }
 
 impl Linter {
+    /// Makes a linter for the files in a folder. The rules go by the path of a file from there.
+    pub fn of_folder(root: &Path) -> Self {
+        let mut linter = Self::default();
+        root.clone_into(&mut linter.python.project.base);
+        root.clone_into(&mut linter.curly.compilers.base);
+        root.clone_into(&mut linter.curly.test_modules.base);
+        linter
+    }
+
     pub fn lint(
         &mut self,
         path: &Path,
@@ -94,6 +112,7 @@ impl Linter {
         findings: &mut Vec<Finding>,
     ) {
         findings.clear();
+        self.summary = None;
         if let Grammar::Component(framework) = syntax.grammar {
             self.scripts(path, framework, source, findings);
         } else if syntax.name == "Shell" && self.shell.read(source) {
@@ -157,6 +176,40 @@ impl Linter {
         }
         data::check(&mut self.mistakes, syntax, source, findings);
         fix::keep_marked_code(&layout, findings);
+        self.summarize(path, syntax, source, surroundings);
+    }
+
+    /// Takes what the rest of a run has to know about the text that was read last, if it is code.
+    pub fn take_summary(&mut self) -> Option<Summary> {
+        self.summary.take().map(Summary::without_spare_room)
+    }
+
+    /// Reads a text only to sum it up.
+    pub fn read(&mut self, path: &Path, syntax: &Syntax, source: &[u8], spans: &[Span]) {
+        self.summary = None;
+        if let Grammar::Component(framework) = syntax.grammar {
+            self.read_scripts(path, framework, source);
+        } else {
+            self.tokens.read(syntax, source, spans);
+            self.summarize(path, syntax, source, None);
+        }
+    }
+
+    fn summarize(
+        &mut self,
+        path: &Path,
+        syntax: &Syntax,
+        source: &[u8],
+        surroundings: Option<&Surroundings>,
+    ) {
+        let script = summary::Script {
+            path,
+            syntax,
+            source,
+            start: Spot::after(surroundings.map_or(b"", |around| around.before)),
+        };
+        let summary = self.summary.get_or_insert_default();
+        self.summarizer.read(script, &mut self.tokens, summary);
     }
 
     fn sizes(&mut self, path: &Path, syntax: &Syntax, source: &[u8], findings: &mut Vec<Finding>) {

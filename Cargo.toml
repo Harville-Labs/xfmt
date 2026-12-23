@@ -22,6 +22,7 @@ tempfile.workspace = true
 toml.workspace = true
 xfmt_format.workspace = true
 xfmt_lint.workspace = true
+xfmt_repo.workspace = true
 xfmt_syntax.workspace = true
 
 [lints]
@@ -61,6 +62,7 @@ unicode-width = "0.2"
 xfmt_format = { path = "crates/xfmt_format", version = "=0.1.1" }
 xfmt_layout = { path = "crates/xfmt_layout", version = "=0.1.1" }
 xfmt_lint = { path = "crates/xfmt_lint", version = "=0.1.1" }
+xfmt_repo = { path = "crates/xfmt_repo", version = "=0.1.1" }
 xfmt_syntax = { path = "crates/xfmt_syntax", version = "=0.1.1" }
 
 [workspace.lints.rust]

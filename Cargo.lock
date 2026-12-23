@@ -560,6 +560,7 @@ dependencies = [
  "toml",
  "xfmt_format",
  "xfmt_lint",
+ "xfmt_repo",
  "xfmt_syntax",
 ]
 
@@ -589,6 +590,15 @@ dependencies = [
  "tempfile",
  "xfmt_format",
  "xfmt_syntax",
+]
+
+[[package]]
+name = "xfmt_repo"
+version = "0.1.1"
+dependencies = [
+ "memchr",
+ "serde_json",
+ "xfmt_lint",
 ]
 
 [[package]]

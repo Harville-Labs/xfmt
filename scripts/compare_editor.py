@@ -4,7 +4,8 @@ Usage: uv run --no-project --python 3.13 python scripts/compare_editor.py XFMT W
     [--sample N] [--seed N] [--edits N]
 
 For a sample of each corpus it compares the diagnostics of the text as it is, the text after the
-server's formatting edits, and the diagnostics after them. With `--edits` it first makes that many
+server's formatting edits, and the diagnostics after them. It leaves out the rules that compare
+files, which an editor doesn't run. With `--edits` it first makes that many
 rounds of random edits to each file, so a text that drifted from the editor's shows up too.
 """
 
@@ -25,6 +26,15 @@ MAX_SIZE = 1_000_000
 EXTENSIONS = set("c cc cpp cxx h hh hpp hxx py pyi rs ts tsx mts cts js jsx mjs cjs".split())
 EXTENSIONS |= set("yaml yml toml svelte vue sh bash json jsonc json5 css go".split())
 FINDING = re.compile(r"\./(.+?):(\d+):(\d+) ([a-z0-9-]+): (.*)")
+WHOLE_REPOSITORY = {
+    "copied-code",
+    "missing-module",
+    "missing-export",
+    "undeclared-package",
+    "dead-code",
+    "unused-file",
+    "stale-setting",
+}
 PIECES = (
     "\n|\r\n|\r|\"|'|`|\"\"\"|'''|{|}|(|)|[|]|<|>|/*|*/|//|#|\\|\t|    |:|,|;|😀|é|\ufeff".split(
         "|"
@@ -80,7 +90,7 @@ def command_line(binary: pathlib.Path, folder: pathlib.Path, *flags: str) -> dic
     findings: dict[str, list] = {}
     for line in result.stdout.decode().splitlines():
         name, row, column, rule, message = FINDING.fullmatch(line).groups()
-        if not message.startswith("Not formatted."):
+        if rule not in WHOLE_REPOSITORY and not message.startswith("Not formatted."):
             findings.setdefault(name, []).append((int(row), int(column), rule, message))
     return findings
 

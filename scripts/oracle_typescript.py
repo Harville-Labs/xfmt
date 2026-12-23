@@ -57,6 +57,18 @@ def guarded(options: argparse.Namespace, command: list, **rest) -> subprocess.Co
     return subprocess.run([*guard, *command], check=False, **settings)
 
 
+def run_checker(options: argparse.Namespace, command: list, batch: list[str]) -> list[str]:
+    """Checks some files at once, and halves them if the checker fails, to find the one."""
+    result = guarded(options, command, input="\n".join(batch))
+    if result.returncode == 0:
+        return result.stdout.splitlines()
+    if len(batch) == 1:
+        return [f"checker failed\t{batch[0].split(chr(9))[0]}"]
+    middle = len(batch) // 2
+    halves = batch[:middle], batch[middle:]
+    return [line for half in halves for line in run_checker(options, command, half)]
+
+
 def fill_cache(options: argparse.Namespace, files: list[pathlib.Path]) -> None:
     """Formats sources the cache lacks. Biome reports failure by leaving a file as it was."""
     folder = options.work / "scratch" / files[0].name
