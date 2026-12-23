@@ -2,13 +2,13 @@
 
 | Languages | What xfmt does |
 |---|---|
-| Python, TypeScript, JavaScript, Rust, C, C++, shell, YAML, TOML, JSON, CSS | Formats and lints |
+| Python, TypeScript, JavaScript, Rust, C, C++, Go, shell, YAML, TOML, JSON, CSS | Formats and lints |
 | Svelte, Vue | Formats and lints the scripts, and leaves the markup and styles as they are |
-| Go, Java, Kotlin, Swift, C#, Zig, SQL, Protobuf, HCL, Terraform | Removes trailing spaces and extra blank lines at the end, and reports comments, long files and long functions |
+| Java, Kotlin, Swift, C#, Zig, SQL, Protobuf, HCL, Terraform | Removes trailing spaces and extra blank lines at the end, and reports comments, long files and long functions |
 | Zsh, Dockerfile, Lua, HTML, XML | Reports comments and long files |
 | Everything else, such as Markdown, Ruby and PHP | Nothing yet |
 
-Some rules also cover Go, Java, Kotlin, Swift, C# and Zig. Others look for unsafe settings in [the files that build and deploy](rules.md#files-that-build-and-deploy) a project: GitHub Actions workflows, Dockerfiles, Kubernetes manifests and Terraform. [The rules](rules.md) name them.
+Some rules also cover Java, Kotlin, Swift, C# and Zig. Others look for unsafe settings in [the files that build and deploy](rules.md#files-that-build-and-deploy) a project: GitHub Actions workflows, Dockerfiles, Kubernetes manifests and Terraform. [The rules](rules.md) name them.
 
 Shell means scripts for `sh` and Bash. A file without an extension counts if its first line names `sh`, `bash` or `dash`. Scripts for other shells and templates such as `.sh.tpl` keep their layout.
 

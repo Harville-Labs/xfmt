@@ -4,10 +4,11 @@ Use one formatter per language. Two will keep undoing each other's layout, so re
 
 | Tool | Replace it? |
 |---|---|
-| Black, `ruff format`, Prettier, Biome's formatter, rustfmt, clang-format, yamlfmt, Taplo | Yes, for [the languages that xfmt formats](languages.md) |
+| Black, `ruff format`, Prettier, Biome's formatter, rustfmt, clang-format, gofmt, yamlfmt, Taplo | Yes, for [the languages that xfmt formats](languages.md) |
 | yamllint | Yes |
 | Stylelint with its recommended rules | Mostly. See below. |
 | Flake8, `ruff check` with its default rules | Mostly. See below. |
+| golangci-lint | Mostly. See below. |
 | `ruff check` with many more rules, ESLint with plugins, Clippy, clang-tidy | Only if you don't need the rules that xfmt lacks |
 | ty, mypy, Pyright, `tsc`, compilers | No. xfmt knows no types. |
 
@@ -35,6 +36,19 @@ xfmt fixes most of what yamllint's default rules report, such as indentation, br
 It leaves out three defaults on purpose. A missing `---` and a `True` mean the same everywhere. A line that is still too long after formatting is usually one long string.
 
 xfmt doesn't read `.yamllint`. Copy files that it ignores into [`exclude`](configuration.md#exclude-files).
+
+## golangci-lint
+
+xfmt reports many of the mistakes that golangci-lint finds by default, and some that it finds only with extra linters, such as commands and queries built from values. It knows no types, so it lacks these:
+
+| On by default | What xfmt doesn't report |
+|---|---|
+| `errcheck` | Most ignored errors. xfmt reports only [the ones that lose data or crash](rules.md#go). |
+| `govet` | What needs types, such as a wrong type for `%d` or a lock copied from another file. `go test` runs the most important of these checks. |
+| `ineffassign`, `unused` | Assignments that nothing reads, and functions that nothing calls |
+| `staticcheck` | What needs types, such as a function that is deprecated |
+
+If you need those, keep golangci-lint and drop its formatters.
 
 ## Stylelint
 
