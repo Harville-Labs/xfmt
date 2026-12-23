@@ -46,6 +46,7 @@ fn constant_condition() {
         ],
         &[
             "while True:\n    a()\n",
+            "if True:\n    a()\n",
             "while 1:\n    a()\n",
             "while False:\n    yield None\n",
             "if a == 'b' or '':\n    d()\n",

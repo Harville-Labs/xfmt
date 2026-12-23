@@ -134,3 +134,22 @@ fn a_field_named_twice_is_written_once() {
         ],
     );
 }
+
+#[test]
+fn an_unused_caught_error_is_dropped() {
+    assert_fixed(
+        "a.ts",
+        &[(
+            "try {\n  f();\n} catch (e: unknown) {\n  g();\n}\n",
+            "try {\n  f();\n} catch {\n  g();\n}\n",
+        )],
+    );
+    assert_kept(
+        "a.ts",
+        &[
+            "try {\n  f();\n} catch (e) {\n  g(e);\n}\n",
+            "try {\n  f();\n} catch (e /* why */) {\n  g();\n}\n",
+            "try {\n  f();\n} catch (_) {\n  g();\n}\n",
+        ],
+    );
+}

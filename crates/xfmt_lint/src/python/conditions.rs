@@ -30,8 +30,8 @@ impl Analysis<'_> {
         if end == at + 2 {
             let is_wrong = match self.code(at + 1) {
                 word::FALSE | word::NONE => true,
-                word::TRUE | Code::STRING => keyword != word::WHILE,
-                Code::NUMBER => keyword != word::WHILE || self.text(at + 1) == "0",
+                Code::STRING => keyword != word::WHILE,
+                Code::NUMBER => self.text(at + 1) == "0",
                 _ => false,
             };
             if is_wrong && self.code(outline.next) != word::YIELD {

@@ -16,3 +16,4 @@ mod security;
 mod support;
 mod typescript;
 mod typescript_imports;
+mod typescript_mistakes;

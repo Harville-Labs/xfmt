@@ -10,6 +10,7 @@ xfmt can't format, get no fixes. A second run never changes anything.
 | `unused-import` | Python, TypeScript, JavaScript, Svelte, Vue | Deletes the name, or the import when nothing is left |
 | `unsorted-imports` | Python, TypeScript, JavaScript, Svelte, Vue | Sorts the imports and joins those from one module |
 | `prefer-const` | TypeScript, JavaScript, Svelte, Vue | `let` becomes `const` |
+| `unused-variable` | TypeScript, JavaScript, Svelte, Vue | `catch (e)` becomes `catch` when nothing reads `e` |
 | `empty-f-string` | Python | Drops the `f` |
 | `negated-operator` | Python | `not a in b` becomes `a not in b` |
 | `needless-return` | Rust | Drops a last `return` of a plain value |
@@ -65,6 +66,7 @@ In a block with nothing else in it, `pass` takes the place of the imports.
   top of the file.
 - **Names stay unsorted if a comment between them belongs to none of them.**
 - **Exports and import attributes are not sorted.** Biome sorts both.
+- **`catch (e)` keeps its `e` if a comment sits next to it,** or if the file uses `eval`.
 - **`let` stays at the top of a script that is not a module,** since other scripts can change the
   variable.
 
@@ -86,7 +88,9 @@ In a block with nothing else in it, `pass` takes the place of the imports.
 - `loose-equality`, `singleton-comparison`, `literal-identity`, `bool-comparison`: the replacement can
   give another result.
 - `needless-bool`: the condition may not be a boolean, or may hold a lock.
-- `unused-variable`, `self-assignment`, `useless-expression`: they often point at a mistake.
+- `unused-variable`, except in `catch (e)`, and `self-assignment`, `useless-expression`, `same-operands`,
+  `duplicate-case`: they often point at a mistake.
+- `useless-catch`, `missing-raise`, `missing-interpolation`: the fix changes what the code does or shows.
 - `comment`, `suppression`: xfmt never deletes a comment.
 
 ## How the fixes are checked

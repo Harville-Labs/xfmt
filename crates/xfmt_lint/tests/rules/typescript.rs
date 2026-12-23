@@ -40,7 +40,7 @@ fn prefer_const_needs_a_value_and_no_later_write() {
         "prefer-const",
         1,
         "let a = 1;\nf(a);\n",
-        "let a = 1;\na += 1;\nlet b;\nb = 2;\nlet c = 1;\n[c] = d;\nlet e = 1;\ne >>>= 1;\nlet g = 1;\n({ g } = d);\nexport let h = 1;\n",
+        "let a = 1;\na += 1;\nlet b;\nb = 2;\nlet c = 1;\n[c] = d;\nlet e = 1;\ne >>>= 1;\nlet g = 1;\n({ g } = d);\nexport let h = 1;\nf(a, b, c, e, g);\n",
     );
     assert_rule(
         "a.ts",
@@ -234,7 +234,7 @@ fn unused_import_reads_types_templates_and_docs() {
         "unused-import",
         1,
         "import { a, b } from \"c\";\nb();\n",
-        "import a, { type b, c as d, e } from \"f\";\nimport * as g from \"h\";\nimport i = require(\"j\");\nexport { a };\ntype K = b;\nf(`${d}`, { e }, g.a, ...i);\nimport \"l\";\n",
+        "import a, { type b, c as d, e } from \"f\";\nimport * as g from \"h\";\nimport i = require(\"j\");\nexport { a };\nexport type K = b;\nf(`${d}`, { e }, g.a, ...i);\nimport \"l\";\n",
     );
     assert_rule(
         "a.ts",

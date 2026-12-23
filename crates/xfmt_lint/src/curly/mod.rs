@@ -1,10 +1,13 @@
 mod c;
 mod cases;
+mod callbacks;
 mod conditions;
 mod directives;
 mod flow;
 mod imports;
 mod loops;
+mod locals;
+mod mistakes;
 mod order;
 mod repeats;
 mod rust;
@@ -80,6 +83,8 @@ struct Analysis<'a> {
     findings: &'a mut Vec<Finding>,
     language: Language,
     directives: u64,
+    /// The last `return` or `throw` so far.
+    last_exit: usize,
     open: &'a mut Vec<u32>,
     state: State,
 }
@@ -153,6 +158,7 @@ impl Curly {
             findings,
             language,
             directives: 0,
+            last_exit: 0,
             open: &mut self.open,
             state: State::default(),
         };
@@ -227,7 +233,11 @@ impl Analysis<'_> {
             }
             self.check_flow(index, code);
             match self.language {
-                Language::TypeScript => self.check_typescript(index, code),
+                Language::TypeScript => {
+                    self.check_typescript(index, code);
+                    self.check_mistakes(index, code);
+                    self.check_callbacks(index, code);
+                }
                 Language::Rust => self.check_rust(index, code),
                 Language::C | Language::Cpp => self.check_c(index, code),
             }

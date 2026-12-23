@@ -7,7 +7,7 @@ use crate::{
 use super::{Analysis, imports::Import};
 
 /// Names that a JSX compiler may call without a word in the source.
-const FACTORIES: &[&str] = &[
+pub(super) const FACTORIES: &[&str] = &[
     "h",
     "jsx",
     "jsxs",

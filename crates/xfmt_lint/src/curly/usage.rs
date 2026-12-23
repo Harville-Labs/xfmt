@@ -5,7 +5,7 @@ use crate::{
     fix::Edit,
 };
 
-use super::Analysis;
+use super::{Analysis, locals::Locals};
 
 const USED: u8 = 1;
 const ASSIGNED: u8 = 2;
@@ -21,6 +21,7 @@ pub(super) struct Usage {
     imports: Vec<usize>,
     declarations: Vec<usize>,
     mentions: Mentions,
+    pub(super) locals: Locals,
 }
 
 impl Usage {
@@ -30,6 +31,12 @@ impl Usage {
         self.imports.clear();
         self.declarations.clear();
         self.mentions.clear();
+        self.locals.clear(codes);
+    }
+
+    /// Whether the file runs text that may read any name.
+    pub(super) fn is_read_by_text(&self) -> bool {
+        self.has(word::EVAL, USED)
     }
 
     fn mark(&mut self, code: Code, mark: u8) {
@@ -70,6 +77,11 @@ impl Analysis<'_> {
                 continue;
             }
             if code.is_word() {
+                let is_spread = at > 1 && self.code(at - 2).is(b'.');
+                if self.previous(at).is(b'.') && !is_spread {
+                    at += 1;
+                    continue;
+                }
                 self.note_word(at, code);
                 if matches!(code, word::OF | word::IN) && self.previous(at).is_any(b"]}") {
                     self.note_pattern(at - 1);
@@ -77,16 +89,21 @@ impl Analysis<'_> {
             } else if code.is(b'=') && self.previous(at).is_any(b"])}") {
                 self.note_pattern(at - 1);
             }
+            self.track_local(at, code);
             at += 1;
         }
         let is_candidate = |&index: &usize| !self.usage.has(self.code(index), USED);
         let has_unused = self.usage.imports.iter().any(is_candidate);
-        if has_unused || !self.usage.declarations.is_empty() {
+        self.find_unused_locals();
+        let has_declarations = !self.usage.declarations.is_empty() || !self.usage.locals.is_empty();
+        if has_unused || has_declarations {
             self.note_text();
             self.note_surroundings();
         }
+        let is_module = has_declarations && self.is_module();
         self.report_imports();
-        self.report_declarations();
+        self.report_declarations(is_module);
+        self.report_unused_locals(is_module);
     }
 
     fn starts_import(&self, index: usize) -> bool {
@@ -127,10 +144,6 @@ impl Analysis<'_> {
     }
 
     fn note_word(&mut self, index: usize, code: Code) {
-        let is_spread = index > 1 && self.code(index - 2).is(b'.');
-        if self.previous(index).is(b'.') && !is_spread {
-            return;
-        }
         self.usage.mark(code, USED);
         let previous = self.previous(index);
         if previous == word::LET {
@@ -246,6 +259,11 @@ impl Analysis<'_> {
         self.input.surroundings.is_some() && self.usage.mentions.contains(name)
     }
 
+    /// Whether a name appears where only the text of the file shows it.
+    pub(super) fn is_named_elsewhere(&self, index: usize) -> bool {
+        self.usage.has(self.code(index), IN_TEXT) || self.is_mentioned(index)
+    }
+
     fn report_imports(&mut self) {
         let is_script = self
             .input
@@ -281,10 +299,8 @@ impl Analysis<'_> {
         }
     }
 
-    fn report_declarations(&mut self) {
+    fn report_declarations(&mut self, is_module: bool) {
         let mut top_level = TopLevel::default();
-        let is_module = !self.usage.declarations.is_empty() && self.is_module();
-        let reads_names_by_text = self.usage.has(word::EVAL, USED);
         for position in 0..self.usage.declarations.len() {
             let index = self.usage.declarations[position];
             if self.usage.has(self.code(index), ASSIGNED | IN_TEXT) || self.is_mentioned(index) {
@@ -293,7 +309,8 @@ impl Analysis<'_> {
             let name = self.text(index);
             let message = format!("`{name}` never changes. Declare it with `const`.");
             let keyword = self.tokens[index - 1];
-            let is_safe = !reads_names_by_text && (is_module || !top_level.contains(self, index));
+            let is_safe =
+                !self.usage.is_read_by_text() && (is_module || !top_level.contains(self, index));
             let edit = Edit::replace(keyword.start(), keyword.end(), "const");
             let edits = if is_safe { vec![edit] } else { Vec::new() };
             self.report_with(Rule::PreferConst, index - 1, message, edits);
