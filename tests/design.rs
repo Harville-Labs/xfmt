@@ -228,3 +228,29 @@ fn a_mistake_in_the_settings_says_what_to_write() {
         assert!(errors.contains(expected), "{errors}");
     }
 }
+
+#[test]
+fn a_component_without_imports_is_checked_on_its_own() {
+    let files = [
+        PACKAGE,
+        ("src/app.css", "@import \"tailwindcss\";\n"),
+        ("src/Page.svelte", "<p class=\"tuncate\">a</p>\n"),
+    ];
+    let expected = ["unknown-class tuncate -> truncate"];
+    assert_eq!(check(&files, "src/Page.svelte"), expected);
+}
+
+#[test]
+fn a_rule_for_one_class_of_tailwind_does_not_allow_others_built_at_runtime() {
+    let styles = "@import \"tailwindcss\";\n\n@media print {\n  .bg-red-500 {\n    color: black;\n  }\n\n  .tone-red {\n    color: red;\n  }\n}\n";
+    let files = [
+        PACKAGE,
+        ("src/app.css", styles),
+        ("src/Page.svelte", "<p class=\"bg-{a} tone-{a}\">a</p>\n"),
+        (
+            "src/page.test.ts",
+            "expect(page.querySelector(\".bg-red-500\")).toBeNull();\n",
+        ),
+    ];
+    assert_eq!(check(&files, "."), ["dynamic-class bg-"]);
+}

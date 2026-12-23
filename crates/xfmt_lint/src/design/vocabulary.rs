@@ -238,7 +238,8 @@ impl Vocabulary {
         let name = name.strip_suffix('-').unwrap_or(name);
         let has_base = !parts.base.is_empty();
         let is_safe = |line: &String| has_base && line.contains(parts.base);
-        let is_own = |own: &String| has_base && own.starts_with(parts.base);
+        let is_own =
+            |own: &String| has_base && own.starts_with(parts.base) && !self.has_in_tailwind(own);
         let mut variants = parts.each_variant();
         variants.all(|variant| self.knows_variant(variant))
             && !self.safelist.iter().any(is_safe)
@@ -248,6 +249,12 @@ impl Vocabulary {
                 .iter()
                 .any(|table| table.roots.contains_key(name))
                 || (parts.base.is_empty() && !parts.variants.is_empty()))
+    }
+
+    /// Whether a class is there without the project's own rules for it.
+    pub fn has_in_tailwind(&self, class: &str) -> bool {
+        let is_plain = |table: &&Table| table.plain.contains_key(class);
+        self.tables.iter().any(is_plain) || self.root_of(class).is_some()
     }
 
     pub(super) fn knows_variant(&self, variant: &str) -> bool {

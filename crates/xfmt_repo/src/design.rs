@@ -84,7 +84,7 @@ impl Design<'_> {
             found
         });
         let mut found: Vec<Found> = found.into_iter().flatten().collect();
-        self.keep_unused(&mut found);
+        self.keep_unused(&mut found, &projects);
         problems.extend(found.into_iter().map(|(file, spot, misuse)| Problem {
             file,
             spot,
@@ -263,7 +263,7 @@ impl Design<'_> {
     }
 
     /// Takes out the classes that other code names, such as a style sheet or a test.
-    fn keep_unused(&self, found: &mut Vec<Found>) {
+    fn keep_unused(&self, found: &mut Vec<Found>, projects: &HashMap<String, Project>) {
         let is_about = |rule: Rule| rule != Rule::RestyledComponent;
         let of = |wanted: Rule| {
             let found = found
@@ -271,7 +271,12 @@ impl Design<'_> {
                 .filter(move |(_, _, misuse)| misuse.rule == wanted);
             found.map(|(_, _, misuse)| misuse.class.as_str())
         };
+        let vocabularies: Vec<_> = projects
+            .values()
+            .flat_map(|project| &project.vocabularies)
+            .collect();
         let wanted = Wanted {
+            vocabularies: &vocabularies,
             whole: of(Rule::UnknownClass).collect(),
             starts: of(Rule::DynamicClass).collect(),
         };
@@ -297,6 +302,7 @@ impl Design<'_> {
 
 /// Classes to look for in selectors.
 struct Wanted<'a> {
+    vocabularies: &'a [&'a Vocabulary],
     whole: HashSet<&'a str>,
     /// Those that code finishes.
     starts: HashSet<&'a str>,
@@ -314,7 +320,11 @@ impl Wanted<'_> {
             if self.whole.contains(name) {
                 found.insert(name.to_owned());
             }
-            let starts = self.starts.iter().filter(|start| name.starts_with(**start));
+            let is_own = |start: &&&str| {
+                let mut vocabularies = self.vocabularies.iter();
+                name.starts_with(**start) && !vocabularies.any(|known| known.has_in_tailwind(name))
+            };
+            let starts = self.starts.iter().filter(is_own);
             found.extend(starts.map(|start| (*start).to_owned()));
         }
     }

@@ -9,6 +9,12 @@ use crate::{config::Config, surroundings::portable};
 
 const OTHER_STYLES: &[&str] = &["scss", "sass", "less", "styl", "pcss", "postcss"];
 
+/// Whether a file can use classes that a style sheet elsewhere declares.
+pub(crate) fn has_markup(path: &Path) -> bool {
+    let ending = path.extension().and_then(|ending| ending.to_str());
+    ending.is_some_and(|ending| matches!(ending, "svelte" | "vue" | "tsx" | "jsx"))
+}
+
 /// Adds the style sheets that a run on a part of a repository doesn't cover.
 pub(crate) fn add_unread(files: &[(PathBuf, usize)], sheets: &mut Vec<(String, bool)>) {
     let is_css = |language: &usize| LANGUAGES[*language].name == "CSS";

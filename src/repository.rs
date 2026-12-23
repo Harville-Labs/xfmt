@@ -104,12 +104,12 @@ pub(crate) fn check(report: &mut Report, paths: &[PathBuf], config: &Config) {
     let mut sheets: Vec<_> = sheets
         .map(|(path, is_tailwind)| (scope.resolve(&path), is_tailwind))
         .collect();
-    let has_links = known
+    let needs_others = known
         .iter()
-        .any(|file| !file.summary.links.links.is_empty());
+        .any(|file| !file.summary.links.links.is_empty() || design::has_markup(&file.shown));
     if let Some(root) = scope.root.as_ref()
         && scope.view == View::Part
-        && has_links
+        && needs_others
         && let Some(mut listing) = listing_of(root, report.listing.take())
     {
         design::add_unread(&listing.files, &mut sheets);
