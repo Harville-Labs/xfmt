@@ -8,6 +8,7 @@ mod fixes;
 mod hostile;
 mod limits;
 mod native;
+mod proof;
 mod python_imports;
 mod python_mistakes;
 mod python_names;

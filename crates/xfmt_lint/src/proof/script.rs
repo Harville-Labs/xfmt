@@ -1,0 +1,161 @@
+use std::{ops::Range, path::Path};
+
+use crate::{
+    Rule,
+    code::{Code, word},
+};
+
+use super::Reader;
+
+const ONLY_CATCH: &str = "This passes when nothing is thrown. Use `expect(() => ...).toThrow(...)`, or `await expect(...).rejects.toThrow(...)`.";
+const UNAWAITED: &str =
+    "The test ends before this is checked. Put `await` in front, and make the test `async`.";
+const LONGEST_TEST: usize = 1 << 20;
+const LONGEST_CATCH: usize = 16;
+
+impl Reader<'_> {
+    pub(super) fn script(&mut self, path: &Path) {
+        let name = path.file_name().and_then(|name| name.to_str());
+        let is_collected =
+            name.is_some_and(|name| name.contains(".test.") || name.contains(".spec."));
+        let mut at = 0;
+        while at < self.tokens.len() {
+            match self.code(at) {
+                word::EXPECT if self.code(at + 1).is(b'(') => self.check_expect(at),
+                word::ASSERT => self.check_node_assert(at),
+                word::TEST | word::IT if is_collected && !self.previous(at).is(b'.') => {
+                    if let Some((title, close)) = self.script_test(at) {
+                        self.check_script_test(at, title + 1..close);
+                    }
+                }
+                _ => {}
+            }
+            at += 1;
+        }
+    }
+
+    /// The title and the closing bracket of `test("...", ...)`, `it.each(...)("...", ...)`.
+    fn script_test(&self, at: usize) -> Option<(usize, usize)> {
+        let mut open = at + 1;
+        while self.code(open).is(b'.') {
+            if !matches!(
+                self.text(open + 1),
+                b"each" | b"only" | b"concurrent" | b"sequential"
+            ) {
+                return None;
+            }
+            open += 2;
+        }
+        if open > at + 1 && self.code(open).is(b'(') && self.code(open + 1) != Code::STRING {
+            open = self.close_of(open)? + 1;
+        }
+        let has_title = self.code(open).is(b'(')
+            && self.code(open + 1) == Code::STRING
+            && self.code(open + 2).is(b',');
+        has_title.then_some(())?;
+        Some((open + 1, self.close_within(open, LONGEST_TEST)?))
+    }
+
+    fn check_script_test(&mut self, at: usize, arguments: Range<usize>) {
+        let is_body = |index: usize| {
+            self.code(index).is(b'{')
+                && (self.previous(index) == Code::ARROW || self.previous(index).is(b')'))
+        };
+        let Some(open) = arguments.clone().find(|&index| is_body(index)) else {
+            return;
+        };
+        let Some(close) = self.close_within(open, LONGEST_TEST) else {
+            return;
+        };
+        let body = open + 1..close;
+        if self.checks_only_in_catch(body.clone()) {
+            self.report(Rule::EmptyTest, at, ONLY_CATCH);
+        } else {
+            self.check_body(at, body);
+        }
+    }
+
+    fn checks_only_in_catch(&self, body: Range<usize>) -> bool {
+        let mut has_check = false;
+        let mut at = body.start;
+        while at < body.end {
+            if self.code(at) == word::CATCH && !self.previous(at).is(b'.') {
+                let open = (at..at + LONGEST_CATCH).find(|&at| self.code(at).is(b'{'));
+                let Some(close) = open.and_then(|open| self.close_of(open)) else {
+                    return false;
+                };
+                has_check |= (at..close).any(|at| self.code(at) == word::EXPECT);
+                at = close;
+            } else if self.code(at).is_word() && (self.is_check(at) || self.code(at) == word::THROW)
+            {
+                return false;
+            }
+            at += 1;
+        }
+        has_check
+    }
+
+    fn check_expect(&mut self, at: usize) {
+        let Some(close) = self.close_of(at + 1) else {
+            return;
+        };
+        let value = at + 2..close;
+        if !self.code(close + 1).is(b'.') {
+            return;
+        }
+        let first = self.text(close + 2);
+        if matches!(first, b"resolves" | b"rejects") {
+            self.check_unawaited(at);
+            return;
+        }
+        let open = close + 3;
+        let Some(end) = self.close_of(open).filter(|_| self.code(open).is(b'(')) else {
+            return;
+        };
+        let expected = open + 1..end;
+        let is_constant = match first {
+            b"toBe" | b"toEqual" | b"toStrictEqual" => self.is_same_literal(&value, &expected),
+            b"toBeTruthy" | b"toBeDefined" => self.is_always_true(value),
+            b"toBeFalsy" => value.len() == 1 && self.code(value.start) == word::LOWER_FALSE,
+            b"toBeGreaterThanOrEqual" => {
+                self.is_length(value) && expected.len() == 1 && self.text(expected.start) == b"0"
+            }
+            _ => false,
+        };
+        if is_constant {
+            self.report_constant(at);
+        }
+    }
+
+    fn check_unawaited(&mut self, at: usize) {
+        let before = self.previous(at);
+        let is_statement = before.is_any(b"{};") || (self.starts_line(at) && before.is(b')'));
+        if !is_statement {
+            return;
+        }
+        self.report(Rule::EmptyTest, at, UNAWAITED);
+    }
+
+    fn check_node_assert(&mut self, at: usize) {
+        let is_member = self.code(at + 1).is(b'.');
+        let open = at + 1 + 2 * usize::from(is_member);
+        if self.previous(at).is(b'.') || !self.code(open).is(b'(') {
+            return;
+        }
+        let Some(close) = self.close_of(open) else {
+            return;
+        };
+        let arguments = self.split(open + 1..close);
+        let name = if is_member { self.text(at + 2) } else { b"ok" };
+        let is_constant = match (name, arguments.as_slice()) {
+            (b"ok" | b"isTrue", [value, ..]) => self.is_always_true(value.clone()),
+            (b"equal" | b"strictEqual" | b"deepEqual", [left, right, ..]) => {
+                self.is_same_literal(left, right)
+            }
+            _ => false,
+        };
+        if is_constant {
+            self.report_constant(at);
+        }
+    }
+}

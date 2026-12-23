@@ -15,6 +15,7 @@ mod nesting;
 mod place;
 mod placeholder;
 mod project;
+mod proof;
 mod python;
 mod rule;
 mod safety;
@@ -125,6 +126,7 @@ impl Linter {
         };
         shape::check(syntax, source, &self.tokens.list, findings);
         security::check(path, syntax, source, &self.tokens.list, findings);
+        proof::check(path, syntax, source, &self.tokens.list, findings);
         if syntax.name == "Python" {
             self.python.limits = self.limits;
             self.python.check(path, layout, &mut self.tokens, findings);

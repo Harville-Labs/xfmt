@@ -122,4 +122,6 @@ rules! {
     BashInSh "bash-in-sh"
     FunctionLength "function-length"
     ParameterCount "parameter-count"
+    EmptyTest "empty-test"
+    ConstantAssertion "constant-assertion"
 }
