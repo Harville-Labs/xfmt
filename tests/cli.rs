@@ -163,10 +163,10 @@ fn agent_shortcuts_are_reported_in_every_language() {
         ("a.rs", "fn f() { todo!() }\n", "placeholder:"),
         (
             "a.go",
-            "var x = os.Getenv(\"A\")\n",
+            "package a\n\nvar x = os.Getenv(\"A\")\n",
             "scattered-environment:",
         ),
-        ("a.go", "<<<<<<< HEAD\n", "merge-conflict:"),
+        ("a.java", "<<<<<<< HEAD\n", "merge-conflict:"),
     ];
     for (name, source, rule) in cases {
         let (_, stdout, code) = xfmt(&[(name, source)], &["."]);
