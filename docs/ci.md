@@ -43,7 +43,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: Harville-Labs/xfmt@v0.3.0
         with:
-          args: --no-scripts
+          args: --skip types
 
   types:
     runs-on: ubuntu-latest
@@ -55,7 +55,7 @@ jobs:
           args: --only types
 ```
 
-The first job stays fast because it needs nothing else. On your computer, `xfmt .` still runs everything.
+The first job runs every check except `types`, so it needs no Python, and a check that you add later runs there without a change to your CI. On your computer, `xfmt .` still runs everything.
 
 ## GitLab CI
 

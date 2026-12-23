@@ -31,26 +31,37 @@ const NOT_FOUND: i32 = 127;
 type Found = BTreeMap<PathBuf, Vec<Line>>;
 
 /// Adds what the project's own checks find outside the files themselves. Without `runs_scripts`
-/// that is only which checks have no file. With `only`, it runs no other scripts.
-pub(crate) fn check(report: &mut Report, config: &Config, runs_scripts: bool, only: &[String]) {
+/// that is only which checks have no file. It runs only the scripts that are wanted.
+pub(crate) fn check(
+    report: &mut Report,
+    config: &Config,
+    runs_scripts: bool,
+    is_wanted: &dyn Fn(&str) -> bool,
+) {
     let mut found = Found::default();
     if config.is_whole() {
         note_stale(&mut found, config);
     }
     if runs_scripts && let Some(root) = config.root() {
-        run(report, &mut found, config, root, only);
+        run(report, &mut found, config, root, is_wanted);
     }
     add(report, found);
 }
 
 /// Runs the scripts of the project at once, after its files are formatted. A run on some files
 /// only starts those whose paths match one of them, and only reports what is wrong in them.
-fn run(report: &mut Report, found: &mut Found, config: &Config, root: &Path, only: &[String]) {
+fn run(
+    report: &mut Report,
+    found: &mut Found,
+    config: &Config,
+    root: &Path,
+    is_wanted: &dyn Fn(&str) -> bool,
+) {
     let is_whole = config.is_whole();
     let scripts = config
         .checks()
         .iter()
-        .filter(|check| only.is_empty() || only.contains(&check.name))
+        .filter(|check| is_wanted(&check.name))
         .filter_map(|check| match &check.kind {
             Kind::Script(program) if is_whole || check.has_file() => Some((&**check, program)),
             _ => None,

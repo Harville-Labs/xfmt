@@ -318,9 +318,19 @@ fn only_the_named_checks_run_and_nothing_changes() {
 
     let (_, findings, _) = run(folder.path(), &["--only", "format", "--only", "slow"]);
     assert_eq!(findings.lines().count(), 2, "{findings}");
+    let (_, findings, _) = run(folder.path(), &["--check", "--skip", "slow"]);
+    assert!(
+        findings.contains(" debug: ") && !findings.contains(" slow: "),
+        "{findings}"
+    );
+    let (code, _, errors) = run(folder.path(), &["--check", "--skip", "debug"]);
+    assert!(
+        code == Some(2) && errors.contains("no check `debug`"),
+        "{errors}"
+    );
     let (code, _, errors) = run(folder.path(), &["--only", "typos"]);
     assert!(
-        code == Some(2) && errors.contains("`typos` isn't a rule"),
+        code == Some(2) && errors.contains("no check `typos`"),
         "{errors}"
     );
 }

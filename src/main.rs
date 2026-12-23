@@ -65,6 +65,9 @@ struct Arguments {
     /// Report only this rule or custom check, and change nothing. Repeat it for more
     #[arg(long, value_name = "NAME", conflicts_with = "no_scripts")]
     only: Vec<String>,
+    /// Leave out this custom check, because another job of your CI runs it. Repeat it for more
+    #[arg(long, value_name = "NAME", conflicts_with = "only")]
+    skip: Vec<String>,
     /// Don't run the commands that `xfmt.toml` lists as checks, for code you don't trust
     #[arg(long)]
     no_scripts: bool,
@@ -72,7 +75,7 @@ struct Arguments {
     #[arg(long)]
     licenses: bool,
     /// Serve an editor over stdin and stdout with the Language Server Protocol
-    #[arg(long, conflicts_with_all = ["paths", "check", "safety_comments", "no_scripts", "only"])]
+    #[arg(long, conflicts_with_all = ["paths", "check", "safety_comments", "no_scripts", "only", "skip"])]
     lsp: bool,
 }
 
@@ -101,9 +104,9 @@ impl Report {
 }
 
 impl Report {
-    fn keep_only(&mut self, names: &[String]) {
+    fn keep(&mut self, is_wanted: &dyn Fn(&str) -> bool) {
         for (_, lines) in &mut self.lines {
-            lines.retain(|line| names.iter().any(|name| *name == line.rule));
+            lines.retain(|line| is_wanted(&line.rule));
         }
         self.lines.retain(|(_, lines)| !lines.is_empty());
     }
@@ -157,6 +160,12 @@ fn main() -> ExitCode {
     let mut report = Report::default();
     let mut unknown = arguments.only.clone();
     unknown.retain(|name| name != file::FORMAT && Rule::from_name(name).is_none());
+    unknown.extend_from_slice(&arguments.skip);
+    let is_wanted = |name: &str| {
+        let is_name = |other: &String| other == name;
+        let only = &arguments.only;
+        !arguments.skip.iter().any(is_name) && (only.is_empty() || only.iter().any(is_name))
+    };
     while let Some(project) = projects.next() {
         let Project {
             paths,
@@ -173,7 +182,7 @@ fn main() -> ExitCode {
             found.skipped.append(&mut nested.take_skipped());
             repository::check(&mut found, &paths, &config);
             let runs_scripts = is_named && !arguments.no_scripts;
-            scripts::check(&mut found, &config, runs_scripts, &arguments.only);
+            scripts::check(&mut found, &config, runs_scripts, &is_wanted);
         } else {
             found.lines.clear();
         }
@@ -184,14 +193,10 @@ fn main() -> ExitCode {
         found.errors.extend(errors);
         report.take_from(&mut found);
     }
-    if !arguments.only.is_empty() {
-        report.keep_only(&arguments.only);
-    }
-    let unknown = unknown.iter().map(|name| {
-        format!(
-            "`{name}` isn't a rule, and `xfmt.toml` has no check with this name. Correct `--only`."
-        )
-    });
+    report.keep(&is_wanted);
+    let unknown = unknown
+        .iter()
+        .map(|name| format!("`xfmt.toml` has no check `{name}`. Correct `--only` or `--skip`."));
     report.errors.extend(unknown);
     report.lines.sort_by(|left, right| left.0.cmp(&right.0));
     report.errors.sort();
