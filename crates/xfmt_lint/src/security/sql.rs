@@ -127,7 +127,7 @@ impl Scan<'_> {
     }
 }
 
-fn is_query(text: &[u8]) -> bool {
+pub(crate) fn is_query(text: &[u8]) -> bool {
     let text = String::from_utf8_lossy(text).to_ascii_lowercase();
     let start = text.trim_start_matches(|letter: char| !letter.is_ascii_alphabetic());
     let mut words = start.split_ascii_whitespace();
@@ -141,13 +141,13 @@ fn is_query(text: &[u8]) -> bool {
     }
 }
 
-fn follows_comparison(text: &[u8]) -> bool {
+pub(crate) fn follows_comparison(text: &[u8]) -> bool {
     let text = text.trim_ascii_end();
     let ends_with_like = text.len() > 5 && text[text.len() - 5..].eq_ignore_ascii_case(b" like");
     ends_with_like || text.last().is_some_and(|byte| b"=<>".contains(byte))
 }
 
-fn names_sql(value: &[u8]) -> bool {
+pub(crate) fn names_sql(value: &[u8]) -> bool {
     let value = String::from_utf8_lossy(value);
     let words = value.split(|letter: char| !letter.is_ascii_alphanumeric());
     let mut has_name = false;

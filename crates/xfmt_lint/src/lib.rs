@@ -10,6 +10,7 @@ mod fstring;
 mod functions;
 mod hidden;
 mod infra;
+mod go;
 mod interner;
 mod limits;
 mod natural;
@@ -42,6 +43,7 @@ use xfmt_syntax::{Grammar, Kind, Span, Syntax};
 use crate::{
     component::{Scripts, Surroundings},
     curly::{Curly, Input},
+    go::Go,
     python::Python,
     security::Secrets,
     shell::Shell,
@@ -74,6 +76,7 @@ pub struct Linter {
     tokens: Tokens,
     python: Python,
     curly: Curly,
+    go: Go,
     mistakes: MistakeFinder,
     scripts: Scripts,
     secrets: Secrets,
@@ -143,6 +146,9 @@ impl Linter {
                 surroundings,
             };
             self.curly.check(&input, &mut self.tokens, findings);
+        }
+        if syntax.name == "Go" {
+            self.go.check(path, source, findings);
         }
         data::check(&mut self.mistakes, syntax, source, findings);
         fix::keep_marked_code(&layout, findings);

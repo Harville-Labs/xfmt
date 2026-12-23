@@ -128,4 +128,10 @@ rules! {
     UnpinnedVersion "unpinned-version"
     UntrustedCheckout "untrusted-checkout"
     PublicAccess "public-access"
+    Panic "panic"
+    DeferInLoop "defer-in-loop"
+    DeferredLock "deferred-lock"
+    CopiedLock "copied-lock"
+    LateWaitGroup "late-wait-group"
+    BareDuration "bare-duration"
 }

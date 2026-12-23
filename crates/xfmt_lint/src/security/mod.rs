@@ -11,6 +11,8 @@ mod tls;
 mod value;
 
 pub(crate) use markup::check_raw_tags;
+pub(crate) use random::names_secret;
+pub(crate) use sql::{follows_comparison, is_query, names_sql};
 
 use std::ops::Range;
 use std::path::Path;

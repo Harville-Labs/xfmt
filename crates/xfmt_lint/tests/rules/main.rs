@@ -6,6 +6,7 @@ mod css;
 mod data;
 mod fixes;
 mod hidden;
+mod go;
 mod hostile;
 mod infrastructure;
 mod limits;

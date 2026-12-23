@@ -105,7 +105,7 @@ impl Scan<'_> {
     }
 }
 
-fn names_secret(name: &[u8]) -> bool {
+pub(crate) fn names_secret(name: &[u8]) -> bool {
     let name: String = String::from_utf8_lossy(name)
         .chars()
         .filter(|letter| letter.is_ascii_alphanumeric())

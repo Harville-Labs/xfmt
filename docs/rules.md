@@ -14,10 +14,10 @@ Every rule is on, and each finding says how to fix the code. To turn a rule off 
 | `nesting` | All code languages | More than four levels of nested blocks |
 | `function-length` | All code languages but shell, Go and Lua | A function with more than 100 lines of code. Tests, and the parts of a list, a call or markup, don't count. |
 | `parameter-count` | All code languages but shell, Go and Lua | A function with more than seven parameters |
-| `swallowed-error` | Python, TypeScript, C++, Java, Kotlin, C# | An error that is caught and dropped. In Python, Java, Kotlin and C#, also any error in a longer `try` that is replaced by an empty value such as `None` or `[]`, with no log and no comment |
+| `swallowed-error` | Python, TypeScript, C++, Go, Java, Kotlin, C# | An error that is caught and dropped. In Python, Java, Kotlin and C#, also any error in a longer `try` that is replaced by an empty value such as `None` or `[]`, with no log and no comment |
 | `broad-catch` | Python | `except:` without the name of an error |
-| `placeholder` | TypeScript, Rust, C++, Java, Kotlin, C# | `todo!()`, or an error that says "not implemented" |
-| `debug` | Python, TypeScript, Rust | `breakpoint()`, `console.log`, `debugger` or `dbg!` |
+| `placeholder` | TypeScript, Rust, C++, Go, Java, Kotlin, C# | `todo!()`, or an error that says "not implemented" |
+| `debug` | Python, TypeScript, Rust, Go | `breakpoint()`, `console.log`, `debugger`, `dbg!` or `println(...)` in Go |
 | `skipped-test` | Python, TypeScript, Rust, Go | A test that is skipped without a reason, or `it.only` |
 | `empty-test` | Python, TypeScript | A test that can't fail: it does nothing, only prints its result, only checks in a `catch` that may never run, or doesn't await its `expect(...).rejects` |
 | `constant-assertion` | Python, TypeScript, Rust, C++ | An assertion that is always true, such as `assert True`, `expect(1).toBe(1)` or `len(a) >= 0` |
@@ -29,15 +29,15 @@ Every rule is on, and each finding says how to fix the code. To turn a rule off 
 
 | Rule | Languages | What it reports |
 |---|---|---|
-| `shell-injection` | Python, TypeScript, Rust, C, C++, GitHub Actions | A shell command built from a value. In a workflow, `${{ github.event.issue.title }}` or other text that anyone can write, inside `run` or `script` |
-| `sql-injection` | Python, TypeScript, Rust | A value put into the text of a query |
+| `shell-injection` | Python, TypeScript, Rust, C, C++, Go, GitHub Actions | A shell command built from a value. In a workflow, `${{ github.event.issue.title }}` or other text that anyone can write, inside `run` or `script` |
+| `sql-injection` | Python, TypeScript, Rust, Go | A value put into the text of a query |
 | `dynamic-code` | Python, TypeScript | `eval`, `exec` or `new Function` on text that isn't fixed |
 | `unsafe-load` | Python | A loader that can run code from the file, such as `yaml.load`, or `torch.load` with `weights_only=False` |
-| `unverified-tls` | Python, TypeScript, Rust, C, C++ | A connection that doesn't check the certificate |
+| `unverified-tls` | Python, TypeScript, Rust, C, C++, Go | A connection that doesn't check the certificate |
 | `raw-html` | TypeScript, Svelte | A name, a message or other text put into a page as HTML |
-| `predictable-file` | Python, C, C++ | A temporary file with a name that others can guess |
-| `weak-random` | Python, TypeScript | A password or token made with a predictable generator |
 | `secret` | All | A private key, or a key for AWS, GitHub, Anthropic, OpenAI, Slack or Stripe. In a Dockerfile, also a password, token or key in `ENV` or `ARG`, which stays in the image. The message never shows it. |
+| `predictable-file` | Python, C, C++, Go | A temporary file with a name that others can guess |
+| `weak-random` | Python, TypeScript, Go | A password or token made with a predictable generator |
 
 All of these but `secret` skip tests, examples and benchmarks.
 
@@ -58,21 +58,26 @@ An image from no known registry may be one you build yourself, so an `image` wit
 | `unused-import` ✓ | Python, TypeScript | An import that nothing uses |
 | `unsorted-imports` ✓ | Python, TypeScript | Imports out of order |
 | `unused-variable` ✓ | Python, TypeScript, shell | A name that nothing reads, unless it starts with `_` |
-| `unreachable` | Python, TypeScript, C, C++, shell | Code after a `return`, `raise`, `break` and the like |
-| `duplicate-case` | Python, TypeScript, Rust, C, C++, shell | A condition or a `case` that an earlier branch already has |
-| `same-operands` | Python, TypeScript, Rust, C, C++ | `a and a`, or `a.b == a.b` |
-| `identical-branches` | Rust, C, C++ | An `if` and its `else` that do the same |
-| `single-iteration` | Rust, C, C++ | A loop that always stops in its first round |
+| `unreachable` | Python, TypeScript, C, C++, Go, shell | Code after a `return`, `raise`, `break` and the like |
+| `duplicate-case` | Python, TypeScript, Rust, C, C++, Go, shell | A condition or a `case` that an earlier branch already has |
+| `same-operands` | Python, TypeScript, Rust, C, C++, Go | `a and a`, or `a.b == a.b` |
+| `identical-branches` | Rust, C, C++, Go | An `if` and its `else` that do the same |
+| `single-iteration` | Rust, C, C++, Go | A loop that always stops in its first round |
 | `duplicate-key` | Python, YAML, TOML, JSON, CSS | A key set twice in one place, a TOML table defined twice, or a CSS property set twice without being a fallback |
 | `useless-expression` | Python, TypeScript | A line that does nothing, such as `a == b` or `expect(a).toBeNull;` |
 | `useless-catch` | Python, TypeScript | An `except` or `catch` that only raises the error again |
 | `missing-raise` | Python, TypeScript | `ValueError("...")` or `new Error("...")` on its own |
 | `missing-interpolation` | Python, TypeScript | `"no {name}"` in an error or a log line, without the `f` or the backticks |
-| `nan-comparison` | Python, TypeScript | A comparison with NaN, which is never equal to anything |
+| `nan-comparison` | Python, TypeScript, Go | A comparison with NaN, which is never equal to anything |
 | `blocking-sleep` | Python, Rust | A `sleep` that blocks the thread in `async` code |
-| `needless-bool` | TypeScript, Rust, C, C++ | `true` and `false` chosen by a condition that could be used itself |
+| `needless-bool` | TypeScript, Rust, C, C++, Go | `true` and `false` chosen by a condition that could be used itself |
 | `collapsible-if` | TypeScript, Rust, C, C++ | An `if` in an `if` or `else` that could be one |
-| `empty-block` | TypeScript, C, C++, CSS | An `if` with nothing in it, or with a `;` right after its condition. In CSS, a rule, `@media`, `@supports` or `@container` with nothing in it |
+| `empty-block` | TypeScript, C, C++, Go, CSS | An `if` with nothing in it, or with a `;` right after its condition. In CSS, a rule, `@media`, `@supports` or `@container` with nothing in it |
+| `self-assignment` | Python, Go | `a = a` |
+| `format-arguments` | Python, Go | A text with more or fewer placeholders than values |
+| `strip-characters` | Python, Go | `a.lstrip("data:")` or `strings.TrimLeft(a, "data:")`, which removes any of those characters |
+| `empty-format` | Rust, Go | `format!` or `fmt.Sprintf` without placeholders |
+| `missing-timeout` | Python, Go | `requests.get(...)` without a `timeout`, `http.Get(...)`, or an `http.Client` without a `Timeout`, which wait forever when the server doesn't answer |
 | `assignment-in-condition` | TypeScript, C, C++ | `if (a = b)` |
 
 ## Python
@@ -93,17 +98,13 @@ An image from no known registry may be one you build yourself, so an `image` wit
 | `finally-exit` | A `return` in `finally`, which discards the error |
 | `raise-not-implemented` | `raise NotImplemented` |
 | `raised-text` | `raise "text"`, which fails with a `TypeError` |
-| `self-assignment` | `a = a` |
 | `dangling-task` | `asyncio.create_task(...)` whose result nothing keeps |
-| `missing-timeout` | `requests.get(...)` without a `timeout`, which waits forever when the server doesn't answer |
 | `blocking-request` | `requests.get(...)` in an `async` function |
 | `naive-utc` | `datetime.utcnow()`, which has no timezone |
 | `broad-raises` | `pytest.raises(Exception)`, which passes on a typo |
-| `format-arguments` | A text with more or fewer placeholders than values |
 | `loop-mutation` | `a.remove(b)` in a loop over `a`, which makes the loop skip items |
 | `loop-closure` | A `lambda` stored in a loop that will only see the loop's last value |
 | `unclosed-file` | `open(...).read()`, which never closes the file |
-| `strip-characters` | `a.lstrip("data:")`, which removes any of those characters |
 
 ## TypeScript and JavaScript
 
@@ -131,7 +132,25 @@ An image from no known registry may be one you build yourself, so an `image` wit
 | `bool-comparison` | `a == true` |
 | `filter-next` | `.filter(...).next()` instead of `.find(...)` |
 | `nth-zero` | `.nth(0)` instead of `.next()` |
-| `empty-format` | `format!` without placeholders |
+
+## Go
+
+| Rule | What it reports |
+|---|---|
+| `panic` | `panic(err)` in a function that could return the error |
+| `defer-in-loop` | `defer a.Close()` in a loop, which keeps every file open until the function returns |
+| `deferred-lock` | `defer mu.Lock()` right after `mu.Lock()`, which hangs |
+| `copied-lock` | A parameter or receiver that copies a `sync.Mutex`, or a struct in the same file that holds one |
+| `late-wait-group` | `wg.Add(1)` inside the goroutine that `wg.Wait()` should wait for |
+| `bare-duration` | `time.Sleep(10)`, which waits 10 nanoseconds |
+
+In Go, `swallowed-error` reports:
+
+- `if err != nil {}` with nothing in it
+- `json.Unmarshal`, `os.WriteFile`, `os.Rename` and the like on a line of their own. Write `_ =` before one whose error really doesn't matter.
+- `_` in place of the error when the other value is `nil` after a failure, as in `file, _ := os.Open(path)`
+
+It doesn't report every error that is ignored. For that, use [errcheck](https://github.com/kisielk/errcheck), which knows the types.
 
 ## C and C++
 
