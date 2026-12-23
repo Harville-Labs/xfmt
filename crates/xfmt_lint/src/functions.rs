@@ -87,10 +87,26 @@ pub(crate) fn check(
         marks_test: false,
         nesting: Nesting::default(),
     };
-    reader.read(style == Style::Unread || holds_tests(path));
+    if style == Style::Unread {
+        reader.read_nesting();
+    } else {
+        reader.read(holds_tests(path));
+    }
 }
 
 impl Reader<'_> {
+    fn read_nesting(&mut self) {
+        for (index, token) in self.tokens.iter().enumerate() {
+            let code = token.code();
+            if code.is_listed() {
+                self.nesting.word(self.tokens, index, code, false);
+            } else if code < Code::STRING {
+                self.nesting
+                    .symbol(code, self.limits.nesting, self.findings);
+            }
+        }
+    }
+
     fn read(&mut self, skips_functions: bool) {
         let has_directives = self.style
             == Style::Native {
