@@ -132,6 +132,21 @@ impl Manifests {
         })
     }
 
+    /// The file of a package in the repository that an import such as `@acme/ui/styles.css` means.
+    pub(crate) fn file_of(&self, from: &str) -> Option<String> {
+        let mut packages = self.packages.iter();
+        packages.find_map(|(folder, package)| {
+            let below = from
+                .strip_prefix(package.name.as_str())?
+                .strip_prefix('/')?;
+            let paths = exported(folder, below)
+                .into_iter()
+                .chain([below.to_owned()]);
+            let mut paths = paths.map(|path| join(folder, &path));
+            paths.find(|path| Path::new(path).is_file())
+        })
+    }
+
     pub(crate) fn all(&self) -> impl Iterator<Item = &Package> {
         self.packages.values()
     }
@@ -167,6 +182,20 @@ fn read(path: &str) -> Option<String> {
 }
 
 /// Reads the `package.json` in a folder, if there is one.
+/// The files that a package gives out under a name.
+fn exported(folder: &str, name: &str) -> Vec<String> {
+    let text = read(&format!("{folder}/package.json")).unwrap_or_default();
+    let manifest: Option<Value> = serde_json::from_str(&text).ok();
+    let exports = manifest
+        .as_ref()
+        .and_then(|manifest| manifest.get("exports"));
+    let mut paths = Vec::new();
+    if let Some(target) = exports.and_then(|exports| exports.get(format!("./{name}"))) {
+        collect_paths(target, &mut paths);
+    }
+    paths.into_iter().map(str::to_owned).collect()
+}
+
 fn read_package(folder: &str) -> Option<Package> {
     let text = read(&format!("{folder}/package.json"))?;
     Some(Package::read(&text, folder).unwrap_or_else(|| Package {

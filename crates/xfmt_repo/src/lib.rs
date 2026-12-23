@@ -4,6 +4,7 @@ mod cache;
 mod conventions;
 mod copies;
 mod dead;
+mod design;
 mod hashing;
 mod imports;
 mod manifest;
@@ -20,10 +21,12 @@ use xfmt_lint::{Definition, Rule, Spot, Summary};
 
 pub use crate::{
     cache::Cache,
+    design::{DesignSettings, Styles},
     parallel::{Work, in_parallel},
 };
 use crate::{
-    dead::Repository, imports::Imports, manifest::Manifests, parallel::beside, tree::Tree,
+    dead::Repository, design::Design, imports::Imports, manifest::Manifests, parallel::beside,
+    tree::Tree,
 };
 
 /// A file of the repository and what is in it.
@@ -78,6 +81,9 @@ pub struct Surroundings<'a> {
     /// Removes what is mentioned by files without a summary.
     pub narrow: &'a (dyn Fn(&mut Search) + Sync),
     pub view: View,
+    pub styles: &'a Styles,
+    /// The root of the repository, or nothing if there is none.
+    pub root: &'a str,
 }
 
 impl Surroundings<'_> {
@@ -114,6 +120,13 @@ fn check_uses(files: &[Known], surroundings: &Surroundings) -> Vec<Problem> {
     );
     let imports = Imports::new(&tree, &manifests, modules, surroundings);
     let uses = imports.check(&mut problems);
+    let design = Design {
+        tree: &tree,
+        manifests: &manifests,
+        styles: surroundings.styles,
+        root: surroundings.root,
+    };
+    design.check(&mut problems);
     if surroundings.view == View::Part {
         return problems;
     }

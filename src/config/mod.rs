@@ -1,4 +1,5 @@
 mod checks;
+mod design;
 mod hints;
 mod mistake;
 mod paths;
@@ -13,6 +14,7 @@ use std::{
 
 use ignore::gitignore::Gitignore;
 use xfmt_lint::Rule;
+use xfmt_repo::DesignSettings;
 use xfmt_syntax::Syntax;
 
 use self::{hints::Hints, paths::Override, settings::parse};
@@ -37,6 +39,7 @@ pub(crate) struct Config {
     pub(crate) keeps_safety_comments: bool,
     pub(crate) line_endings: Option<Ending>,
     pub(crate) hints: Hints,
+    pub(crate) design: DesignSettings,
     defaults: PathSettings,
     overrides: Vec<Override>,
     root: Option<PathBuf>,

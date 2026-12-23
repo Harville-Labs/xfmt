@@ -1,6 +1,6 @@
 mod c;
 mod component;
-mod css;
+pub mod css;
 pub mod go;
 mod json;
 mod mistakes;

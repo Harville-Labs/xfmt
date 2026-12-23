@@ -1,0 +1,615 @@
+package	tailwindcss	4.3.5
+theme	font-sans font-serif font-mono color-red-50 color-red-100 color-red-200 color-red-300 color-red-400 color-red-500 color-red-600 color-red-700 color-red-800 color-red-900 color-red-950 color-orange-50 color-orange-100 color-orange-200 color-orange-300 color-orange-400 color-orange-500 color-orange-600 color-orange-700 color-orange-800 color-orange-900 color-orange-950 color-amber-50 color-amber-100 color-amber-200 color-amber-300 color-amber-400 color-amber-500 color-amber-600 color-amber-700 color-amber-800 color-amber-900 color-amber-950 color-yellow-50 color-yellow-100 color-yellow-200 color-yellow-300 color-yellow-400 color-yellow-500 color-yellow-600 color-yellow-700 color-yellow-800 color-yellow-900 color-yellow-950 color-lime-50 color-lime-100 color-lime-200 color-lime-300 color-lime-400 color-lime-500 color-lime-600 color-lime-700 color-lime-800 color-lime-900 color-lime-950 color-green-50 color-green-100 color-green-200 color-green-300 color-green-400 color-green-500 color-green-600 color-green-700 color-green-800 color-green-900 color-green-950 color-emerald-50 color-emerald-100 color-emerald-200 color-emerald-300 color-emerald-400 color-emerald-500 color-emerald-600 color-emerald-700 color-emerald-800 color-emerald-900 color-emerald-950 color-teal-50 color-teal-100 color-teal-200 color-teal-300 color-teal-400 color-teal-500 color-teal-600 color-teal-700 color-teal-800 color-teal-900 color-teal-950 color-cyan-50 color-cyan-100 color-cyan-200 color-cyan-300 color-cyan-400 color-cyan-500 color-cyan-600 color-cyan-700 color-cyan-800 color-cyan-900 color-cyan-950 color-sky-50 color-sky-100 color-sky-200 color-sky-300 color-sky-400 color-sky-500 color-sky-600 color-sky-700 color-sky-800 color-sky-900 color-sky-950 color-blue-50 color-blue-100 color-blue-200 color-blue-300 color-blue-400 color-blue-500 color-blue-600 color-blue-700 color-blue-800 color-blue-900 color-blue-950 color-indigo-50 color-indigo-100 color-indigo-200 color-indigo-300 color-indigo-400 color-indigo-500 color-indigo-600 color-indigo-700 color-indigo-800 color-indigo-900 color-indigo-950 color-violet-50 color-violet-100 color-violet-200 color-violet-300 color-violet-400 color-violet-500 color-violet-600 color-violet-700 color-violet-800 color-violet-900 color-violet-950 color-purple-50 color-purple-100 color-purple-200 color-purple-300 color-purple-400 color-purple-500 color-purple-600 color-purple-700 color-purple-800 color-purple-900 color-purple-950 color-fuchsia-50 color-fuchsia-100 color-fuchsia-200 color-fuchsia-300 color-fuchsia-400 color-fuchsia-500 color-fuchsia-600 color-fuchsia-700 color-fuchsia-800 color-fuchsia-900 color-fuchsia-950 color-pink-50 color-pink-100 color-pink-200 color-pink-300 color-pink-400 color-pink-500 color-pink-600 color-pink-700 color-pink-800 color-pink-900 color-pink-950 color-rose-50 color-rose-100 color-rose-200 color-rose-300 color-rose-400 color-rose-500 color-rose-600 color-rose-700 color-rose-800 color-rose-900 color-rose-950 color-slate-50 color-slate-100 color-slate-200 color-slate-300 color-slate-400 color-slate-500 color-slate-600 color-slate-700 color-slate-800 color-slate-900 color-slate-950 color-gray-50 color-gray-100 color-gray-200 color-gray-300 color-gray-400 color-gray-500 color-gray-600 color-gray-700 color-gray-800 color-gray-900 color-gray-950 color-zinc-50 color-zinc-100 color-zinc-200 color-zinc-300 color-zinc-400 color-zinc-500 color-zinc-600 color-zinc-700 color-zinc-800 color-zinc-900 color-zinc-950 color-neutral-50 color-neutral-100 color-neutral-200 color-neutral-300 color-neutral-400 color-neutral-500 color-neutral-600 color-neutral-700 color-neutral-800 color-neutral-900 color-neutral-950 color-stone-50 color-stone-100 color-stone-200 color-stone-300 color-stone-400 color-stone-500 color-stone-600 color-stone-700 color-stone-800 color-stone-900 color-stone-950 color-mauve-50 color-mauve-100 color-mauve-200 color-mauve-300 color-mauve-400 color-mauve-500 color-mauve-600 color-mauve-700 color-mauve-800 color-mauve-900 color-mauve-950 color-olive-50 color-olive-100 color-olive-200 color-olive-300 color-olive-400 color-olive-500 color-olive-600 color-olive-700 color-olive-800 color-olive-900 color-olive-950 color-mist-50 color-mist-100 color-mist-200 color-mist-300 color-mist-400 color-mist-500 color-mist-600 color-mist-700 color-mist-800 color-mist-900 color-mist-950 color-taupe-50 color-taupe-100 color-taupe-200 color-taupe-300 color-taupe-400 color-taupe-500 color-taupe-600 color-taupe-700 color-taupe-800 color-taupe-900 color-taupe-950 color-black color-white spacing breakpoint-sm breakpoint-md breakpoint-lg breakpoint-xl breakpoint-2xl container-3xs container-2xs container-xs container-sm container-md container-lg container-xl container-2xl container-3xl container-4xl container-5xl container-6xl container-7xl text-xs text-xs--line-height text-sm text-sm--line-height text-base text-base--line-height text-lg text-lg--line-height text-xl text-xl--line-height text-2xl text-2xl--line-height text-3xl text-3xl--line-height text-4xl text-4xl--line-height text-5xl text-5xl--line-height text-6xl text-6xl--line-height text-7xl text-7xl--line-height text-8xl text-8xl--line-height text-9xl text-9xl--line-height font-weight-thin font-weight-extralight font-weight-light font-weight-normal font-weight-medium font-weight-semibold font-weight-bold font-weight-extrabold font-weight-black tracking-tighter tracking-tight tracking-normal tracking-wide tracking-wider tracking-widest leading-tight leading-snug leading-normal leading-relaxed leading-loose radius-xs radius-sm radius-md radius-lg radius-xl radius-2xl radius-3xl radius-4xl shadow-2xs shadow-xs shadow-sm shadow-md shadow-lg shadow-xl shadow-2xl inset-shadow-2xs inset-shadow-xs inset-shadow-sm drop-shadow-xs drop-shadow-sm drop-shadow-md drop-shadow-lg drop-shadow-xl drop-shadow-2xl text-shadow-2xs text-shadow-xs text-shadow-sm text-shadow-md text-shadow-lg ease-in ease-out ease-in-out animate-spin animate-ping animate-pulse animate-bounce blur-xs blur-sm blur-md blur-lg blur-xl blur-2xl blur-3xl perspective-dramatic perspective-near perspective-normal perspective-midrange perspective-distant aspect-video default-transition-duration default-transition-timing-function default-font-family default-font-feature-settings default-font-variation-settings default-mono-font-family default-mono-font-feature-settings default-mono-font-variation-settings blur shadow shadow-inner drop-shadow radius max-width-prose
+variant	plain	* ** first-letter first-line marker selection file placeholder backdrop details-content before after first last only odd even first-of-type last-of-type only-of-type visited target open default checked indeterminate placeholder-shown autofill optional required valid invalid user-valid user-invalid in-range out-of-range read-only empty focus-within hover focus focus-visible active enabled disabled inert motion-safe motion-reduce contrast-more contrast-less portrait landscape ltr rtl dark starting print forced-colors inverted-colors pointer-none pointer-coarse pointer-fine any-pointer-none any-pointer-coarse any-pointer-fine noscript
+variant	compound	not group peer in has
+variant	any	aria data supports
+variant	number	nth nth-last nth-of-type nth-last-of-type
+plain	--tw-divide-x-reverse	divide-x-reverse
+plain	--tw-divide-y-reverse	divide-y-reverse
+plain	--tw-duration	duration-initial
+plain	--tw-gradient-via-stops	via-none
+plain	--tw-inset-shadow-color	inset-shadow-initial
+plain	--tw-mask-radial-position	mask-radial-at-top mask-radial-at-top-left mask-radial-at-top-right mask-radial-at-bottom mask-radial-at-bottom-left mask-radial-at-bottom-right mask-radial-at-left mask-radial-at-right mask-radial-at-center
+plain	--tw-mask-radial-shape	mask-circle mask-ellipse
+plain	--tw-mask-radial-size	mask-radial-closest-side mask-radial-farthest-side mask-radial-closest-corner mask-radial-farthest-corner
+plain	--tw-ring-inset	ring-inset
+plain	--tw-scroll-snap-strictness	snap-mandatory snap-proximity
+plain	--tw-shadow-color	shadow-initial
+plain	--tw-space-x-reverse	space-x-reverse
+plain	--tw-space-y-reverse	space-y-reverse
+plain	--tw-text-shadow-color	text-shadow-initial
+plain	-moz-osx-font-smoothing,-webkit-font-smoothing	antialiased subpixel-antialiased
+plain	-webkit-backdrop-filter,backdrop-filter	backdrop-filter backdrop-blur backdrop-grayscale backdrop-invert backdrop-sepia
+plain	-webkit-box-decoration-break,box-decoration-break	box-decoration-slice box-decoration-clone decoration-slice decoration-clone
+plain	-webkit-hyphens,hyphens	hyphens-none hyphens-manual hyphens-auto
+plain	-webkit-user-select,user-select	select-none select-text select-all select-auto
+plain	accent-color	accent-auto
+plain	align-content	content-normal content-center content-start content-end content-center-safe content-end-safe content-between content-around content-evenly content-baseline content-stretch
+plain	align-items	items-center items-start items-end items-center-safe items-end-safe items-baseline items-baseline-last items-stretch
+plain	align-self	self-auto self-start self-end self-center self-end-safe self-center-safe self-stretch self-baseline self-baseline-last
+plain	appearance	appearance-none appearance-auto
+plain	backface-visibility	backface-visible backface-hidden
+plain	background-attachment	bg-fixed bg-local bg-scroll
+plain	background-blend-mode	bg-blend-normal bg-blend-multiply bg-blend-screen bg-blend-overlay bg-blend-darken bg-blend-lighten bg-blend-color-dodge bg-blend-color-burn bg-blend-hard-light bg-blend-soft-light bg-blend-difference bg-blend-exclusion bg-blend-hue bg-blend-saturation bg-blend-color bg-blend-luminosity
+plain	background-clip	bg-clip-text bg-clip-border bg-clip-padding bg-clip-content
+plain	background-image	bg-none bg-gradient-to-t bg-gradient-to-tr bg-gradient-to-r bg-gradient-to-br bg-gradient-to-b bg-gradient-to-bl bg-gradient-to-l bg-gradient-to-tl -bg-conic bg-conic bg-radial
+plain	background-origin	bg-origin-border bg-origin-padding bg-origin-content
+plain	background-position	bg-top bg-top-left bg-top-right bg-bottom bg-bottom-left bg-bottom-right bg-left bg-right bg-center bg-left-top bg-right-top bg-left-bottom bg-right-bottom
+plain	background-repeat	bg-repeat bg-no-repeat bg-repeat-x bg-repeat-y bg-repeat-round bg-repeat-space
+plain	background-size	bg-auto bg-cover bg-contain
+plain	block-size	block-full block-min block-max block-fit block-svh block-lvh block-dvh block-auto block-lh block-screen block-px
+plain	border-block-end-style,border-block-end-width	border-be
+plain	border-block-start-style,border-block-start-width	border-bs
+plain	border-block-style,border-block-width	border-y
+plain	border-bottom-left-radius	rounded-bl
+plain	border-bottom-left-radius,border-bottom-right-radius	rounded-b
+plain	border-bottom-left-radius,border-top-left-radius	rounded-l
+plain	border-bottom-right-radius	rounded-br
+plain	border-bottom-right-radius,border-top-right-radius	rounded-r
+plain	border-bottom-style,border-bottom-width	border-b
+plain	border-bottom-style,border-bottom-width,border-top-style,border-top-width	divide-y
+plain	border-collapse	border-collapse border-separate
+plain	border-end-end-radius	rounded-ee
+plain	border-end-end-radius,border-start-end-radius	rounded-e
+plain	border-end-start-radius	rounded-es
+plain	border-end-start-radius,border-start-start-radius	rounded-s
+plain	border-inline-end-style,border-inline-end-width	border-e
+plain	border-inline-end-width,border-inline-start-width,border-inline-style	divide-x
+plain	border-inline-start-style,border-inline-start-width	border-s
+plain	border-inline-style,border-inline-width	border-x
+plain	border-left-style,border-left-width	border-l
+plain	border-radius	rounded
+plain	border-right-style,border-right-width	border-r
+plain	border-spacing	border-spacing-px border-spacing-x-px border-spacing-y-px
+plain	border-start-end-radius	rounded-se
+plain	border-start-start-radius	rounded-ss
+plain	border-style	border-solid border-dashed border-dotted border-double border-hidden border-none divide-solid divide-dashed divide-dotted divide-double divide-none
+plain	border-style,border-width	border
+plain	border-top-left-radius	rounded-tl
+plain	border-top-left-radius,border-top-right-radius	rounded-t
+plain	border-top-right-radius	rounded-tr
+plain	border-top-style,border-top-width	border-t
+plain	border-width,clip-path,height,margin,overflow,padding,position,white-space,width	sr-only
+plain	bottom	bottom-auto bottom-full -bottom-full -bottom-px bottom-px
+plain	box-shadow	shadow ring inset-ring
+plain	box-sizing	box-border box-content
+plain	break-after	break-after-auto break-after-avoid break-after-all break-after-avoid-page break-after-page break-after-left break-after-right break-after-column
+plain	break-before	break-before-auto break-before-avoid break-before-all break-before-avoid-page break-before-page break-before-left break-before-right break-before-column
+plain	break-inside	break-inside-auto break-inside-avoid break-inside-avoid-page break-inside-avoid-column
+plain	caption-side	caption-top caption-bottom
+plain	clear	clear-start clear-end clear-right clear-left clear-both clear-none
+plain	clip-path,height,margin,overflow,padding,position,white-space,width	not-sr-only
+plain	color-scheme	scheme-normal scheme-dark scheme-light scheme-light-dark scheme-only-dark scheme-only-light
+plain	column-gap	gap-x-px
+plain	contain	contain-none contain-content contain-strict contain-size contain-inline-size contain-layout contain-paint contain-style
+plain	container-type	@container
+plain	content	content-none
+plain	cursor	cursor-auto cursor-default cursor-pointer cursor-wait cursor-text cursor-move cursor-help cursor-not-allowed cursor-none cursor-context-menu cursor-progress cursor-cell cursor-crosshair cursor-vertical-text cursor-alias cursor-copy cursor-no-drop cursor-grab cursor-grabbing cursor-all-scroll cursor-col-resize cursor-row-resize cursor-n-resize cursor-e-resize cursor-s-resize cursor-w-resize cursor-ne-resize cursor-nw-resize cursor-se-resize cursor-sw-resize cursor-ew-resize cursor-ns-resize cursor-nesw-resize cursor-nwse-resize cursor-zoom-in cursor-zoom-out
+plain	display	block inline-block inline hidden inline-flex table inline-table table-caption table-cell table-column table-column-group table-footer-group table-header-group table-row-group table-row flow-root flex grid inline-grid contents list-item
+plain	field-sizing	field-sizing-content field-sizing-fixed
+plain	fill	fill-none
+plain	filter	drop-shadow-none filter blur grayscale invert sepia drop-shadow
+plain	flex	flex-auto flex-initial flex-none
+plain	flex-basis	basis-auto basis-full basis-px
+plain	flex-direction	flex-row flex-row-reverse flex-col flex-col-reverse
+plain	flex-grow	grow flex-grow
+plain	flex-shrink	shrink flex-shrink
+plain	flex-wrap	flex-wrap flex-nowrap flex-wrap-reverse
+plain	float	float-start float-end float-right float-left float-none
+plain	font-stretch	font-stretch-normal font-stretch-ultra-condensed font-stretch-extra-condensed font-stretch-condensed font-stretch-semi-condensed font-stretch-semi-expanded font-stretch-expanded font-stretch-extra-expanded font-stretch-ultra-expanded
+plain	font-style	italic not-italic
+plain	font-variant-numeric	normal-nums ordinal slashed-zero lining-nums oldstyle-nums proportional-nums tabular-nums diagonal-fractions stacked-fractions
+plain	forced-color-adjust	forced-color-adjust-none forced-color-adjust-auto
+plain	gap	gap-px -space-x-px space-x-px -space-y-px space-y-px
+plain	grid-auto-flow	grid-flow-row grid-flow-col grid-flow-dense grid-flow-row-dense grid-flow-col-dense
+plain	height	h-full h-svw h-lvw h-dvw h-svh h-lvh h-dvh h-min h-max h-fit h-auto h-lh h-screen h-px
+plain	height,width	size-full size-svw size-lvw size-dvw size-svh size-lvh size-dvh size-min size-max size-fit size-auto size-px
+plain	inline-size	inline-full inline-min inline-max inline-fit inline-svw inline-lvw inline-dvw inline-auto inline-screen inline-px
+plain	inset	inset-auto inset-full -inset-full -inset-px inset-px
+plain	inset-block	inset-y-auto inset-y-full -inset-y-full -inset-y-px inset-y-px
+plain	inset-block-end	inset-be-auto inset-be-full -inset-be-full -inset-be-px inset-be-px
+plain	inset-block-start	inset-bs-auto inset-bs-full -inset-bs-full -inset-bs-px inset-bs-px
+plain	inset-inline	inset-x-auto inset-x-full -inset-x-full -inset-x-px inset-x-px
+plain	inset-inline-end	inset-e-auto inset-e-full -inset-e-full -inset-e-px inset-e-px end-auto end-full -end-full end-px -end-px
+plain	inset-inline-start	inset-s-auto inset-s-full -inset-s-full -inset-s-px inset-s-px start-auto start-full -start-full start-px -start-px
+plain	isolation	isolate isolation-auto
+plain	justify-content	justify-normal justify-center justify-start justify-end justify-center-safe justify-end-safe justify-between justify-around justify-evenly justify-baseline justify-stretch
+plain	justify-items	justify-items-normal justify-items-center justify-items-start justify-items-end justify-items-center-safe justify-items-end-safe justify-items-stretch
+plain	justify-self	justify-self-auto justify-self-start justify-self-end justify-self-center justify-self-end-safe justify-self-center-safe justify-self-stretch
+plain	left	left-auto left-full -left-full -left-px left-px
+plain	line-height	leading-px
+plain	list-style-position	list-inside list-outside
+plain	margin	m-auto -m-px m-px
+plain	margin-block	my-auto -my-px my-px
+plain	margin-block-end	mbe-auto -mbe-px mbe-px
+plain	margin-block-start	mbs-auto -mbs-px mbs-px
+plain	margin-bottom	mb-auto -mb-px mb-px
+plain	margin-inline	mx-auto -mx-px mx-px
+plain	margin-inline-end	me-auto -me-px me-px
+plain	margin-inline-start	ms-auto -ms-px ms-px
+plain	margin-left	ml-auto -ml-px ml-px
+plain	margin-right	mr-auto -mr-px mr-px
+plain	margin-top	mt-auto -mt-px mt-px
+plain	mask-clip	mask-clip-border mask-clip-padding mask-clip-content mask-clip-fill mask-clip-stroke mask-clip-view mask-no-clip
+plain	mask-composite	mask-add mask-subtract mask-intersect mask-exclude
+plain	mask-image	mask-none
+plain	mask-mode	mask-alpha mask-luminance mask-match
+plain	mask-origin	mask-origin-border mask-origin-padding mask-origin-content mask-origin-fill mask-origin-stroke mask-origin-view
+plain	mask-position	mask-top mask-top-left mask-top-right mask-bottom mask-bottom-left mask-bottom-right mask-left mask-right mask-center
+plain	mask-repeat	mask-repeat mask-no-repeat mask-repeat-x mask-repeat-y mask-repeat-round mask-repeat-space
+plain	mask-size	mask-auto mask-cover mask-contain
+plain	mask-type	mask-type-alpha mask-type-luminance
+plain	max-block-size	max-block-full max-block-min max-block-max max-block-fit max-block-svh max-block-lvh max-block-dvh max-block-lh max-block-screen max-block-none max-block-px
+plain	max-height	max-h-full max-h-svw max-h-lvw max-h-dvw max-h-svh max-h-lvh max-h-dvh max-h-min max-h-max max-h-fit max-h-lh max-h-screen max-h-none max-h-px
+plain	max-inline-size	max-inline-full max-inline-min max-inline-max max-inline-fit max-inline-svw max-inline-lvw max-inline-dvw max-inline-screen max-inline-none max-inline-px
+plain	max-width	max-w-full max-w-svw max-w-lvw max-w-dvw max-w-svh max-w-lvh max-w-dvh max-w-min max-w-max max-w-fit max-w-screen max-w-none max-w-px
+plain	max-width,width	container
+plain	min-block-size	min-block-full min-block-min min-block-max min-block-fit min-block-svh min-block-lvh min-block-dvh min-block-auto min-block-lh min-block-screen min-block-px
+plain	min-height	min-h-full min-h-svw min-h-lvw min-h-dvw min-h-svh min-h-lvh min-h-dvh min-h-min min-h-max min-h-fit min-h-auto min-h-lh min-h-screen min-h-px
+plain	min-inline-size	min-inline-full min-inline-min min-inline-max min-inline-fit min-inline-svw min-inline-lvw min-inline-dvw min-inline-auto min-inline-screen min-inline-px
+plain	min-width	min-w-full min-w-svw min-w-lvw min-w-dvw min-w-svh min-w-lvh min-w-dvh min-w-min min-w-max min-w-fit min-w-auto min-w-screen min-w-px
+plain	mix-blend-mode	mix-blend-normal mix-blend-multiply mix-blend-screen mix-blend-overlay mix-blend-darken mix-blend-lighten mix-blend-color-dodge mix-blend-color-burn mix-blend-hard-light mix-blend-soft-light mix-blend-difference mix-blend-exclusion mix-blend-hue mix-blend-saturation mix-blend-color mix-blend-luminosity mix-blend-plus-darker mix-blend-plus-lighter
+plain	object-fit	object-contain object-cover object-fill object-none object-scale-down
+plain	object-position	object-left-top object-right-top object-left-bottom object-right-bottom
+plain	order	order-none
+plain	outline,outline-offset,outline-style	outline-hidden
+plain	outline-style	outline-none outline-solid outline-dashed outline-dotted outline-double
+plain	outline-style,outline-width	outline
+plain	overflow	overflow-auto overflow-hidden overflow-clip overflow-visible overflow-scroll
+plain	overflow,text-overflow,white-space	truncate
+plain	overflow-wrap	wrap-anywhere wrap-break-word wrap-normal break-words
+plain	overflow-wrap,word-break	break-normal
+plain	overflow-x	overflow-x-auto overflow-x-hidden overflow-x-clip overflow-x-visible overflow-x-scroll
+plain	overflow-y	overflow-y-auto overflow-y-hidden overflow-y-clip overflow-y-visible overflow-y-scroll
+plain	overscroll-behavior	overscroll-auto overscroll-contain overscroll-none
+plain	overscroll-behavior-x	overscroll-x-auto overscroll-x-contain overscroll-x-none
+plain	overscroll-behavior-y	overscroll-y-auto overscroll-y-contain overscroll-y-none
+plain	padding	p-px
+plain	padding-block	py-px
+plain	padding-block-end	pbe-px
+plain	padding-block-start	pbs-px
+plain	padding-bottom	pb-px
+plain	padding-inline	px-px
+plain	padding-inline-end	pe-px
+plain	padding-inline-start	ps-px
+plain	padding-left	pl-px
+plain	padding-right	pr-px
+plain	padding-top	pt-px
+plain	place-content	place-content-center place-content-start place-content-end place-content-center-safe place-content-end-safe place-content-between place-content-around place-content-evenly place-content-baseline place-content-stretch
+plain	place-items	place-items-center place-items-start place-items-end place-items-center-safe place-items-end-safe place-items-baseline place-items-stretch
+plain	place-self	place-self-auto place-self-start place-self-end place-self-center place-self-end-safe place-self-center-safe place-self-stretch
+plain	pointer-events	pointer-events-none pointer-events-auto
+plain	position	static fixed absolute relative sticky
+plain	resize	resize-none resize-x resize-y resize
+plain	right	right-auto right-full -right-full -right-px right-px
+plain	rotate	rotate-none
+plain	row-gap	gap-y-px
+plain	scale	scale-none scale-3d
+plain	scroll-behavior	scroll-auto scroll-smooth
+plain	scroll-margin	-scroll-m-px scroll-m-px
+plain	scroll-margin-block	-scroll-my-px scroll-my-px
+plain	scroll-margin-block-end	-scroll-mbe-px scroll-mbe-px
+plain	scroll-margin-block-start	-scroll-mbs-px scroll-mbs-px
+plain	scroll-margin-bottom	-scroll-mb-px scroll-mb-px
+plain	scroll-margin-inline	-scroll-mx-px scroll-mx-px
+plain	scroll-margin-inline-end	-scroll-me-px scroll-me-px
+plain	scroll-margin-inline-start	-scroll-ms-px scroll-ms-px
+plain	scroll-margin-left	-scroll-ml-px scroll-ml-px
+plain	scroll-margin-right	-scroll-mr-px scroll-mr-px
+plain	scroll-margin-top	-scroll-mt-px scroll-mt-px
+plain	scroll-padding	scroll-p-px
+plain	scroll-padding-block	scroll-py-px
+plain	scroll-padding-block-end	scroll-pbe-px
+plain	scroll-padding-block-start	scroll-pbs-px
+plain	scroll-padding-bottom	scroll-pb-px
+plain	scroll-padding-inline	scroll-px-px
+plain	scroll-padding-inline-end	scroll-pe-px
+plain	scroll-padding-inline-start	scroll-ps-px
+plain	scroll-padding-left	scroll-pl-px
+plain	scroll-padding-right	scroll-pr-px
+plain	scroll-padding-top	scroll-pt-px
+plain	scroll-snap-align	snap-align-none snap-start snap-end snap-center
+plain	scroll-snap-stop	snap-normal snap-always
+plain	scroll-snap-type	snap-none snap-x snap-y snap-both
+plain	scrollbar-gutter	scrollbar-gutter-auto scrollbar-gutter-stable scrollbar-gutter-both
+plain	scrollbar-width	scrollbar-auto scrollbar-thin scrollbar-none
+plain	stroke	stroke-none
+plain	table-layout	table-auto table-fixed
+plain	text-align	text-left text-center text-right text-justify text-start text-end
+plain	text-decoration-line	underline overline line-through no-underline
+plain	text-decoration-style	decoration-solid decoration-double decoration-dotted decoration-dashed decoration-wavy
+plain	text-decoration-thickness	decoration-auto decoration-from-font
+plain	text-indent	-indent-px indent-px
+plain	text-overflow	text-ellipsis text-clip overflow-ellipsis
+plain	text-transform	uppercase lowercase capitalize normal-case
+plain	text-wrap	text-wrap text-nowrap text-balance text-pretty
+plain	top	top-auto top-full -top-full -top-px top-px
+plain	touch-action	touch-auto touch-none touch-manipulation touch-pan-x touch-pan-left touch-pan-right touch-pan-y touch-pan-up touch-pan-down touch-pinch-zoom
+plain	transform	transform-cpu transform-gpu transform-none transform
+plain	transform-box	transform-content transform-border transform-fill transform-stroke transform-view
+plain	transform-style	transform-flat transform-3d
+plain	transition-behavior	transition-discrete transition-normal
+plain	transition-duration,transition-property,transition-timing-function	transition
+plain	translate	translate-none -translate-full translate-full -translate-px translate-px -translate-x-full translate-x-full -translate-x-px translate-x-px -translate-y-full translate-y-full -translate-y-px translate-y-px -translate-z-px translate-z-px translate-3d
+plain	vertical-align	align-baseline align-top align-middle align-bottom align-text-top align-text-bottom align-sub align-super
+plain	visibility	visible invisible collapse
+plain	white-space	whitespace-normal whitespace-nowrap whitespace-pre whitespace-pre-line whitespace-pre-wrap whitespace-break-spaces
+plain	width	w-full w-svw w-lvw w-dvw w-svh w-lvh w-dvh w-min w-max w-fit w-auto w-screen w-px
+plain	will-change	will-change-auto will-change-scroll will-change-contents will-change-transform
+plain	word-break	break-all break-keep
+root	-inset	iqfa	inset,spacing	inset	
+root	inset	iqfa	inset,spacing	inset	
+root	-inset-x	iqfa	inset,spacing	inset-inline	
+root	inset-x	iqfa	inset,spacing	inset-inline	
+root	-inset-y	iqfa	inset,spacing	inset-block	
+root	inset-y	iqfa	inset,spacing	inset-block	
+root	-inset-s	iqfa	inset,spacing	inset-inline-start	
+root	inset-s	iqfa	inset,spacing	inset-inline-start	
+root	-inset-e	iqfa	inset,spacing	inset-inline-end	
+root	inset-e	iqfa	inset,spacing	inset-inline-end	
+root	-inset-bs	iqfa	inset,spacing	inset-block-start	
+root	inset-bs	iqfa	inset,spacing	inset-block-start	
+root	-inset-be	iqfa	inset,spacing	inset-block-end	
+root	inset-be	iqfa	inset,spacing	inset-block-end	
+root	-top	iqfa	inset,spacing	top	
+root	top	iqfa	inset,spacing	top	
+root	-right	iqfa	inset,spacing	right	
+root	right	iqfa	inset,spacing	right	
+root	-bottom	iqfa	inset,spacing	bottom	
+root	bottom	iqfa	inset,spacing	bottom	
+root	-left	iqfa	inset,spacing	left	
+root	left	iqfa	inset,spacing	left	
+root	-z	ia	z-index	z-index	
+root	z	ia	z-index	z-index	auto
+root	-order	ia	order	order	
+root	order	ia	order	order	first last
+root	-col	ia	grid-column	grid-column	
+root	col	ia	grid-column	grid-column	auto
+root	col-span	ia		grid-column	full
+root	-col-start	ia	grid-column-start	grid-column-start	
+root	col-start	ia	grid-column-start	grid-column-start	auto
+root	-col-end	ia	grid-column-end	grid-column-end	
+root	col-end	ia	grid-column-end	grid-column-end	auto
+root	-row	ia	grid-row	grid-row	
+root	row	ia	grid-row	grid-row	auto
+root	row-span	ia		grid-row	full
+root	-row-start	ia	grid-row-start	grid-row-start	
+root	row-start	ia	grid-row-start	grid-row-start	auto
+root	-row-end	ia	grid-row-end	grid-row-end	
+root	row-end	ia	grid-row-end	grid-row-end	auto
+root	-m	iqa	margin,spacing	margin	
+root	m	iqa	margin,spacing	margin	
+root	-mx	iqa	margin,spacing	margin-inline	
+root	mx	iqa	margin,spacing	margin-inline	
+root	-my	iqa	margin,spacing	margin-block	
+root	my	iqa	margin,spacing	margin-block	
+root	-ms	iqa	margin,spacing	margin-inline-start	
+root	ms	iqa	margin,spacing	margin-inline-start	
+root	-me	iqa	margin,spacing	margin-inline-end	
+root	me	iqa	margin,spacing	margin-inline-end	
+root	-mbs	iqa	margin,spacing	margin-block-start	
+root	mbs	iqa	margin,spacing	margin-block-start	
+root	-mbe	iqa	margin,spacing	margin-block-end	
+root	mbe	iqa	margin,spacing	margin-block-end	
+root	-mt	iqa	margin,spacing	margin-top	
+root	mt	iqa	margin,spacing	margin-top	
+root	-mr	iqa	margin,spacing	margin-right	
+root	mr	iqa	margin,spacing	margin-right	
+root	-mb	iqa	margin,spacing	margin-bottom	
+root	mb	iqa	margin,spacing	margin-bottom	
+root	-ml	iqa	margin,spacing	margin-left	
+root	ml	iqa	margin,spacing	margin-left	
+root	line-clamp	ia	line-clamp	-webkit-box-orient,-webkit-line-clamp,display,overflow	none
+root	block	iqfa	spacing	block-size	
+root	inline	iqfa	container,spacing	inline-size	
+root	flex	ifa		flex	
+root	aspect	fa	aspect	aspect-ratio	auto square
+root	max-w-screen	m	breakpoint	max-width	
+root	size	iqfa	size,spacing	height,width	
+root	w	iqfa	container,spacing,width	width	
+root	min-w	iqfa	container,min-width,spacing	min-width	
+root	max-w	iqfa	container,max-width,spacing	max-width	
+root	h	iqfa	height,spacing	height	
+root	min-h	iqfa	height,min-height,spacing	min-height	
+root	max-h	iqfa	height,max-height,spacing	max-height	
+root	min-inline	iqfa	container,spacing	min-inline-size	
+root	max-inline	iqfa	container,spacing	max-inline-size	
+root	min-block	iqfa	spacing	min-block-size	
+root	max-block	iqfa	spacing	max-block-size	
+root	shrink	ia		flex-shrink	
+root	grow	ia		flex-grow	
+root	basis	iqfa	container,flex-basis,spacing	flex-basis	
+root	border-spacing	iqa	border-spacing,spacing	border-spacing	
+root	border-spacing-x	iqa	border-spacing,spacing	border-spacing	
+root	border-spacing-y	iqa	border-spacing,spacing	border-spacing	
+root	origin	a	transform-origin	transform-origin	bottom bottom-left bottom-right center left right top top-left top-right
+root	perspective-origin	a	perspective-origin	perspective,perspective-origin	bottom bottom-left bottom-right center left right top top-left top-right
+root	perspective	a	perspective	perspective	none
+root	-translate	iqfa	spacing,translate	translate	
+root	translate	iqfa	spacing,translate	translate	
+root	-translate-x	iqfa	spacing,translate	translate	
+root	translate-x	iqfa	spacing,translate	translate	
+root	-translate-y	iqfa	spacing,translate	translate	
+root	translate-y	iqfa	spacing,translate	translate	
+root	-translate-z	iqa	spacing,translate	translate	
+root	translate-z	iqa	spacing,translate	translate	
+root	-scale	ia	scale	scale	
+root	scale	ia	scale	scale	
+root	-scale-x	ia	scale	scale	
+root	scale-x	ia	scale	scale	
+root	-scale-y	ia	scale	scale	
+root	scale-y	ia	scale	scale	
+root	-scale-z	ia	scale	scale	
+root	scale-z	ia	scale	scale	
+root	-rotate	ia	rotate	rotate	
+root	rotate	ia	rotate	rotate	
+root	-rotate-x	ia	rotate	transform	
+root	rotate-x	ia	rotate	transform	
+root	-rotate-y	ia	rotate	transform	
+root	rotate-y	ia	rotate	transform	
+root	-rotate-z	ia	rotate	transform	
+root	rotate-z	ia	rotate	transform	
+root	-skew	ia	skew	transform	
+root	skew	ia	skew	transform	
+root	-skew-x	ia	skew	transform	
+root	skew-x	ia	skew	transform	
+root	-skew-y	ia	skew	transform	
+root	skew-y	ia	skew	transform	
+root	transform	a		transform	
+root	zoom	ia		zoom	
+root	cursor	a	cursor	cursor	
+root	-scroll-m	iqa	scroll-margin,spacing	scroll-margin	
+root	scroll-m	iqa	scroll-margin,spacing	scroll-margin	
+root	-scroll-mx	iqa	scroll-margin,spacing	scroll-margin-inline	
+root	scroll-mx	iqa	scroll-margin,spacing	scroll-margin-inline	
+root	-scroll-my	iqa	scroll-margin,spacing	scroll-margin-block	
+root	scroll-my	iqa	scroll-margin,spacing	scroll-margin-block	
+root	-scroll-ms	iqa	scroll-margin,spacing	scroll-margin-inline-start	
+root	scroll-ms	iqa	scroll-margin,spacing	scroll-margin-inline-start	
+root	-scroll-me	iqa	scroll-margin,spacing	scroll-margin-inline-end	
+root	scroll-me	iqa	scroll-margin,spacing	scroll-margin-inline-end	
+root	-scroll-mbs	iqa	scroll-margin,spacing	scroll-margin-block-start	
+root	scroll-mbs	iqa	scroll-margin,spacing	scroll-margin-block-start	
+root	-scroll-mbe	iqa	scroll-margin,spacing	scroll-margin-block-end	
+root	scroll-mbe	iqa	scroll-margin,spacing	scroll-margin-block-end	
+root	-scroll-mt	iqa	scroll-margin,spacing	scroll-margin-top	
+root	scroll-mt	iqa	scroll-margin,spacing	scroll-margin-top	
+root	-scroll-mr	iqa	scroll-margin,spacing	scroll-margin-right	
+root	scroll-mr	iqa	scroll-margin,spacing	scroll-margin-right	
+root	-scroll-mb	iqa	scroll-margin,spacing	scroll-margin-bottom	
+root	scroll-mb	iqa	scroll-margin,spacing	scroll-margin-bottom	
+root	-scroll-ml	iqa	scroll-margin,spacing	scroll-margin-left	
+root	scroll-ml	iqa	scroll-margin,spacing	scroll-margin-left	
+root	scroll-p	iqa	scroll-padding,spacing	scroll-padding	
+root	scroll-px	iqa	scroll-padding,spacing	scroll-padding-inline	
+root	scroll-py	iqa	scroll-padding,spacing	scroll-padding-block	
+root	scroll-ps	iqa	scroll-padding,spacing	scroll-padding-inline-start	
+root	scroll-pe	iqa	scroll-padding,spacing	scroll-padding-inline-end	
+root	scroll-pbs	iqa	scroll-padding,spacing	scroll-padding-block-start	
+root	scroll-pbe	iqa	scroll-padding,spacing	scroll-padding-block-end	
+root	scroll-pt	iqa	scroll-padding,spacing	scroll-padding-top	
+root	scroll-pr	iqa	scroll-padding,spacing	scroll-padding-right	
+root	scroll-pb	iqa	scroll-padding,spacing	scroll-padding-bottom	
+root	scroll-pl	iqa	scroll-padding,spacing	scroll-padding-left	
+root	list	a	list-style-type	list-style-type	decimal disc none
+root	list-image	a	list-style-image	list-style-image	none
+root	columns	ia	columns,container	columns	auto
+root	auto-cols	iqa	grid-auto-columns	grid-auto-columns	auto fr max min
+root	auto-rows	iqa	grid-auto-rows	grid-auto-rows	auto fr max min
+root	grid-cols	ia	grid-template-columns	grid-template-columns	none subgrid
+root	grid-rows	ia	grid-template-rows	grid-template-rows	none subgrid
+root	gap	iqa	gap,spacing	gap	
+root	gap-x	iqa	gap,spacing	column-gap	
+root	gap-y	iqa	gap,spacing	row-gap	
+root	-space-x	iqa	space,spacing	gap	
+root	space-x	iqa	space,spacing	gap	
+root	-space-y	iqa	space,spacing	gap	
+root	space-y	iqa	space,spacing	gap	
+root	accent	am	accent-color,color	accent-color	current inherit transparent
+root	caret	am	caret-color,color	caret-color	current inherit transparent
+root	divide	am	border-color,color,divide-color	border-color	current inherit transparent
+root	scrollbar-thumb	am	color	scrollbar-color	current inherit transparent
+root	scrollbar-track	am	color	scrollbar-color	current inherit transparent
+root	tab	ia		tab-size	
+root	rounded	a	radius	border-radius	full none
+root	rounded-s	a	radius	border-end-start-radius,border-start-start-radius	full none
+root	rounded-e	a	radius	border-end-end-radius,border-start-end-radius	full none
+root	rounded-t	a	radius	border-top-left-radius,border-top-right-radius	full none
+root	rounded-r	a	radius	border-bottom-right-radius,border-top-right-radius	full none
+root	rounded-b	a	radius	border-bottom-left-radius,border-bottom-right-radius	full none
+root	rounded-l	a	radius	border-bottom-left-radius,border-top-left-radius	full none
+root	rounded-ss	a	radius	border-start-start-radius	full none
+root	rounded-se	a	radius	border-start-end-radius	full none
+root	rounded-ee	a	radius	border-end-end-radius	full none
+root	rounded-es	a	radius	border-end-start-radius	full none
+root	rounded-tl	a	radius	border-top-left-radius	full none
+root	rounded-tr	a	radius	border-top-right-radius	full none
+root	rounded-br	a	radius	border-bottom-right-radius	full none
+root	rounded-bl	a	radius	border-bottom-left-radius	full none
+root	border	iam	border-color,border-width,color	border-color,border-style,border-width	current inherit transparent
+root	border-x	iam	border-color,border-width,color	border-inline-color,border-inline-style,border-inline-width	current inherit transparent
+root	border-y	iam	border-color,border-width,color	border-block-color,border-block-style,border-block-width	current inherit transparent
+root	border-s	iam	border-color,border-width,color	border-inline-start-color,border-inline-start-style,border-inline-start-width	current inherit transparent
+root	border-e	iam	border-color,border-width,color	border-inline-end-color,border-inline-end-style,border-inline-end-width	current inherit transparent
+root	border-bs	iam	border-color,border-width,color	border-block-start-color,border-block-start-style,border-block-start-width	current inherit transparent
+root	border-be	iam	border-color,border-width,color	border-block-end-color,border-block-end-style,border-block-end-width	current inherit transparent
+root	border-t	iam	border-color,border-width,color	border-top-color,border-top-style,border-top-width	current inherit transparent
+root	border-r	iam	border-color,border-width,color	border-right-color,border-right-style,border-right-width	current inherit transparent
+root	border-b	iam	border-color,border-width,color	border-bottom-color,border-bottom-style,border-bottom-width	current inherit transparent
+root	border-l	iam	border-color,border-width,color	border-left-color,border-left-style,border-left-width	current inherit transparent
+root	divide-x	ia	border-width,divide-width	border-inline-end-width,border-inline-start-width,border-inline-style	
+root	divide-y	ia	border-width,divide-width	border-bottom-style,border-bottom-width,border-top-style,border-top-width	
+root	bg-size	a		background-size	
+root	bg-position	a		background-position	
+root	-bg-linear	ifm		--tw-gradient-position	
+root	bg-linear	ifam		--tw-gradient-position,background-image	to-b to-bl to-br to-l to-r to-t to-tl to-tr
+root	-bg-conic	ifam		background-image	
+root	bg-conic	ifam		background-image	
+root	bg-radial	am		background-image	
+root	bg	am	background-color,background-image,color	background-color,background-image,background-position	current inherit transparent
+root	from	pam	background-color,color,gradient-color-stop-positions	--tw-gradient-from,--tw-gradient-from-position,--tw-gradient-stops	current inherit transparent
+root	via	pam	background-color,color,gradient-color-stop-positions	--tw-gradient-stops,--tw-gradient-via,--tw-gradient-via-position,--tw-gradient-via-stops	current inherit transparent
+root	to	pam	background-color,color,gradient-color-stop-positions	--tw-gradient-stops,--tw-gradient-to,--tw-gradient-to-position	current inherit transparent
+root	mask	a		mask-image,mask-position	
+root	mask-size	a		mask-size	
+root	mask-position	a		mask-position	
+root	mask-x-from	iqpam	background-color,color	mask-composite,mask-image	current inherit transparent
+root	mask-x-to	iqpam	background-color,color	mask-composite,mask-image	current inherit transparent
+root	mask-y-from	iqpam	background-color,color	mask-composite,mask-image	current inherit transparent
+root	mask-y-to	iqpam	background-color,color	mask-composite,mask-image	current inherit transparent
+root	mask-t-from	iqpam	background-color,color	mask-composite,mask-image	current inherit transparent
+root	mask-t-to	iqpam	background-color,color	mask-composite,mask-image	current inherit transparent
+root	mask-r-from	iqpam	background-color,color	mask-composite,mask-image	current inherit transparent
+root	mask-r-to	iqpam	background-color,color	mask-composite,mask-image	current inherit transparent
+root	mask-b-from	iqpam	background-color,color	mask-composite,mask-image	current inherit transparent
+root	mask-b-to	iqpam	background-color,color	mask-composite,mask-image	current inherit transparent
+root	mask-l-from	iqpam	background-color,color	mask-composite,mask-image	current inherit transparent
+root	mask-l-to	iqpam	background-color,color	mask-composite,mask-image	current inherit transparent
+root	-mask-linear	ia		mask-composite,mask-image	
+root	mask-linear	ia		mask-composite,mask-image	
+root	mask-linear-from	iqpam	background-color,color	mask-composite,mask-image	current inherit transparent
+root	mask-linear-to	iqpam	background-color,color	mask-composite,mask-image	current inherit transparent
+root	mask-radial-at	a		--tw-mask-radial-position	
+root	mask-radial	a		mask-composite,mask-image	
+root	mask-radial-from	iqpam	background-color,color	mask-composite,mask-image	current inherit transparent
+root	mask-radial-to	iqpam	background-color,color	mask-composite,mask-image	current inherit transparent
+root	-mask-conic	ia		mask-composite,mask-image	
+root	mask-conic	ia		mask-composite,mask-image	
+root	mask-conic-from	iqpam	background-color,color	mask-composite,mask-image	current inherit transparent
+root	mask-conic-to	iqpam	background-color,color	mask-composite,mask-image	current inherit transparent
+root	fill	am	color,fill	fill	current inherit transparent
+root	stroke	iam	color,stroke,stroke-width	stroke,stroke-width	current inherit transparent
+root	object	a	object-position	object-position	bottom bottom-left bottom-right center left right top top-left top-right
+root	p	iqa	padding,spacing	padding	
+root	px	iqa	padding,spacing	padding-inline	
+root	py	iqa	padding,spacing	padding-block	
+root	ps	iqa	padding,spacing	padding-inline-start	
+root	pe	iqa	padding,spacing	padding-inline-end	
+root	pbs	iqa	padding,spacing	padding-block-start	
+root	pbe	iqa	padding,spacing	padding-block-end	
+root	pt	iqa	padding,spacing	padding-top	
+root	pr	iqa	padding,spacing	padding-right	
+root	pb	iqa	padding,spacing	padding-bottom	
+root	pl	iqa	padding,spacing	padding-left	
+root	-indent	iqa	spacing,text-indent	text-indent	
+root	indent	iqa	spacing,text-indent	text-indent	
+root	align	a		vertical-align	
+root	font	a	font,font-weight	font-family,font-weight	
+root	font-features	a		font-feature-settings	
+root	font-stretch	pa		font-stretch	
+root	placeholder	am	color,placeholder-color	color	current inherit transparent
+root	decoration	iam	color,text-decoration-color,text-decoration-thickness	text-decoration-color,text-decoration-thickness	current inherit transparent
+root	animate	a	animate	animation	none
+root	filter	a		filter	
+root	backdrop-filter	a		-webkit-backdrop-filter,backdrop-filter	
+root	blur	a	blur	filter	none
+root	backdrop-blur	a	backdrop-blur,blur	-webkit-backdrop-filter,backdrop-filter	none
+root	brightness	ia	brightness	filter	
+root	backdrop-brightness	ia	backdrop-brightness,brightness	-webkit-backdrop-filter,backdrop-filter	
+root	contrast	ia	contrast	filter	
+root	backdrop-contrast	ia	backdrop-contrast,contrast	-webkit-backdrop-filter,backdrop-filter	
+root	grayscale	ia	grayscale	filter	
+root	backdrop-grayscale	ia	backdrop-grayscale,grayscale	-webkit-backdrop-filter,backdrop-filter	
+root	-hue-rotate	ia	hue-rotate	filter	
+root	hue-rotate	ia	hue-rotate	filter	
+root	-backdrop-hue-rotate	ia	backdrop-hue-rotate,hue-rotate	-webkit-backdrop-filter,backdrop-filter	
+root	backdrop-hue-rotate	ia	backdrop-hue-rotate,hue-rotate	-webkit-backdrop-filter,backdrop-filter	
+root	invert	ia	invert	filter	
+root	backdrop-invert	ia	backdrop-invert,invert	-webkit-backdrop-filter,backdrop-filter	
+root	saturate	ia	saturate	filter	
+root	backdrop-saturate	ia	backdrop-saturate,saturate	-webkit-backdrop-filter,backdrop-filter	
+root	sepia	ia	sepia	filter	
+root	backdrop-sepia	ia	backdrop-sepia,sepia	-webkit-backdrop-filter,backdrop-filter	
+root	drop-shadow	am	color,drop-shadow,drop-shadow-color	--tw-drop-shadow,--tw-drop-shadow-color,filter	current inherit transparent
+root	backdrop-opacity	iqa	backdrop-opacity,opacity	-webkit-backdrop-filter,backdrop-filter	
+root	transition	a	transition-property	transition-duration,transition-property,transition-timing-function	all colors none opacity shadow transform
+root	delay	ia	transition-delay	transition-delay	
+root	duration	ia	transition-duration	transition-duration	
+root	ease	a	ease	transition-timing-function	initial linear
+root	will-change	a		will-change	
+root	content	a	content	content	
+root	contain	a		contain	
+root	leading	iqa	leading,spacing	line-height	none
+root	-tracking	a	tracking	letter-spacing	
+root	tracking	a	tracking	letter-spacing	
+root	outline	iam	color,outline-color,outline-width	outline-color,outline-style,outline-width	current inherit transparent
+root	-outline-offset	ia	outline-offset	outline-offset	
+root	outline-offset	ia	outline-offset	outline-offset	
+root	opacity	iqa	opacity	opacity	
+root	-underline-offset	ia	text-underline-offset	text-underline-offset	
+root	underline-offset	ia	text-underline-offset	text-underline-offset	auto
+root	text	am	color,text,text-color	color,font-size	current inherit transparent
+root	text-shadow	am	color,text-shadow,text-shadow-color	--tw-text-shadow-color,text-shadow	current inherit none transparent
+root	shadow	am	box-shadow-color,color,shadow	--tw-shadow-color,box-shadow	current inherit none transparent
+root	inset-shadow	am	box-shadow-color,color,inset-shadow	--tw-inset-shadow-color,box-shadow	current inherit none transparent
+root	ring	iam	color,ring-color,ring-width	--tw-ring-color,box-shadow	current inherit transparent
+root	inset-ring	iam	color,ring-color,ring-width	--tw-inset-ring-color,box-shadow	current inherit transparent
+root	ring-offset	iam	color,ring-offset-color,ring-offset-width	--tw-ring-offset-color,--tw-ring-offset-shadow,--tw-ring-offset-width	current inherit transparent
+root	@container	am		container-type	normal
+root	flex-shrink	ia		flex-shrink	
+root	flex-grow	ia		flex-grow	
+root	-start	iqfa	inset,spacing	inset-inline-start	
+root	start	iqfa	inset,spacing	inset-inline-start	
+root	-end	iqfa	inset,spacing	inset-inline-end	
+root	end	iqfa	inset,spacing	inset-inline-end	
+package	tw-animate-css	1.5.0
+theme	animation-delay-0 animation-delay-75 animation-delay-100 animation-delay-150 animation-delay-200 animation-delay-300 animation-delay-500 animation-delay-700 animation-delay-1000 animation-repeat-0 animation-repeat-1 animation-repeat-infinite animation-direction-normal animation-direction-reverse animation-direction-alternate animation-direction-alternate-reverse animation-fill-mode-none animation-fill-mode-forwards animation-fill-mode-backwards animation-fill-mode-both percentage-0 percentage-5 percentage-10 percentage-15 percentage-20 percentage-25 percentage-30 percentage-35 percentage-40 percentage-45 percentage-50 percentage-55 percentage-60 percentage-65 percentage-70 percentage-75 percentage-80 percentage-85 percentage-90 percentage-95 percentage-100 percentage-translate-full length-translate-px animate-in animate-out animate-accordion-down animate-accordion-up animate-collapsible-down animate-collapsible-up animate-caret-blink
+plain	--tw-enter-blur	blur-in
+plain	--tw-enter-opacity	fade-in
+plain	--tw-enter-rotate	spin-in -spin-in
+plain	--tw-enter-scale	zoom-in
+plain	--tw-enter-translate-x	slide-in-from-left slide-in-from-right slide-in-from-start slide-in-from-end
+plain	--tw-enter-translate-y	slide-in-from-top slide-in-from-bottom
+plain	--tw-exit-blur	blur-out
+plain	--tw-exit-opacity	fade-out
+plain	--tw-exit-rotate	spin-out -spin-out
+plain	--tw-exit-scale	zoom-out
+plain	--tw-exit-translate-x	slide-out-to-left slide-out-to-right slide-out-to-start slide-out-to-end
+plain	--tw-exit-translate-y	slide-out-to-top slide-out-to-bottom
+plain	animation	shadow-in shadow-out
+plain	animation-play-state	running paused
+root	animation-duration	iqa	animation-duration	animation-duration	initial
+root	animation-delay	iqa	animation-delay	animation-delay	initial
+root	repeat	iqa	animation-repeat	animation-iteration-count	initial
+root	direction	a	animation-direction	animation-direction	initial
+root	fill-mode	a	animation-fill-mode	animation-fill-mode	initial
+root	play-state	a		animation-play-state	initial
+root	blur-in	iqa	blur	--tw-enter-blur	
+root	blur-out	iqa	blur	--tw-exit-blur	
+root	shadow-in	a	shadow	animation	
+root	shadow-out	a	shadow	animation	
+root	fade-in	iqa	percentage	--tw-enter-opacity	
+root	fade-out	iqa	percentage	--tw-exit-opacity	
+root	zoom-in	iqfa	percentage	--tw-enter-scale	
+root	-zoom-in	iqfa	percentage	--tw-enter-scale	
+root	zoom-out	iqfa	percentage	--tw-exit-scale	
+root	-zoom-out	iqfa	percentage	--tw-exit-scale	
+root	spin-in	iqfa	rotate	--tw-enter-rotate	
+root	-spin-in	iqfa	rotate	--tw-enter-rotate	
+root	spin-out	iqfa	rotate	--tw-exit-rotate	
+root	-spin-out	iqfa	rotate	--tw-exit-rotate	
+root	slide-in-from-top	iqfa	length-translate,percentage,percentage-translate,translate	--tw-enter-translate-y	
+root	-slide-in-from-top	iqfa	length-translate,percentage,percentage-translate,translate	--tw-enter-translate-y	
+root	slide-in-from-bottom	iqfa	length-translate,percentage,percentage-translate,translate	--tw-enter-translate-y	
+root	-slide-in-from-bottom	iqfa	length-translate,percentage,percentage-translate,translate	--tw-enter-translate-y	
+root	slide-in-from-left	iqfa	length-translate,percentage,percentage-translate,translate	--tw-enter-translate-x	
+root	-slide-in-from-left	iqfa	length-translate,percentage,percentage-translate,translate	--tw-enter-translate-x	
+root	slide-in-from-right	iqfa	length-translate,percentage,percentage-translate,translate	--tw-enter-translate-x	
+root	-slide-in-from-right	iqfa	length-translate,percentage,percentage-translate,translate	--tw-enter-translate-x	
+root	slide-in-from-start	iqfa	length-translate,percentage,percentage-translate,translate	--tw-enter-translate-x	
+root	-slide-in-from-start	iqfa	length-translate,percentage,percentage-translate,translate	--tw-enter-translate-x	
+root	slide-in-from-end	iqfa	length-translate,percentage,percentage-translate,translate	--tw-enter-translate-x	
+root	-slide-in-from-end	iqfa	length-translate,percentage,percentage-translate,translate	--tw-enter-translate-x	
+root	slide-out-to-top	iqfa	length-translate,percentage,percentage-translate,translate	--tw-exit-translate-y	
+root	-slide-out-to-top	iqfa	length-translate,percentage,percentage-translate,translate	--tw-exit-translate-y	
+root	slide-out-to-bottom	iqfa	length-translate,percentage,percentage-translate,translate	--tw-exit-translate-y	
+root	-slide-out-to-bottom	iqfa	length-translate,percentage,percentage-translate,translate	--tw-exit-translate-y	
+root	slide-out-to-left	iqfa	length-translate,percentage,percentage-translate,translate	--tw-exit-translate-x	
+root	-slide-out-to-left	iqfa	length-translate,percentage,percentage-translate,translate	--tw-exit-translate-x	
+root	slide-out-to-right	iqfa	length-translate,percentage,percentage-translate,translate	--tw-exit-translate-x	
+root	-slide-out-to-right	iqfa	length-translate,percentage,percentage-translate,translate	--tw-exit-translate-x	
+root	slide-out-to-start	iqfa	length-translate,percentage,percentage-translate,translate	--tw-exit-translate-x	
+root	-slide-out-to-start	iqfa	length-translate,percentage,percentage-translate,translate	--tw-exit-translate-x	
+root	slide-out-to-end	iqfa	length-translate,percentage,percentage-translate,translate	--tw-exit-translate-x	
+root	-slide-out-to-end	iqfa	length-translate,percentage,percentage-translate,translate	--tw-exit-translate-x	
+root	delay	iqa	animation-delay,transition-delay	animation-delay,transition-delay	initial

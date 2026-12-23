@@ -20,7 +20,7 @@ enum Context {
 pub(super) fn same_meaning(mut before: Sheet, mut after: Sheet) -> Result<(), Unformattable> {
     loop {
         let offset = before.at;
-        let is_same = match (before.next()?, after.next()?) {
+        let is_same = match (before.next_piece()?, after.next_piece()?) {
             (None, None) => return Ok(()),
             (Some(old), Some(new)) => match (old.kind, new.kind) {
                 (PieceKind::Comment, PieceKind::Comment) => old.text == new.text,

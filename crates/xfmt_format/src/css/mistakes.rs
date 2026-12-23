@@ -1,7 +1,6 @@
 use std::{collections::HashSet, sync::LazyLock};
 
 use super::{
-    BYTE_ORDER_MARK,
     lex::{Kind, Lexer, name_end},
     statement::{End, PieceKind, Sheet},
     words,
@@ -90,19 +89,11 @@ pub(crate) fn find_mistakes<R: FnMut(Mistake, usize)>(
     source: &[u8],
     report: &mut R,
 ) -> Result<(), Unformattable> {
-    let mut sheet = Sheet {
-        source,
-        at: if source.starts_with(BYTE_ORDER_MARK) {
-            BYTE_ORDER_MARK.len()
-        } else {
-            0
-        },
-        depth: 0,
-    };
+    let mut sheet = Sheet::new(source);
     let mut blocks: Vec<Block> = Vec::new();
     let mut declarations: Vec<Declaration> = Vec::new();
     let mut order: Vec<usize> = Vec::new();
-    while let Some(piece) = sheet.next()? {
+    while let Some(piece) = sheet.next_piece()? {
         let index = blocks.last_mut().map_or(0, |block| {
             block.is_empty &= piece.kind == PieceKind::Close;
             block.statements += usize::from(piece.kind != PieceKind::Comment);

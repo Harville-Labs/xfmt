@@ -6,6 +6,7 @@ mod component;
 mod curly;
 mod custom;
 mod data;
+pub mod design;
 mod fallback;
 mod fix;
 mod fstring;

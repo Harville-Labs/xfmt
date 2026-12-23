@@ -11,6 +11,7 @@ mod words;
 
 pub(crate) use document::Document;
 pub(crate) use mistakes::find_mistakes;
+pub use statement::{End, Piece, PieceKind, Sheet};
 
 const USUAL_INDENT: usize = 2;
 const MAX_DEPTH: usize = 64;

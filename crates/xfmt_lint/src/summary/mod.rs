@@ -63,7 +63,7 @@ pub struct Spot {
 
 impl Spot {
     /// The place right after a text.
-    pub(crate) fn after(text: &[u8]) -> Self {
+    pub fn after(text: &[u8]) -> Self {
         let start = Self { line: 1, column: 1 };
         Spots::new(text, start).locate(text.len())
     }

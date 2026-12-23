@@ -1,5 +1,7 @@
 mod tag;
 
+use std::ops::Range;
+
 use memchr::{memchr, memchr2, memmem};
 
 use self::tag::Tag;
@@ -27,6 +29,19 @@ pub struct Component {
     pub scripts: Vec<Script>,
     /// Whether markup or styles are in another file, which can use names from the scripts.
     pub has_external_markup: bool,
+    /// The attributes that give an element its classes, if the reader was asked for them.
+    pub classes: Vec<ClassAttribute>,
+    /// What is in the top-level `<style>` elements, if the reader was asked for the classes.
+    pub styles: Vec<Range<usize>>,
+}
+
+/// An attribute such as `class="a"`, by its places in the file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClassAttribute {
+    pub element: Range<usize>,
+    pub name: Range<usize>,
+    /// Without the quotes around it.
+    pub value: Range<usize>,
 }
 
 /// Why the markup was not understood.
@@ -52,6 +67,15 @@ impl ComponentReader {
     }
 
     pub fn read(&self, source: &[u8]) -> Result<Component, Malformed> {
+        self.walk(source, false)
+    }
+
+    /// Reads the scripts, and the classes of the elements and the styles too.
+    pub fn read_with_classes(&self, source: &[u8]) -> Result<Component, Malformed> {
+        self.walk(source, true)
+    }
+
+    fn walk(&self, source: &[u8], reads_classes: bool) -> Result<Component, Malformed> {
         let mut walk = Walk {
             framework: self.framework,
             run: Run {
@@ -65,6 +89,7 @@ impl ComponentReader {
             source,
             open: Vec::new(),
             has_closed_interpolation: true,
+            reads_classes,
             component: Component::default(),
         };
         walk.run()?;
@@ -86,6 +111,7 @@ struct Walk<'a> {
     source: &'a [u8],
     open: Vec<Open<'a>>,
     has_closed_interpolation: bool,
+    reads_classes: bool,
     component: Component,
 }
 
@@ -160,10 +186,25 @@ impl<'a> Walk<'a> {
         let is_static = is_root && matches!(name, b"script" | b"style");
         let has_expressions = self.framework == Framework::Svelte && !is_static;
         let after_name = start + 1 + name.len();
-        let tag = Tag::read(&mut self.run, after_name, has_expressions).ok_or(Malformed {
+        let tag = Tag::read(
+            &mut self.run,
+            after_name,
+            has_expressions,
+            self.reads_classes,
+        )
+        .ok_or(Malformed {
             offset: start,
             reason: "this tag has no `>`",
         })?;
+        if self.reads_classes {
+            let element = start + 1..after_name;
+            let classes = tag.classes.iter().map(|(name, value)| ClassAttribute {
+                element: element.clone(),
+                name: name.clone(),
+                value: value.clone(),
+            });
+            self.component.classes.extend(classes);
+        }
         self.component.has_external_markup |= is_root && tag.has_source && name != b"script";
         if tag.is_closed || self.is_void(name) {
             return Ok(tag.end);
@@ -180,6 +221,9 @@ impl<'a> Walk<'a> {
             offset: start,
             reason: "this element is never closed",
         })?;
+        if self.reads_classes && is_root && name == b"style" {
+            self.component.styles.push(tag.end..end);
+        }
         let has_code = !self.source[tag.end..end].trim_ascii().is_empty();
         if is_root
             && name == b"script"
