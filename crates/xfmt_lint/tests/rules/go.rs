@@ -96,11 +96,19 @@ fn unfinished_code_is_reported_unless_it_fits_an_interface() {
         &[],
         &["panic(\"not implemented\")", "panic(\"TODO: b\")"],
     );
-    silent(rule, &[], &["panic(\"b is not implemented on Windows\")"]);
+    silent(
+        rule,
+        &[],
+        &[
+            "panic(\"b is not implemented on Windows\")",
+            "panic(\"not implemented for read-only sets\")",
+        ],
+    );
     let method = "package a\n\nfunc (a *A) B() { panic(\"not implemented\") }\n";
     let other_system =
         "//go:build !amd64\n\npackage a\n\nfunc b() {\n\tpanic(\"not implemented\")\n}\n";
-    assert_silent("a.go", rule, &[method, other_system]);
+    let stub = "package a\n\nfunc b() { panic(\"not implemented\") }\n";
+    assert_silent("a.go", rule, &[method, stub, other_system]);
 }
 
 #[test]

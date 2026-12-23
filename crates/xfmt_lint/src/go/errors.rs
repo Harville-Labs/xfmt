@@ -9,6 +9,7 @@ const UNUSED: &str = "Nothing checks this error, so the program goes on without 
 const PANIC: &str = "This stops the whole program, although the function can return the error. Return it: `return fmt.Errorf(\"read config: %w\", err)`.";
 const PLACEHOLDER: &str = "Implement this now, or delete the code path that reaches it.";
 
+const LONGEST_STUB: usize = 256;
 const FARTHEST_CONDITION: usize = 32;
 
 /// Functions whose result is `nil` when they fail, so the next line crashes.
@@ -145,9 +146,10 @@ impl<'a> Check<'a> {
             "implement me",
         ]
         .iter()
-        .any(|words| text.starts_with(words));
+        .any(|words| text.starts_with(words))
+            && !text.contains("implemented for ");
         if is_unfinished {
-            if !self.traits.is_for_some_systems && !self.is_one_line_method(id) {
+            if !self.traits.is_for_some_systems && !self.is_one_line_function(id) {
                 self.report(Rule::Placeholder, id, PLACEHOLDER);
             }
         } else if step.returns_error && !self.may_panic(id) && self.holds_error(argument) {
@@ -155,10 +157,13 @@ impl<'a> Check<'a> {
         }
     }
 
-    /// Whether this is all of a method on one line, which only makes a type fit an interface.
-    fn is_one_line_method(&self, id: Id) -> bool {
-        let line = self.source[..self.start(id)].rsplit('\n').next();
-        line.is_some_and(|line| line.starts_with("func ("))
+    /// Whether this is all of a function on one line, a stub that is there to fit an interface.
+    fn is_one_line_function(&self, id: Id) -> bool {
+        let end = self.start(id);
+        let before = &self.source.as_bytes()[end.saturating_sub(LONGEST_STUB)..end];
+        let mut lines = before.rsplitn(2, |&byte| byte == b'\n');
+        let line = lines.next();
+        lines.next().is_some() && line.is_some_and(|line| line.starts_with(b"func "))
     }
 
     /// Whether the name of the function or the condition above says that this may panic, such as
