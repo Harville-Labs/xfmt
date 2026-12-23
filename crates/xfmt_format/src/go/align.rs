@@ -1,9 +1,13 @@
 //! Lines up columns with spaces, like Go's `text/tabwriter`, and removes the marks of the printer.
 
+use memchr::memchr2_iter;
+
 use super::print::VERBATIM;
 
 /// The columns that a tab moves on to.
 const TAB: usize = 8;
+/// How many bytes are searched for a mark at once.
+const BLOCK: usize = 16;
 
 /// The text up to a tab or the end of a line.
 struct Cell {
@@ -70,7 +74,7 @@ impl Aligner {
                 continue;
             }
             if !is_mark(byte) {
-                at += find(&text[at..], is_mark);
+                at += find_mark(&text[at..]);
                 continue;
             }
             let count = text[start..at].iter().filter(|&&byte| byte & 0xc0 != 0x80);
@@ -138,6 +142,17 @@ impl Aligner {
     }
 }
 
+fn find_mark(text: &[u8]) -> usize {
+    let (blocks, _) = text.as_chunks::<BLOCK>();
+    let has_mark = |block: &[u8; BLOCK]| {
+        let marks = block.iter().map(|&byte| is_mark(byte));
+        marks.fold(false, |found, is_found| found | is_found)
+    };
+    let first = blocks.iter().position(has_mark).unwrap_or(blocks.len());
+    let start = first * BLOCK;
+    start + find(&text[start..], is_mark)
+}
+
 fn find(text: &[u8], matches: impl Fn(u8) -> bool) -> usize {
     text.iter()
         .position(|&byte| matches(byte))
@@ -173,7 +188,7 @@ fn section(text: &[u8]) -> (usize, bool) {
         at += indent;
         let mut is_alone = indent == 0;
         loop {
-            at += find(&text[at..], is_mark);
+            at += find_mark(&text[at..]);
             match text.get(at) {
                 None => return (at, has_columns),
                 Some(b'\x0c') => return (at + 1, has_columns),
@@ -198,13 +213,18 @@ fn section(text: &[u8]) -> (usize, bool) {
 }
 
 fn plain(text: &[u8], out: &mut Vec<u8>) {
-    for line in text.split_inclusive(|&byte| matches!(byte, b'\n' | b'\x0c')) {
-        let start = out.len();
-        let has_break = matches!(line.last(), Some(b'\n' | b'\x0c'));
-        out.extend_from_slice(&line[..line.len() - usize::from(has_break)]);
-        trim(start, out);
-        if has_break {
+    let mut copied = 0;
+    for end in memchr2_iter(b'\n', b'\x0c', text) {
+        let is_kept = text[end] == b'\n' && !matches!(text[..end].last(), Some(b' ' | b'\t'));
+        if !is_kept {
+            let start = out.len();
+            out.extend_from_slice(&text[copied..end]);
+            trim(start, out);
             out.push(b'\n');
+            copied = end + 1;
         }
     }
+    let start = out.len();
+    out.extend_from_slice(&text[copied..]);
+    trim(start, out);
 }
