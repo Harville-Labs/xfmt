@@ -12,6 +12,7 @@ import (
 	"go/constant"
 	"go/parser"
 	"go/token"
+	"iter"
 	"os"
 	"reflect"
 	"slices"
@@ -117,26 +118,46 @@ func (result *summary) addDirectives(owner string, group *ast.CommentGroup) {
 	}
 }
 
+func commentLines(file *ast.File) iter.Seq[string] {
+	return func(yield func(string) bool) {
+		for _, group := range file.Comments {
+			for _, comment := range group.List {
+				if !yieldLines(comment.Text, yield) {
+					return
+				}
+			}
+		}
+	}
+}
+
+func yieldLines(text string, yield func(string) bool) bool {
+	for line := range strings.SplitSeq(text, "\n") {
+		if !yield(line) {
+			return false
+		}
+	}
+	return true
+}
+
+func condition(line string) string {
+	text := strings.TrimSpace(line)
+	if parsed, err := constraint.Parse(text); err == nil {
+		return parsed.String()
+	}
+	return text
+}
+
 func (result *summary) addComments(file *ast.File) {
 	var old, conditions []string
-	for _, group := range file.Comments {
-		for _, comment := range group.List {
-			for line := range strings.SplitSeq(comment.Text, "\n") {
-				if constraint.IsGoBuild(line) || constraint.IsPlusBuild(line) {
-					text := strings.TrimSpace(line)
-					if condition, err := constraint.Parse(text); err == nil {
-						text = condition.String()
-					}
-					if constraint.IsGoBuild(line) {
-						conditions = append(conditions, text)
-					} else {
-						old = append(old, text)
-					}
-					continue
-				}
-				if text := strings.Map(keep, line); text != "" {
-					result.comments = append(result.comments, text)
-				}
+	for line := range commentLines(file) {
+		switch {
+		case constraint.IsGoBuild(line):
+			conditions = append(conditions, condition(line))
+		case constraint.IsPlusBuild(line):
+			old = append(old, condition(line))
+		default:
+			if text := strings.Map(dropRewritten, line); text != "" {
+				result.comments = append(result.comments, text)
 			}
 		}
 	}
@@ -150,15 +171,13 @@ func (result *summary) addComments(file *ast.File) {
 	result.constraint = strings.Join(conditions, "\n")
 }
 
-// Drops what gofmt rewrites in a comment: spaces, the marks of lists and headings, and quotes.
-func keep(letter rune) rune {
+func dropRewritten(letter rune) rune {
 	if unicode.IsSpace(letter) || strings.ContainsRune("•*+-.)#`'“”/", letter) {
 		return -1
 	}
 	return letter
 }
 
-// Writes everything about a node except positions, comments and parentheses.
 func write(out *strings.Builder, value reflect.Value) {
 	switch value.Kind() {
 	case reflect.Interface, reflect.Pointer:
