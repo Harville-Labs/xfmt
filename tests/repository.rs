@@ -1,10 +1,18 @@
 #![allow(clippy::unwrap_used)]
 
-use std::{fs, path::Path, process::Command};
+use std::{
+    fs,
+    path::Path,
+    process::Command,
+    time::{Duration, Instant},
+};
 
 use tempfile::TempDir;
 
 const COPY: &str = "def total(rows, rate):\n    result = 0\n    for row in rows:\n        if row.is_open:\n            result += row.price * rate\n    return round(result, 2)\n";
+
+/// Long enough for a slow machine, and far too short for work that grows with the square.
+const LIMIT: Duration = Duration::from_secs(30);
 
 fn folder(files: &[(&str, &str)]) -> TempDir {
     let folder = TempDir::new().unwrap();
@@ -366,4 +374,47 @@ fn a_mistake_in_what_a_project_says_names_the_fix() {
         assert_eq!(output.status.code(), Some(2), "{settings}: {error}");
         assert!(error.contains(message), "{settings}: {error}");
     }
+}
+
+#[test]
+fn many_imports_names_and_chains_take_linear_time() {
+    let many = 20_000;
+    let lines = |line: fn(usize) -> String| (0..many).map(line).collect::<String>();
+    let stars: String = (0..60)
+        .map(|n| format!("export * from './s{n}';\n"))
+        .collect();
+    let mut files = vec![
+        (".git/HEAD".to_owned(), String::new()),
+        ("package.json".to_owned(), "{\"private\": true}".to_owned()),
+        (
+            "a.ts".to_owned(),
+            lines(|n| format!("import {{ a{n} }} from './b';\n")),
+        ),
+        (
+            "b.ts".to_owned(),
+            lines(|n| format!("export const other{n} = 1;\n")),
+        ),
+        (
+            "c.ts".to_owned(),
+            lines(|n| format!("import c{n} from 'c{n}';\n")),
+        ),
+        (
+            "d.ts".to_owned(),
+            "import { gone } from './s0';\ngone();\n".to_owned(),
+        ),
+        ("e.py".to_owned(), lines(|_| format!("{COPY}\n\n"))),
+    ];
+    files.extend((0..60).map(|n| (format!("s{n}.ts"), stars.clone())));
+    let files: Vec<_> = files
+        .iter()
+        .map(|(name, text)| (&**name, &**text))
+        .collect();
+    let folder = folder(&files);
+    let start = Instant::now();
+    let found = check(folder.path(), &["."]);
+    assert!(start.elapsed() < LIMIT, "{:?}", start.elapsed());
+    let count = |rule: &str| found.iter().filter(|line| line.contains(rule)).count();
+    assert_eq!(count(" missing-export: "), many + 1);
+    assert_eq!(count(" undeclared-package: "), many);
+    assert_eq!(count(" dead-code: Nothing uses the constant"), many);
 }

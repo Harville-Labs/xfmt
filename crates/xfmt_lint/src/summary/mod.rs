@@ -211,8 +211,9 @@ struct Spots<'a> {
     source: &'a [u8],
     start: Spot,
     at: usize,
-    line_start: usize,
     line: u32,
+    /// How many characters there are before `at` on its line.
+    column: usize,
 }
 
 impl<'a> Spots<'a> {
@@ -221,29 +222,32 @@ impl<'a> Spots<'a> {
             source,
             start,
             at: 0,
-            line_start: 0,
             line: 0,
+            column: 0,
         }
     }
 
     fn locate(&mut self, offset: usize) -> Spot {
-        while offset < self.line_start {
-            let before = &self.source[..self.line_start - 1];
-            self.line -= 1;
-            self.line_start = memrchr(b'\n', before).map_or(0, |newline| newline + 1);
-            self.at = self.line_start;
+        let is_back = offset < self.at;
+        let between = &self.source[offset.min(self.at)..offset.max(self.at)];
+        let lines = memchr_iter(b'\n', between).count();
+        let lines = u32::try_from(lines).unwrap_or(u32::MAX);
+        if lines > 0 {
+            let before = &self.source[..offset];
+            let line_start = memrchr(b'\n', before).map_or(0, |newline| newline + 1);
+            self.column = characters(&before[line_start..]);
+        } else if is_back {
+            self.column -= characters(between);
+        } else {
+            self.column += characters(between);
         }
-        self.at = self.at.min(offset);
-        for newline in memchr_iter(b'\n', &self.source[self.at..offset]) {
-            self.line += 1;
-            self.line_start = self.at + newline + 1;
+        if is_back {
+            self.line -= lines;
+        } else {
+            self.line += lines;
         }
         self.at = offset;
-        let characters = self.source[self.line_start..offset]
-            .iter()
-            .filter(|&&byte| byte & 0xC0 != 0x80)
-            .count();
-        let column = u32::try_from(characters).unwrap_or(u32::MAX);
+        let column = u32::try_from(self.column).unwrap_or(u32::MAX);
         let first_column = if self.line == 0 { self.start.column } else { 1 };
         Spot {
             line: self.start.line + self.line,
@@ -256,6 +260,10 @@ impl<'a> Spots<'a> {
         let lines = memchr_iter(b'\n', &self.source[self.at..offset]).count();
         u32::try_from(lines).unwrap_or(u32::MAX)
     }
+}
+
+fn characters(text: &[u8]) -> usize {
+    text.iter().filter(|&&byte| byte & 0xC0 != 0x80).count()
 }
 
 fn code_at(tokens: &[Token], index: usize) -> crate::code::Code {
