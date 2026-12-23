@@ -71,6 +71,8 @@ jobs:
           if-no-files-found: error
 
   action:
+    if: github.ref_type == 'tag'
+    needs: release
     strategy:
       matrix:
         os: [ubuntu-latest, ubuntu-24.04-arm]
