@@ -61,7 +61,6 @@ its own line because of the leading hyphen.
 
 - minified files, which xfmt doesn't lint either. These have `.min.` in their name, or lines of more
   than 200 bytes and four statements on average.
-- files over 1 MB
 - anything it can't read. That includes a declaration without a colon, an unclosed bracket, string or
   comment, a `;` or a custom property outside a rule, `<!--`, and more than 64 levels of nesting.
   xfmt says where and why.

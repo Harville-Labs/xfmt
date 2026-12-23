@@ -39,6 +39,6 @@ Errors about xfmt itself go to standard error. The order of the findings is the 
 - Everything in folders called `migrations`, `node_modules`, `vendor` or `third_party`.
 - Generated files, known by their name (`.gen.`, `.generated.`, `_pb2.`, `.pb.`) or by a header such as `DO NOT EDIT`.
 - Lockfiles, and YAML, TOML and JSON files encrypted with SOPS.
-- Minified CSS, and [JSON and CSS files over 1 MB](json-differences.md#what-xfmt-never-rewrites).
+- [Minified CSS](css-differences.md#what-xfmt-never-rewrites), and [JSON files over 1 MB](json-differences.md#what-xfmt-never-rewrites).
 
 This also holds for files that you name one by one, as pre-commit does.
