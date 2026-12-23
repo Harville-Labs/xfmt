@@ -31,7 +31,7 @@ TICKS = [1, 3, 10, 30, 100, 300, 1000]
 WIDTH, LEFT, RIGHT = 820, 190, 70
 TOP, HEADING, ROW, BAR, GAP = 118, 32, 46, 14, 14
 NOTES = [
-    "Linters check different things. All use their default rules, except the two below that have none.",
+    "Linters check different things. All use their default rules, except the three below that have none.",
     "ESLint and Stylelint use their recommended sets, and clang-tidy its bugprone checks.",
     "Clippy and golangci-lint also check types, which xfmt does not, so those are not like for like.",
     "yamllint, Stylelint and ShellCheck take most of the time where they run, and check more than xfmt.",

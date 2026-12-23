@@ -53,6 +53,7 @@ SLOW = {
 UNTOUCHED = (b"DO NOT EDIT", b"@generated", b"ENC[AES256_GCM", b"\nsops:")
 TEMPLATE = b"{{"
 SCHEMA = b"$schema"
+LONGEST_CSS_LINE = 5_000
 PROGRAMS = {"Clippy": "cargo-clippy", "gofmt": "go"}
 STOPWATCH = """
 import subprocess, sys, time
@@ -173,6 +174,8 @@ def sample(corpora: list, suffixes: tuple, count: int, folder: pathlib.Path) -> 
         text = file.read_bytes()
         if any(marker in text for marker in UNTOUCHED):
             return False
+        if file.suffix == ".css":
+            return max(map(len, text.split(b"\n"))) < LONGEST_CSS_LINE
         if file.suffix == ".toml":
             return SCHEMA not in text and is_valid_toml(text)
         return file.suffix not in LANGUAGES["yaml"][1] or TEMPLATE not in text
@@ -212,7 +215,7 @@ def library(source: pathlib.Path, folder: pathlib.Path) -> None:
 
 def project(folder: pathlib.Path) -> None:
     """Copies this repository's Rust code in a style that neither xfmt nor rustfmt keeps."""
-    listed = ["git", "ls-files", "*.rs", "*Cargo.toml", "Cargo.lock"]
+    listed = ["git", "ls-files", "crates", "src", "tests", "Cargo.toml", "Cargo.lock", "LICENSE"]
     names = subprocess.run(listed, cwd=ROOT, capture_output=True, text=True, check=True).stdout
     for name in names.split():
         if not name.startswith("scripts/"):
