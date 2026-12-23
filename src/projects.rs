@@ -1,7 +1,10 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
-    sync::{Mutex, MutexGuard, PoisonError},
+    sync::{
+        Mutex, MutexGuard, PoisonError,
+        atomic::{AtomicBool, Ordering},
+    },
 };
 
 use crate::config::{self, Config, ConfigError};
@@ -60,6 +63,7 @@ fn root(path: &Path) -> Result<Option<PathBuf>, ConfigError> {
 pub(crate) struct Nested {
     projects: Mutex<BTreeSet<PathBuf>>,
     strays: Mutex<BTreeSet<PathBuf>>,
+    has_stray: AtomicBool,
     skipped: Mutex<Vec<PathBuf>>,
 }
 
@@ -73,6 +77,7 @@ impl Nested {
         } else if !has_settings() {
             return false;
         } else if config.root().is_some() {
+            self.has_stray.store(true, Ordering::Relaxed);
             &self.strays
         } else {
             &self.projects
@@ -93,7 +98,7 @@ impl Nested {
     }
 
     pub(crate) fn has_stray(&self) -> bool {
-        !lock(&self.strays).is_empty()
+        self.has_stray.load(Ordering::Relaxed)
     }
 
     pub(crate) fn take_projects(&self) -> BTreeSet<PathBuf> {

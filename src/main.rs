@@ -5,6 +5,7 @@ mod file;
 mod listing;
 mod lsp;
 mod position;
+mod print;
 mod project;
 mod projects;
 mod protected;
@@ -14,7 +15,7 @@ mod surroundings;
 mod whitespace;
 
 use std::{
-    io::{self, Write},
+    io,
     path::PathBuf,
     process::ExitCode,
     sync::{Arc, Mutex, PoisonError},
@@ -23,7 +24,6 @@ use std::{
 use clap::Parser;
 use ignore::WalkState;
 use xfmt_format::Formatter;
-use xfmt_lint::Spot;
 use xfmt_repo::Known;
 use xfmt_syntax::{LANGUAGES, Scanner};
 
@@ -40,6 +40,7 @@ const XFMT_LICENSE: &str = include_str!("../LICENSE");
 const CLEAN: u8 = 0;
 const FINDINGS: u8 = 1;
 const FAILED: u8 = 2;
+const OUTPUT_BUFFER: usize = 1 << 16;
 
 /// Format every file in place and print what still breaks the rules.
 #[derive(Parser)]
@@ -70,6 +71,8 @@ struct Report {
     waiting: Vec<PathBuf>,
     /// What the files say about each other.
     known: Vec<Known>,
+    /// What the run didn't read, apart from what it didn't even look into.
+    skipped: Vec<PathBuf>,
     /// The project around the paths, if it had to be looked at.
     listing: Option<Listing>,
 }
@@ -78,7 +81,22 @@ impl Report {
     fn add(&mut self, other: Self) {
         self.lines.extend(other.lines);
         self.errors.extend(other.errors);
+        self.waiting.extend(other.waiting);
         self.known.extend(other.known);
+        self.skipped.extend(other.skipped);
+    }
+}
+
+/// What one thread finds. It adds that to the whole when the thread is done.
+struct Share<'a> {
+    report: Report,
+    whole: &'a Mutex<Report>,
+}
+
+impl Drop for Share<'_> {
+    fn drop(&mut self) {
+        let mut whole = self.whole.lock().unwrap_or_else(PoisonError::into_inner);
+        whole.add(std::mem::take(&mut self.report));
     }
 }
 
@@ -115,7 +133,8 @@ fn main() -> ExitCode {
         let mut found = run(&paths, mode, &config, &nested);
         let strays = nested.take_strays();
         if strays.is_empty() {
-            repository::check(&mut found, &paths, &config, nested.take_skipped());
+            found.skipped.append(&mut nested.take_skipped());
+            repository::check(&mut found, &paths, &config);
         } else {
             found.lines.clear();
         }
@@ -128,32 +147,20 @@ fn main() -> ExitCode {
     }
     report.lines.sort_by(|left, right| left.0.cmp(&right.0));
     report.errors.sort();
-    let mut stdout = io::BufWriter::new(io::stdout().lock());
-    let printed = report
-        .lines
-        .iter()
-        .flat_map(|(path, lines)| lines.iter().map(move |line| (path, line)))
-        .try_for_each(|(path, line)| {
-            let Line {
-                spot,
-                rule,
-                message,
-            } = line;
-            let (path, Spot { line, column }) = (path.display(), spot);
-            writeln!(stdout, "{path}:{line}:{column} {rule}: {message}")
-        })
-        .and_then(|()| stdout.flush());
+    let mut stdout = io::BufWriter::with_capacity(OUTPUT_BUFFER, io::stdout().lock());
+    let printed = print::print(&report.lines, &mut stdout);
     for error in &report.errors {
         eprintln!("xfmt: {error}");
     }
     let closed_early = printed.is_err_and(|error| error.kind() != io::ErrorKind::BrokenPipe);
-    ExitCode::from(if closed_early || !report.errors.is_empty() {
+    let code = if closed_early || !report.errors.is_empty() {
         FAILED
     } else if report.lines.is_empty() {
         CLEAN
     } else {
         FINDINGS
-    })
+    };
+    std::process::exit(code.into())
 }
 
 fn run(paths: &[PathBuf], mode: Mode, config: &Arc<Config>, nested: &Arc<Nested>) -> Report {
@@ -197,12 +204,17 @@ fn pass(
     builder.build_parallel().run(|| {
         let mut worker = Worker::of_project(config.root());
         let mut formatters: Vec<_> = LANGUAGES.iter().map(Formatter::new).collect();
-        let (report, scanners) = (&report, &scanners);
+        let scanners = &scanners;
+        let mut share = Share {
+            report: Report::default(),
+            whole: &report,
+        };
         Box::new(move |entry| {
+            let report = &mut share.report;
             let entry = match entry {
                 Ok(entry) => entry,
                 Err(error) => {
-                    lock(report).errors.push(error.to_string());
+                    report.errors.push(error.to_string());
                     return WalkState::Continue;
                 }
             };
@@ -212,7 +224,7 @@ fn pass(
             let path = entry.path();
             let Some((index, syntax)) = select::language(&entry, config) else {
                 if entry.file_type().is_some_and(|kind| kind.is_file()) {
-                    nested.skip(path);
+                    report.skipped.push(path.to_owned());
                 }
                 return WalkState::Continue;
             };
@@ -235,13 +247,12 @@ fn pass(
                 is_checked: true,
                 is_read: true,
             });
-            let mut report = lock(report);
             match result {
                 Ok(None) => report.waiting.push(path.to_owned()),
                 Ok(Some(lines)) => {
                     match known {
                         Some(known) => report.known.push(known),
-                        None => nested.skip(path),
+                        None => report.skipped.push(path.to_owned()),
                     }
                     if !lines.is_empty() {
                         report.lines.push((path.to_owned(), lines));
@@ -253,8 +264,4 @@ fn pass(
         })
     });
     report.into_inner().unwrap_or_else(PoisonError::into_inner)
-}
-
-fn lock(report: &Mutex<Report>) -> std::sync::MutexGuard<'_, Report> {
-    report.lock().unwrap_or_else(PoisonError::into_inner)
 }

@@ -69,13 +69,9 @@ impl Scope {
 }
 
 /// Adds what is wrong between the files of the repository to what is wrong in each of them.
-pub(crate) fn check(
-    report: &mut Report,
-    paths: &[PathBuf],
-    config: &Config,
-    mut skipped: Vec<PathBuf>,
-) {
+pub(crate) fn check(report: &mut Report, paths: &[PathBuf], config: &Config) {
     let mut known = std::mem::take(&mut report.known);
+    let mut skipped = std::mem::take(&mut report.skipped);
     if known.is_empty() {
         return;
     }
