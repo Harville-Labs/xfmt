@@ -81,6 +81,10 @@ impl Hints {
         }
     }
 
+    pub(crate) fn is_empty(&self) -> bool {
+        self.used.is_empty() && self.provided.is_empty()
+    }
+
     /// Finds what the project says about code that isn't there. It has to see the whole project,
     /// as the path of each file from the root and what is in it.
     pub(crate) fn stale(&self, files: &[(&Path, &Summary)]) -> Vec<(Spot, String)> {

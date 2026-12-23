@@ -139,7 +139,7 @@ pub(crate) fn check(report: &mut Report, paths: &[PathBuf], config: &Config) {
         !config.hints.settle(problem.rule, &problem.subject, &path)
     });
     add(report, config, &known, problems);
-    if scope.view == View::Repository {
+    if scope.view == View::Repository && !config.hints.is_empty() {
         let places: Vec<_> = known.iter().map(place).collect();
         let summaries = known.iter().map(|file| &file.summary);
         let files: Vec<_> = places.iter().map(PathBuf::as_path).zip(summaries).collect();
@@ -148,6 +148,12 @@ pub(crate) fn check(report: &mut Report, paths: &[PathBuf], config: &Config) {
             .lines
             .extend(scope.settings_file().zip(lines_of(stale)));
     }
+    free_later(known);
+}
+
+/// Frees a list on a thread that nothing waits for, as the end of the run frees it anyway.
+fn free_later<T: Send + 'static>(list: Vec<T>) {
+    thread::spawn(move || drop(list));
 }
 
 fn lines_of(stale: Vec<(Spot, String)>) -> Option<Vec<Line>> {
