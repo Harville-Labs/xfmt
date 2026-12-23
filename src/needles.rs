@@ -34,8 +34,7 @@ impl<'a> Needles<'a> {
         if self.texts.is_empty() {
             return;
         }
-        let may_match =
-            |word: &&[u8]| self.lengths[usize::from(word[0])] & length_bit(word) != 0;
+        let may_match = |word: &&[u8]| self.lengths[usize::from(word[0])] & length_bit(word) != 0;
         for word in words.filter(may_match) {
             if let Some(found) = self.of(word) {
                 found.store(true, Ordering::Relaxed);

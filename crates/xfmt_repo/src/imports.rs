@@ -241,8 +241,7 @@ impl<'a> Imports<'a> {
                 }
             }
             Destination::Undeclared(package) => {
-                let is_known = undeclared.contains(&package)
-                    || known.summary.has_own_packages;
+                let is_known = undeclared.contains(&package) || known.summary.has_own_packages;
                 if !is_known {
                     let list = if is_python {
                         "the project's dependencies"

@@ -371,7 +371,8 @@ impl<'a> Reader<'a> {
                 kind => kind,
             };
             let spot = self.spots.locate(self.tokens[name].start());
-            self.links.leave_unused(spot, self.text(name), kind, is_public);
+            self.links
+                .leave_unused(spot, self.text(name), kind, is_public);
         }
     }
 

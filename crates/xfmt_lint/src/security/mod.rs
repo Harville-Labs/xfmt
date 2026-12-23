@@ -19,7 +19,12 @@ use std::path::Path;
 
 use xfmt_syntax::Syntax;
 
-use crate::{Finding, Message, Rule, code::Code, place::Place, token::{Token, Tokens}};
+use crate::{
+    Finding, Message, Rule,
+    code::Code,
+    place::Place,
+    token::{Token, Tokens},
+};
 
 pub(crate) use secret::Secrets;
 
