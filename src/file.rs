@@ -7,7 +7,7 @@ use std::{
 use memchr::memchr;
 use tempfile::NamedTempFile;
 use xfmt_format::{Formatter, Unformattable};
-use xfmt_lint::{Finding, Linter, Rule};
+use xfmt_lint::{Finding, Linter, Rule, allow_safety_comments};
 use xfmt_syntax::{Scanner, Span, Syntax};
 
 use crate::{authored, position::Positions, protected, whitespace};
@@ -27,6 +27,7 @@ pub(crate) struct Job<'a> {
     pub(crate) syntax: &'a Syntax,
     pub(crate) scanner: &'a Scanner,
     pub(crate) allowed: &'a [Rule],
+    pub(crate) keeps_safety_comments: bool,
 }
 
 /// Something to report about the text in `Worker::source`.
@@ -150,6 +151,9 @@ impl Worker {
         );
         self.findings
             .retain(|finding| !job.allowed.contains(&finding.rule));
+        if job.keeps_safety_comments {
+            allow_safety_comments(job.syntax, &self.source, &self.spans, &mut self.findings);
+        }
     }
 
     /// Fixes and formats until nothing changes, and returns whether that made a difference. It

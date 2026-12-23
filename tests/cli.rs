@@ -304,3 +304,31 @@ fn scripts_in_a_component_are_formatted_and_linted_in_place() {
     let written = fs::read_to_string(directory.path().join("a.svelte")).unwrap();
     assert_eq!(written, formatted);
 }
+
+const UNSAFE: &str = "fn f(p: *const u8) -> u8 {
+    // SAFETY: The caller checked `p`,
+    // and nothing else writes to it.
+    let value =
+        unsafe { *p };
+    // SAFETY: Nothing here is unsafe.
+    let unsafe_name = value;
+    // Adds one.
+    unsafe_name + 1
+}
+";
+
+#[test]
+fn safety_comments_stay_above_unsafe_code_with_the_flag_or_the_setting() {
+    let lines = |files: &[(&str, &str)], arguments: &[&str]| -> Vec<String> {
+        let (_, stdout, _) = xfmt(files, arguments);
+        let places = stdout.lines().filter(|line| line.contains(" comment: "));
+        places
+            .map(|line| line.split(':').nth(1).unwrap().to_owned())
+            .collect()
+    };
+    let code = ("a.rs", UNSAFE);
+    assert_eq!(lines(&[code], &["."]), ["2", "3", "5", "7"]);
+    assert_eq!(lines(&[code], &["--safety-comments", "."]), ["5", "7"]);
+    let setting = ("xfmt.toml", "safety-comments = true\n");
+    assert_eq!(lines(&[code, setting], &["."]), ["5", "7"]);
+}

@@ -13,8 +13,10 @@ use xfmt_lint::Rule;
 pub(crate) const FILE_NAME: &str = "xfmt.toml";
 
 #[derive(Deserialize, Default)]
-#[serde(deny_unknown_fields)]
+#[serde(deny_unknown_fields, rename_all = "kebab-case")]
 struct Settings {
+    #[serde(default)]
+    safety_comments: bool,
     #[serde(default)]
     exclude: Vec<Spanned<String>>,
     #[serde(default)]
@@ -42,6 +44,7 @@ struct Target {
 /// The exceptions a repository makes, from the nearest `xfmt.toml`.
 #[derive(Default)]
 pub(crate) struct Config {
+    pub(crate) keeps_safety_comments: bool,
     root: PathBuf,
     targets: Vec<Target>,
     exclude: Option<Gitignore>,
@@ -196,6 +199,7 @@ fn parse(text: &str, root: PathBuf, targets: Vec<Target>) -> Result<Config, Mist
         })
         .collect::<Result<_, Mistake>>()?;
     Ok(Config {
+        keeps_safety_comments: settings.safety_comments,
         root,
         targets,
         exclude: Some(exclude),
