@@ -242,13 +242,14 @@ impl<'a> Reader<'a> {
         self.add(at, kind, from);
         if let Some(default) = default {
             let spot = self.spots.locate(self.tokens[default].start());
-            self.links.want(spot, short(stable_hash(b"default")));
+            let name = short(stable_hash(b"default"));
+            self.links.want(spot, name, self.text(default));
         }
         if let Some((open, close)) = braces {
             for part in self.parts(open, close) {
                 if self.code(part).is_word() {
                     let spot = self.spots.locate(self.tokens[part].start());
-                    self.links.want(spot, self.hash(part));
+                    self.links.want(spot, self.hash(part), self.text(part));
                 }
             }
         }

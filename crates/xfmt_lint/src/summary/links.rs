@@ -32,6 +32,7 @@ pub enum LinkKind {
 pub struct Wanted {
     pub spot: Spot,
     pub name: u32,
+    text: (u32, u32),
 }
 
 /// A name that a file defines at its top level and uses nowhere.
@@ -79,6 +80,11 @@ impl Links {
         self.text(definition.text)
     }
 
+    /// The name that an import asks for, or gives to the default export.
+    pub fn wanted_name(&self, wanted: &Wanted) -> &str {
+        self.text(wanted.text)
+    }
+
     fn text(&self, (start, end): (u32, u32)) -> &str {
         let range = start as usize..end as usize;
         self.text.get(range).unwrap_or_default()
@@ -122,20 +128,26 @@ impl Links {
 
     /// Adds a definition that its file doesn't use.
     pub(super) fn leave_unused(&mut self, spot: Spot, name: &[u8], kind: Kind, is_public: bool) {
-        let start = narrow(self.text.len());
-        self.text.push_str(&String::from_utf8_lossy(name));
+        let text = self.keep(name);
         self.unused.push(Definition {
             spot,
             name: short(stable_hash(name)),
             kind,
             is_public,
-            text: (start, narrow(self.text.len())),
+            text,
         });
     }
 
+    fn keep(&mut self, text: &[u8]) -> (u32, u32) {
+        let start = narrow(self.text.len());
+        self.text.push_str(&String::from_utf8_lossy(text));
+        (start, narrow(self.text.len()))
+    }
+
     /// Adds a name to the import that was added last.
-    pub(super) fn want(&mut self, spot: Spot, name: u32) {
-        self.wanted.push(Wanted { spot, name });
+    pub(super) fn want(&mut self, spot: Spot, name: u32, text: &[u8]) {
+        let text = self.keep(text);
+        self.wanted.push(Wanted { spot, name, text });
         if let Some(link) = self.links.last_mut() {
             link.wanted.1 = narrow(self.wanted.len());
         }

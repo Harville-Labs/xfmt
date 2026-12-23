@@ -11,7 +11,6 @@ mod parallel;
 mod python;
 mod requirements;
 mod script;
-mod source;
 mod tree;
 mod uses;
 

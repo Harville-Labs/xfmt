@@ -379,7 +379,7 @@ impl<'a> Reader<'a> {
         let mut at = from + usize::from(has_parentheses);
         while self.code(at).is_word() && (has_parentheses || !self.tokens[at].starts_line()) {
             let spot = self.spots.locate(self.tokens[at].start());
-            self.links.want(spot, self.hash(at));
+            self.links.want(spot, self.hash(at), self.text(at));
             at += if self.code(at + 1) == word::AS { 3 } else { 1 };
             if !self.code(at).is(b',') {
                 return;

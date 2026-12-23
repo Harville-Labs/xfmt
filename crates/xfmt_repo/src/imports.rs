@@ -10,7 +10,6 @@ use crate::{
     parallel::{Work, in_parallel},
     python::{self, is_python},
     script,
-    source::Sources,
     tree::{Tree, join, name, parent},
     uses::{Notes, Uses, stem},
 };
@@ -37,7 +36,6 @@ pub(crate) struct Imports<'a> {
 
 /// What one thread finds.
 struct Findings<'a> {
-    sources: Sources<'a>,
     notes: Notes<'a>,
     problems: Vec<Problem>,
     /// Where the imports in the folder of the last file lead.
@@ -97,7 +95,6 @@ impl<'a> Imports<'a> {
         let files = self.tree.files.len();
         let found = in_parallel(files, Work::Looks, |range| {
             let mut findings = Findings {
-                sources: Sources::new(self.tree.files),
                 notes: Notes::default(),
                 problems: Vec::new(),
                 followed: HashMap::new(),
@@ -221,7 +218,6 @@ impl<'a> Imports<'a> {
         let known = &self.tree.files[file];
         let from = known.summary.links.from(link);
         let is_python = is_python(&known.path);
-        let sources = &mut findings.sources;
         let mut report = |spot, rule, subject: &str, message| {
             findings.problems.push(Problem {
                 file,
@@ -267,17 +263,17 @@ impl<'a> Imports<'a> {
                     {
                         continue;
                     }
-                    let name = sources.name(file, want.spot);
-                    if !(is_python && self.is_submodule(target, &name)) {
-                        report(want.spot, Rule::MissingExport, &name, missing(from, &name));
+                    let name = known.summary.links.wanted_name(want);
+                    if !(is_python && self.is_submodule(target, name)) {
+                        report(want.spot, Rule::MissingExport, name, missing(from, name));
                     }
                 }
             }
             Destination::Folder(folder) => {
                 for want in known.summary.links.wanted(link) {
-                    let name = sources.name(file, want.spot);
-                    if !self.modules.has_module(&folder, &name) && !is_given(&name) {
-                        report(want.spot, Rule::MissingExport, &name, missing(from, &name));
+                    let name = known.summary.links.wanted_name(want);
+                    if !self.modules.has_module(&folder, name) && !is_given(name) {
+                        report(want.spot, Rule::MissingExport, name, missing(from, name));
                     }
                 }
             }
