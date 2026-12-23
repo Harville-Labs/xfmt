@@ -16,6 +16,7 @@ pub enum Grammar {
     C,
     EcmaScript(Dialect),
     Component(Framework),
+    Json(Notation),
 }
 
 impl Grammar {
@@ -40,6 +41,16 @@ pub enum Dialect {
     Tsx,
     /// JSX.
     JavaScript,
+}
+
+/// Which flavour of JSON a file is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Notation {
+    /// JSON, with the comments and trailing commas that many tools accept.
+    Json,
+    Json5,
+    /// A manifest that package managers rewrite, always with one value on each line.
+    Manifest,
 }
 
 #[derive(Debug)]

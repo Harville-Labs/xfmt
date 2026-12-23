@@ -1,5 +1,6 @@
 mod c;
 mod component;
+mod json;
 mod mistakes;
 mod python;
 mod rows;
@@ -42,7 +43,7 @@ impl fmt::Display for Unformattable {
     }
 }
 
-const TEMPLATE: &str = "it is a template, which is not YAML until something fills it in";
+const TEMPLATE: &str = "it is a template, which cannot be read until something fills it in";
 
 impl Unformattable {
     /// Whether nobody needs to fix the file, because it is a template, such as a Helm chart, or is
@@ -57,6 +58,7 @@ impl std::error::Error for Unformattable {}
 enum Language {
     C(Box<c::Unit>),
     Component(Box<component::Component>),
+    Json(Box<json::Document>),
     Python(Box<python::Suite>),
     Rust(Box<rust::File>),
     Shell(Box<shell::Shell>),
@@ -87,6 +89,7 @@ impl Formatter {
             Grammar::EcmaScript(dialect) => {
                 Language::TypeScript(Box::new(typescript::Script::new(dialect)))
             }
+            Grammar::Json(notation) => Language::Json(Box::new(json::Document::new(notation))),
             _ if syntax.name == "Shell" => Language::Shell(Box::default()),
             _ if syntax.name == "TOML" => Language::Toml(Box::default()),
             _ if syntax.name == "YAML" => Language::Yaml(Box::default()),
@@ -142,6 +145,7 @@ impl Formatter {
         match &mut self.language {
             Language::C(unit) => unit.format(source, self.style, out),
             Language::Component(component) => component.format(source, self.style, out),
+            Language::Json(document) => document.format(source, self.style, out),
             Language::Python(suite) => suite.format(&self.scanner, source, spans, self.style, out),
             Language::Rust(file) => file.format(source, out),
             Language::Shell(shell) => shell.format(source, self.style, out),

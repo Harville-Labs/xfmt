@@ -1,7 +1,7 @@
 use memchr::memmem;
-use xfmt_syntax::Syntax;
+use xfmt_syntax::{Grammar, Syntax};
 
-use crate::{Unformattable, toml, yaml};
+use crate::{Unformattable, json, toml, yaml};
 
 /// Something that parses, or nearly does, but does not mean what its author expects.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -12,7 +12,7 @@ pub enum Mistake {
     AmbiguousBoolean,
 }
 
-/// Finds mistakes in YAML and TOML files, reusing its buffers between them.
+/// Finds mistakes in YAML, TOML and JSON files, reusing its buffers between them.
 #[derive(Default)]
 pub struct MistakeFinder {
     unix_source: Vec<u8>,
@@ -27,8 +27,7 @@ impl MistakeFinder {
         source: &[u8],
         report: &mut impl FnMut(Mistake, usize),
     ) -> Result<(), Unformattable> {
-        let is_yaml = syntax.name == "YAML";
-        if !is_yaml && syntax.name != "TOML" {
+        if !matches!(syntax.name, "YAML" | "TOML" | "JSON") {
             return Ok(());
         }
         let source = if memmem::find(source, b"\r\n").is_some() {
@@ -39,10 +38,10 @@ impl MistakeFinder {
         } else {
             source
         };
-        if is_yaml {
-            self.stream.find_mistakes(source, report)
-        } else {
-            toml::find_mistakes(source, report)
+        match syntax.grammar {
+            Grammar::Json(notation) => json::find_mistakes(source, notation, report),
+            _ if syntax.name == "YAML" => self.stream.find_mistakes(source, report),
+            _ => toml::find_mistakes(source, report),
         }
     }
 }

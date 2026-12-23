@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::{Block, Dialect, Framework, Grammar, Quote, Syntax};
+use crate::{Block, Dialect, Framework, Grammar, Notation, Quote, Syntax};
 
 const fn line(delimiter: &'static str) -> Quote {
     Quote {
@@ -45,6 +45,7 @@ const fn nested(open: &'static str, close: &'static str) -> Block {
 const C_BLOCK: &[Block] = &[block("/*", "*/")];
 const C_NESTED: &[Block] = &[nested("/*", "*/")];
 const C_QUOTES: &[Quote] = &[line("\""), line("'")];
+const JSON_QUOTES: &[Quote] = &[line("\"")];
 const TRIPLE_QUOTES: &[Quote] = &[multiline("\"\"\""), line("\""), line("'")];
 const SCRIPT_QUOTES: &[Quote] = &[line("\""), line("'"), multiline("`")];
 const SHELL_QUOTES: &[Quote] = &[multiline("\""), raw("'")];
@@ -93,6 +94,19 @@ const fn component(
         name,
         extensions,
         grammar: Grammar::Component(framework),
+        line_limit_applies: false,
+        trims_whitespace: false,
+        ..BASE
+    }
+}
+
+const fn json(notation: Notation) -> Syntax {
+    Syntax {
+        name: "JSON",
+        line_comments: &["//"],
+        blocks: C_BLOCK,
+        quotes: JSON_QUOTES,
+        grammar: Grammar::Json(notation),
         line_limit_applies: false,
         trims_whitespace: false,
         ..BASE
@@ -258,6 +272,31 @@ pub static LANGUAGES: &[Syntax] = &[
         quotes: SHELL_QUOTES,
         grammar: Grammar::WordStartComments,
         ..BASE
+    },
+    Syntax {
+        filenames: &["package.json", "composer.json"],
+        ..json(Notation::Manifest)
+    },
+    Syntax {
+        extensions: &["json", "jsonc", "webmanifest", "code-workspace"],
+        filenames: &[
+            ".babelrc",
+            ".eslintrc",
+            ".htmlhintrc",
+            ".jscsrc",
+            ".jshintrc",
+            ".nycrc",
+            ".prettierrc",
+            ".stylelintrc",
+            ".swcrc",
+            ".watchmanconfig",
+        ],
+        ..json(Notation::Json)
+    },
+    Syntax {
+        extensions: &["json5"],
+        quotes: C_QUOTES,
+        ..json(Notation::Json5)
     },
 ];
 
