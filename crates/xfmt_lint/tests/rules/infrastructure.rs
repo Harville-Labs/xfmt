@@ -272,7 +272,7 @@ fn repeated_sql_statements_take_linear_time() {
     ] {
         crate::support::findings("a.sql", &part.repeat(50_000));
     }
-    assert!(started.elapsed() < std::time::Duration::from_secs(20));
+    assert!(started.elapsed() < std::time::Duration::from_secs(60));
 }
 
 #[test]

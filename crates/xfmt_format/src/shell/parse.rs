@@ -418,10 +418,10 @@ impl<'a> Parser<'a> {
     pub(super) fn dedent_comments(&mut self) {
         let source = self.source;
         let column = |at: usize| at - memrchr(b'\n', &source[..at]).map_or(0, |line| line + 1);
-        let keyword = column(self.at);
+        let keyword = self.at;
         for token in self.list().iter_mut().rev() {
             let is_above = token.kind == Kind::Comment && token.lines > 0;
-            if !is_above || column(token.start()) != keyword {
+            if !is_above || column(token.start()) != column(keyword) {
                 break;
             }
             token.flags |= Token::DEDENTED;
