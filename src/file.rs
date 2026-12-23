@@ -80,7 +80,7 @@ impl Worker {
         self.source.clear();
         let mut file = File::open(job.path)?;
         if job.syntax.name == "JSON" && protected::is_data(file.metadata()?.len(), job.syntax) {
-            return Ok(Vec::new());
+            return Ok(Some(Vec::new()));
         }
         file.read_to_end(&mut self.source)?;
         if u32::try_from(self.source.len()).is_err() {

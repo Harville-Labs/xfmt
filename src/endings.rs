@@ -15,7 +15,7 @@ use xfmt_syntax::{Kind, Span, Syntax};
 
 use crate::{
     config::{self, Config},
-    select,
+    protected, select,
 };
 
 /// How the lines of a file end.
@@ -187,6 +187,9 @@ fn count(root: &Path) -> Option<Ending> {
                 && let Some((_, syntax)) = select::language(&entry, config)
                 && !is_always_unix(syntax)
                 && let Ok(file) = File::open(entry.path())
+                && file
+                    .metadata()
+                    .is_ok_and(|file| !protected::is_data(file.len(), syntax))
             {
                 line.clear();
                 if BufReader::with_capacity(512, file)
