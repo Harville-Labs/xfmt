@@ -6,7 +6,7 @@ use std::{
 
 use xfmt_syntax::{ComponentReader, Dialect, Framework, Scanner, Span, script};
 
-use crate::{Finding, Linter};
+use crate::{Finding, Linter, security::check_raw_tags};
 
 /// Reads the scripts of a component, reusing its buffers between files.
 #[derive(Default)]
@@ -36,7 +36,9 @@ impl Linter {
         let Ok(component) = reader.read(source) else {
             return;
         };
+        let mut scripts = Vec::new();
         for embedded in component.scripts {
+            scripts.push(embedded.start..embedded.end);
             let code = &source[embedded.start..embedded.end];
             let syntax = script(embedded.dialect);
             let mut spans = std::mem::take(&mut self.scripts.spans);
@@ -60,6 +62,9 @@ impl Linter {
                 }
             }
             self.scripts.spans = spans;
+        }
+        if framework == Framework::Svelte {
+            check_raw_tags(path, source, &scripts, findings);
         }
     }
 }

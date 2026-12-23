@@ -334,6 +334,10 @@ fn page_text_is_not_written_as_html() {
             "page.innerHTML = '<p>' + error.message + '</p>';\n",
             "const html = `<p>${input.value}</p>`;\npage.innerHTML = html;\n",
             "document.write(`<p>${location.hash}</p>`);\n",
+            "function f(name) {\n  page.innerHTML = name;\n}\n",
+            "document.write(name);\n",
+            "page.innerHTML = post.body;\n",
+            "const text = user.bio;\npage.innerHTML = text;\n",
         ],
     );
     assert_silent(
@@ -344,6 +348,26 @@ fn page_text_is_not_written_as_html() {
             "page.innerHTML = render(view);\n",
             "page.innerHTML = `<p>${count}</p>`;\n",
             "page.textContent = `<${user.name}>`;\n",
+            "page.innerHTML = html;\n",
+            "page.innerHTML = content;\n",
+            "page.innerHTML = view.html;\n",
+            "const text = render(view);\npage.innerHTML = text;\n",
+        ],
+    );
+    assert_fires(
+        "a.svelte",
+        HTML,
+        &["<p>{@html post.body}</p>\n", "{@html data.user.name}\n"],
+    );
+    assert_silent(
+        "a.svelte",
+        HTML,
+        &[
+            "{@html data.html}\n",
+            "{@html body}\n",
+            "{@html clean(post.body)}\n",
+            "{post.body}\n",
+            "<script>\n  const a = '{@html post.body}';\n</script>\n{a}\n",
         ],
     );
 }

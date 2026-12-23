@@ -1,15 +1,17 @@
-use std::ops::Range;
+use std::{ops::Range, path::Path};
 
 use memchr::memmem;
 
 use crate::{
-    Rule,
+    Finding, Rule,
     code::{Code, word},
+    place::Place,
 };
 
 use super::{LONGEST_CALL, Language, Scan, pieces::Piece};
 
 const HTML: &str = "This puts a value into the page as HTML, so the value can add a script. Set `textContent`, or clean the HTML first with `DOMPurify.sanitize(...)`.";
+const TAG: &str = "This puts a value into the page as HTML, so the value can add a script. Write `{value}`, or clean the HTML first with `DOMPurify.sanitize(...)`.";
 const LONGEST_PATH: usize = 128;
 const TEXT: &[&[u8]] = &[
     b"name",
@@ -23,6 +25,9 @@ const TEXT: &[&[u8]] = &[
     b"subject",
     b"bio",
 ];
+/// Properties that hold text or HTML, so that their name alone is only a guess.
+const BODIES: &[&[u8]] = &[b"body", b"content"];
+const RAW_TAG: &[u8] = b"{@html ";
 const INPUTS: &[&[u8]] = &[b"input", b"target", b"textarea", b"field"];
 
 impl Scan<'_> {
@@ -80,17 +85,20 @@ impl Scan<'_> {
         from..at
     }
 
-    fn is_open_markup(&self, markup: &Range<usize>) -> bool {
-        let is_name = markup.len() == 1 && self.code(markup.start).is_word();
+    fn is_open_markup(&self, given: &Range<usize>) -> bool {
+        let is_name = given.len() == 1 && self.code(given.start).is_word();
         let markup = if is_name {
-            let name = self.text(markup.start);
-            self.assigned(markup.start, name)
+            let name = self.text(given.start);
+            self.assigned(given.start, name)
         } else {
-            Some(markup.clone())
+            Some(given.clone())
         };
         let Some(markup) = markup else {
-            return false;
+            return is_plain_text(self.text(given.start));
         };
+        if is_plain_text(&self.source[self.bytes(&markup)]) {
+            return true;
+        }
         let strings = markup.clone().filter(|&at| self.code(at).is_string());
         if !strings
             .clone()
@@ -106,6 +114,48 @@ impl Scan<'_> {
                 })
             })
     }
+}
+
+/// Checks `{@html a.b}` in the markup of a Svelte component, outside its scripts.
+pub(crate) fn check_raw_tags(
+    path: &Path,
+    source: &[u8],
+    scripts: &[Range<usize>],
+    findings: &mut Vec<Finding>,
+) {
+    if Place::of(path).holds_test_code {
+        return;
+    }
+    for start in memmem::find_iter(source, RAW_TAG) {
+        let inner = &source[start + RAW_TAG.len()..];
+        let length = inner
+            .iter()
+            .take(LONGEST_PATH)
+            .position(|&byte| byte == b'}');
+        let Some(value) = length.map(|length| &inner[..length]) else {
+            continue;
+        };
+        let is_script = scripts.iter().any(|script| script.contains(&start));
+        if !is_script && value.contains(&b'.') && is_plain_text(value) {
+            findings.push(Finding::new(Rule::RawHtml, start, TAG));
+        }
+    }
+}
+
+/// Whether an expression is only a name or a property that people write text into.
+fn is_plain_text(expression: &[u8]) -> bool {
+    let expression = expression.trim_ascii();
+    let last = expression.rsplit(|&byte| byte == b'.').next();
+    let last = last.unwrap_or_default();
+    is_text(expression)
+        || TEXT.contains(&expression)
+        || (is_path(expression) && expression.contains(&b'.') && BODIES.contains(&last))
+}
+
+fn is_path(expression: &[u8]) -> bool {
+    expression.iter().all(|byte| {
+        byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'$' | b'.' | b'?' | b'!')
+    })
 }
 
 /// Whether a template, or a template inside it, holds a property that is text.
@@ -124,9 +174,6 @@ fn splices_text(template: &[u8]) -> bool {
 /// Whether an expression reads a property that people write text into, with nothing around it.
 fn is_text(expression: &[u8]) -> bool {
     let expression = expression.trim_ascii();
-    let is_path = expression.iter().all(|byte| {
-        byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'$' | b'.' | b'?' | b'!')
-    });
     let mut parts = expression.rsplit(|&byte| byte == b'.');
     let last = parts.next().unwrap_or_default();
     let Some(owner) = parts.next() else {
@@ -135,5 +182,5 @@ fn is_text(expression: &[u8]) -> bool {
     let owner = owner.to_ascii_lowercase();
     let is_input = last == b"value" && INPUTS.iter().any(|name| owner.ends_with(name));
     let is_address = owner == b"location" && matches!(last, b"hash" | b"search" | b"href");
-    is_path && (is_input || is_address || TEXT.contains(&last))
+    is_path(expression) && (is_input || is_address || TEXT.contains(&last))
 }

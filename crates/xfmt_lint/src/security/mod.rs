@@ -10,6 +10,8 @@ mod sql;
 mod tls;
 mod value;
 
+pub(crate) use markup::check_raw_tags;
+
 use std::ops::Range;
 use std::path::Path;
 
