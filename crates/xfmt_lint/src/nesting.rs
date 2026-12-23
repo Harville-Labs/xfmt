@@ -1,62 +1,57 @@
-use xfmt_syntax::{Grammar, Syntax};
-
 use crate::{
     Finding, Rule,
     code::{Code, word},
     token::Token,
 };
 
-pub(crate) fn check(syntax: &Syntax, tokens: &[Token], most: usize, findings: &mut Vec<Finding>) {
-    match syntax.name {
-        "Rust" | "C" | "C++" | "TypeScript" | "Go" | "Java" | "Kotlin" | "Swift" | "C#" | "Zig" => {
-            braces(syntax, tokens, most, findings);
-        }
-        _ => {}
-    }
+/// Follows the blocks of a language that writes them with braces.
+#[derive(Default)]
+pub(crate) struct Nesting {
+    /// The depth around each open brace that starts a block.
+    open: Vec<Option<usize>>,
+    depth: usize,
+    /// Where the block starts whose brace may follow, and whether it belongs to the one before.
+    pending: Option<(usize, bool)>,
+    parentheses: usize,
 }
 
-fn braces(syntax: &Syntax, tokens: &[Token], most: usize, findings: &mut Vec<Finding>) {
-    let mut open: Vec<Option<usize>> = Vec::new();
-    let mut depth = 0;
-    let mut pending: Option<(usize, bool)> = None;
-    let mut parentheses = 0usize;
-    for (index, token) in tokens.iter().enumerate() {
-        let code = token.code();
-        if code.is_word() {
-            let is_continuation = matches!(code, word::ELSE | word::CATCH | word::FINALLY);
-            if !(is_continuation || starts_block(code)) || pending.is_some() {
-                continue;
-            }
-            let is_member = index > 0 && tokens[index - 1].code().is(b'.');
-            let is_key = tokens
-                .get(index + 1)
-                .is_some_and(|next| next.code().is(b':'))
-                && matches!(syntax.grammar, Grammar::EcmaScript(_));
-            if !is_member && !is_key {
-                pending = Some((token.start(), is_continuation));
-            }
-            continue;
+impl Nesting {
+    #[inline]
+    pub(crate) fn word(&mut self, tokens: &[Token], index: usize, code: Code, is_script: bool) {
+        let is_continuation = matches!(code, word::ELSE | word::CATCH | word::FINALLY);
+        if !(is_continuation || starts_block(code)) || self.pending.is_some() {
+            return;
         }
+        let is_member = index > 0 && tokens[index - 1].code().is(b'.');
+        let next = tokens.get(index + 1);
+        let is_key = is_script && next.is_some_and(|next| next.code().is(b':'));
+        if !is_member && !is_key {
+            self.pending = Some((tokens[index].start(), is_continuation));
+        }
+    }
+
+    #[inline]
+    pub(crate) fn symbol(&mut self, code: Code, most: usize, findings: &mut Vec<Finding>) {
         if code.is(b'(') {
-            parentheses += 1;
+            self.parentheses += 1;
         } else if code.is(b')') {
-            parentheses = parentheses.saturating_sub(1);
+            self.parentheses = self.parentheses.saturating_sub(1);
         } else if code.is(b'{') {
-            let opened = pending.take();
-            open.push(opened.map(|_| depth));
+            let opened = self.pending.take();
+            self.open.push(opened.map(|_| self.depth));
             if let Some((start, is_continuation)) = opened {
-                depth += 1;
+                self.depth += 1;
                 if !is_continuation {
-                    report(depth, most, start, findings);
+                    report(self.depth, most, start, findings);
                 }
             }
         } else if code.is(b'}') {
-            if let Some(Some(outer)) = open.pop() {
-                depth = outer;
+            if let Some(Some(outer)) = self.open.pop() {
+                self.depth = outer;
             }
-            pending = None;
-        } else if code.is(b';') && parentheses == 0 {
-            pending = None;
+            self.pending = None;
+        } else if code.is(b';') && self.parentheses == 0 {
+            self.pending = None;
         }
     }
 }

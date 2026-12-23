@@ -216,5 +216,5 @@ words! {
     STRIP "strip" LSTRIP "lstrip" RSTRIP "rstrip" LOG_DEBUG "debug" LOG_INFO "info"
     LOG_WARNING "warning" LOG_ERROR "error" LOG_CRITICAL "critical" LOG_EXCEPTION "exception"
     CONSOLE "console" IMPLEMENTS "implements" EXPECT "expect" SOME "some" EVERY "every" FIND "find" FIND_INDEX "findIndex"
-    FUN "fun" FUNC "func"
+    FUN "fun" FUNC "func" IMPL "impl"
 }

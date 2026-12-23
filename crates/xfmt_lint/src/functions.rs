@@ -1,4 +1,4 @@
-//! Measures functions in the languages that write them with braces.
+//! Measures blocks and functions in the languages that write them with braces.
 
 mod native;
 mod parts;
@@ -12,6 +12,7 @@ use crate::{
     Finding, Limits, Rule,
     code::{Code, word},
     curly::holds_tests,
+    nesting::Nesting,
     token::Token,
 };
 
@@ -21,6 +22,8 @@ const LONGEST_ATTRIBUTE: usize = 32;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Style {
+    /// Functions aren't measured.
+    Unread,
     /// A word such as `fn` starts a function.
     Keyword(Code),
     Script,
@@ -44,6 +47,7 @@ struct Reader<'a> {
     implementation: Option<bool>,
     /// Whether an attribute marks the item that follows as a test.
     marks_test: bool,
+    nesting: Nesting,
 }
 
 pub(crate) fn check(
@@ -65,11 +69,9 @@ pub(crate) fn check(
         "Java" | "C#" => Style::Native {
             has_directives: false,
         },
+        "Go" => Style::Unread,
         _ => return,
     };
-    if holds_tests(path) {
-        return;
-    }
     let mut reader = Reader {
         style,
         limits,
@@ -83,30 +85,41 @@ pub(crate) fn check(
         lines: 0,
         implementation: None,
         marks_test: false,
+        nesting: Nesting::default(),
     };
-    reader.read();
+    reader.read(style == Style::Unread || holds_tests(path));
 }
 
 impl Reader<'_> {
-    fn read(&mut self) {
+    fn read(&mut self, skips_functions: bool) {
         let has_directives = self.style
             == Style::Native {
                 has_directives: true,
             };
+        let is_native = matches!(self.style, Style::Native { .. });
+        let is_script = self.style == Style::Script;
         let mut in_directive = false;
+        let mut skips_functions = skips_functions;
         for index in 0..self.tokens.len() {
             let token = self.tokens[index];
             let code = token.code();
             if token.starts_line() {
                 self.lines += usize::from(self.is_statement(code));
-                if has_directives {
-                    in_directive = code.is(b'#');
+                in_directive = has_directives && code.is(b'#');
+                if in_directive && !skips_functions {
+                    skips_functions = !self.directive(index + 1);
                 }
             }
-            if in_directive {
-                if code.is(b'#') && !self.directive(index + 1) {
-                    return;
-                }
+            let is_listed = code.is_listed();
+            if is_listed {
+                self.nesting.word(self.tokens, index, code, is_script);
+            } else if code < Code::STRING {
+                self.nesting
+                    .symbol(code, self.limits.nesting, self.findings);
+            } else if !is_native && code != Code::ARROW {
+                continue;
+            }
+            if skips_functions || in_directive {
                 continue;
             }
             if code.is_word() {
@@ -114,9 +127,7 @@ impl Reader<'_> {
             } else if code.is_any(b"([{") {
                 self.open(index, code);
             } else if code.is_any(b")]}") {
-                if !self.close(index, code) {
-                    return;
-                }
+                skips_functions = !self.close(index, code);
             } else {
                 self.symbol(index, code);
             }
@@ -150,7 +161,7 @@ impl Reader<'_> {
                     || before == word::LET
             }
             Style::Native { .. } => before.is_any(b"([,="),
-            Style::Keyword(_) => before.is_any(b"([,"),
+            Style::Keyword(_) | Style::Unread => before.is_any(b"([,"),
         };
         !opens_value && !(is_inside_value && before.is(b':'))
     }
@@ -205,16 +216,16 @@ impl Reader<'_> {
                     phase: Phase::AfterParameters,
                 });
             }
-            Style::Keyword(word::FN) if self.header.is_none() => match self.text(index) {
-                b"impl" => self.implementation = Some(false),
-                b"for" if self.implementation.is_some() => self.implementation = Some(true),
-                b"test" | b"rstest" | b"bench" if self.is_marking_test(index) => {
+            Style::Keyword(word::FN) if self.header.is_none() => match code {
+                word::IMPL => self.implementation = Some(false),
+                word::FOR if self.implementation.is_some() => self.implementation = Some(true),
+                word::TEST | word::RSTEST | word::BENCH if self.is_marking_test(index) => {
                     self.marks_test = true;
                 }
                 _ => {}
             },
-            Style::Keyword(_) | Style::Script => {}
-            Style::Native { .. } => self.native_word(index),
+            Style::Native { .. } if self.header.is_some() => self.native_word(index),
+            _ => {}
         }
     }
 
@@ -276,6 +287,7 @@ impl Reader<'_> {
             Style::Keyword(_) => code.is_any(b";="),
             Style::Script => code.is_any(b";=,"),
             Style::Native { .. } => !self.continues_native_header(index, code),
+            Style::Unread => true,
         };
         if ends_header {
             self.header = None;
@@ -327,7 +339,7 @@ impl Reader<'_> {
             .header
             .filter(|header| header.depth == depth && header.parameters.is_some())?;
         let is_body = match self.style {
-            Style::Keyword(_) => true,
+            Style::Keyword(_) | Style::Unread => true,
             Style::Script => !self.previous(index).is_any(b":<|&,[("),
             Style::Native { .. } => {
                 header.phase != Phase::Initializers || self.previous(index).is_any(b")}")
@@ -395,6 +407,7 @@ impl Reader<'_> {
                     header.parameters = Some(parameters);
                 }
             }
+            Style::Unread => {}
             Style::Script => self.script_parameters(index, bracket),
             Style::Native { .. } => self.native_parameters(index, bracket),
         }

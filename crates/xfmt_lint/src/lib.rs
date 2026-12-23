@@ -129,7 +129,7 @@ impl Linter {
             self.python.limits = self.limits;
             self.python.check(path, layout, &mut self.tokens, findings);
         } else {
-            nesting::check(syntax, &self.tokens.list, self.limits.nesting, findings);
+            self.sizes(path, syntax, source, findings);
             let input = Input {
                 path,
                 syntax,
@@ -138,21 +138,26 @@ impl Linter {
                 surroundings,
             };
             self.curly.check(&input, &mut self.tokens, findings);
-            let known = findings.len();
-            functions::check(
-                path,
-                syntax,
-                source,
-                &self.tokens.list,
-                self.limits,
-                findings,
-            );
-            if findings.len() > known && self.curly.test_modules.contain(path) {
-                findings.truncate(known);
-            }
         }
         data::check(&mut self.mistakes, syntax, source, findings);
         fix::keep_marked_code(&layout, findings);
+    }
+
+    fn sizes(&mut self, path: &Path, syntax: &Syntax, source: &[u8], findings: &mut Vec<Finding>) {
+        let known = findings.len();
+        functions::check(
+            path,
+            syntax,
+            source,
+            &self.tokens.list,
+            self.limits,
+            findings,
+        );
+        let is_of_function =
+            |finding: &Finding| matches!(finding.rule, Rule::FunctionLength | Rule::ParameterCount);
+        if findings[known..].iter().any(is_of_function) && self.curly.test_modules.contain(path) {
+            findings.retain(|finding| !is_of_function(finding));
+        }
     }
 }
 
