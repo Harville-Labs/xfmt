@@ -103,18 +103,33 @@ The linters don't check the same things. Clippy checks types as well, which xfmt
 
 ## Install
 
+Set `target` for your computer, then download the latest release into a folder on your `PATH`:
+
 ```sh
-cargo install --git ssh://git@github.com/Harville-Labs/xfmt xfmt
+target=aarch64-apple-darwin
+mkdir -p ~/.local/bin
+curl -fsSL "https://github.com/Harville-Labs/xfmt/releases/latest/download/xfmt-$target.tar.gz" | tar -xz -C ~/.local/bin
 ```
+
+| Computer | `target` |
+|---|---|
+| Mac with Apple silicon | `aarch64-apple-darwin` |
+| Mac with an Intel processor | `x86_64-apple-darwin` |
+| Linux on Arm | `aarch64-unknown-linux-musl` |
+| Linux on Intel or AMD | `x86_64-unknown-linux-musl` |
+
+Windows isn't tested yet, so it has no download. To build xfmt yourself, run `cargo install --git https://github.com/Harville-Labs/xfmt xfmt`.
+
+Every release has a `SHA256SUMS` file. `gh attestation verify FILE --repo Harville-Labs/xfmt` proves that a download was built from this repository.
 
 ## pre-commit
 
-Add this to `.pre-commit-config.yaml`, with `rev` set to a commit or tag:
+Add this to `.pre-commit-config.yaml`, with `rev` set to the newest release:
 
 ```yaml
 repos:
   - repo: https://github.com/Harville-Labs/xfmt
-    rev: <commit or tag>
+    rev: v0.1.0
     hooks:
       - id: xfmt
 ```
@@ -125,7 +140,7 @@ The hook formats the staged files and fails the commit if it changed anything or
 
 `xfmt --lsp` is a language server. It shows findings as you type, before you save, and formats to exactly what `xfmt` would write.
 
-- **VS Code and Cursor**: build the extension in [editors/vscode](editors/vscode) and install the `.vsix`. It isn't in the marketplace.
+- **VS Code and Cursor**: download `xfmt-vscode.vsix` from the [latest release](https://github.com/Harville-Labs/xfmt/releases/latest) and install it, as shown in [docs/editors.md](docs/editors.md). It isn't in the marketplace.
 - **Neovim and Helix**: add the server command to your settings, as shown in [docs/editors.md](docs/editors.md).
 
 ## Exceptions
