@@ -2,7 +2,7 @@
 
 use std::{
     borrow::Cow,
-    collections::{HashMap, HashSet},
+    collections::{BTreeSet, HashMap, HashSet},
     path::Path,
 };
 
@@ -36,14 +36,14 @@ pub(crate) struct Resolver<'a> {
     tree: &'a Tree<'a>,
     requirements: Requirements<'a>,
     /// The folders that hold a module or a package, by its name.
-    homes: HashMap<&'a str, Vec<&'a str>>,
+    homes: HashMap<&'a str, BTreeSet<&'a str>>,
     /// The modules of each package, by the hashes of their names.
     children: HashSet<(&'a str, u32)>,
 }
 
 impl<'a> Resolver<'a> {
     pub(crate) fn new(tree: &'a Tree<'a>) -> Self {
-        let mut homes: HashMap<&str, Vec<&str>> = HashMap::new();
+        let mut homes: HashMap<&str, BTreeSet<&str>> = HashMap::new();
         let mut seen = HashSet::new();
         let mut children = HashSet::new();
         for file in tree.files {
@@ -51,13 +51,16 @@ impl<'a> Resolver<'a> {
                 continue;
             }
             let stem = name(&file.path).split('.').next().unwrap_or_default();
-            homes.entry(stem).or_default().push(parent(&file.path));
+            homes.entry(stem).or_default().insert(parent(&file.path));
             children.insert((parent(&file.path), name_hash(stem.as_bytes())));
             for folder in ancestors(&file.path) {
                 if !seen.insert(folder) {
                     break;
                 }
-                homes.entry(name(folder)).or_default().push(parent(folder));
+                homes
+                    .entry(name(folder))
+                    .or_default()
+                    .insert(parent(folder));
                 children.insert((parent(folder), name_hash(name(folder).as_bytes())));
             }
         }
@@ -90,17 +93,16 @@ impl<'a> Resolver<'a> {
         let mut own = Vec::new();
         for folder in ancestors(file) {
             for home in [Cow::Borrowed(folder), format!("{folder}/src").into()] {
-                if homes.contains(&&*home) {
+                if homes.contains(&*home) {
                     own.push(self.at(&home, rest));
                 }
             }
         }
         let is_installable =
-            |folder: &&str| matches!(self.tree.find(folder, &["/__init__.py"]), Target::File(_));
+            |folder: &str| matches!(self.tree.find(folder, &["/__init__.py"]), Target::File(_));
         let is_certain = own.len() == 1
-            && !homes
-                .iter()
-                .filter(|home| is_around(file, home))
+            && !ancestors(file)
+                .filter(|folder| homes.contains(folder))
                 .any(is_installable);
         let others = homes.iter().map(|home| self.at(home, rest));
         let found = own
@@ -156,11 +158,6 @@ impl<'a> Resolver<'a> {
         let path = self.tree.files[file].path.as_str();
         name(path).starts_with("__init__.").then(|| parent(path))
     }
-}
-
-fn is_around(file: &str, folder: &str) -> bool {
-    file.strip_prefix(folder)
-        .is_some_and(|rest| rest.starts_with('/'))
 }
 
 /// Whether what follows a name in a folder makes it something that Python can import.

@@ -93,6 +93,17 @@ pub struct Summary {
     pub links: Links,
 }
 
+impl Summary {
+    /// A run keeps the summaries of all files at once.
+    pub(crate) fn without_spare_room(mut self) -> Self {
+        self.mentions.shrink_to_fit();
+        self.files.shrink_to_fit();
+        self.functions.shrink_to_fit();
+        self.links.shrink_to_fit();
+        self
+    }
+}
+
 /// Makes summaries, reusing its buffers between files.
 #[derive(Default)]
 pub(crate) struct Summarizer {

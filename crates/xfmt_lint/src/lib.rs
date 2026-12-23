@@ -181,7 +181,7 @@ impl Linter {
 
     /// Takes what the rest of a run has to know about the text that was read last, if it is code.
     pub fn take_summary(&mut self) -> Option<Summary> {
-        self.summary.take()
+        self.summary.take().map(Summary::without_spare_room)
     }
 
     /// Reads a text only to sum it up.

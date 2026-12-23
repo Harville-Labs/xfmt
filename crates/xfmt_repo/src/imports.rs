@@ -16,8 +16,6 @@ use crate::{
     uses::{Notes, Uses, stem},
 };
 
-/// How far `export * from` is followed.
-const LONGEST_CHAIN: usize = 16;
 /// Names that Python gives to every module.
 const MODULE_NAMES: &[&str] = &[
     "__doc__",
@@ -265,7 +263,7 @@ impl<'a> Imports<'a> {
             }
             Destination::File(target) => {
                 for want in known.summary.links.wanted(link) {
-                    if self.has(target, want.name, 0)
+                    if self.has(target, want.name)
                         || (is_python && self.modules.has_child(target, want.name))
                     {
                         continue;
@@ -308,32 +306,48 @@ impl<'a> Imports<'a> {
         is_given(name) || package.is_some_and(|package| self.modules.has_module(package, name))
     }
 
-    /// Whether a file exports a name, or could.
-    fn has(&self, file: usize, wanted: u32, depth: usize) -> bool {
-        let known = &self.tree.files[file];
-        let links = &known.summary.links;
-        let is_python = is_python(&known.path);
-        if depth > LONGEST_CHAIN
-            || is_open(&known.path, known.summary.language)
-            || links.exports(wanted)
-            || (!is_python && links.exports.is_empty() && !is_typed(&known.path))
-        {
+    /// Whether a file exports a name, or could, itself or with `export *`.
+    fn has(&self, file: usize, wanted: u32) -> bool {
+        if self.offers(file, wanted) {
             return true;
         }
-        let mut chained = links.links.iter();
-        chained.any(|link| {
-            if link.kind != LinkKind::Everything {
-                return false;
-            }
-            match self.destination(file, links.from(link)) {
-                Destination::File(next) => {
-                    (is_python || wanted != name_hash(b"default"))
-                        && next != file
-                        && self.has(next, wanted, depth + 1)
+        let mut seen = HashSet::from([file]);
+        let mut waiting = vec![file];
+        while let Some(file) = waiting.pop() {
+            let known = &self.tree.files[file];
+            let is_default = !is_python(&known.path) && wanted == name_hash(b"default");
+            let links = &known.summary.links;
+            let mut chained = links.links.iter();
+            let is_found = chained.any(|link| {
+                if link.kind != LinkKind::Everything {
+                    return false;
                 }
-                _ => true,
+                match self.destination(file, links.from(link)) {
+                    Destination::File(next) => {
+                        let is_new = !is_default && seen.insert(next);
+                        if is_new {
+                            waiting.push(next);
+                        }
+                        is_new && self.offers(next, wanted)
+                    }
+                    _ => true,
+                }
+            });
+            if is_found {
+                return true;
             }
-        })
+        }
+        false
+    }
+
+    /// Whether a file exports a name itself, or could.
+    fn offers(&self, file: usize, wanted: u32) -> bool {
+        let known = &self.tree.files[file];
+        let links = &known.summary.links;
+        let is_untyped = || !is_python(&known.path) && !is_typed(&known.path);
+        is_open(&known.path, known.summary.language)
+            || links.exports(wanted)
+            || (links.exports.is_empty() && is_untyped())
     }
 
     fn expected_path(&self, file: usize, from: &str, is_python: bool) -> String {

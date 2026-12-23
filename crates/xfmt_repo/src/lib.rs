@@ -20,7 +20,7 @@ use std::path::PathBuf;
 use xfmt_lint::{Rule, Spot, Summary};
 
 pub use crate::{cache::Cache, parallel::in_parallel};
-use crate::{dead::Repository, imports::Imports, manifest::Manifests, source::Sources, tree::Tree};
+use crate::{dead::Repository, imports::Imports, manifest::Manifests, tree::Tree};
 
 /// A file of the repository and what is in it.
 #[derive(Debug, Clone)]
@@ -92,7 +92,6 @@ pub fn check(files: &[Known], surroundings: &Surroundings) -> Vec<Problem> {
     copies::check(files, &mut problems);
     let tree = Tree::new(files);
     let manifests = manifests(files);
-    let mut sources = Sources::new(files);
     let imports = Imports::new(&tree, &manifests, surroundings);
     let uses = imports.check(&mut problems);
     if surroundings.view == View::Part {
@@ -104,7 +103,7 @@ pub fn check(files: &[Known], surroundings: &Surroundings) -> Vec<Problem> {
         uses: &uses,
         surroundings,
     };
-    repository.check(&mut sources, &mut problems);
+    repository.check(&mut problems);
     problems
 }
 

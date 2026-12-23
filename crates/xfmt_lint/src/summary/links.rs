@@ -81,6 +81,14 @@ impl Links {
         self.has_open_exports || self.exports.binary_search(&name).is_ok()
     }
 
+    pub(super) fn shrink_to_fit(&mut self) {
+        self.links.shrink_to_fit();
+        self.unused.shrink_to_fit();
+        self.exports.shrink_to_fit();
+        self.wanted.shrink_to_fit();
+        self.text.shrink_to_fit();
+    }
+
     pub(super) fn add(
         &mut self,
         spot: Spot,

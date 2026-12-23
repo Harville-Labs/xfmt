@@ -35,9 +35,9 @@ pub(crate) struct Repository<'a> {
 }
 
 impl<'a> Repository<'a> {
-    pub(crate) fn check(&self, sources: &mut Sources, problems: &mut Vec<Problem>) {
+    pub(crate) fn check(&self, problems: &mut Vec<Problem>) {
         let tree = self.tree;
-        let mut candidates = self.unmentioned(sources);
+        let mut candidates = self.unmentioned();
         let is_whole = self.surroundings.view == View::Repository;
         let mut files = if is_whole {
             self.unused_files()
@@ -99,7 +99,7 @@ impl<'a> Repository<'a> {
     }
 
     /// The definitions whose names appear nowhere else in the files.
-    fn unmentioned(&self, sources: &mut Sources) -> Vec<Candidate<'a>> {
+    fn unmentioned(&self) -> Vec<Candidate<'a>> {
         let tree = self.tree;
         let mut found = Vec::new();
         let mut libraries = HashMap::new();
@@ -135,20 +135,22 @@ impl<'a> Repository<'a> {
                     && tree.summary(file).language == "TypeScript"
                     && !self.uses.has_export(file, definition.name))
         });
-        let mut candidates: Vec<_> = found
-            .into_iter()
-            .map(|(file, definition)| Candidate {
+        let named = in_parallel(found.len(), |range| {
+            let mut sources = Sources::new(tree.files);
+            let named = found[range].iter().map(|&(file, definition)| Candidate {
                 file,
                 definition,
                 name: sources.name(file, definition.spot),
-            })
-            .filter(|found| {
+            });
+            let named = named.filter(|found| {
                 let path = &tree.files[found.file].path;
                 let is_setting =
                     found.definition.kind == DefinitionKind::Constant && is_settings(path);
                 !found.name.is_empty() && !is_called_by_framework(&found.name) && !is_setting
-            })
-            .collect();
+            });
+            named.collect::<Vec<_>>()
+        });
+        let mut candidates: Vec<_> = named.into_iter().flatten().collect();
         let affixes: Numbers = candidates
             .iter()
             .flat_map(|found| affixes(&found.name))

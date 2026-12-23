@@ -27,15 +27,20 @@ pub(crate) fn check(files: &[Known], problems: &mut Vec<Problem>) {
     functions.sort_unstable_by_key(|&(shape, file, function)| (shape, file, function.spot));
     let mut copies = Vec::new();
     for group in functions.chunk_by(|left, right| left.0 == right.0) {
-        for (at, &(_, file, function)) in group.iter().enumerate().skip(1) {
-            let mut earlier = group[..at].iter();
-            let original = earlier
-                .find(|&&(_, other, original)| other != file || original.name != function.name);
-            copies.extend(original.map(|&(_, original_file, original)| Copy {
-                file,
-                function,
-                original_file,
-                original,
+        let of = |&(_, file, function): &(u64, usize, &Function)| (file, function.name);
+        let first = &group[0];
+        let second = group.iter().position(|other| of(other) != of(first));
+        for (at, copy) in group.iter().enumerate().skip(1) {
+            let original = if of(copy) == of(first) {
+                second.filter(|&second| second < at)
+            } else {
+                Some(0)
+            };
+            copies.extend(original.map(|original| Copy {
+                file: copy.1,
+                function: copy.2,
+                original_file: group[original].1,
+                original: group[original].2,
             }));
         }
     }
