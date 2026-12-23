@@ -120,4 +120,6 @@ rules! {
     MaskedFailure "masked-failure"
     RawRead "raw-read"
     BashInSh "bash-in-sh"
+    FunctionLength "function-length"
+    ParameterCount "parameter-count"
 }

@@ -7,6 +7,7 @@ mod errors;
 mod expression;
 mod formats;
 mod imports;
+mod limits;
 mod literals;
 mod loops;
 mod names;
@@ -22,10 +23,11 @@ mod unused;
 use std::path::Path;
 
 use crate::{
-    Finding, Rule,
+    Finding, Limits, Rule,
     code::Code,
     fix::{Edit, Fix},
     interner::Interner,
+    place::Place,
     project::Project,
     text::Text,
     token::{Token, Tokens},
@@ -44,7 +46,7 @@ use self::{
 
 #[derive(Default)]
 pub(crate) struct Python {
-    pub(crate) most_nesting: usize,
+    pub(crate) limits: Limits,
     names: Names,
     brackets: Brackets,
     frames: Vec<Frame>,
@@ -58,7 +60,9 @@ pub(crate) struct Python {
 }
 
 struct Analysis<'a> {
-    most_nesting: usize,
+    limits: Limits,
+    lines: usize,
+    is_test_code: bool,
     path: &'a Path,
     source: &'a [u8],
     layout: Text<'a>,
@@ -85,6 +89,8 @@ struct Analysis<'a> {
     yields: usize,
     next_block: u32,
     is_overload: bool,
+    /// Whether a framework calls the function below, as with `@app.command()`.
+    is_registered: bool,
     closed_try: Option<Guarded>,
     follows_handler: bool,
 }
@@ -107,7 +113,9 @@ impl Python {
         self.blocks.clear();
         self.blocks.push(Block::module());
         let mut analysis = Analysis {
-            most_nesting: self.most_nesting,
+            limits: self.limits,
+            lines: 0,
+            is_test_code: Place::of(path).holds_test_code,
             path,
             source: text.source,
             layout: text,
@@ -134,6 +142,7 @@ impl Python {
             yields: 0,
             next_block: 1,
             is_overload: false,
+            is_registered: false,
             closed_try: None,
             follows_handler: false,
         };
@@ -155,12 +164,13 @@ impl Analysis<'_> {
                 self.is_unsure = true;
                 break;
             }
+            self.lines += usize::from(token.starts_line());
             at = self.statement(at, &outline);
         }
         self.close_blocks(0);
         self.close_module();
         if self.is_unsure {
-            self.keep_nesting_since(already_found);
+            self.keep_sizes_since(already_found);
             return;
         }
         self.names.resolve();
@@ -169,11 +179,15 @@ impl Analysis<'_> {
         self.check_import_order();
     }
 
-    fn keep_nesting_since(&mut self, start: usize) {
+    fn keep_sizes_since(&mut self, start: usize) {
         let mut index = 0;
         self.findings.retain(|finding| {
             index += 1;
-            index <= start || finding.rule == Rule::Nesting
+            index <= start
+                || matches!(
+                    finding.rule,
+                    Rule::Nesting | Rule::FunctionLength | Rule::ParameterCount
+                )
         });
     }
 

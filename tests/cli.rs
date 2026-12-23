@@ -379,4 +379,12 @@ fn limits_come_from_the_config_file() {
         "{stdout}"
     );
     assert!(stdout.contains("over the limit of 10"), "{stdout}");
+    let limits = (
+        "xfmt.toml",
+        "[limits]\nfunction-lines = 2\nparameters = 1\n",
+    );
+    let files = [("a.py", nested), ("b.rs", "fn f(a: A, b: B) {}\n"), limits];
+    let (_, stdout, _) = xfmt(&files, &["."]);
+    let found = ["function-length:", "parameter-count:"];
+    assert_eq!(rules(&stdout), found, "{stdout}");
 }

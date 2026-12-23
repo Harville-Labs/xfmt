@@ -45,7 +45,7 @@ pub(crate) struct Curly {
     usage: usage::Usage,
     imports: Vec<imports::Import>,
     compilers: Compilers,
-    test_modules: TestModules,
+    pub(crate) test_modules: TestModules,
 }
 
 pub(crate) struct Input<'a> {
@@ -117,7 +117,7 @@ enum Language {
     Cpp,
 }
 
-fn holds_tests(path: &Path) -> bool {
+pub(crate) fn holds_tests(path: &Path) -> bool {
     let stem = path.file_stem().and_then(|stem| stem.to_str());
     let is_test_folder = |name: &str| name.ends_with("e2e") || name.ends_with("-tests");
     let mut folders = path.iter().filter_map(|part| part.to_str());

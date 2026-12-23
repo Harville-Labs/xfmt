@@ -5,6 +5,10 @@ pub struct Limits {
     pub file_lines: usize,
     /// Levels of nested blocks.
     pub nesting: usize,
+    /// Lines of code in a function.
+    pub function_lines: usize,
+    /// Parameters that a call has to put in the right order.
+    pub parameters: usize,
 }
 
 impl Default for Limits {
@@ -12,6 +16,8 @@ impl Default for Limits {
         Self {
             file_lines: 500,
             nesting: 4,
+            function_lines: 100,
+            parameters: 7,
         }
     }
 }

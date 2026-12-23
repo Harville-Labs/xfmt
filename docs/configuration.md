@@ -43,6 +43,12 @@ There is no comment that silences a rule on one line, because an agent would use
 |---|---|---|
 | `file-lines` | 500 | `file-length` |
 | `nesting` | 4 | `nesting` |
+| `function-lines` | 100 | `function-length` |
+| `parameters` | 7 | `parameter-count` |
+
+`function-lines` counts the lines that start a statement. Blank lines, comments, the entries of a list, the arguments of a call and markup don't count, and a function with its own name doesn't count towards the one around it.
+
+`parameters` leaves out `self`. In Python it also leaves out parameters that have a default or can only be passed by name, and functions that a framework calls, such as those below `@app.command()`.
 
 ## Line endings
 

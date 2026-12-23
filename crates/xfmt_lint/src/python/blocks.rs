@@ -37,6 +37,8 @@ pub(super) struct Block {
     pub(super) looping: Looping,
     /// Where the block takes something out of what the loop around it goes over.
     pub(super) mutation: Option<usize>,
+    /// Where a function starts, for its length.
+    pub(super) size: Option<Size>,
 }
 
 /// The tokens of the innermost loop around a block. Empty ranges mean that there is none.
@@ -60,6 +62,15 @@ pub(super) struct Handler {
     pub(super) references_before: u32,
 }
 
+/// How much of a function has been read.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Size {
+    pub(super) name: usize,
+    pub(super) lines_before: usize,
+    /// Lines of the functions and classes inside this one.
+    pub(super) inner_lines: usize,
+}
+
 impl Block {
     pub(super) fn module() -> Self {
         Self {
@@ -77,6 +88,7 @@ impl Block {
             silences_imports: false,
             looping: Looping::default(),
             mutation: None,
+            size: None,
         }
     }
 

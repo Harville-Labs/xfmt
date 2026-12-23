@@ -6,6 +6,7 @@ mod css;
 mod data;
 mod fixes;
 mod hostile;
+mod limits;
 mod native;
 mod python_imports;
 mod python_mistakes;

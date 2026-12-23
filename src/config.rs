@@ -34,6 +34,8 @@ struct Settings {
 struct LimitSettings {
     file_lines: Option<NonZero<usize>>,
     nesting: Option<NonZero<usize>>,
+    function_lines: Option<NonZero<usize>>,
+    parameters: Option<NonZero<usize>>,
 }
 
 impl LimitSettings {
@@ -42,6 +44,10 @@ impl LimitSettings {
         Limits {
             file_lines: self.file_lines.map_or(default.file_lines, NonZero::get),
             nesting: self.nesting.map_or(default.nesting, NonZero::get),
+            function_lines: self
+                .function_lines
+                .map_or(default.function_lines, NonZero::get),
+            parameters: self.parameters.map_or(default.parameters, NonZero::get),
         }
     }
 }

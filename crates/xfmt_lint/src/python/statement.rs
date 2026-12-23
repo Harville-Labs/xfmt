@@ -64,6 +64,7 @@ impl Analysis<'_> {
             _ if code.is(b'@') => {
                 self.is_overload =
                     was_overload || (at..end).any(|index| self.text(index).ends_with("overload"));
+                self.is_registered |= (at..end).any(|index| self.code(index).is_any(b".("));
                 self.walk(at + 1, end, Mode::Load);
             }
             word::MATCH if self.starts_match(at, outline) => {
@@ -100,6 +101,9 @@ impl Analysis<'_> {
             }
             if matches!(block.kind, BlockKind::Function | BlockKind::Class) {
                 self.names.current = block.outer_scope;
+            }
+            if let Some(size) = block.size {
+                self.check_length(size);
             }
             if let Some(handler) = block.handler {
                 self.close_handler(handler);
@@ -161,7 +165,7 @@ impl Analysis<'_> {
         let offset = self.tokens[at].start();
         if let Some(block) = self.blocks.last_mut() {
             block.depth += 1;
-            nesting::report(block.depth, self.most_nesting, offset, self.findings);
+            nesting::report(block.depth, self.limits.nesting, offset, self.findings);
         }
     }
 

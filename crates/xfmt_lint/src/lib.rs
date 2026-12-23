@@ -7,6 +7,7 @@ mod curly;
 mod data;
 mod fix;
 mod fstring;
+mod functions;
 mod interner;
 mod limits;
 mod natural;
@@ -125,7 +126,7 @@ impl Linter {
         shape::check(syntax, source, &self.tokens.list, findings);
         security::check(path, syntax, source, &self.tokens.list, findings);
         if syntax.name == "Python" {
-            self.python.most_nesting = self.limits.nesting;
+            self.python.limits = self.limits;
             self.python.check(path, layout, &mut self.tokens, findings);
         } else {
             nesting::check(syntax, &self.tokens.list, self.limits.nesting, findings);
@@ -137,6 +138,18 @@ impl Linter {
                 surroundings,
             };
             self.curly.check(&input, &mut self.tokens, findings);
+            let known = findings.len();
+            functions::check(
+                path,
+                syntax,
+                source,
+                &self.tokens.list,
+                self.limits,
+                findings,
+            );
+            if findings.len() > known && self.curly.test_modules.contain(path) {
+                findings.truncate(known);
+            }
         }
         data::check(&mut self.mistakes, syntax, source, findings);
         fix::keep_marked_code(&layout, findings);

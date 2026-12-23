@@ -2,7 +2,7 @@ use crate::code::word;
 
 use super::{
     Analysis,
-    blocks::BlockKind,
+    blocks::{BlockKind, Size},
     expression::Mode,
     names::{BindingKind, ScopeKind, Use},
     outline::Outline,
@@ -38,8 +38,17 @@ impl Analysis<'_> {
         if let Some(block) = self.blocks.last_mut() {
             block.outer_scope = outer;
             block.is_async = keyword > at;
+            block.size = Some(Size {
+                name,
+                lines_before: self.lines,
+                inner_lines: 0,
+            });
         }
         self.bind_parameters(first_parameter);
+        let is_registered = std::mem::take(&mut self.is_registered);
+        if !is_registered {
+            self.check_parameters(name, open, close);
+        }
     }
 
     fn define(&mut self, name: usize, is_overload: bool) {
@@ -95,7 +104,7 @@ impl Analysis<'_> {
         }
     }
 
-    fn end_of_part(&self, from: usize, end: usize, stops: &[u8]) -> usize {
+    pub(super) fn end_of_part(&self, from: usize, end: usize, stops: &[u8]) -> usize {
         let mut at = from;
         let mut lambdas = 0usize;
         while at < end {
@@ -116,6 +125,7 @@ impl Analysis<'_> {
 
     pub(super) fn class(&mut self, at: usize, outline: &Outline) {
         let name = at + 1;
+        self.is_registered = false;
         let outer = self.names.current;
         let mut bases = name + 1;
         if self.code(bases).is(b'[') {
