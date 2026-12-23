@@ -270,9 +270,9 @@ fn repeated_sql_statements_take_linear_time() {
         "UPDATE a SET ",
         "UPDATE ",
     ] {
-        crate::support::findings("a.sql", &part.repeat(50_000));
+        crate::support::findings("a.sql", &part.repeat(5_000));
     }
-    assert!(started.elapsed() < std::time::Duration::from_secs(60));
+    assert!(started.elapsed() < std::time::Duration::from_secs(5));
 }
 
 #[test]

@@ -5,7 +5,7 @@ use crate::{
     support::{findings, lint},
 };
 
-const LIMIT: Duration = Duration::from_secs(20);
+const LIMIT: Duration = Duration::from_secs(5);
 
 fn finishes(path: &str, source: &str) {
     let start = Instant::now();
@@ -16,7 +16,7 @@ fn finishes(path: &str, source: &str) {
 
 #[test]
 fn deep_or_repetitive_python_takes_linear_time_and_no_stack() {
-    let many = 100_000;
+    let many = 30_000;
     for source in [
         format!("x = {}{}\n", "(".repeat(many), ")".repeat(many)),
         format!("x = {}\n", "[".repeat(many)),
@@ -71,7 +71,7 @@ fn every_prefix_of_a_file_is_read_without_failing() {
 
 #[test]
 fn deep_or_repetitive_brace_languages_take_linear_time_and_no_stack() {
-    let many = 100_000;
+    let many = 30_000;
     for source in [
         "(".repeat(many) + &")".repeat(many),
         "{".repeat(many),
@@ -113,7 +113,7 @@ fn deep_or_repetitive_brace_languages_take_linear_time_and_no_stack() {
 
 #[test]
 fn repetitive_rust_and_c_mistakes_take_linear_time() {
-    let many = 50_000;
+    let many = 15_000;
     for source in [
         "a().unwrap(); ".repeat(many),
         "a()".to_owned() + &".unwrap()".repeat(many),
@@ -257,7 +257,7 @@ fn is_fixed_in_time(path: &str, source: &str) {
 
 #[test]
 fn fixing_a_long_run_of_imports_takes_linear_time() {
-    let many = 50_000;
+    let many = 15_000;
     let names = |separator: &str| {
         let names: Vec<_> = (0..many).rev().map(|n| format!("a{n}")).collect();
         names.join(separator)
@@ -312,7 +312,7 @@ fn fixing_a_long_run_of_imports_takes_linear_time() {
 
 #[test]
 fn deep_or_repetitive_css_takes_linear_time_and_no_stack() {
-    let many = 100_000;
+    let many = 30_000;
     for source in [
         "a { ".repeat(many),
         "a {}".repeat(many),

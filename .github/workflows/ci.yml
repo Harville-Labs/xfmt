@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
   check:
@@ -43,6 +43,7 @@ jobs:
           if-no-files-found: error
 
   build:
+    if: github.ref_type == 'tag'
     strategy:
       matrix:
         target:
