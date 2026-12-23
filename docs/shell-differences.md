@@ -5,14 +5,15 @@ xfmt writes what `shfmt -i 2` writes, apart from the cases below. The numbers co
 compared with shfmt 3.15.0. shfmt can read 1,514 of them. With the first four differences turned
 off, xfmt writes the same text for 1,425, and 36 more differ only where xfmt keeps backquotes.
 
-Blocks are indented by two spaces, which is what most of those scripts and Google's guide use. The
-branches of a `case` stay at its own level, as in shfmt. xfmt never adds or removes a quote.
+Blocks are indented by two spaces unless `indent-width` says otherwise. Most of those scripts and
+Google's guide use two. The branches of a `case` stay at its own level, as in shfmt. xfmt never adds
+or removes a quote.
 
 ## Short groups stay on one line
 
 shfmt puts every command of a group on its own line once there are two, or keeps the author's odd
 mix. xfmt keeps `{ ... }`, `( ... )`, `$( ... )` and the branch of a `case` on one line if the author
-wrote it that way and it fits in 100 columns.
+wrote it that way and it fits in the line width.
 
 shfmt:
 

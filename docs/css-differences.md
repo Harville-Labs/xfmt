@@ -20,10 +20,10 @@ Prettier leaves `@layer base,components`, `(width>=28rem)` and the quotes after 
 `@source` as they are written. xfmt gives them the same spaces and quotes as the rest of the file, as
 Biome does. It also joins repeated spaces in `@apply`.
 
-## Lines end at 100 columns
+## Lines end at the line width
 
-Prettier doesn't count the `;` or `,` that follows a long value, so some of its lines are 101 columns
-long. xfmt counts it. Neither counts a comment after the `;`.
+Prettier doesn't count the `;` or `,` that follows a long value, so some of its lines are one column
+too long. xfmt counts it. Neither counts a comment after the `;`.
 
 ## Grid tracks aren't broken inside `minmax()`
 

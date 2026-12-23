@@ -23,9 +23,10 @@ An array stays on several lines when it was written that way. Prettier joins it 
 
 Reason: this is what `JSON.stringify(value, null, 2)` and `json.dump(value, file, indent=2)` write. A
 file that a program rewrites would otherwise need formatting after every run. Of 2,926 such files, xfmt
-changes none and Prettier 306.
+changes none and Prettier 306. Setting `indent-width` to anything else than 2 gives this up.
 
-An array of numbers keeps its rows for the same reason, as in TOML. A long row wraps at 100 columns.
+An array of numbers keeps its rows for the same reason, as in TOML. A long row wraps at the line
+width.
 
 ## Small objects in an array can share a line
 
@@ -56,7 +57,8 @@ which Prettier removes.
 ## What xfmt never rewrites
 
 - files over 1 MB, which are data. xfmt doesn't lint these either.
-- a file that is one line of more than 100 columns, which a program wrote. It is still linted.
+- a file that is one line of more than 100 columns, or more than `line-width` if that is wider. A
+  program wrote it. It is still linted.
 - lockfiles such as `package-lock.json`, files encrypted with SOPS, and the `Contents.json` files of
   Xcode. These are not linted either.
 - `.jsonl` and `.ndjson`, where every line is a record

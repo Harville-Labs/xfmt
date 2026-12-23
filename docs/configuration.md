@@ -1,10 +1,12 @@
 # Configuration
 
-xfmt works without any. Every rule is on, and the layout has no options.
+xfmt works without any. Every rule is on, and the layout has two settings: how deep a level is and how wide a line may be.
 
 What you can change goes in `xfmt.toml` at the root of the repository. xfmt uses the nearest one above the files, and a mistake in it stops the run before any file changes.
 
 ```toml
+indent-width = 2
+line-width = 120
 exclude = ["generated/", "vendor/**/*.css"]
 line-endings = "lf"
 safety-comments = true
@@ -17,6 +19,28 @@ rule = "comment"
 paths = ["docs/examples/**"]
 reason = "The examples teach through their comments."
 ```
+
+## Indentation and line width
+
+| Key | Default | Allowed |
+|---|---|---|
+| `indent-width` | 4 in Python, Rust, C and C++, and 2 in the rest | 1 to 8 |
+| `line-width` | 100 | 40 to 320 |
+
+Both apply to every language that xfmt [formats](languages.md), and to the code that its automatic fixes write. Without `indent-width`, each language keeps its own default. Setting it gives all of them the same depth. The indentation is always made of spaces.
+
+YAML sets the upper limit of 8, because a block of text can only name its depth with one digit. In lines under 40 columns, most nested code no longer fits. Lines over 320 columns come from programs, not people.
+
+Some things have a depth or width of their own:
+
+- **YAML:** what follows a `- ` stays aligned two columns after the dash. Keys below a key get the full `indent-width`.
+- **TypeScript and JavaScript:** the branches of a `? :` and the members of a union type stay aligned two columns after their `?`, `:` or `|`, as in Prettier.
+- **Shell:** the branches of a `case` stay at the level of the `case`.
+- **C and C++:** a comment after code is placed by the code around it, and the members after a constructor's `:` stay aligned with the first.
+- **Rust:** short calls, arrays, chains and struct literals stay on one line up to a smaller width, such as 60 columns for a call. Like rustfmt, xfmt raises these with a `line-width` above 100 and keeps them below it.
+- **Python:** a `from` import with a comment never gets wider than 88 columns when xfmt sorts imports.
+
+Changing `indent-width` moves nearly every line of a repository, so do it in a commit of its own. A Python file with `# fmt: off` inside a block that would have to move stays unformatted, and xfmt says so.
 
 ## Exclude files
 
@@ -68,7 +92,7 @@ The `comment` rule reports `// SAFETY:` comments like any other. With `safety-co
 
 | Fixed | Value |
 |---|---|
-| Line width | 100 |
-| Indentation | 4 spaces in Python, Rust, C and C++, and 2 in the rest |
+| Indentation character | Spaces. There is no setting for tabs. Go files, which xfmt doesn't lay out, keep theirs. |
+| Everything else about the layout, such as quotes, trailing commas and where a line breaks | One style for each language |
 
-The [layout pages](python-differences.md) show where the result differs from the formatter you use now.
+The layout pages, such as [the one for Python](python-differences.md), show where the result differs from the formatter you use now.

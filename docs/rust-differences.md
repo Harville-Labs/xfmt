@@ -36,9 +36,9 @@ if let Event::Key {
 Reason: the line break after the colon adds a level that says nothing. rustfmt itself does not add
 it when the same code is an expression.
 
-## Lines stay within 100 columns
+## Lines stay within the line width
 
-rustfmt miscounts the indentation of some lines and lets them pass 100 columns: the head of an
+rustfmt miscounts the indentation of some lines and lets them pass the line width: the head of an
 `impl` inside a module, a return type of nested generics, a call with generic arguments, and an
 `impl Trait + ...` that a function returns. xfmt breaks these lines.
 
@@ -189,4 +189,4 @@ xfmt leaves a file as it is, and says where and why, when it cannot be sure of t
 - a result that does not read back with the same tokens and comments
 
 A single statement or item stays as it is, and the rest of the file is formatted, when it holds
-something that no layout can fit in 100 columns. rustfmt does the same.
+something that no layout can fit in the line width. rustfmt does the same.

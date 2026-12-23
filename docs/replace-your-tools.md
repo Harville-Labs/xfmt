@@ -12,6 +12,22 @@ Use one formatter per language. Two will keep undoing each other's layout, so re
 | `ruff check` with many more rules, ESLint with plugins, Clippy, clang-tidy | Only if you don't need the rules that xfmt lacks |
 | ty, mypy, Pyright, `tsc`, compilers | No. xfmt knows no types. |
 
+## Keep the layout you have
+
+xfmt reads no other formatter's settings. To change as few lines as possible, copy two of them into [`xfmt.toml`](configuration.md#indentation-and-line-width):
+
+| Formatter | `line-width` | `indent-width` |
+|---|---|---|
+| Black | `line-length`, 88 by default | Always 4 |
+| `ruff format` | `line-length`, 88 | `indent-width`, 4 |
+| Prettier | `printWidth`, 80 | `tabWidth`, 2 |
+| Biome | `lineWidth`, 80 | `indentWidth`, 2 |
+| rustfmt | `max_width`, 100 | `tab_spaces`, 4 |
+| clang-format | `ColumnLimit`, 80 in most styles | `IndentWidth`, 2 in most styles |
+| Taplo | `column_width`, 80 | `indent_string`, two spaces |
+
+Each setting covers the whole repository. Leave out `indent-width` if your languages differ in the usual way, such as 4 in Python and 2 in TypeScript. If your formatter uses tabs, as Biome does by default, every indented line changes once.
+
 ## Ruff
 
 xfmt covers most of the mistakes that Ruff reports by default, and some that it doesn't, such as leaked keys and comments that restate the code. It lacks these:
