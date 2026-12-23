@@ -1,4 +1,4 @@
-"""Check that fixing imports and declarations never changes what a script does.
+"""Check that fixing imports, declarations and caught errors never changes what a script does.
 
 Usage: fixes_typescript.py CORPUS --modules NODE_MODULES --bundler NODE_MODULES --plain PATH
     --xfmt PATH --work FOLDER
@@ -6,7 +6,8 @@ Usage: fixes_typescript.py CORPUS --modules NODE_MODULES --bundler NODE_MODULES 
 The two folders hold the `typescript` and the `esbuild` package. `--plain` is an xfmt without
 fixes, so that only the fixes differ between the two copies of the corpus. esbuild compiles both
 versions of each file. Each run of imports must load the same modules and bind the same names to
-the same things, apart from names that nothing uses. All other statements must be the same, and
+the same things, apart from names that nothing uses. A caught error may go only if its block never
+mentions it. All other statements must be the same, and
 esbuild must find no new assignment to a constant. A second run must change nothing, and files that
 no fix applies to must be equal byte for byte.
 """
@@ -23,7 +24,7 @@ from guarded import WORKERS
 SUFFIXES = (".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".svelte", ".vue")
 READER = Path(__file__).parent / "fixes_meaning.cjs"
 BATCH = 100
-FIXED_RULES = ("unused-import", "unsorted-imports", "prefer-const")
+FIXED_RULES = ("unused-import", "unsorted-imports", "prefer-const", "unused-variable")
 
 
 def main() -> None:

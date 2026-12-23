@@ -50,6 +50,33 @@ function bindingsOf(statement) {
   return { source, names: names.map(([local, name]) => [local, `${name} of ${source}`]) };
 }
 
+/** Drops every caught error that its block never mentions, by the syntax tree. */
+function withoutUnusedErrors(code, statement) {
+  const mentions = (node, name) => {
+    if (ts.isPropertyAccessExpression(node)) {
+      return mentions(node.expression, name);
+    }
+    const isName = ts.isIdentifier(node) && node.text === name;
+    return isName || ts.forEachChild(node, (child) => mentions(child, name)) === true;
+  };
+  const unused = [];
+  const visit = (node) => {
+    const error = ts.isCatchClause(node) && node.variableDeclaration?.name;
+    if (error && ts.isIdentifier(error) && !mentions(node.block, error.text)) {
+      unused.push([error.pos, error.end]);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(statement);
+  let text = "";
+  let at = statement.pos;
+  for (const [start, end] of unused.sort(([left], [right]) => left - right)) {
+    text += code.slice(at, start).replace(/\($/, "");
+    at = end + 1;
+  }
+  return text + code.slice(at, statement.end);
+}
+
 function read(code) {
   const source = parse(code);
   const parts = [];
@@ -70,7 +97,7 @@ function read(code) {
       parts.push(run);
       run = null;
     }
-    const text = code.slice(statement.pos, statement.end).trim();
+    const text = withoutUnusedErrors(code, statement).trim();
     parts.push(text.replaceAll(/\blet\b/g, "const"));
     for (const [word] of text.matchAll(/[\w$]+/g)) {
       words.add(word);
