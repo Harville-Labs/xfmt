@@ -18,6 +18,7 @@ mod rule;
 mod safety;
 mod security;
 mod shape;
+mod shell;
 mod test_module;
 mod text;
 mod token;
@@ -37,6 +38,7 @@ use crate::{
     curly::{Curly, Input},
     python::Python,
     security::Secrets,
+    shell::Shell,
     text::{LastLine, Text},
     token::Tokens,
 };
@@ -70,6 +72,7 @@ pub struct Linter {
     mistakes: MistakeFinder,
     scripts: Scripts,
     secrets: Secrets,
+    shell: Shell,
 }
 
 impl Linter {
@@ -84,6 +87,11 @@ impl Linter {
         findings.clear();
         if let Grammar::Component(framework) = syntax.grammar {
             self.scripts(path, framework, source, findings);
+        } else if syntax.name == "Shell" && self.shell.read(source) {
+            let comments = std::mem::take(&mut self.shell.comments);
+            self.code(path, syntax, source, &comments, None, findings);
+            self.shell.comments = comments;
+            self.shell.check(source, findings);
         } else {
             self.code(path, syntax, source, spans, None, findings);
         }

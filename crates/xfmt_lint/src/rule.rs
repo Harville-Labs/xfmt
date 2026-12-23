@@ -111,4 +111,10 @@ rules! {
     StripCharacters "strip-characters"
     BlockingRequest "blocking-request"
     MissingReturn "missing-return"
+    UnquotedVariable "unquoted-variable"
+    UnsafeDelete "unsafe-delete"
+    UncheckedCd "unchecked-cd"
+    MaskedFailure "masked-failure"
+    RawRead "raw-read"
+    BashInSh "bash-in-sh"
 }

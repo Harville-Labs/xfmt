@@ -43,9 +43,9 @@ All of these but `secret` skip tests, examples and benchmarks.
 |---|---|---|
 | `unused-import` ✓ | Python, TypeScript | An import that nothing uses |
 | `unsorted-imports` ✓ | Python, TypeScript | Imports out of order |
-| `unused-variable` ✓ | Python, TypeScript | A name that nothing reads, unless it starts with `_` |
-| `unreachable` | Python, TypeScript, C, C++ | Code after a `return`, `raise`, `break` and the like |
-| `duplicate-case` | Python, TypeScript, Rust, C, C++ | A condition or a `case` that an earlier branch already has |
+| `unused-variable` ✓ | Python, TypeScript, shell | A name that nothing reads, unless it starts with `_` |
+| `unreachable` | Python, TypeScript, C, C++, shell | Code after a `return`, `raise`, `break` and the like |
+| `duplicate-case` | Python, TypeScript, Rust, C, C++, shell | A condition or a `case` that an earlier branch already has |
 | `same-operands` | Python, TypeScript, Rust, C, C++ | `a and a`, or `a.b == a.b` |
 | `identical-branches` | Rust, C, C++ | An `if` and its `else` that do the same |
 | `single-iteration` | Rust, C, C++ | A loop that always stops in its first round |
@@ -131,6 +131,19 @@ All of these but `secret` skip tests, examples and benchmarks.
 | `include-guard` | A header without `#pragma once` or a guard |
 | `header-namespace` | `using namespace` in a header |
 | `catch-by-value` | `catch (Error e)` instead of `catch (const Error& e)` |
+
+## Shell
+
+| Rule | What it reports |
+|---|---|
+| `unquoted-variable` | `$@`, `$1`, `$dir/file` or an operand of `[ ... ]` without double quotes |
+| `unsafe-delete` | `rm -rf "$dir/"`, which deletes from the root of the disk if `dir` is empty |
+| `unchecked-cd` | A `cd` that can fail in a script without `set -e`, so the next commands run in the wrong folder |
+| `masked-failure` | `local a=$(...)` or `export a=$(...)`, which hides a failure from `set -e` |
+| `raw-read` | `while read a` without `-r`, which drops backslashes |
+| `bash-in-sh` | Something that only Bash has in a script that starts with `#!/bin/sh` |
+
+`unquoted-variable` skips variables that the script only sets to plain words or numbers, and names that sound like a list, such as `flags`.
 
 ## YAML
 

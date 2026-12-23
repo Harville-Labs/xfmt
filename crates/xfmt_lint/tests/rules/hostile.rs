@@ -212,6 +212,28 @@ fn deep_or_repetitive_risky_calls_take_linear_time_and_no_stack() {
 }
 
 #[test]
+fn deep_or_repetitive_shell_takes_linear_time_and_no_stack() {
+    let many = 20_000;
+    for source in [
+        "a \"$b\" $c/d; ".repeat(many),
+        "[ $a = $b ] && ".repeat(many) + "c",
+        "a=1; ".repeat(many),
+        (0..many).map(|n| format!("a{n}=1\nexit\n")).collect(),
+        "cd a\n".repeat(many),
+        "(cd a); ".repeat(many),
+        "exit 1\n".repeat(many),
+        format!("case a in\n{}esac", "b) c ;;\n".repeat(many)),
+        format!("a {}", "$b/c ".repeat(many)),
+        format!("rm -r {}", "\"$b/\" ".repeat(many)),
+        format!("a \"{}\"", "$(b $1)".repeat(many)),
+        "set -e; local a=$(b); ".repeat(many),
+        "while read a; do ".repeat(100) + &"done; ".repeat(100),
+    ] {
+        finishes("a.sh", &format!("#!/bin/sh\n{source}"));
+    }
+}
+
+#[test]
 fn every_prefix_of_a_risky_call_is_read_without_failing() {
     let python = "import yaml\nfor a in ('b', 'c'):\n    d = f'e {a!r:>3} {{' 'g' \"\"\"h\"\"\"\n    os.system(d % (a, 1) + '{0} {x}'.format(1, x=2))\nsubprocess.run(['sh', '-c', f'{a}'], shell=True)\neval(a, {'__builtins__': {}})\ndb.execute(text('select a from b where c = %s' % d))\nyaml.load(a, Loader=yaml.Loader)\ntorch.load(a, weights_only=False)\npickle.loads(request.data)\nrequests.get(a, verify=False)\nif a:\n    b.verify_mode = ssl.CERT_NONE\npassword = random.choice(a)\ntempfile.mktemp()\n";
     let braces = "import 'child_process'; const a = `b ${c} d`; exec(a); spawn('sh', ['-c', a], { shell: true }); eval(a); new Function(a); db.query(`select a from b where c = ${d}`); e.innerHTML = `<b>${f.name}</b>`; g.rejectUnauthorized = false; const password = Math.random(); fn f() { let b = format!(\"c {} {d}\", e); Command::new(\"sh\").args([\"-c\", &b]).arg(a); x.danger_accept_invalid_certs(true); snprintf(h, 1, \"%s\", i); system(h); curl(j, CURLOPT_SSL_VERIFYPEER, 0L); mktemp(k); }";

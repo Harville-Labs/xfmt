@@ -13,6 +13,7 @@ mod python_statements;
 mod rust_mistakes;
 mod secrets;
 mod security;
+mod shell;
 mod support;
 mod typescript;
 mod typescript_imports;
