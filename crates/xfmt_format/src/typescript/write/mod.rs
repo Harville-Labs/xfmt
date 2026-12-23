@@ -185,6 +185,12 @@ impl<'a> Writer<'a> {
         self.doc.dedent(When::ALWAYS);
     }
 
+    fn aligned(&mut self, contents: impl FnOnce(&mut Self)) {
+        self.doc.align();
+        contents(self);
+        self.doc.end_align();
+    }
+
     /// Whether the source has an empty line right before `start`.
     pub(crate) fn is_blank_before(&self, start: u32) -> bool {
         let mut newlines = 0;

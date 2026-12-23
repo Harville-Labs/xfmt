@@ -85,7 +85,8 @@ pub(super) enum Tag {
 }
 
 /// `value` is the modes for conditional elements, the kind for groups, the count for line
-/// breaks. `a` is a start or a group, `b` an end.
+/// breaks. `a` is a start or a group, `b` an end, or the columns of an indentation that is not one
+/// level.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Element {
     pub(super) tag: Tag,
@@ -115,6 +116,9 @@ pub(super) mod kind {
     pub(crate) const WHOLE: u8 = 8;
     pub(crate) const WRAPPER: u8 = 9;
 }
+
+/// The columns that `? `, `: ` and `| ` take in front of what they introduce.
+const MARK_WIDTH: u32 = 2;
 
 /// A flat description of one statement's layout, reused between statements.
 #[derive(Debug, Default)]
@@ -257,6 +261,25 @@ impl Doc {
 
     pub(crate) fn dedent(&mut self, when: When) {
         self.push(Tag::Dedent, when.modes, when.group, 0);
+    }
+
+    /// Moves the lines that follow by the width of a `? `, `: ` or `| `, whatever one level is.
+    pub(crate) fn align(&mut self) {
+        self.push(
+            Tag::Indent,
+            When::ALWAYS.modes,
+            When::ALWAYS.group,
+            MARK_WIDTH,
+        );
+    }
+
+    pub(crate) fn end_align(&mut self) {
+        self.push(
+            Tag::Dedent,
+            When::ALWAYS.modes,
+            When::ALWAYS.group,
+            MARK_WIDTH,
+        );
     }
 
     /// Starts contents that appear only in some modes. `end_only` closes it.

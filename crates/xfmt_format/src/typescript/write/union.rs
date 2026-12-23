@@ -105,7 +105,7 @@ impl Writer<'_> {
             if item == node.a {
                 w.doc.word_when("| ", When::BROKEN);
             }
-            w.indented(|w| w.node(item));
+            w.aligned(|w| w.node(item));
             if child.next != NONE {
                 let next = w.get(child.next).start;
                 w.trailing(child.end, next);

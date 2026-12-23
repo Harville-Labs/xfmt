@@ -98,6 +98,13 @@ impl Printer {
         self.suffixes.clear();
     }
 
+    fn columns_of(&self, indentation: Element) -> usize {
+        match indentation.b {
+            0 => self.widths.indent,
+            columns => columns as usize,
+        }
+    }
+
     fn mode(&self) -> u8 {
         self.frames.last().map_or(BROKEN, |frame| frame.mode)
     }
@@ -152,12 +159,12 @@ impl Printer {
             }
             Tag::Indent => {
                 if applies(doc, element, self.mode()) {
-                    self.indent += self.widths.indent;
+                    self.indent += self.columns_of(element);
                 }
             }
             Tag::Dedent => {
                 if applies(doc, element, self.mode()) {
-                    self.indent = self.indent.saturating_sub(self.widths.indent);
+                    self.indent = self.indent.saturating_sub(self.columns_of(element));
                 }
             }
             Tag::Only => {

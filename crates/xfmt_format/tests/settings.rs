@@ -124,6 +124,14 @@ fn yaml_dashes_stay_two_columns_wide_and_a_text_block_says_how_deep_it_is() {
 }
 
 #[test]
+fn what_follows_a_question_mark_or_a_bar_is_aligned_with_its_first_word() {
+    let source = "const a = beta ? gather(delta, epsilon, zeta) : {\n// why\neta: 1 };\ntype A = | {\nb: 1 } | ((alpha: string, beta: string) => void);\n";
+    let expected = "const a = beta\n    ? gather(delta, epsilon, zeta)\n    : {\n          // why\n          eta: 1,\n      };\ntype A =\n    | {\n          b: 1;\n      }\n    | ((\n          alpha: string,\n          beta: string,\n      ) => void);\n";
+    let text = format_styled("a.ts", source, style(4, 40)).unwrap();
+    assert_eq!(text, expected);
+}
+
+#[test]
 fn rust_scales_its_smaller_widths_with_lines_wider_than_usual() {
     let call = |width: usize| format!("fn f() {{\n    g({}, b);\n}}\n", "a".repeat(width - 3));
     for (line, widest) in [(80, 60), (100, 60), (105, 66), (120, 72), (125, 78)] {

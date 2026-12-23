@@ -102,7 +102,8 @@ impl Writer<'_> {
     fn conditional_chain(&mut self, id: u32, node: &Node, has_jsx: bool, is_nested: bool) {
         let depth = self.path.len();
         let (mut at, mut current) = (id, *node);
-        let mut indents = 0;
+        let mut is_indented = false;
+        let mut aligned = 0;
         loop {
             if at != id {
                 self.path.push(at);
@@ -111,8 +112,13 @@ impl Writer<'_> {
             self.conditional_test(&current, test, at != id);
             let starts_level = at == id || !self.style.hug;
             if !has_jsx && starts_level && (at != id || !is_nested) {
-                self.doc.indent(When::ALWAYS);
-                indents += 1;
+                if at == id {
+                    self.doc.indent(When::ALWAYS);
+                    is_indented = true;
+                } else {
+                    self.doc.align();
+                    aligned += 1;
+                }
             }
             let start = self.get(consequent).start;
             if self.has_comment_before(start) {
@@ -133,7 +139,10 @@ impl Writer<'_> {
             self.leading_on_own_line_indented(next.start);
             (at, current) = (alternate, *next);
         }
-        for _ in 0..indents {
+        for _ in 0..aligned {
+            self.doc.end_align();
+        }
+        if is_indented {
             self.doc.dedent(When::ALWAYS);
         }
         self.path.truncate(depth);
@@ -163,7 +172,7 @@ impl Writer<'_> {
             (true, false) => 2,
         };
         for _ in 0..indents {
-            self.doc.indent(When::ALWAYS);
+            self.doc.align();
         }
         self.node(test);
         if node.kind == Kind::ConditionalType {
@@ -171,7 +180,7 @@ impl Writer<'_> {
             self.node(node.b);
         }
         for _ in 0..indents {
-            self.doc.dedent(When::ALWAYS);
+            self.doc.end_align();
         }
     }
 
@@ -190,7 +199,7 @@ impl Writer<'_> {
         if node.kind == kind && !has_jsx {
             self.doc.word_when("(", When::FLAT);
         }
-        self.indented(|w| w.node(id));
+        self.aligned(|w| w.node(id));
         if node.kind == kind && !has_jsx {
             self.doc.word_when(")", When::FLAT);
         }
@@ -198,7 +207,7 @@ impl Writer<'_> {
 
     fn leading_on_own_line_indented(&mut self, start: u32) {
         if self.has_comment_before(start) {
-            self.indented(|w| {
+            self.aligned(|w| {
                 w.leading_on_own_line(start);
             });
         }
