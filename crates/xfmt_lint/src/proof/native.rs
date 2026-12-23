@@ -1,23 +1,45 @@
+use memchr::memmem;
+
 use crate::code::{Code, word};
 
-use super::{Language, Reader};
+use super::Reader;
 
 const LONGEST_HEADER: usize = 64;
 const LONGEST_TEST: usize = 1 << 20;
 
 impl Reader<'_> {
-    pub(super) fn native(&mut self) {
+    pub(super) fn rust(&mut self) {
+        for at in memmem::find_iter(self.source, b"assert") {
+            if let Some(name) = self.token_at(at) {
+                self.check_rust_assert(name + 1);
+            }
+        }
+        let prints = [&b"println!"[..], b"dbg!"];
+        if !prints
+            .iter()
+            .any(|print| memmem::find(self.source, print).is_some())
+        {
+            return;
+        }
+        for at in memmem::find_iter(self.source, b"test") {
+            let Some(mark) = self.token_at(at) else {
+                continue;
+            };
+            if self.code(mark) == word::TEST && self.code(mark + 1).is_any(b"](") {
+                self.check_rust_test(mark);
+            }
+        }
+    }
+
+    /// The token that starts at this offset.
+    fn token_at(&self, offset: usize) -> Option<usize> {
+        let at = self.tokens.partition_point(|token| token.start() < offset);
+        (self.tokens.get(at)?.start() == offset).then_some(at)
+    }
+
+    pub(super) fn cpp(&mut self) {
         for at in 0..self.tokens.len() {
-            let code = self.code(at);
-            if self.language == Language::Rust {
-                if code.is(b'!') {
-                    self.check_rust_assert(at);
-                } else if matches!(code, word::TEST | word::RSTEST)
-                    && self.code(at + 1).is_any(b"](")
-                {
-                    self.check_rust_test(at);
-                }
-            } else if code.is_word() && self.code(at + 1).is(b'(') {
+            if self.code(at).is_word() && self.code(at + 1).is(b'(') {
                 self.check_cpp(at);
             }
         }
@@ -29,6 +51,7 @@ impl Reader<'_> {
             return;
         };
         if !matches!(name, b"assert" | b"assert_eq")
+            || !self.code(at).is(b'!')
             || !self.code(open).is(b'(')
             || self.previous(at - 1) == Code::ARROW
         {

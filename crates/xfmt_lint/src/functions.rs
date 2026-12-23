@@ -100,8 +100,8 @@ impl Reader<'_> {
         let is_script = self.style == Style::Script;
         let mut in_directive = false;
         let mut skips_functions = skips_functions;
-        for index in 0..self.tokens.len() {
-            let token = self.tokens[index];
+        let tokens = self.tokens;
+        for (index, token) in tokens.iter().enumerate() {
             let code = token.code();
             if token.starts_line() {
                 self.lines += usize::from(self.is_statement(code));
@@ -112,24 +112,28 @@ impl Reader<'_> {
             }
             let is_listed = code.is_listed();
             if is_listed {
-                self.nesting.word(self.tokens, index, code, is_script);
+                self.nesting.word(tokens, index, code, is_script);
             } else if code < Code::STRING {
                 self.nesting
                     .symbol(code, self.limits.nesting, self.findings);
-            } else if !is_native && code != Code::ARROW {
+            } else if code != Code::ARROW && (!is_native || self.header.is_none()) {
                 continue;
             }
             if skips_functions || in_directive {
                 continue;
             }
             if code.is_word() {
-                self.word(index, code);
-            } else if code.is_any(b"([{") {
-                self.open(index, code);
-            } else if code.is_any(b")]}") {
-                skips_functions = !self.close(index, code);
-            } else {
-                self.symbol(index, code);
+                if !is_script {
+                    self.word(index, code);
+                }
+                continue;
+            }
+            match u8::try_from(code.0).unwrap_or_default() {
+                b'(' | b'[' | b'{' => self.open(index, code),
+                b')' | b']' | b'}' => skips_functions = !self.close(index, code),
+                b',' | b'<' | b'>' | b';' => self.symbol(index, code),
+                _ if self.header.is_some() => self.symbol(index, code),
+                _ => {}
             }
         }
     }

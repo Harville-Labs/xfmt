@@ -59,7 +59,8 @@ pub(crate) fn check(
     match language {
         Language::Python => reader.python(path),
         Language::Script => reader.script(path),
-        Language::Rust | Language::Cpp => reader.native(),
+        Language::Rust => reader.rust(),
+        Language::Cpp => reader.cpp(),
     }
 }
 

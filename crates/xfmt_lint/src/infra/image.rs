@@ -1,6 +1,8 @@
+use std::path::Path;
+
 use memchr::memmem;
 
-use crate::{Finding, Rule};
+use crate::{Finding, Rule, place::Place};
 
 use super::lines::{Line, lines};
 
@@ -66,8 +68,10 @@ pub(super) fn is_moving(image: &[u8]) -> bool {
 }
 
 /// Checks the images of a Kubernetes manifest.
-pub(super) fn check_manifest(source: &[u8], findings: &mut Vec<Finding>) {
-    if memmem::find(source, b":latest").is_none() || memmem::find(source, b"apiVersion:").is_none()
+pub(super) fn check_manifest(path: &Path, source: &[u8], findings: &mut Vec<Finding>) {
+    if memmem::find(source, b":latest").is_none()
+        || memmem::find(source, b"apiVersion:").is_none()
+        || Place::of(path).holds_test_code
     {
         return;
     }

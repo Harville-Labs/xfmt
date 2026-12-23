@@ -1,4 +1,7 @@
-use memchr::memchr;
+use memchr::{memchr, memchr_iter};
+
+/// How the keys that matter start: `run`, `ref`, `script`, `uses`, `image` and `container`.
+const STARTS: &[u8] = b"rsuic";
 
 /// A line of YAML such as `- key: value`, read without its place in the document.
 pub(super) struct Line<'a> {
@@ -11,14 +14,13 @@ pub(super) struct Line<'a> {
 
 /// Every line of the text, with the offset of its first byte.
 pub(super) fn lines(source: &[u8]) -> impl Iterator<Item = (usize, &[u8])> {
-    let mut at = 0;
-    source
-        .split_inclusive(|&byte| byte == b'\n')
-        .map(move |line| {
-            let start = at;
-            at += line.len();
-            (start, line)
-        })
+    let ends = memchr_iter(b'\n', source).map(|newline| newline + 1);
+    let mut start = 0;
+    ends.chain([source.len()]).filter_map(move |end| {
+        let line = (start, source.get(start..end)?);
+        start = end;
+        (!line.1.is_empty()).then_some(line)
+    })
 }
 
 pub(super) fn indent(line: &[u8]) -> usize {
@@ -32,6 +34,9 @@ impl<'a> Line<'a> {
             at += 2 + indent(&line[at + 2..]);
         }
         let rest = &line[at..];
+        if !rest.first().is_some_and(|first| STARTS.contains(first)) {
+            return None;
+        }
         let colon = memchr(b':', rest)?;
         let key = rest[..colon].trim_ascii();
         let is_key = |byte: &u8| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-');
@@ -58,6 +63,8 @@ impl<'a> Line<'a> {
 }
 
 fn without_comment(value: &[u8]) -> &[u8] {
-    let comment = memchr::memmem::find(value, b" #").unwrap_or(value.len());
+    let comment = memchr_iter(b'#', value)
+        .find(|&at| at > 0 && value[at - 1] == b' ')
+        .unwrap_or(value.len());
     value[..comment].trim_ascii_end()
 }

@@ -16,6 +16,7 @@ const BRANCHES: &[&[u8]] = &[b"main", b"master", b"develop", b"HEAD"];
 
 /// Actions that are only published on a branch.
 const BRANCH_ONLY: &[&[u8]] = &[b"dtolnay/rust-toolchain", b"google/oss-fuzz/"];
+const IGNORED: &[u8] = b"zizmor: ignore";
 const EVENT: &[u8] = b"github.event.";
 const FREE_TEXT: &[&[u8]] = &[
     b".title",
@@ -49,6 +50,7 @@ pub(super) fn is_workflow(path: &Path) -> bool {
 
 pub(super) fn check(source: &[u8], findings: &mut Vec<Finding>) {
     let mut script_indent = None;
+    let has_ignored = holds(source, IGNORED);
     let has_secrets = runs_with_secrets(source);
     for (start, line) in lines(source) {
         if let Some(outer) = script_indent {
@@ -58,7 +60,7 @@ pub(super) fn check(source: &[u8], findings: &mut Vec<Finding>) {
             }
             script_indent = None;
         }
-        if holds(line, b"zizmor: ignore") {
+        if has_ignored && holds(line, IGNORED) {
             continue;
         }
         let Some(line) = Line::read(start, line) else {
@@ -94,13 +96,12 @@ pub(super) fn check(source: &[u8], findings: &mut Vec<Finding>) {
 /// agree first.
 fn runs_with_secrets(source: &[u8]) -> bool {
     const TRIGGER: &[u8] = b"pull_request_target";
-    let is_gated = memmem::find(source, b"environment:").is_some();
     let is_trigger = |line: &[u8]| {
         let line = without_dash(line.trim_ascii());
         line.starts_with(TRIGGER) || (line.starts_with(b"on:") && holds(line, TRIGGER))
     };
-    !is_gated
-        && memmem::find(source, TRIGGER).is_some()
+    holds(source, TRIGGER)
+        && !holds(source, b"environment:")
         && lines(source).any(|(_, line)| is_trigger(line))
 }
 

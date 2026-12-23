@@ -80,23 +80,28 @@ impl Reader<'_> {
     }
 
     fn checks_only_in_catch(&self, body: Range<usize>) -> bool {
+        let is_catch = |at: usize| self.code(at) == word::CATCH && !self.previous(at).is(b'.');
+        if !body.clone().any(is_catch) {
+            return false;
+        }
         let mut has_check = false;
+        let mut others = Vec::new();
         let mut at = body.start;
         while at < body.end {
-            if self.code(at) == word::CATCH && !self.previous(at).is(b'.') {
+            if is_catch(at) {
                 let open = (at..at + LONGEST_CATCH).find(|&at| self.code(at).is(b'{'));
                 let Some(close) = open.and_then(|open| self.close_of(open)) else {
                     return false;
                 };
                 has_check |= (at..close).any(|at| self.code(at) == word::EXPECT);
                 at = close;
-            } else if self.code(at).is_word() && (self.is_check(at) || self.code(at) == word::THROW)
-            {
-                return false;
+            } else if self.code(at).is_word() {
+                others.push(at);
             }
             at += 1;
         }
-        has_check
+        let may_check = |&at: &usize| self.code(at) == word::THROW || self.is_check(at);
+        has_check && !others.iter().any(may_check)
     }
 
     fn check_expect(&mut self, at: usize) {
