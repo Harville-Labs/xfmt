@@ -1,10 +1,14 @@
 //! Decides whether Tailwind makes CSS for a class.
 
-use std::collections::{HashMap, HashSet};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Mutex,
+};
 
 use super::{
     look::Look,
     sheet::{FindFile, Reader},
+    suggest::Guess,
     table::{Root, TAILWIND, Table},
 };
 
@@ -21,6 +25,8 @@ pub struct Vocabulary {
     pub(super) variants: Vec<String>,
     pub(super) safelist: Vec<String>,
     pub(super) prefix: Option<String>,
+    /// What was found for the unknown classes so far, as a plugin's class can be there often.
+    pub(super) guesses: Mutex<HashMap<String, Option<Guess>>>,
     /// Whether something that can't be read may add to it.
     pub is_open: bool,
 }

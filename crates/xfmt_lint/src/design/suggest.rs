@@ -1,5 +1,7 @@
 //! Finds the class that somebody meant to write.
 
+use std::sync::PoisonError;
+
 use super::{
     table::TAILWIND,
     vocabulary::{Parts, Vocabulary},
@@ -24,6 +26,8 @@ const UNITS: &[&str] = &[
 /// Keeps the nearest of the names that it is shown.
 struct Search<'a> {
     written: &'a str,
+    /// How many letters may be different.
+    most: usize,
     best: Option<(usize, bool, String)>,
 }
 
@@ -31,12 +35,13 @@ impl<'a> Search<'a> {
     fn new(written: &'a str) -> Self {
         Self {
             written,
+            most: if written.len() < LONG { 1 } else { 2 },
             best: None,
         }
     }
 
     fn offer(&mut self, name: &str) {
-        let most = if self.written.len() < LONG { 1 } else { 2 };
+        let most = self.most;
         if name.ends_with('*') || name.len().abs_diff(self.written.len()) > most {
             return;
         }
@@ -68,6 +73,16 @@ impl<'a> Search<'a> {
 impl Vocabulary {
     /// Finds the class that is meant by one that doesn't exist.
     pub(super) fn suggest(&self, class: &str) -> Option<Guess> {
+        let known = || self.guesses.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(guess) = known().get(class) {
+            return guess.clone();
+        }
+        let guess = self.search(class);
+        known().insert(class.to_owned(), guess.clone());
+        guess
+    }
+
+    fn search(&self, class: &str) -> Option<Guess> {
         let parts = Parts::of(class);
         let mut variants = String::new();
         let mut wrong: Option<Guess> = None;
@@ -136,7 +151,6 @@ impl Vocabulary {
         for table in &self.tables {
             table.plain.keys().for_each(|name| search.offer(name));
         }
-        self.own.keys().for_each(|name| search.offer(name));
         for (root, known) in self.tables.iter().flat_map(|table| &table.roots) {
             for (dash, _) in name.match_indices('-').filter(|(dash, _)| *dash > 0) {
                 let (start, value) = (&name[..dash], &name[dash + 1..]);
@@ -156,6 +170,8 @@ impl Vocabulary {
                 }
             }
         }
+        search.most = 1;
+        self.own.keys().for_each(|name| search.offer(name));
         let guess = search.guess()?;
         let is_slip = guess.is_slip && (!self.is_open || self.is_sure(name, &guess.class));
         Some(with_modifier(Guess { is_slip, ..guess }))

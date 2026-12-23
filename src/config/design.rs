@@ -19,7 +19,12 @@ impl Design {
         let components = self.components.iter().map(|entry| {
             let value = entry.get_ref();
             let name = value.trim_matches('/');
-            if name.is_empty() || value.contains(['*', '\\', ' ']) || value.starts_with('.') {
+            let is_folder = value.contains('/') && value.starts_with(char::is_alphanumeric);
+            if is_folder
+                || name.is_empty()
+                || value.contains(['*', '\\', ' '])
+                || value.starts_with('.')
+            {
                 let message = "`components` takes folders from the root of the repository, such as \
                                `/src/components/ui/`, and packages, such as `@acme/ui`.";
                 return Err(Mistake::at(entry, message.to_owned()));
@@ -30,7 +35,8 @@ impl Design {
             let value = entry.get_ref();
             let name = value.strip_suffix('*').unwrap_or(value);
             let is_wrong = |letter: char| letter.is_whitespace() || matches!(letter, '*' | ':');
-            if name.is_empty() || name.starts_with('.') || name.contains(is_wrong) {
+            let is_folder = value.contains('/') && value.starts_with(char::is_alphanumeric);
+            if is_folder || name.is_empty() || name.starts_with('.') || name.contains(is_wrong) {
                 let message = "`classes` takes one class in each entry, without a dot or a \
                                variant, such as `prose` or `prose-*`.";
                 return Err(Mistake::at(entry, message.to_owned()));

@@ -176,6 +176,28 @@ fn jsx_is_read_too() {
 }
 
 #[test]
+fn vue_is_read_too() {
+    let page = "<script setup>\nimport { AppButton } from \"@/components/ui/button\";\n</script>\n\n<template>\n  <app-button class=\"mt-2 p-3\" :class=\"[open ? 'flexx' : 'grid', `bg-${tone}`]\" />\n</template>\n";
+    let design = "{\"aliases\": {\"components\": \"@/components\"}}\n";
+    let files = [
+        PACKAGE,
+        STYLES,
+        ("components.json", design),
+        (
+            "src/components/ui/button/index.ts",
+            "export const AppButton = 1;\n",
+        ),
+        ("src/Page.vue", page),
+    ];
+    let expected = [
+        "restyled-component p-3",
+        "unknown-class flexx -> flex",
+        "dynamic-class bg-",
+    ];
+    assert_eq!(check(&files, "."), expected);
+}
+
+#[test]
 fn the_settings_add_components_and_classes() {
     let markup = "<script>\n\timport Tile from \"../parts/Tile.svelte\";\n</script>\n\n<Tile class=\"p-2 legal-page legal-note other-note\" />\n";
     let settings = "[design]\ncomponents = [\"/parts/\"]\nclasses = [\"legal-*\"]\n";
@@ -188,4 +210,21 @@ fn the_settings_add_components_and_classes() {
     ];
     let expected = ["restyled-component p-2", "unknown-class other-note"];
     assert_eq!(check(&files, "."), expected);
+}
+
+#[test]
+fn a_mistake_in_the_settings_says_what_to_write() {
+    for (settings, expected) in [
+        ("components = [\"src/ui\"]", "such as `/src/components/ui/`"),
+        ("classes = [\"hover:note\"]", "such as `prose` or `prose-*`"),
+    ] {
+        let folder = folder(&[("xfmt.toml", &*format!("[design]\n{settings}\n"))]);
+        let output = Command::new(env!("CARGO_BIN_EXE_xfmt"))
+            .args(["--check", "."])
+            .current_dir(folder.path())
+            .output()
+            .unwrap();
+        let errors = String::from_utf8(output.stderr).unwrap();
+        assert!(errors.contains(expected), "{errors}");
+    }
 }
