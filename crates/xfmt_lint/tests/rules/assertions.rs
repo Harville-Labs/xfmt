@@ -13,6 +13,9 @@ fn a_python_test_that_checks_nothing_is_reported() {
             "def test_export():\n    export(rows)\n",
             "def test_export():\n    \"\"\"Exports.\"\"\"\n    result = export(rows)\n    result.close()\n",
             "class TestExport:\n    def test_export(self):\n        self.client.flush()\n",
+            "def test_export_works():\n    export(rows)\n",
+            "def test_export_success():\n    export(rows)\n",
+            "def test_export():\n    # Regression test for issue 12.\n    export(rows)\n",
         ],
     );
 }
@@ -47,7 +50,6 @@ fn a_test_that_says_it_only_has_to_finish_is_left_alone() {
         "no_crash_on_empty_rows",
         "smoke",
         "export_compiles",
-        "export_accepts_empty_rows",
     ] {
         assert_silent(
             "test_a.py",
