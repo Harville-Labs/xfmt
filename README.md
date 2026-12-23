@@ -70,23 +70,23 @@ Every time covers linting and formatting. A formatter that doesn't lint is paire
 <!-- benchmark table -->
 | Language | Tool | Already formatted | xfmt is faster by | First time | xfmt is faster by |
 |---|---|---|---|---|---|
-| Python | **xfmt** | 37 ms (35 ms to 38 ms) |  | 141 ms (138 ms to 147 ms) |  |
-| Python | Ruff 0.17.8 | 129 ms (124 ms to 132 ms) | 3.5× | 253 ms (247 ms to 261 ms) | 1.8× |
-| Python | Black 26.12.0 + Flake8 7.5.0 | 6.1 s (5.9 s to 6.1 s) | 165× | 12.4 s (11.7 s to 12.7 s) | 88× |
-| TypeScript and JavaScript | **xfmt** | 27 ms (25 ms to 36 ms) |  | 123 ms (119 ms to 142 ms) |  |
-| TypeScript and JavaScript | oxfmt 0.84.0 + oxlint 1.99.0 | 119 ms (113 ms to 140 ms) | 4.5× | 195 ms (190 ms to 214 ms) | 1.6× |
-| TypeScript and JavaScript | Biome 2.6.11 | 229 ms (213 ms to 288 ms) | 8.6× | 282 ms (267 ms to 378 ms) | 2.3× |
-| TypeScript and JavaScript | Prettier 3.10.3 + ESLint 10.17.0 | 8.2 s (8.0 s to 8.3 s) | 305× | 9.0 s (8.4 s to 9.5 s) | 74× |
-| Rust | **xfmt** | 14 ms (12 ms to 19 ms) |  | 35 ms (33 ms to 37 ms) |  |
-| Rust | rustfmt 1.11.0 + Clippy 0.1.100 | 940 ms (929 ms to 1.0 s) | 66× | 1.0 s (1.0 s to 1.1 s) | 29× |
-| TOML | **xfmt** | 23 ms (21 ms to 27 ms) |  | 98 ms (96 ms to 102 ms) |  |
-| TOML | Taplo 0.9.3 | 864 ms (808 ms to 1.0 s) | 38× | 1.0 s (981 ms to 1.5 s) | 11× |
-| TOML | Tombi 1.12.1 | 314 ms (308 ms to 320 ms) | 14× | 362 ms (351 ms to 377 ms) | 3.7× |
-| YAML | **xfmt** | 24 ms (22 ms to 26 ms) |  | 99 ms (97 ms to 106 ms) |  |
-| YAML | yamlfmt 0.21.0 + yamllint 1.38.0 | 13.6 s (13.3 s to 13.8 s) | 578× | 13.5 s (13.3 s to 14.0 s) | 136× |
-| YAML | Prettier 3.10.3 + yamllint 1.38.0 | 16.9 s (16.9 s to 17.0 s) | 720× | 18.1 s (17.5 s to 19.6 s) | 182× |
-| C | **xfmt** | 37 ms (35 ms to 40 ms) |  | 76 ms (67 ms to 86 ms) |  |
-| C | clang-format 23.1.1 + clang-tidy 23.1.1 | 3.1 s (3.1 s to 3.1 s) | 83× | 3.1 s (3.1 s to 3.3 s) | 42× |
+| Python | **xfmt** | 37 ms (37 ms to 40 ms) |  | 143 ms (139 ms to 145 ms) |  |
+| Python | Ruff 0.17.8 | 127 ms (124 ms to 132 ms) | 3.4× | 253 ms (246 ms to 256 ms) | 1.8× |
+| Python | Black 26.12.0 + Flake8 7.5.0 | 5.9 s (5.6 s to 5.9 s) | 158× | 12.2 s (11.5 s to 12.5 s) | 85× |
+| TypeScript and JavaScript | **xfmt** | 26 ms (25 ms to 29 ms) |  | 122 ms (118 ms to 125 ms) |  |
+| TypeScript and JavaScript | oxfmt 0.84.0 + oxlint 1.99.0 | 112 ms (108 ms to 115 ms) | 4.3× | 191 ms (187 ms to 194 ms) | 1.6× |
+| TypeScript and JavaScript | Biome 2.6.11 | 205 ms (204 ms to 207 ms) | 7.8× | 260 ms (255 ms to 265 ms) | 2.1× |
+| TypeScript and JavaScript | Prettier 3.10.3 + ESLint 10.17.0 | 7.8 s (7.7 s to 7.9 s) | 298× | 8.3 s (8.3 s to 8.5 s) | 68× |
+| Rust | **xfmt** | 15 ms (12 ms to 17 ms) |  | 36 ms (35 ms to 42 ms) |  |
+| Rust | rustfmt 1.11.0 + Clippy 0.1.100 | 949 ms (942 ms to 963 ms) | 64× | 1.0 s (1.0 s to 1.0 s) | 28× |
+| TOML | **xfmt** | 22 ms (21 ms to 25 ms) |  | 95 ms (93 ms to 105 ms) |  |
+| TOML | Taplo 0.9.3 | 829 ms (821 ms to 849 ms) | 37× | 978 ms (964 ms to 986 ms) | 10× |
+| TOML | Tombi 1.12.1 | 313 ms (307 ms to 323 ms) | 14× | 359 ms (351 ms to 373 ms) | 3.8× |
+| YAML | **xfmt** | 23 ms (22 ms to 24 ms) |  | 99 ms (95 ms to 101 ms) |  |
+| YAML | yamlfmt 0.21.0 + yamllint 1.38.0 | 13.1 s (13.0 s to 13.3 s) | 564× | 13.2 s (13.2 s to 13.2 s) | 133× |
+| YAML | Prettier 3.10.3 + yamllint 1.38.0 | 16.9 s (16.7 s to 17.0 s) | 726× | 17.1 s (16.9 s to 17.1 s) | 173× |
+| C | **xfmt** | 36 ms (33 ms to 41 ms) |  | 69 ms (67 ms to 75 ms) |  |
+| C | clang-format 23.1.1 + clang-tidy 23.1.1 | 3.0 s (3.0 s to 3.1 s) | 84× | 3.1 s (3.1 s to 3.3 s) | 46× |
 <!-- end of benchmark table -->
 
 Times are medians, with the fastest and slowest run in brackets. Each tool uses its default rules and threads and no cache, and the tools take turns. Formatters use a line width of 100. Pairs run one after the other. Pairs with Black, Prettier, yamlfmt or clang-format ran 3 times, and the rest 15 times. Other programs were running on the machine.

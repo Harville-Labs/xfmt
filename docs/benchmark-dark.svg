@@ -23,70 +23,70 @@
 <rect y="118" width="820" height="30" fill="#0d1117"/>
 <text x="20.0" y="138.0" fill="#efefef" font-size="14" font-weight="600">Python</text>
 <text x="178.0" y="170.0" fill="#efefef" font-size="13" text-anchor="end">Ruff</text>
-<path fill="#338ced" d="M190.0 150H286.9q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
-<text x="297.9" y="161.0" fill="#efefef" font-size="12" >3.5×</text>
-<path fill="#e76624" d="M190.0 166H233.2q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
-<text x="244.2" y="177.0" fill="#efefef" font-size="12" >1.8×</text>
+<path fill="#338ced" d="M190.0 150H285.2q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="296.2" y="161.0" fill="#efefef" font-size="12" >3.4×</text>
+<path fill="#e76624" d="M190.0 166H232.3q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="243.3" y="177.0" fill="#efefef" font-size="12" >1.8×</text>
 <text x="178.0" y="216.0" fill="#efefef" font-size="13" text-anchor="end">Black + Flake8</text>
-<path fill="#338ced" d="M190.0 196H600.0q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
-<text x="611.0" y="207.0" fill="#efefef" font-size="12" >165×</text>
-<path fill="#e76624" d="M190.0 212H549.0q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
-<text x="560.0" y="223.0" fill="#efefef" font-size="12" >88×</text>
+<path fill="#338ced" d="M190.0 196H596.3q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="607.3" y="207.0" fill="#efefef" font-size="12" >158×</text>
+<path fill="#e76624" d="M190.0 212H546.2q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="557.2" y="223.0" fill="#efefef" font-size="12" >85×</text>
 <rect y="256" width="820" height="30" fill="#0d1117"/>
 <text x="20.0" y="276.0" fill="#efefef" font-size="14" font-weight="600">TypeScript and JavaScript</text>
 <text x="178.0" y="308.0" fill="#efefef" font-size="13" text-anchor="end">oxfmt + oxlint</text>
-<path fill="#338ced" d="M190.0 288H307.3q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
-<text x="318.3" y="299.0" fill="#efefef" font-size="12" >4.5×</text>
-<path fill="#e76624" d="M190.0 304H223.6q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
-<text x="234.6" y="315.0" fill="#efefef" font-size="12" >1.6×</text>
+<path fill="#338ced" d="M190.0 288H303.3q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="314.3" y="299.0" fill="#efefef" font-size="12" >4.3×</text>
+<path fill="#e76624" d="M190.0 304H222.2q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="233.2" y="315.0" fill="#efefef" font-size="12" >1.6×</text>
 <text x="178.0" y="354.0" fill="#efefef" font-size="13" text-anchor="end">Biome</text>
-<path fill="#338ced" d="M190.0 334H360.1q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
-<text x="371.1" y="345.0" fill="#efefef" font-size="12" >8.6×</text>
-<path fill="#e76624" d="M190.0 350H253.6q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
-<text x="264.6" y="361.0" fill="#efefef" font-size="12" >2.3×</text>
+<path fill="#338ced" d="M190.0 334H352.3q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="363.3" y="345.0" fill="#efefef" font-size="12" >7.8×</text>
+<path fill="#e76624" d="M190.0 350H247.3q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="258.3" y="361.0" fill="#efefef" font-size="12" >2.1×</text>
 <text x="178.0" y="400.0" fill="#efefef" font-size="13" text-anchor="end">Prettier + ESLint</text>
-<path fill="#338ced" d="M190.0 380H649.8q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
-<text x="660.8" y="391.0" fill="#efefef" font-size="12" >305×</text>
-<path fill="#e76624" d="M190.0 396H534.6q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
-<text x="545.6" y="407.0" fill="#efefef" font-size="12" >74×</text>
+<path fill="#338ced" d="M190.0 380H647.8q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="658.8" y="391.0" fill="#efefef" font-size="12" >298×</text>
+<path fill="#e76624" d="M190.0 396H528.1q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="539.1" y="407.0" fill="#efefef" font-size="12" >68×</text>
 <rect y="440" width="820" height="30" fill="#0d1117"/>
 <text x="20.0" y="460.0" fill="#efefef" font-size="14" font-weight="600">Rust</text>
 <text x="178.0" y="492.0" fill="#efefef" font-size="13" text-anchor="end">rustfmt + Clippy</text>
-<path fill="#338ced" d="M190.0 472H526.2q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
-<text x="537.2" y="483.0" fill="#efefef" font-size="12" >66×</text>
-<path fill="#e76624" d="M190.0 488H458.6q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
-<text x="469.6" y="499.0" fill="#efefef" font-size="12" >29×</text>
+<path fill="#338ced" d="M190.0 472H523.6q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="534.6" y="483.0" fill="#efefef" font-size="12" >64×</text>
+<path fill="#e76624" d="M190.0 488H457.3q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="468.3" y="499.0" fill="#efefef" font-size="12" >28×</text>
 <rect y="532" width="820" height="30" fill="#0d1117"/>
 <text x="20.0" y="552.0" fill="#efefef" font-size="14" font-weight="600">TOML</text>
 <text x="178.0" y="584.0" fill="#efefef" font-size="13" text-anchor="end">Taplo</text>
-<path fill="#338ced" d="M190.0 564H481.5q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
-<text x="492.5" y="575.0" fill="#efefef" font-size="12" >38×</text>
-<path fill="#e76624" d="M190.0 580H377.5q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
-<text x="388.5" y="591.0" fill="#efefef" font-size="12" >11×</text>
+<path fill="#338ced" d="M190.0 564H479.6q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="490.6" y="575.0" fill="#efefef" font-size="12" >37×</text>
+<path fill="#e76624" d="M190.0 580H375.2q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="386.2" y="591.0" fill="#efefef" font-size="12" >10×</text>
 <text x="178.0" y="630.0" fill="#efefef" font-size="13" text-anchor="end">Tombi</text>
-<path fill="#338ced" d="M190.0 610H399.4q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
-<text x="410.4" y="621.0" fill="#efefef" font-size="12" >14×</text>
-<path fill="#e76624" d="M190.0 626H292.2q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
-<text x="303.2" y="637.0" fill="#efefef" font-size="12" >3.7×</text>
+<path fill="#338ced" d="M190.0 610H400.8q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="411.8" y="621.0" fill="#efefef" font-size="12" >14×</text>
+<path fill="#e76624" d="M190.0 626H294.0q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="305.0" y="637.0" fill="#efefef" font-size="12" >3.8×</text>
 <rect y="670" width="820" height="30" fill="#0d1117"/>
 <text x="20.0" y="690.0" fill="#efefef" font-size="14" font-weight="600">YAML</text>
 <text x="178.0" y="722.0" fill="#efefef" font-size="13" text-anchor="end">yamlfmt + yamllint</text>
-<path fill="#338ced" d="M190.0 702H701.5q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
-<text x="712.5" y="713.0" fill="#efefef" font-size="12" >578×</text>
-<path fill="#e76624" d="M190.0 718H584.0q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
-<text x="595.0" y="729.0" fill="#efefef" font-size="12" >136×</text>
+<path fill="#338ced" d="M190.0 702H699.6q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="710.6" y="713.0" fill="#efefef" font-size="12" >564×</text>
+<path fill="#e76624" d="M190.0 718H582.5q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="593.5" y="729.0" fill="#efefef" font-size="12" >133×</text>
 <text x="178.0" y="768.0" fill="#efefef" font-size="13" text-anchor="end">Prettier + yamllint</text>
-<path fill="#338ced" d="M190.0 748H719.3q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
-<text x="730.3" y="759.0" fill="#efefef" font-size="12" >720×</text>
-<path fill="#e76624" d="M190.0 764H607.9q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
-<text x="618.9" y="775.0" fill="#efefef" font-size="12" >182×</text>
+<path fill="#338ced" d="M190.0 748H720.0q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="731.0" y="759.0" fill="#efefef" font-size="12" >726×</text>
+<path fill="#e76624" d="M190.0 764H603.8q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="614.8" y="775.0" fill="#efefef" font-size="12" >173×</text>
 <rect y="808" width="820" height="30" fill="#0d1117"/>
 <text x="20.0" y="828.0" fill="#efefef" font-size="14" font-weight="600">C</text>
 <text x="178.0" y="860.0" fill="#efefef" font-size="13" text-anchor="end">clang-format + clang-tidy</text>
-<path fill="#338ced" d="M190.0 840H543.8q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
-<text x="554.8" y="851.0" fill="#efefef" font-size="12" >83×</text>
-<path fill="#e76624" d="M190.0 856H488.3q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
-<text x="499.3" y="867.0" fill="#efefef" font-size="12" >42×</text>
+<path fill="#338ced" d="M190.0 840H544.8q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="555.8" y="851.0" fill="#efefef" font-size="12" >84×</text>
+<path fill="#e76624" d="M190.0 856H495.5q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="506.5" y="867.0" fill="#efefef" font-size="12" >46×</text>
 <text x="20.0" y="944.0" fill="#9c9c9c" font-size="12" >1× is the same speed as xfmt. Log scale: each gridline is about 3 times the last. Apple M5 Pro, 15 cores.</text>
 <text x="20.0" y="962.0" fill="#9c9c9c" font-size="12" >Linters check different things. All use their default rules, except the two below that have none.</text>
 <text x="20.0" y="980.0" fill="#9c9c9c" font-size="12" >ESLint uses its recommended sets, and clang-tidy its bugprone checks.</text>
