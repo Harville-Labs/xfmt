@@ -278,6 +278,23 @@ fn a_config_mistake_stops_the_run_before_any_file_changes() {
             "needs at least one path",
         ),
         ("exclude = [\"a{\"]\n", "a{"),
+        (
+            "indent-width = 0\n",
+            "`indent-width` has to be a number from 1 to 8.",
+        ),
+        (
+            "indent-width = 9\n",
+            "`indent-width` has to be a number from 1 to 8.",
+        ),
+        ("indent-width = \"tab\"\n", "expected i64"),
+        (
+            "line-width = 39\n",
+            "`line-width` has to be a number from 40 to 320.",
+        ),
+        (
+            "line-width = -1\n",
+            "`line-width` has to be a number from 40 to 320.",
+        ),
     ];
     for (config, expected) in cases {
         let (directory, output) = run(&[("xfmt.toml", config), ("a.py", "x = 1  \n")], &["."]);

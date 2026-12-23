@@ -160,8 +160,9 @@ fn open_settings_are_checked_as_they_are_typed() {
 #[test]
 fn each_folder_follows_its_own_settings() {
     let text = "x = 1  # why\n";
+    let settings = format!("indent-width = 2\n{ALLOWED}");
     let files = [
-        ("one/xfmt.toml", ALLOWED),
+        ("one/xfmt.toml", settings.as_str()),
         ("one/a.py", text),
         ("two/a.py", text),
         ("three/a.py", text),
@@ -178,6 +179,16 @@ fn each_folder_follows_its_own_settings() {
     editor.notify("workspace/didChangeWorkspaceFolders", event);
     editor.open("three/a.py", text);
     assert_eq!(editor.problems("three/a.py"), ["0:7 comment"]);
+
+    let block = "if x:\n      y()\n";
+    for (name, expected) in [
+        ("one/a.py", "if x:\n  y()\n"),
+        ("two/a.py", "if x:\n    y()\n"),
+    ] {
+        editor.change(name, 2, &json!([{ "text": block }]));
+        let edits = editor.format(name).unwrap();
+        assert_eq!(apply(block, &edits), expected, "{name}");
+    }
 }
 
 #[test]
