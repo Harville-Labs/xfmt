@@ -19,8 +19,13 @@ use std::path::PathBuf;
 
 use xfmt_lint::{Definition, Rule, Spot, Summary};
 
-pub use crate::{cache::Cache, parallel::{Work, in_parallel}};
-use crate::{dead::Repository, imports::Imports, manifest::Manifests, tree::Tree};
+pub use crate::{
+    cache::Cache,
+    parallel::{Work, in_parallel},
+};
+use crate::{
+    dead::Repository, imports::Imports, manifest::Manifests, parallel::beside, tree::Tree,
+};
 
 /// A file of the repository and what is in it.
 #[derive(Debug, Clone)]
@@ -88,8 +93,21 @@ impl Surroundings<'_> {
 
 /// Compares the files, which have to be sorted by their paths.
 pub fn check(files: &[Known], surroundings: &Surroundings) -> Vec<Problem> {
+    let (mut problems, mut others) = beside(
+        || {
+            let mut problems = Vec::new();
+            copies::check(files, &mut problems);
+            problems
+        },
+        || check_uses(files, surroundings),
+    );
+    problems.append(&mut others);
+    problems
+}
+
+/// Finds what is imported but missing, and what is there but not used.
+fn check_uses(files: &[Known], surroundings: &Surroundings) -> Vec<Problem> {
     let mut problems = Vec::new();
-    copies::check(files, &mut problems);
     let tree = Tree::new(files);
     let manifests = manifests(files, surroundings.view);
     let imports = Imports::new(&tree, &manifests, surroundings);

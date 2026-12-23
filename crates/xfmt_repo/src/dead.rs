@@ -9,7 +9,7 @@ use crate::{
     conventions::{is_called_by_framework, is_entry, is_settings, is_test},
     hashing::Numbers,
     manifest::Manifests,
-    parallel::{Work, in_parallel},
+    parallel::{Work, beside, in_parallel},
     python::is_python,
     requirements,
     source::Sources,
@@ -37,13 +37,10 @@ pub(crate) struct Repository<'a> {
 impl<'a> Repository<'a> {
     pub(crate) fn check(&self, problems: &mut Vec<Problem>) {
         let tree = self.tree;
-        let mut candidates = self.unmentioned();
         let is_whole = self.surroundings.view == View::Repository;
-        let mut files = if is_whole {
-            self.unused_files()
-        } else {
-            Vec::new()
-        };
+        let list_files = || is_whole.then(|| self.unused_files());
+        let (files, mut candidates) = beside(list_files, || self.unmentioned());
+        let mut files = files.unwrap_or_default();
         if candidates.is_empty() && files.is_empty() {
             return;
         }

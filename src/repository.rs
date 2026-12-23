@@ -1,6 +1,7 @@
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::BTreeMap,
     path::{Path, PathBuf},
+    thread,
 };
 
 use xfmt_lint::{Rule, Spot};
@@ -53,8 +54,22 @@ impl Scope {
         })
     }
 
-    /// Where a file of the run is on the disk.
-    fn resolve(&self, path: &Path) -> PathBuf {
+    /// Where a file of the run is on the disk, with `/` between the folders.
+    fn resolve(&self, path: &Path) -> String {
+        let written = path.to_str();
+        let mut targets = self.targets.iter();
+        let quick = targets.find_map(|(given, resolved)| {
+            let below = written?.strip_prefix(given.to_str()?)?;
+            let resolved = resolved.to_str()?;
+            below
+                .starts_with('/')
+                .then(|| PathBuf::from([resolved, below].concat()))
+        });
+        let resolved = quick.unwrap_or_else(|| self.resolve_parts(path));
+        portable(&resolved)
+    }
+
+    fn resolve_parts(&self, path: &Path) -> PathBuf {
         let mut targets = self.targets.iter();
         let resolved = targets.find_map(|(given, resolved)| {
             let below = path.strip_prefix(given).ok()?;
@@ -80,7 +95,7 @@ pub(crate) fn check(report: &mut Report, paths: &[PathBuf], config: &Config) {
     let folders = std::mem::take(&mut skipped.folders);
     let inside = Inside::list(if is_part { Vec::new() } else { folders });
     for file in &mut known {
-        file.path = portable(&scope.resolve(&file.shown));
+        file.path = scope.resolve(&file.shown);
     }
     known.sort_unstable_by(|left, right| left.path.cmp(&right.path));
     known.dedup_by(|left, right| left.path == right.path);
@@ -107,7 +122,10 @@ pub(crate) fn check(report: &mut Report, paths: &[PathBuf], config: &Config) {
     {
         read_imported(root, &mut known, &surroundings);
     }
-    let mut problems = xfmt_repo::check(&known, &surroundings);
+    let mut problems = thread::scope(|scope| {
+        scope.spawn(|| report.lines.sort_by(|left, right| left.0.cmp(&right.0)));
+        xfmt_repo::check(&known, &surroundings)
+    });
     let place = |file: &Known| {
         let path = Path::new(&file.path);
         let place = scope
@@ -161,10 +179,7 @@ fn add(report: &mut Report, config: &Config, known: &[Known], problems: Vec<xfmt
     if found.is_empty() {
         return;
     }
-    let places = report.lines.iter().enumerate();
-    let places: HashMap<PathBuf, usize> = places
-        .map(|(index, (path, _))| (path.clone(), index))
-        .collect();
+    let sorted = report.lines.len();
     for (file, mut lines) in found {
         let path = &known[file].shown;
         let allowed = config.allowed_rules(path);
@@ -172,8 +187,9 @@ fn add(report: &mut Report, config: &Config, known: &[Known], problems: Vec<xfmt
         if lines.is_empty() {
             continue;
         }
-        if let Some(&place) = places.get(path) {
-            let others = &mut report.lines[place].1;
+        let after = report.lines[..sorted].partition_point(|(other, _)| other <= path);
+        let last = report.lines[..after].last_mut();
+        if let Some((_, others)) = last.filter(|(other, _)| other == path) {
             others.append(&mut lines);
             others.sort_by_key(|line| (line.rule != "format", line.spot));
         } else {
