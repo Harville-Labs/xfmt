@@ -3,6 +3,7 @@
 use std::{
     collections::{HashMap, HashSet},
     fs,
+    path::Path,
 };
 
 use serde_json::Value;
@@ -159,9 +160,15 @@ impl Manifests {
     }
 }
 
+/// Reads a file that is seldom there, which is quicker to ask for than to open.
+fn read(path: &str) -> Option<String> {
+    let is_there = Path::new(path).exists();
+    is_there.then(|| fs::read_to_string(path).ok()).flatten()
+}
+
 /// Reads the `package.json` in a folder, if there is one.
 fn read_package(folder: &str) -> Option<Package> {
-    let text = fs::read_to_string(format!("{folder}/package.json")).ok()?;
+    let text = read(&format!("{folder}/package.json"))?;
     Some(Package::read(&text, folder).unwrap_or_else(|| Package {
         is_unreadable: true,
         ..Package::default()
@@ -260,7 +267,7 @@ fn aliases_in(settings: &Value, folder: &str) -> Vec<Alias> {
 }
 
 fn read_settings(path: &str) -> Option<Value> {
-    let text = fs::read_to_string(path).ok()?;
+    let text = read(path)?;
     serde_json::from_str(&without_comments(&text)).ok()
 }
 
