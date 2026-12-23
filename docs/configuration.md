@@ -27,7 +27,9 @@ reason = "The examples teach through their comments."
 | `indent-width` | 4 in Python, Rust, C and C++, and 2 in the rest | 1 to 8 |
 | `line-width` | 100 | 40 to 320 |
 
-Both apply to every language that xfmt [formats](languages.md), and to the code that its automatic fixes write. Without `indent-width`, each language keeps its own default. Setting it gives all of them the same depth. The indentation is always made of spaces.
+Both apply to every language that xfmt [formats](languages.md) except Go, and to the code that its automatic fixes write. Without `indent-width`, each language keeps its own default. Setting it gives all of them the same depth. The indentation is always made of spaces.
+
+Go ignores both settings. It gets tabs and no line limit, because that is what gofmt writes and what Go projects check for.
 
 YAML sets the upper limit of 8, because a block of text can only name its depth with one digit. In lines under 40 columns, most nested code no longer fits. Lines over 320 columns come from programs, not people.
 
@@ -92,7 +94,7 @@ The `comment` rule reports `// SAFETY:` comments like any other. With `safety-co
 
 | Fixed | Value |
 |---|---|
-| Indentation character | Spaces. There is no setting for tabs. Go files, which xfmt doesn't lay out, keep theirs. |
+| Indentation character | Spaces. There is no setting for tabs. Go alone has them, as gofmt writes them. |
 | Everything else about the layout, such as quotes, trailing commas and where a line breaks | One style for each language |
 
 The layout pages, such as [the one for Python](python-differences.md), show where the result differs from the formatter you use now.

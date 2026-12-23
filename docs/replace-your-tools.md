@@ -26,7 +26,7 @@ xfmt reads no other formatter's settings. To change as few lines as possible, co
 | clang-format | `ColumnLimit`, 80 in most styles | `IndentWidth`, 2 in most styles |
 | Taplo | `column_width`, 80 | `indent_string`, two spaces |
 
-Each setting covers the whole repository. Leave out `indent-width` if your languages differ in the usual way, such as 4 in Python and 2 in TypeScript. If your formatter uses tabs, as Biome does by default, every indented line changes once.
+Each setting covers the whole repository, apart from Go, which always looks as gofmt writes it. Leave out `indent-width` if your languages differ in the usual way, such as 4 in Python and 2 in TypeScript. If your formatter uses tabs, as Biome does by default, every indented line changes once.
 
 ## Ruff
 
