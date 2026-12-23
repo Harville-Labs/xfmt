@@ -10,7 +10,6 @@ use super::Reader;
 const ONLY_CATCH: &str = "This passes when nothing is thrown. Use `expect(() => ...).toThrow(...)`, or `await expect(...).rejects.toThrow(...)`.";
 const UNAWAITED: &str =
     "The test ends before this is checked. Put `await` in front, and make the test `async`.";
-const LONGEST_TEST: usize = 1 << 20;
 const LONGEST_CATCH: usize = 16;
 
 impl Reader<'_> {
@@ -29,7 +28,7 @@ impl Reader<'_> {
                 {
                     if let Some((title, close)) = self.script_test(at) {
                         test_end = close;
-                        self.check_script_test(at, title + 1..close);
+                        self.check_script_test(at, title, title + 1..close);
                     }
                 }
                 _ => {}
@@ -57,26 +56,57 @@ impl Reader<'_> {
             && self.code(open + 1) == Code::STRING
             && self.code(open + 2).is(b',');
         has_title.then_some(())?;
-        Some((open + 1, self.close_within(open, LONGEST_TEST)?))
+        Some((open + 1, self.close_of_test(open)?))
     }
 
-    fn check_script_test(&mut self, at: usize, arguments: Range<usize>) {
-        let is_body = |index: usize| {
-            self.code(index).is(b'{')
-                && (self.previous(index) == Code::ARROW || self.previous(index).is(b')'))
-        };
-        let Some(open) = arguments.clone().find(|&index| is_body(index)) else {
+    fn check_script_test(&mut self, at: usize, title: usize, arguments: Range<usize>) {
+        let Some(open) = self.body_of_callback(arguments) else {
             return;
         };
-        let Some(close) = self.close_within(open, LONGEST_TEST) else {
+        let Some(close) = self.close_of_test(open) else {
             return;
         };
         let body = open + 1..close;
+        if self.uses_test_context(open, body.clone()) {
+            return;
+        }
         if self.checks_only_in_catch(body.clone()) {
             self.report(Rule::EmptyTest, at, ONLY_CATCH);
         } else {
-            self.check_body(at, body);
+            self.check_body(title, body);
         }
+    }
+
+    /// The brace that opens the body of the function among these arguments.
+    fn body_of_callback(&self, arguments: Range<usize>) -> Option<usize> {
+        let mut depth = 0usize;
+        for at in arguments {
+            let code = self.code(at);
+            let is_arrow = code == Code::ARROW;
+            if depth == 0 && (is_arrow || code == word::FUNCTION) {
+                let mut open = at + 1;
+                if !is_arrow {
+                    open += usize::from(self.code(open).is_word());
+                    open = self.close_of(open)? + 1;
+                }
+                return self.code(open).is(b'{').then_some(open);
+            }
+            depth += usize::from(code.opens());
+            depth = depth.saturating_sub(usize::from(code.closes()));
+        }
+        None
+    }
+
+    /// Whether the test calls the object that its runner passes in, as in `t => t.is(...)`.
+    fn uses_test_context(&self, open: usize, body: Range<usize>) -> bool {
+        let is_arrow = self.previous(open) == Code::ARROW;
+        let end = open - usize::from(is_arrow);
+        let parameter = end - 1 - usize::from(self.previous(end).is(b')'));
+        let context = self.code(parameter);
+        context.is_word()
+            && body
+                .into_iter()
+                .any(|at| self.code(at) == context && self.code(at + 1).is(b'.'))
     }
 
     fn checks_only_in_catch(&self, body: Range<usize>) -> bool {

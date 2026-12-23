@@ -1,19 +1,27 @@
 //! Finds tests that pass whatever the code does.
 
 mod body;
+mod checks;
 mod constant;
 mod helpers;
 mod native;
+mod purpose;
 mod python;
 mod script;
 
-use std::{collections::HashSet, ops::Range, path::Path};
+use std::{
+    cell::{Cell, RefCell},
+    collections::HashSet,
+    ops::Range,
+    path::Path,
+};
 
 use xfmt_syntax::Syntax;
 
 use crate::{Finding, Rule, code::Code, place::Place, token::Token};
 
 const LONGEST_CALL: usize = 4096;
+const LONGEST_TEST: usize = 1 << 20;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Language {
@@ -30,6 +38,10 @@ struct Reader<'a> {
     findings: &'a mut Vec<Finding>,
     /// The functions of this file, and those that come from other test code.
     helpers: Option<HashSet<Code>>,
+    /// Whether a test was found that never ends, so that its file can't be read as tests.
+    is_broken: Cell<bool>,
+    /// Whether each word checks something, by its code, for the words asked about so far.
+    checks: RefCell<Vec<Option<bool>>>,
 }
 
 pub(crate) fn check(
@@ -55,6 +67,8 @@ pub(crate) fn check(
         tokens,
         findings,
         helpers: None,
+        is_broken: Cell::new(false),
+        checks: RefCell::default(),
     };
     match language {
         Language::Python => reader.python(path),
@@ -85,6 +99,16 @@ impl<'a> Reader<'a> {
 
     fn close_of(&self, open: usize) -> Option<usize> {
         self.close_within(open, LONGEST_CALL)
+    }
+
+    /// The bracket that ends a test, unless the file has one that never ends.
+    fn close_of_test(&self, open: usize) -> Option<usize> {
+        if self.is_broken.get() {
+            return None;
+        }
+        let close = self.close_within(open, LONGEST_TEST);
+        self.is_broken.set(close.is_none());
+        close
     }
 
     fn close_within(&self, open: usize, most: usize) -> Option<usize> {

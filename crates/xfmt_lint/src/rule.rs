@@ -134,4 +134,5 @@ rules! {
     CopiedLock "copied-lock"
     LateWaitGroup "late-wait-group"
     BareDuration "bare-duration"
+    MissingAssertion "missing-assertion"
 }

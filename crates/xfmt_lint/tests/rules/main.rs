@@ -1,5 +1,6 @@
 #![allow(clippy::unwrap_used)]
 
+mod assertions;
 mod c_mistakes;
 mod component;
 mod css;

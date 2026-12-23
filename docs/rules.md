@@ -20,6 +20,7 @@ Every rule is on, and each finding says how to fix the code. To turn a rule off 
 | `debug` | Python, TypeScript, Rust, Go | `breakpoint()`, `console.log`, `debugger`, `dbg!` or `println(...)` in Go |
 | `skipped-test` | Python, TypeScript, Rust, Go | A test that is always skipped, `t.Skip()` without a reason in Go, or `it.only` |
 | `empty-test` | Python, TypeScript | A test that can't fail: it does nothing, only prints its result, only checks in a `catch` that may never run, or doesn't await its `expect(...).rejects` |
+| `missing-assertion` | Python, TypeScript, Rust | A test that runs code and checks nothing about it. A test that calls a helper which may check is left alone, and so is one whose name or comment says that it only has to finish, such as `exports_without_error` |
 | `constant-assertion` | Python, TypeScript, Rust, C++ | An assertion that is always true, such as `assert True`, `expect(1).toBe(1)` or `len(a) >= 0` |
 | `untyped-escape` | TypeScript | `any`, or `as unknown as` |
 | `scattered-environment` | Python, TypeScript, Rust, Go | An environment variable that is read outside a config or settings module |

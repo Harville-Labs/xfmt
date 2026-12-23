@@ -85,24 +85,46 @@ impl Reader<'_> {
     }
 
     fn check_python_test(&mut self, start: usize, name: usize, body: Range<usize>) {
-        let decorators = start.saturating_sub(FARTHEST_DECORATOR)..start;
-        let is_fixture = decorators
-            .rev()
-            .take_while(|&at| !matches!(self.code(at), word::DEF | word::CLASS))
-            .any(|at| matches!(self.text(at), b"fixture" | b"skip" | b"xfail"));
-        if is_fixture {
-            return;
+        if self.is_empty(&body) || !self.may_check(body.clone()) {
+            let is_exempt = self.decorators(start).any(|at| {
+                let name = self.text(at);
+                matches!(name, b"fixture" | b"skip" | b"xfail")
+                    || (self.code(at).is_word()
+                        && self.is_check(at)
+                        && !matches!(name, b"pytest" | b"unittest"))
+            });
+            if !is_exempt && !self.leaves_check(name, &body) {
+                self.check_body(name, body);
+            }
         }
-        let parameters = self.close_of(name + 1).unwrap_or(name + 1);
-        let calls_parameter = body.clone().any(|at| {
-            self.code(at + 1).is(b'(')
-                && !self.previous(at).is(b'.')
-                && (name + 2..parameters).any(|own| self.code(own) == self.code(at))
-        });
-        if calls_parameter {
-            return;
+    }
+
+    /// Whether the test returns a value for its decorator, or calls a function it was given.
+    fn leaves_check(&self, name: usize, body: &Range<usize>) -> bool {
+        let parameters = name + 2..self.close_of(name + 1).unwrap_or(name + 2);
+        body.clone().any(|at| {
+            let code = self.code(at);
+            let is_call = self.code(at + 1).is(b'(') && !self.previous(at).is(b'.');
+            let returns_value = code == word::RETURN && !self.starts_line(at + 1);
+            returns_value || (is_call && parameters.clone().any(|own| self.code(own) == code))
+        })
+    }
+
+    /// The tokens of the decorators above a function.
+    fn decorators(&self, start: usize) -> Range<usize> {
+        let mut first = start;
+        let mut depth = 0usize;
+        for at in (start.saturating_sub(FARTHEST_DECORATOR)..start).rev() {
+            depth += usize::from(self.code(at).closes());
+            depth = depth.saturating_sub(usize::from(self.code(at).opens()));
+            if depth == 0 && self.starts_line(at) {
+                if !self.code(at).is(b'@') {
+                    break;
+                }
+                first = at;
+            }
         }
-        self.check_body(name, body);
+        first..start
     }
 
     fn check_python_assert(&mut self, at: usize) {

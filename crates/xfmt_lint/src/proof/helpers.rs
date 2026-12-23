@@ -24,6 +24,9 @@ impl Reader<'_> {
             if code.is_word() && is_definition {
                 helpers.insert(code);
             }
+            if self.language == Language::Rust && self.text(index) == b"use" {
+                self.note_rust_import(index, &mut helpers);
+            }
             if code == word::FROM {
                 match self.language {
                     Language::Python => self.note_python_import(index, &mut helpers),
@@ -33,6 +36,18 @@ impl Reader<'_> {
             }
         }
         helpers
+    }
+
+    /// Notes the names in a `use`, and a `*` when it brings in all of them.
+    fn note_rust_import(&self, start: usize, helpers: &mut HashSet<Code>) {
+        let end = self.tokens.len().min(start + LONGEST_IMPORT);
+        let end = (start..end)
+            .find(|&at| self.code(at).is(b';'))
+            .unwrap_or(end);
+        if (start..end).any(|at| is_test_support(self.text(at))) {
+            let names = (start..end).map(|at| self.code(at));
+            helpers.extend(names.filter(|code| code.is_word() || code.is(b'*')));
+        }
     }
 
     fn note_python_import(&self, from: usize, helpers: &mut HashSet<Code>) {

@@ -1,14 +1,36 @@
+use std::ops::Range;
+
 use memchr::memmem;
 
-use crate::code::Code;
+use crate::code::{Code, word};
 
 use super::Reader;
+
+const LONGEST_HEADER: usize = 64;
 
 impl Reader<'_> {
     pub(super) fn rust(&mut self) {
         for at in memmem::find_iter(self.source, b"assert") {
             if let Some(name) = self.token_at(at) {
                 self.check_rust_assert(name + 1);
+            }
+        }
+        self.rust_tests();
+    }
+
+    fn rust_tests(&mut self) {
+        let mut test_end = 0;
+        for at in memmem::find_iter(self.source, b"test") {
+            let Some(mark) = self.token_at(at) else {
+                continue;
+            };
+            let is_test = self.code(mark) == word::TEST && self.code(mark + 1).is_any(b"](");
+            if let Some((name, body)) = (is_test && mark >= test_end)
+                .then(|| self.rust_test(mark))
+                .flatten()
+            {
+                test_end = body.end;
+                self.check_body(name, body);
             }
         }
     }
@@ -25,6 +47,41 @@ impl Reader<'_> {
                 self.check_cpp(at);
             }
         }
+    }
+
+    /// The name and the body of the test function that this attribute marks.
+    fn rust_test(&self, mark: usize) -> Option<(usize, Range<usize>)> {
+        let mut open = mark;
+        while open > 0 && !self.code(open).is(b'[') {
+            if !(self.code(open).is_word() || self.code(open).is(b':')) {
+                return None;
+            }
+            open -= 1;
+        }
+        if !self.previous(open).is(b'#') {
+            return None;
+        }
+        let mut at = self.close_of(open)? + 1;
+        let mut name = None;
+        for _ in 0..LONGEST_HEADER {
+            let code = self.code(at);
+            if code == word::FN {
+                name = Some(at + 1);
+            } else if code.is(b'{') {
+                break;
+            } else if code.is_any(b"[(") {
+                let close = self.close_of(at)?;
+                if (at..close).any(|at| self.text(at).starts_with(b"should_")) {
+                    return None;
+                }
+                at = close;
+            } else if code == Code::ARROW || code.is_any(b";}") {
+                return None;
+            }
+            at += 1;
+        }
+        let close = self.close_of_test(at).filter(|_| self.code(at).is(b'{'))?;
+        Some((name?, at + 1..close))
     }
 
     fn check_rust_assert(&mut self, at: usize) {
@@ -46,7 +103,7 @@ impl Reader<'_> {
         self.check_arguments(at - 1, name == b"assert_eq", &arguments);
     }
 
-    fn check_arguments(&mut self, at: usize, compares: bool, arguments: &[std::ops::Range<usize>]) {
+    fn check_arguments(&mut self, at: usize, compares: bool, arguments: &[Range<usize>]) {
         let is_constant = match arguments {
             [left, right, ..] if compares => self.is_same_literal(left, right),
             [value, ..] if !compares => self.is_always_true(value.clone()),
