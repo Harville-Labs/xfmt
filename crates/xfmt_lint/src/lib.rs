@@ -44,7 +44,7 @@ pub use summary::{
 use std::path::Path;
 
 use memchr::memchr_iter;
-use xfmt_format::MistakeFinder;
+use xfmt_format::{MistakeFinder, go::File as GoFile};
 use xfmt_syntax::{Grammar, Kind, Span, Syntax};
 
 use crate::{
@@ -111,6 +111,19 @@ impl Linter {
         spans: &[Span],
         findings: &mut Vec<Finding>,
     ) {
+        self.lint_read(path, syntax, source, spans, None, findings);
+    }
+
+    /// Lints a source that a formatter may have read as Go already.
+    pub fn lint_read(
+        &mut self,
+        path: &Path,
+        syntax: &Syntax,
+        source: &[u8],
+        spans: &[Span],
+        go_file: Option<&GoFile>,
+        findings: &mut Vec<Finding>,
+    ) {
         findings.clear();
         self.summary = None;
         if let Grammar::Component(framework) = syntax.grammar {
@@ -128,7 +141,7 @@ impl Linter {
             self.code(path, syntax, source, spans, None, findings);
         }
         if syntax.name == "Go" {
-            self.go.check(path, source, self.limits, findings);
+            self.go.check(path, source, go_file, self.limits, findings);
         }
         self.secrets.check(path, source, findings);
         findings.sort_by_key(|finding| finding.offset);

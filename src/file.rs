@@ -242,7 +242,7 @@ impl Worker {
             }
         };
         if mode == Mode::Check {
-            self.lint(job);
+            self.lint_read(job, formatter.as_deref());
             self.note_findings();
             return Outcome::from(is_changed);
         }
@@ -297,12 +297,18 @@ impl Worker {
     }
 
     fn lint(&mut self, job: &Job) {
+        self.lint_read(job, None);
+    }
+
+    /// Lints `source`, which the formatter may have read just before.
+    fn lint_read(&mut self, job: &Job, formatter: Option<&Formatter>) {
         self.linter.limits = job.settings.limits;
-        self.linter.lint(
+        self.linter.lint_read(
             job.place,
             job.syntax,
             &self.source,
             &self.spans,
+            formatter.and_then(Formatter::go_file),
             &mut self.findings,
         );
         self.summary = self.linter.take_summary();

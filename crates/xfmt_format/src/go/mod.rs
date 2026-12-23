@@ -50,6 +50,8 @@ impl File {
 #[derive(Default)]
 pub(crate) struct Gofmt {
     before: File,
+    /// Whether `before` still says what the source does.
+    is_before_kept: bool,
     after: File,
     buffers: print::Buffers,
     aligner: align::Aligner,
@@ -57,13 +59,19 @@ pub(crate) struct Gofmt {
 }
 
 impl Gofmt {
+    /// The source of the last file that was formatted.
+    pub(crate) fn source(&self) -> Option<&File> {
+        self.is_before_kept.then_some(&self.before)
+    }
+
     pub(crate) fn format(&mut self, source: &[u8], out: &mut Vec<u8>) -> Result<(), Unformattable> {
+        self.is_before_kept = false;
         let source = std::str::from_utf8(source).map_err(|error| Unformattable {
             offset: error.valid_up_to(),
             reason: "it is not UTF-8, which Go files have to be",
         })?;
         self.before.read(source)?;
-        print(
+        self.is_before_kept = !print(
             &mut self.before,
             source,
             &mut self.buffers,
@@ -94,14 +102,16 @@ impl Gofmt {
     }
 }
 
+/// Prints a file and returns whether that sorted something in it.
 fn print(
     file: &mut File,
     source: &str,
     buffers: &mut print::Buffers,
     aligner: &mut align::Aligner,
     out: &mut Vec<u8>,
-) {
-    order::sort(source, &mut file.lexed, &mut file.tree);
+) -> bool {
+    let is_sorted = order::sort(source, &mut file.lexed, &mut file.tree);
     print::Printer::new(source, &file.lexed, &file.tree, buffers).print();
     aligner.align(&buffers.output, out);
+    is_sorted
 }

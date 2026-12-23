@@ -32,7 +32,8 @@ struct Import<'a> {
     groups: Vec<(usize, bool)>,
 }
 
-pub(super) fn sort(source: &str, lexed: &mut Lexed, tree: &mut Tree) {
+/// Returns whether that changed anything.
+pub(super) fn sort(source: &str, lexed: &mut Lexed, tree: &mut Tree) -> bool {
     let mut sorter = Sorter {
         source,
         lexed,
@@ -40,6 +41,7 @@ pub(super) fn sort(source: &str, lexed: &mut Lexed, tree: &mut Tree) {
         has_merged: false,
     };
     let declarations = sorter.tree.declarations;
+    let mut is_changed = false;
     for index in 0..declarations.len() {
         let id = sorter.tree.items(declarations)[index];
         let keyword = sorter.tree.first(id);
@@ -51,16 +53,19 @@ pub(super) fn sort(source: &str, lexed: &mut Lexed, tree: &mut Tree) {
             specs,
         } = sorter.tree.node(id)
         {
-            let specs = sorter.block(id, specs);
+            let sorted = sorter.block(id, specs);
+            is_changed |= sorted != specs;
             sorter.tree.entries[id.index()].node = Node::Group {
                 open: Some(open),
-                specs,
+                specs: sorted,
             };
         }
     }
+    is_changed |= sorter.has_merged;
     if sorter.has_merged {
         lexed.update_lines();
     }
+    is_changed
 }
 
 impl<'a> Sorter<'a> {

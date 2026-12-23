@@ -68,16 +68,17 @@ impl Go {
         &mut self,
         path: &Path,
         source: &[u8],
+        read: Option<&File>,
         limits: Limits,
         findings: &mut Vec<Finding>,
     ) {
         let Ok(source) = std::str::from_utf8(source) else {
             return;
         };
-        if self.file.read(source).is_err() {
+        if read.is_none() && self.file.read(source).is_err() {
             return;
         }
-        let file = &self.file;
+        let file = read.unwrap_or(&self.file);
         let has = |text: &str| memmem::find(source.as_bytes(), text.as_bytes()).is_some();
         let mut place = Place::of(path);
         place.holds_test_code |= is_test_helper(path);

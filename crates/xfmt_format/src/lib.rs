@@ -142,6 +142,15 @@ impl Formatter {
         })
     }
 
+    /// What the last file that was formatted says, if it was Go and the formatter had nothing to
+    /// sort in it. It belongs to the source, not to what was written.
+    pub fn go_file(&self) -> Option<&go::File> {
+        match &self.language {
+            Language::Go(file) => file.source(),
+            _ => None,
+        }
+    }
+
     /// Writes the formatted source to `out`. The spans must come from scanning `source`.
     pub fn format(
         &mut self,
