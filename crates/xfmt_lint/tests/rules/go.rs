@@ -462,3 +462,9 @@ fn repetitive_or_cut_code_takes_linear_time() {
         lint("a.go", &source[..end]);
     }
 }
+
+#[test]
+fn a_skipped_test_needs_a_reason() {
+    fires("skipped-test", &[], &["t.Skip()", "t.SkipNow()"]);
+    silent("skipped-test", &[], &["t.Skip(\"needs a database\")"]);
+}

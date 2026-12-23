@@ -19,6 +19,9 @@ use std::fmt;
 use memchr::memchr;
 use xfmt_syntax::{Grammar, Scanner, Span, Syntax};
 
+/// The license of gofmt, whose algorithm the Go formatter follows.
+pub const GO_LICENSE: &str = include_str!("go/LICENSE");
+
 /// Layout choices that differ from Ruff's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Style {

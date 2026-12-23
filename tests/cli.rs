@@ -388,3 +388,11 @@ fn limits_come_from_the_config_file() {
     let found = ["function-length:", "parameter-count:"];
     assert_eq!(rules(&stdout), found, "{stdout}");
 }
+
+#[test]
+fn the_licenses_include_the_notice_that_gofmt_requires() {
+    let (_, stdout, code) = xfmt(&[], &["--licenses"]);
+    assert_eq!(code, 0);
+    assert!(stdout.contains("MIT License"), "{stdout}");
+    assert!(stdout.contains("The Go Authors"), "{stdout}");
+}

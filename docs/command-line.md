@@ -11,6 +11,7 @@ xfmt [--check] [--safety-comments] [PATHS]...
 | `--check` | Changes nothing, and reports unformatted files as findings. Use it in CI. |
 | `--safety-comments` | Keeps `// SAFETY:` comments above `unsafe` Rust code. [The setting](configuration.md#keep-safety-comments) also reaches editors. |
 | `--lsp` | Serves an [editor](editors.md). |
+| `--licenses` | Prints the licenses of xfmt and of gofmt, which the Go formatter follows. |
 | `--version` | Prints the version. |
 
 ## Exit codes

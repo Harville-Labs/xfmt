@@ -27,6 +27,8 @@ use crate::{
     file::{Job, Mode, Worker},
 };
 
+const XFMT_LICENSE: &str = include_str!("../LICENSE");
+
 const CLEAN: u8 = 0;
 const FINDINGS: u8 = 1;
 const FAILED: u8 = 2;
@@ -44,6 +46,9 @@ struct Arguments {
     /// Keep `// SAFETY:` comments above `unsafe` Rust code
     #[arg(long)]
     safety_comments: bool,
+    /// Print the licenses of xfmt and of the code it builds on
+    #[arg(long)]
+    licenses: bool,
     /// Serve an editor over stdin and stdout with the Language Server Protocol
     #[arg(long, conflicts_with_all = ["paths", "check", "safety_comments"])]
     lsp: bool,
@@ -59,6 +64,14 @@ struct Report {
 
 fn main() -> ExitCode {
     let arguments = Arguments::parse();
+    if arguments.licenses {
+        println!(
+            "{}\nThe Go formatter follows gofmt:\n\n{}",
+            XFMT_LICENSE,
+            xfmt_format::GO_LICENSE
+        );
+        return ExitCode::from(CLEAN);
+    }
     if arguments.lsp {
         return lsp::serve();
     }
