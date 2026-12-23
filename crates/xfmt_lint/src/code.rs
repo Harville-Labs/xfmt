@@ -29,8 +29,9 @@ impl Code {
         self.0 == u32::from(byte)
     }
 
+    #[inline]
     pub(crate) fn is_any(self, bytes: &[u8]) -> bool {
-        u8::try_from(self.0).is_ok_and(|byte| bytes.contains(&byte))
+        self < Self::STRING && bytes.iter().any(|&byte| self.is(byte))
     }
 
     pub(crate) fn is_string(self) -> bool {

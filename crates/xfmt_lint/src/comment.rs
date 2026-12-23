@@ -1,3 +1,4 @@
+use memchr::memchr;
 use xfmt_syntax::Syntax;
 
 use crate::Rule;
@@ -122,15 +123,37 @@ fn links_a_constraint(body: &str) -> bool {
     is_issue || is_rfc
 }
 
-pub(crate) fn documents_go_api(after: &[u8]) -> bool {
-    let Some(code) = after
-        .split(|&byte| byte == b'\n')
-        .skip(1)
-        .map(<[u8]>::trim_ascii)
-        .find(|line| !line.starts_with(b"//"))
-    else {
-        return false;
-    };
+/// Tells which comments of a Go file are about something that other packages can use.
+#[derive(Default)]
+pub(crate) struct GoDocs {
+    /// Where the code behind the last block of comments starts, and whether it is public.
+    last: (usize, bool),
+}
+
+impl GoDocs {
+    /// Whether the comment that ends at an offset is one. Asked in order.
+    pub(crate) fn contain(&mut self, source: &[u8], end: usize) -> bool {
+        if end >= self.last.0 {
+            self.last = code_after(source, end);
+        }
+        self.last.1
+    }
+}
+
+fn code_after(source: &[u8], end: usize) -> (usize, bool) {
+    let mut at = end;
+    while let Some(newline) = memchr(b'\n', &source[at..]) {
+        at += newline + 1;
+        let length = memchr(b'\n', &source[at..]).unwrap_or(source.len() - at);
+        let line = source[at..at + length].trim_ascii();
+        if !line.starts_with(b"//") {
+            return (at, is_public_go(line));
+        }
+    }
+    (source.len(), false)
+}
+
+fn is_public_go(code: &[u8]) -> bool {
     if code.starts_with(b"package ") {
         return true;
     }

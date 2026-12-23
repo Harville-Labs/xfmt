@@ -252,6 +252,7 @@ fn comments_and_length(
 ) {
     let mut in_header = true;
     let mut in_script_metadata = false;
+    let mut go_docs = comment::GoDocs::default();
     let mut previous_end = 0;
     for span in spans {
         let gap = &source[previous_end..span.start];
@@ -270,7 +271,7 @@ fn comments_and_length(
             in_script_metadata = text.trim_end() != "# ///";
             continue;
         }
-        if syntax.name == "Go" && comment::documents_go_api(&source[span.end..]) {
+        if syntax.name == "Go" && go_docs.contain(source, span.end) {
             continue;
         }
         let Some((rule, message)) = comment::judge(syntax, &text, in_header, span.start) else {

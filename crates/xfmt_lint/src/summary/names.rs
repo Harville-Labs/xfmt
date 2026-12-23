@@ -6,62 +6,6 @@ use crate::{
     token::{Token, Tokens},
 };
 
-/// Words that look like variables but always mean the same type.
-const TYPES: &[&str] = &[
-    "bool",
-    "boolean",
-    "byte",
-    "bytes",
-    "char",
-    "complex128",
-    "complex64",
-    "double",
-    "f32",
-    "f64",
-    "float",
-    "float32",
-    "float64",
-    "i128",
-    "i16",
-    "i32",
-    "i64",
-    "i8",
-    "int",
-    "int16",
-    "int32",
-    "int64",
-    "int8",
-    "isize",
-    "long",
-    "rune",
-    "short",
-    "size_t",
-    "str",
-    "string",
-    "u128",
-    "u16",
-    "u32",
-    "u64",
-    "u8",
-    "uint",
-    "uint16",
-    "uint32",
-    "uint64",
-    "uint8",
-    "uint8_t",
-    "uint16_t",
-    "uint32_t",
-    "uint64_t",
-    "int8_t",
-    "int16_t",
-    "int32_t",
-    "int64_t",
-    "unsigned",
-    "signed",
-    "usize",
-    "void",
-];
-
 /// Whether a string is a statement of its own, which says something to a reader and uses nothing.
 fn is_docstring(tokens: &[Token], index: usize) -> bool {
     let continues = |before: usize| {
@@ -88,8 +32,6 @@ pub(super) struct Name {
     last: u32,
     /// Whether it is `self` or what another language calls that.
     pub(super) is_self: bool,
-    /// Whether a copy of the code may use another word here.
-    pub(super) can_change: bool,
 }
 
 /// The words of a file by their codes.
@@ -151,7 +93,6 @@ impl Names {
             name.first = token;
             name.hash = stable_hash(text);
             name.is_self = matches!(text, b"self" | b"this" | b"cls");
-            name.can_change = !name.is_self && may_be_variable(text);
         }
         name.count += 1;
         name.last = token;
@@ -229,8 +170,12 @@ pub(super) fn short(hash: u64) -> u32 {
     u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
 }
 
-fn may_be_variable(word: &[u8]) -> bool {
+/// Whether a copy of some code may use another word here. The rest look like variables but always
+/// mean the same.
+pub(super) fn may_be_variable(word: &[u8]) -> bool {
     !word[0].is_ascii_uppercase()
-        && word != b"super"
-        && !TYPES.iter().any(|name| name.as_bytes() == word)
+        && !matches!(
+            word,
+            b"self" | b"this" | b"cls" | b"super" | b"bool" | b"boolean" | b"byte" | b"bytes" | b"char" | b"complex128" | b"complex64" | b"double" | b"f32" | b"f64" | b"float" | b"float32" | b"float64" | b"i128" | b"i16" | b"i32" | b"i64" | b"i8" | b"int" | b"int16" | b"int32" | b"int64" | b"int8" | b"isize" | b"long" | b"rune" | b"short" | b"size_t" | b"str" | b"string" | b"u128" | b"u16" | b"u32" | b"u64" | b"u8" | b"uint" | b"uint16" | b"uint32" | b"uint64" | b"uint8" | b"uint8_t" | b"uint16_t" | b"uint32_t" | b"uint64_t" | b"int8_t" | b"int16_t" | b"int32_t" | b"int64_t" | b"unsigned" | b"signed" | b"usize" | b"void"
+        )
 }

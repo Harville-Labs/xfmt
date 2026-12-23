@@ -8,7 +8,7 @@ use super::{
     Function, Script, Spot,
     bindings::Binder,
     code_at,
-    names::{Names, short},
+    names::{Names, may_be_variable, short},
     outline::Body,
 };
 
@@ -98,9 +98,9 @@ impl Fingerprints {
                 && !code_at(tokens, index - 1).is(b'.');
             let value = if calls_itself {
                 1
-            } else if name.can_change
-                && self.is_bound(code)
+            } else if self.is_bound(code)
                 && is_variable(tokens, index, depth, language)
+                && may_be_variable(token.text(script.source))
             {
                 self.position(code, &mut found)
             } else {
