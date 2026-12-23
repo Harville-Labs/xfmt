@@ -11,7 +11,7 @@ mod script;
 
 use std::{ops::Range, path::Path};
 
-use memchr::{memchr_iter, memrchr};
+use memchr::{memchr_iter, memmem, memrchr};
 use xfmt_syntax::Syntax;
 
 use crate::{
@@ -91,6 +91,8 @@ pub struct Summary {
     pub files: Vec<u32>,
     pub functions: Vec<Function>,
     pub links: Links,
+    /// Whether a script lists its own packages in a comment at its top.
+    pub has_own_packages: bool,
 }
 
 impl Summary {
@@ -151,7 +153,10 @@ impl Summarizer {
             "TypeScript" => {
                 script::Reader::new(script, &tokens.list, &self.names, links).read();
             }
-            "Python" => python::Reader::new(script, &tokens.list, &self.names, links).read(),
+            "Python" => {
+                summary.has_own_packages = memmem::find(script.source, b"# /// script").is_some();
+                python::Reader::new(script, &tokens.list, &self.names, links).read();
+            }
             "Go" => go::read(script, &tokens.list, &self.names, links),
             _ => {}
         }

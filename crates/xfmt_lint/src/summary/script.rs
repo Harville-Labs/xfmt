@@ -6,7 +6,7 @@ use crate::{
 
 use super::{
     Script, Spots, code_at,
-    links::{Definition, Kind, LinkKind, Links},
+    links::{Kind, LinkKind, Links},
     names::{Names, short},
 };
 
@@ -370,12 +370,7 @@ impl<'a> Reader<'a> {
                 kind => kind,
             };
             let spot = self.spots.locate(self.tokens[name].start());
-            self.links.unused.push(Definition {
-                spot,
-                name: self.hash(name),
-                kind,
-                is_public,
-            });
+            self.links.leave_unused(spot, self.text(name), kind, is_public);
         }
     }
 

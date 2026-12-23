@@ -1,6 +1,8 @@
 //! What a file takes from other modules, and what it offers them.
 
-use super::Spot;
+use crate::interner::stable_hash;
+
+use super::{Spot, names::short};
 
 /// An import of another module.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -40,6 +42,7 @@ pub struct Definition {
     pub kind: Kind,
     /// Whether other files can use it without going against its author's wish.
     pub is_public: bool,
+    text: (u32, u32),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -68,7 +71,16 @@ pub struct Links {
 impl Links {
     /// The module as the import writes it.
     pub fn from(&self, link: &Link) -> &str {
-        let range = link.from.0 as usize..link.from.1 as usize;
+        self.text(link.from)
+    }
+
+    /// The name of a definition as the file writes it.
+    pub fn name(&self, definition: &Definition) -> &str {
+        self.text(definition.text)
+    }
+
+    fn text(&self, (start, end): (u32, u32)) -> &str {
+        let range = start as usize..end as usize;
         self.text.get(range).unwrap_or_default()
     }
 
@@ -105,6 +117,19 @@ impl Links {
             is_optional,
             from: (start, narrow(self.text.len())),
             wanted: (wanted, wanted),
+        });
+    }
+
+    /// Adds a definition that its file doesn't use.
+    pub(super) fn leave_unused(&mut self, spot: Spot, name: &[u8], kind: Kind, is_public: bool) {
+        let start = narrow(self.text.len());
+        self.text.push_str(&String::from_utf8_lossy(name));
+        self.unused.push(Definition {
+            spot,
+            name: short(stable_hash(name)),
+            kind,
+            is_public,
+            text: (start, narrow(self.text.len())),
         });
     }
 

@@ -24,19 +24,18 @@ impl<'a> Sources<'a> {
         }
     }
 
-    pub(crate) fn text(&mut self, file: usize) -> &str {
+    fn read(&mut self, file: usize) {
         if self.file != Some(file) {
             let bytes = fs::read(&self.files[file].path).unwrap_or_default();
             self.text = String::from_utf8_lossy(&bytes).into_owned();
             self.file = Some(file);
             self.line = (1, 0);
         }
-        &self.text
     }
 
     /// The name that starts at a place.
     pub(crate) fn name(&mut self, file: usize, spot: Spot) -> String {
-        self.text(file);
+        self.read(file);
         if spot.line < self.line.0 {
             self.line = (1, 0);
         }

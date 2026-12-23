@@ -5,7 +5,7 @@ use crate::{
 
 use super::{
     Script, Spots, code_at,
-    links::{Definition, Kind, LinkKind, Links},
+    links::{Kind, LinkKind, Links},
     names::{Names, name_hash, short},
 };
 
@@ -323,12 +323,9 @@ impl<'a> Reader<'a> {
         }
         if self.names.are_all_within(self.code(name), name, end) {
             let spot = self.spots.locate(self.tokens[name].start());
-            self.links.unused.push(Definition {
-                spot,
-                name: self.hash(name),
-                kind,
-                is_public: !self.text(name).starts_with(b"_"),
-            });
+            let text = self.text(name);
+            let is_public = !text.starts_with(b"_");
+            self.links.leave_unused(spot, text, kind, is_public);
         }
     }
 

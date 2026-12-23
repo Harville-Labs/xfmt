@@ -1,11 +1,11 @@
 use std::path::Path;
 
-use crate::{code::word, interner::stable_hash, token::Token};
+use crate::{code::word, token::Token};
 
 use super::{
     Script, Spots, code_at,
-    links::{Definition, Kind, Links},
-    names::{Names, short},
+    links::{Kind, Links},
+    names::Names,
 };
 
 /// Notes the functions and types of a Go file that it doesn't use itself, unless other programs
@@ -45,12 +45,8 @@ pub(super) fn read(script: Script, tokens: &[Token], names: &Names, links: &mut 
         {
             continue;
         }
-        links.unused.push(Definition {
-            spot: spots.locate(tokens[name].start()),
-            name: short(stable_hash(text)),
-            kind,
-            is_public: is_exported,
-        });
+        let spot = spots.locate(tokens[name].start());
+        links.leave_unused(spot, text, kind, is_exported);
     }
 }
 

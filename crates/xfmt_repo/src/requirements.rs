@@ -217,11 +217,6 @@ fn normal(name: &str) -> String {
     name.to_ascii_lowercase().replace(['_', '.'], "-")
 }
 
-/// Whether a script lists its own packages in a comment at its top.
-pub(crate) fn has_inline_metadata(source: &[u8]) -> bool {
-    memchr::memmem::find(source, b"# /// script").is_some()
-}
-
 /// Whether others can install the package that a file belongs to.
 pub(crate) fn is_library(tree: &Tree, file: &str) -> bool {
     ancestors(file).any(|folder| {

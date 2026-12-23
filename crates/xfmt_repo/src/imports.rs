@@ -9,7 +9,6 @@ use crate::{
     manifest::Manifests,
     parallel::{Work, in_parallel},
     python::{self, is_python},
-    requirements::has_inline_metadata,
     script,
     source::Sources,
     tree::{Tree, join, name, parent},
@@ -246,7 +245,7 @@ impl<'a> Imports<'a> {
             }
             Destination::Undeclared(package) => {
                 let is_known = undeclared.contains(&package)
-                    || (is_python && has_inline_metadata(sources.text(file).as_bytes()));
+                    || known.summary.has_own_packages;
                 if !is_known {
                     let list = if is_python {
                         "the project's dependencies"

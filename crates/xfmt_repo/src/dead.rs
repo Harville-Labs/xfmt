@@ -12,7 +12,6 @@ use crate::{
     parallel::{Work, beside, in_parallel},
     python::is_python,
     requirements,
-    source::Sources,
     tree::{Tree, name},
     uses::{Uses, stem},
 };
@@ -131,12 +130,11 @@ impl<'a> Repository<'a> {
                     && tree.summary(file).language == "TypeScript"
                     && !self.uses.has_export(file, definition.name))
         });
-        let named = in_parallel(found.len(), Work::Reads, |range| {
-            let mut sources = Sources::new(tree.files);
+        let named = in_parallel(found.len(), Work::Looks, |range| {
             let named = found[range].iter().map(|&(file, definition)| Candidate {
                 file,
                 definition,
-                name: sources.name(file, definition.spot),
+                name: tree.summary(file).links.name(definition).to_owned(),
             });
             let named = named.filter(|found| {
                 let path = &tree.files[found.file].path;
