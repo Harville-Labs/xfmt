@@ -5,7 +5,7 @@ Usage: uv run --no-project --python 3.13 python scripts/oracle_web.py json|css p
     [--only TEXT]
 
 TOOLS holds `node_modules` with prettier and biome, and MODULES the parsers that check the
-meaning: typescript and json5, or lightningcss, esbuild and postcss. GUARD runs a command under a
+meaning: jsonc-parser and json5, or lightningcss, esbuild and postcss. GUARD runs a command under a
 memory limit. WORK keeps the oracle's output by file content, so give each oracle its own. `ours`
 in it has the oracle's layout, and `hug` is what xfmt ships.
 """
@@ -41,9 +41,11 @@ def is_wanted(path: pathlib.Path, language: str) -> bool:
 
 
 def is_left_alone(path: pathlib.Path, source: bytes, language: str) -> bool:
-    """Whether xfmt never touches the file: a lockfile, or one long line from a program."""
+    """Whether xfmt never touches the file: a lockfile, or long lines from a program."""
     if language == "css":
-        return False
+        lines = source.count(b"\n") + 1
+        ends = source.count(b"{") + source.count(b";")
+        return ".min." in path.name or (len(source) > 200 * lines and ends > 4 * lines)
     line = source.strip()
     return "-lock" in path.name or (b"\n" not in line and len(line.decode(errors="replace")) > 100)
 
