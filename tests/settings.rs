@@ -32,3 +32,83 @@ fn a_run_lays_out_every_file_by_the_settings_of_the_project() {
     assert_eq!(fs::read_to_string(path("a.ts")).unwrap(), script);
     assert_eq!(run(&["--check", "."]), Some(0));
 }
+
+/// Runs `xfmt --check` on a folder with these files, and returns its exit code and output.
+fn check(files: &[(&str, &str)], arguments: &[&str]) -> (Option<i32>, String) {
+    let directory = TempDir::new().unwrap();
+    for (name, contents) in files {
+        let path = directory.path().join(name);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, contents).unwrap();
+    }
+    let output = Command::new(env!("CARGO_BIN_EXE_xfmt"))
+        .arg("--check")
+        .args(arguments)
+        .current_dir(directory.path())
+        .output()
+        .unwrap();
+    let text = [output.stdout, output.stderr].concat();
+    (output.status.code(), String::from_utf8(text).unwrap())
+}
+
+const OVERRIDES: &str = r#"indent-width = 2
+limits = { nesting = 1 }
+
+[[override]]
+paths = ["/old/", "*.pyi"]
+indent-width = 4
+limits = { file-lines = 1 }
+
+[[override]]
+paths = ["old/new/**"]
+line-width = 40
+[override.limits]
+file-lines = 9
+"#;
+
+#[test]
+fn the_last_override_that_covers_a_file_wins_for_each_key() {
+    let two = "def f(a):\n  return a\n";
+    let four = "def f(a):\n    return a\n";
+    let narrow =
+        "def f(alpha, beta):\n    return max(\n        alpha, beta, alpha, beta, 1\n    )\n";
+    let files = [
+        ("xfmt.toml", OVERRIDES),
+        ("a.py", two),
+        ("deep/old/a.py", two),
+        ("deep/a.pyi", four),
+        ("old/a.py", four),
+        ("old/new/a.py", narrow),
+    ];
+    let too_long = |path| {
+        format!(
+            "{path}:1:1 file-length: 2 lines, over the limit of 1. Split the file by responsibility.\n"
+        )
+    };
+    let expected = too_long("./deep/a.pyi") + &too_long("./old/a.py");
+    assert_eq!(check(&files, &["."]), (Some(1), expected));
+    let named = check(&files, &["old/new/a.py", "old/a.py", "a.py"]);
+    assert_eq!(named, (Some(1), too_long("old/a.py")));
+}
+
+#[test]
+fn an_override_says_what_it_lacks() {
+    for (settings, expected) in [
+        ("paths = []\nindent-width = 2", "needs at least one path"),
+        ("paths = [\"a/\"]", "needs a setting to change"),
+        ("indent-width = 2", "missing field `paths`"),
+        (
+            "paths = [\"a/\"]\nindent-width = 9",
+            "`indent-width` has to be a number from 1 to 8",
+        ),
+        (
+            "paths = [\"a/\"]\nline-endings = \"lf\"",
+            "unknown field `line-endings`",
+        ),
+    ] {
+        let settings = format!("[[override]]\n{settings}\n");
+        let (code, output) = check(&[("xfmt.toml", &settings)], &["."]);
+        assert_eq!(code, Some(2), "{settings}");
+        assert!(output.contains(expected), "{settings}: {output}");
+    }
+}

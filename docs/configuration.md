@@ -53,6 +53,27 @@ Some things have a depth or width of their own:
 
 Changing `indent-width` moves nearly every line of a repository, so do it in a commit of its own. A Python file with `# fmt: off` inside a block that would have to move stays unformatted, and xfmt says so.
 
+## Settings for some paths
+
+Each `[[override]]` changes settings for the files that its `paths` match, in `.gitignore` syntax from the root of the repository:
+
+```toml
+line-width = 100
+
+[[override]]
+paths = ["/legacy/"]
+line-width = 120
+limits = { file-lines = 2000, nesting = 6 }
+
+[[override]]
+paths = ["/legacy/reports/**"]
+limits = { file-lines = 5000 }
+```
+
+It takes `indent-width`, `line-width` and any key of [`[limits]`](#limits). Every other setting holds for the whole repository.
+
+If several match a file, the later one wins, key by key. A file in `legacy/reports` may have 5000 lines here, and keeps the line width and nesting of `legacy`. `/legacy/` means the folder at the root, and `legacy/` every folder of that name.
+
 ## Exclude files
 
 `exclude` lists files that xfmt neither formats nor lints, in `.gitignore` syntax. It already [leaves many files alone](command-line.md#files-xfmt-leaves-alone).

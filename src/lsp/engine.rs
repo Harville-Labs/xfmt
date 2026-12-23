@@ -44,8 +44,7 @@ impl Engine {
             scanner: &self.scanners[file.language],
             allowed: &file.allowed,
             keeps_safety_comments: file.keeps_safety_comments,
-            limits: file.limits,
-            style: file.style,
+            settings: file.settings,
             ending: None,
         };
         let formatter = self.formatters[file.language].as_mut();

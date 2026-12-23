@@ -4,9 +4,13 @@ use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use serde::Deserialize;
 use toml::Spanned;
 use xfmt_format::Style;
-use xfmt_lint::{Limits, Rule};
+use xfmt_lint::Rule;
 
-use super::{Allowance, Config, mistake::Mistake};
+use super::{
+    Allowance, Config,
+    mistake::Mistake,
+    paths::{Changes, Override, PathSettings},
+};
 use crate::endings::Ending;
 
 #[derive(Deserialize, Default)]
@@ -23,6 +27,8 @@ struct Settings {
     exclude: Vec<Spanned<String>>,
     #[serde(default)]
     allow: Vec<AllowSettings>,
+    #[serde(default, rename = "override")]
+    overrides: Vec<OverrideSettings>,
 }
 
 #[derive(Deserialize, Default)]
@@ -34,19 +40,14 @@ struct LimitSettings {
     parameters: Option<NonZero<usize>>,
 }
 
-impl LimitSettings {
-    fn limits(&self) -> Limits {
-        let default = Limits::default();
-        Limits {
-            file_lines: self.file_lines.map_or(default.file_lines, NonZero::get),
-            nesting: self.nesting.map_or(default.nesting, NonZero::get),
-            function_lines: self
-                .function_lines
-                .map_or(default.function_lines, NonZero::get),
-            parameters: self.parameters.map_or(default.parameters, NonZero::get),
-            ..default
-        }
-    }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "kebab-case")]
+struct OverrideSettings {
+    paths: Spanned<Vec<Spanned<String>>>,
+    indent_width: Option<Spanned<i64>>,
+    line_width: Option<Spanned<i64>>,
+    #[serde(default)]
+    limits: LimitSettings,
 }
 
 #[derive(Deserialize)]
@@ -63,7 +64,34 @@ pub(crate) fn parse(text: &str) -> Result<Config, Mistake> {
         message: error.message().to_owned(),
         excerpt: Some(error.to_string()),
     })?;
-    let style = style(&settings)?;
+    let top = changes(
+        settings.indent_width.as_ref(),
+        settings.line_width.as_ref(),
+        &settings.limits,
+    )?;
+    let mut defaults = PathSettings::default();
+    top.apply(&mut defaults);
+    let overrides = settings
+        .overrides
+        .iter()
+        .map(|entry| {
+            let changes = changes(
+                entry.indent_width.as_ref(),
+                entry.line_width.as_ref(),
+                &entry.limits,
+            )?;
+            let problem = if entry.paths.get_ref().is_empty() {
+                "An `[[override]]` needs at least one path."
+            } else if changes == Changes::default() {
+                "An `[[override]]` needs a setting to change: `indent-width`, `line-width` or \
+                 `limits`."
+            } else {
+                let paths = globs(entry.paths.get_ref())?;
+                return Ok(Override { paths, changes });
+            };
+            Err(Mistake::at(&entry.paths, problem.to_owned()))
+        })
+        .collect::<Result<_, Mistake>>()?;
     let exclude = globs(&settings.exclude)?;
     let allowances = settings
         .allow
@@ -89,33 +117,30 @@ pub(crate) fn parse(text: &str) -> Result<Config, Mistake> {
     Ok(Config {
         keeps_safety_comments: settings.safety_comments,
         line_endings: settings.line_endings,
-        style,
-        limits: Limits {
-            line_width: style.line_width,
-            ..settings.limits.limits()
-        },
+        defaults,
+        overrides,
         exclude: Some(exclude),
         allowances,
         ..Config::default()
     })
 }
 
-fn style(settings: &Settings) -> Result<Style, Mistake> {
-    let default = Style::default();
-    let indent_width = settings
-        .indent_width
-        .as_ref()
-        .map(|width| within("indent-width", width, &Style::INDENT_WIDTHS))
-        .transpose()?;
-    let line_width = settings
-        .line_width
-        .as_ref()
-        .map(|width| within("line-width", width, &Style::LINE_WIDTHS))
-        .transpose()?;
-    Ok(Style {
-        indent_width,
-        line_width: line_width.unwrap_or(default.line_width),
-        ..default
+fn changes(
+    indent_width: Option<&Spanned<i64>>,
+    line_width: Option<&Spanned<i64>>,
+    limits: &LimitSettings,
+) -> Result<Changes, Mistake> {
+    Ok(Changes {
+        indent_width: indent_width
+            .map(|width| within("indent-width", width, &Style::INDENT_WIDTHS))
+            .transpose()?,
+        line_width: line_width
+            .map(|width| within("line-width", width, &Style::LINE_WIDTHS))
+            .transpose()?,
+        file_lines: limits.file_lines.map(NonZero::get),
+        nesting: limits.nesting.map(NonZero::get),
+        function_lines: limits.function_lines.map(NonZero::get),
+        parameters: limits.parameters.map(NonZero::get),
     })
 }
 

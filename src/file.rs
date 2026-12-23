@@ -6,12 +6,13 @@ use std::{
 
 use memchr::memchr;
 use tempfile::NamedTempFile;
-use xfmt_format::{Formatter, Style, Unformattable};
-use xfmt_lint::{Finding, Limits, Linter, Rule, allow_safety_comments};
+use xfmt_format::{Formatter, Unformattable};
+use xfmt_lint::{Finding, Linter, Rule, allow_safety_comments};
 use xfmt_syntax::{Scanner, Span, Syntax};
 
 use crate::{
     authored,
+    config::PathSettings,
     endings::{self, Ending, Places, Votes},
     position::Positions,
     protected, whitespace,
@@ -33,8 +34,7 @@ pub(crate) struct Job<'a> {
     pub(crate) scanner: &'a Scanner,
     pub(crate) allowed: &'a [Rule],
     pub(crate) keeps_safety_comments: bool,
-    pub(crate) limits: Limits,
-    pub(crate) style: Style,
+    pub(crate) settings: PathSettings,
     /// How lines have to end, or `None` to keep what the file has.
     pub(crate) ending: Option<Ending>,
 }
@@ -242,7 +242,7 @@ impl Worker {
     }
 
     fn lint(&mut self, job: &Job) {
-        self.linter.limits = job.limits;
+        self.linter.limits = job.settings.limits;
         self.linter.lint(
             job.path,
             job.syntax,
@@ -313,7 +313,7 @@ impl Worker {
         formatter: Option<&mut Formatter>,
     ) -> Result<bool, Unformattable> {
         if let Some(formatter) = formatter {
-            formatter.style = job.style;
+            formatter.style = job.settings.style;
             formatter.format(&self.source, &self.spans, &mut self.formatted)?;
             return Ok(self.formatted != self.source);
         }

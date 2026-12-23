@@ -1,4 +1,5 @@
 mod mistake;
+mod paths;
 mod settings;
 
 use std::{
@@ -7,11 +8,10 @@ use std::{
 };
 
 use ignore::gitignore::Gitignore;
-use xfmt_format::Style;
-use xfmt_lint::{Limits, Rule};
+use xfmt_lint::Rule;
 
-pub(crate) use self::mistake::Mistake;
-use self::settings::parse;
+pub(crate) use self::{mistake::Mistake, paths::PathSettings};
+use self::{paths::Override, settings::parse};
 use crate::{authored, endings::Ending};
 
 pub(crate) const FILE_NAME: &str = "xfmt.toml";
@@ -31,8 +31,8 @@ struct Target {
 pub(crate) struct Config {
     pub(crate) keeps_safety_comments: bool,
     pub(crate) line_endings: Option<Ending>,
-    pub(crate) style: Style,
-    pub(crate) limits: Limits,
+    defaults: PathSettings,
+    overrides: Vec<Override>,
     root: Option<PathBuf>,
     targets: Vec<Target>,
     exclude: Option<Gitignore>,
@@ -137,6 +137,22 @@ impl Config {
             .filter(|allowance| covers(&allowance.paths, &path, false))
             .map(|allowance| allowance.rule)
             .collect()
+    }
+
+    /// Returns the settings of a file. Of several overrides that cover it, the last one wins for
+    /// each key.
+    pub(crate) fn settings(&self, path: &Path) -> PathSettings {
+        let mut settings = self.defaults;
+        if !self.overrides.is_empty()
+            && let Some(path) = self.relative(path)
+        {
+            for entry in &self.overrides {
+                if covers(&entry.paths, &path, false) {
+                    entry.changes.apply(&mut settings);
+                }
+            }
+        }
+        settings
     }
 
     fn relative(&self, path: &Path) -> Option<PathBuf> {
