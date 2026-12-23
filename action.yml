@@ -1,5 +1,5 @@
-name: xfmt
-description: Check formatting and lint findings in every language xfmt supports.
+name: Lint and format with xfmt
+description: Lint and check the format of Python, TypeScript, Rust, Go, C, C++, shell, CSS, JSON, YAML and TOML with one fast tool.
 branding:
   icon: check-circle
   color: blue
