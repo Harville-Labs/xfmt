@@ -75,6 +75,9 @@ fn a_copy_with_renamed_variables_names_the_first_function() {
     let second = format!("{}\n\n{USE}", renamed(COPY));
     let found = places(&[("a.py", COPY), ("b.py", &second)]);
     assert_eq!(found, ["b.py:1:5 copied-code"]);
+    let named_alike = COPY.replace("result", "total");
+    let found = places(&[("a.py", COPY), ("b.py", &named_alike), ("c.py", USE)]);
+    assert_eq!(found, ["b.py:1:5 copied-code"]);
 }
 
 #[test]

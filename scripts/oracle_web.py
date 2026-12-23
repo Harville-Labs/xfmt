@@ -126,7 +126,9 @@ def meanings(options: argparse.Namespace, files: list[str]) -> dict[str, str]:
 
     with ThreadPoolExecutor(WORKERS) as pool:
         for command in checkers:
-            results = pool.map(lambda batch, c=command: run_checker(options, c, batch), batches(pending))
+            results = pool.map(
+                lambda batch, c=command: run_checker(options, c, batch), batches(pending)
+            )
             for line in (line for lines in results for line in lines):
                 status, file = line.split("\t")
                 if statuses.get(file, "same") in ("same", "unparseable"):

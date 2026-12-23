@@ -94,6 +94,7 @@ impl Fingerprints {
             uses_self |= name.is_self;
             let calls_itself = !has_receiver
                 && code == tokens[body.name].code()
+                && !self.is_bound(code)
                 && !code_at(tokens, index - 1).is(b'.');
             let value = if calls_itself {
                 1
