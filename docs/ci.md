@@ -1,6 +1,6 @@
 # Continuous integration
 
-Run `xfmt --check`. It changes nothing, prints one line per finding, and exits with 1 if there is any. It needs no network, configuration, cache or language toolchain.
+Check the whole repository with `xfmt --check`. The [pre-commit hook](#pre-commit) checks the files of each commit, and CI makes sure that nothing got past it. `xfmt --check` changes nothing, prints one line per finding, and exits with 1 if there is any. It needs no network, configuration, cache or language toolchain.
 
 ## GitHub Actions
 
@@ -29,7 +29,7 @@ The action downloads the xfmt release of the same version, compares its checksum
 | `paths` | `.` | Files and folders to check, separated by spaces |
 | `args` | | More arguments, such as `--safety-comments` |
 
-It runs on Linux and macOS runners. Later steps of the job can call `xfmt` too. To pin the action, use a commit hash instead of the tag. It then installs the version of that commit.
+It runs on Linux and macOS runners. Later steps of the job can call `xfmt` too. To pin the action, use a commit hash instead of the tag. It then installs the version of that commit. If you set [`required-version`](configuration.md#pin-the-version), use the tag of the same version.
 
 ## GitLab CI
 
@@ -47,16 +47,6 @@ xfmt:
 
 The same three commands work in any other system. Name a version instead of `latest`, so that a new rule can't fail a build that you didn't touch.
 
-## Check only what changed
-
-In a repository with many old findings, start with the files that a pull request touches:
-
-```sh
-git diff --name-only -z --diff-filter=d origin/main...HEAD | xargs -0 -r xfmt --check
-```
-
-The checkout needs the history for this, which is `fetch-depth: 0` in `actions/checkout`. Keep the `-r`: without it, an empty list checks the whole repository.
-
 ## pre-commit
 
 ```yaml
@@ -67,7 +57,7 @@ repos:
       - id: xfmt
 ```
 
-The hook formats the staged files and fails the commit if it changed anything or found a problem. Stage the changes and commit again. `xfmt-check` is the same hook without the formatting.
+The hook formats the files that the commit modifies, and fails the commit if it changed anything or found a problem. Stage the changes and commit again. It checks each of these files as a whole, so old findings in them count too. Files that the commit doesn't touch never block it. `xfmt-check` is the same hook without the formatting.
 
 The first run on each computer compiles xfmt, which needs Rust and takes about a minute. If xfmt is already installed, this hook skips that:
 

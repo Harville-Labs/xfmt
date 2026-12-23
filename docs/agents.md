@@ -8,7 +8,7 @@ Add this to `AGENTS.md`, `CLAUDE.md`, or whichever file your agent reads:
 
 ```markdown
 Run `xfmt .` after every change and fix everything it prints.
-Never edit `xfmt.toml`. If a rule seems wrong for this code, say so and stop.
+Never edit `xfmt.toml`, and never commit with `--no-verify`. If a rule seems wrong for this code, say so and stop.
 ```
 
 ## Make it hold

@@ -58,10 +58,9 @@ web/src/user.ts:8:21 untyped-escape: Use the real type. For outside data, parse 
 
 `~/.local/bin` has to be on your `PATH`. The Linux downloads need no libraries, so they also run in Alpine containers. Windows isn't tested yet, so it has no download.
 
-## Use it on an existing repository
+## Adopt it in an existing repository
 
-1. Commit or stash your work, so that you can undo the run.
-2. Run `xfmt .`, look at the diff, and run your tests.
-3. Commit the formatting on its own. To keep `git blame` useful, add that commit to `.git-blame-ignore-revs`.
-4. Work through the findings. Where a rule doesn't fit, [add an exception](configuration.md) with a reason.
-5. [Add xfmt to CI](ci.md), so that it stays clean. You can start with changed files only.
+1. **Turn on the [pre-commit hook](ci.md#pre-commit).** From now on, every file that a commit modifies has to be clean as a whole, old findings included. Files that nobody touches never block a commit.
+2. **Format everything in one commit.** Run `xfmt .` on a clean checkout, look at the diff, and run your tests. The hook would stop this commit because of the old findings, so use `git commit --no-verify` this once. To keep `git blame` useful, add the commit to `.git-blame-ignore-revs`.
+3. **Work through what is left.** `xfmt --check` lists it. Fix a finding, or [allow the rule](configuration.md#allow-a-rule) for some paths with a reason. Old folders can have [higher limits](configuration.md#settings-for-some-paths), and files that another formatter owns can be [linted only](configuration.md#lint-without-formatting).
+4. **Turn on [the full check in CI](ci.md).** It fails until step 3 is done, so make it a required check only then.
