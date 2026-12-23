@@ -40,6 +40,14 @@ fn files_encrypted_with_sops_are_neither_formatted_nor_linted() {
         ("b.toml", "a   = 1\n[sops.age]\nmac = 'x'\n"),
         ("c.toml", "a   = 1\n[[ sops.age ]]\nmac = 'x'\n"),
         ("d.toml", "sops   = {mac='x'}\n"),
+        (
+            "a.json",
+            "{\n\t\"a\": 1,\n\t\"sops\": {\n\t\t\"mac\": \"x\"\n\t}\n}",
+        ),
+        (
+            "b.json",
+            "{\n\t\"a\": \"ENC[AES256_GCM,data:x,type:str]\"\n}",
+        ),
         ("e.toml", "a   = 'ENC[AES256_GCM,data:x,type:str]'\n"),
     ];
     for (name, contents) in files {
@@ -53,6 +61,8 @@ fn a_setting_that_mentions_sops_does_not_protect_a_file() {
     assert_eq!(after, "[tools]\nsops = '3'\n");
     let (_, after) = xfmt("a.toml", "a   = 'sops'\nsops_version   = 1\n");
     assert_eq!(after, "a = 'sops'\nsops_version = 1\n");
+    let (_, after) = xfmt("a.json", "{\"sops\":\"3\",\"a\":[\"sops\"]}");
+    assert_eq!(after, "{ \"sops\": \"3\", \"a\": [\"sops\"] }\n");
 }
 
 #[test]
@@ -69,6 +79,30 @@ fn lockfiles_are_neither_formatted_nor_linted() {
     for name in ["pylock.toml", "pylock.dev.toml", "poetry-lock.toml"] {
         is_left_alone(name, "a   = 1 # why\n");
     }
+    for name in [
+        "package-lock.json",
+        "npm-shrinkwrap.json",
+        "packages.lock.json",
+    ] {
+        is_left_alone(name, "{\"a\":1}");
+    }
+}
+
+#[test]
+fn json_that_holds_data_is_neither_formatted_nor_linted() {
+    let rows = "{\"a\":1,\"a\":2},\n".repeat(80_000);
+    is_left_alone("a.json", &format!("[{rows}1]"));
+    is_left_alone("Contents.json", "{\n  \"info\" : 1\n}\n");
+}
+
+#[test]
+fn a_file_that_can_hold_json_or_yaml_is_only_read_as_json() {
+    is_left_alone(".prettierrc", "semi:   false # why\n");
+    let (printed, after) = xfmt(".prettierrc", "{\"semi\":false}");
+    assert_eq!(
+        (printed.as_str(), after.as_str()),
+        ("", "{ \"semi\": false }\n")
+    );
 }
 
 #[test]

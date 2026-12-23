@@ -78,7 +78,11 @@ impl Worker {
         votes: Option<&Votes>,
     ) -> io::Result<Option<Vec<String>>> {
         self.source.clear();
-        File::open(job.path)?.read_to_end(&mut self.source)?;
+        let mut file = File::open(job.path)?;
+        if job.syntax.name == "JSON" && protected::is_data(file.metadata()?.len(), job.syntax) {
+            return Ok(Vec::new());
+        }
+        file.read_to_end(&mut self.source)?;
         if u32::try_from(self.source.len()).is_err() {
             return Err(io::Error::other(
                 "file is over 4 GiB. Exclude it with .gitignore or .ignore.",
@@ -190,6 +194,8 @@ impl Worker {
         if memchr(0, probe).is_some()
             || authored::is_generated(probe)
             || protected::is_encrypted(&self.source, job.syntax)
+            || protected::is_data(self.source.len() as u64, job.syntax)
+            || protected::is_yaml(job.path, &self.source)
         {
             return Outcome::LeftAlone;
         }

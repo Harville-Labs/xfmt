@@ -1,20 +1,47 @@
-use std::path::Path;
+use std::{ffi::OsStr, path::Path};
 
 use memchr::{memchr, memmem, memrchr};
 use xfmt_syntax::Syntax;
 
 const ENCRYPTED_VALUE: &[u8] = b"ENC[AES256_GCM";
+/// JSON files that npm, Xcode or Cargo writes, in its own layout or with a checksum.
+const OWNED_NAMES: &[&str] = &[
+    "npm-shrinkwrap.json",
+    "Contents.json",
+    ".cargo-checksum.json",
+    ".cargo_vcs_info.json",
+];
+/// Files that hold either JSON or YAML.
+const JSON_OR_YAML: &[&str] = &[".eslintrc", ".prettierrc", ".stylelintrc"];
+const MAX_JSON_SIZE: u64 = 1_000_000;
 
 /// Whether a file belongs to a tool that has to be the only one to write it.
 pub(crate) fn is_lockfile(path: &Path, syntax: &Syntax) -> bool {
     let Some(stem) = path.file_stem().and_then(|stem| stem.to_str()) else {
         return false;
     };
+    let is_owned = |name| OWNED_NAMES.contains(&name);
     is_configuration(syntax)
-        && (stem == "pylock"
+        && (path
+            .file_name()
+            .and_then(OsStr::to_str)
+            .is_some_and(is_owned)
+            || stem == "pylock"
             || stem.starts_with("pylock.")
             || stem.ends_with("-lock")
             || stem.ends_with(".lock"))
+}
+
+/// Whether a file is JSON that holds data, which nobody reads or wants to see rewritten.
+pub(crate) fn is_data(size: u64, syntax: &Syntax) -> bool {
+    syntax.name == "JSON" && size > MAX_JSON_SIZE
+}
+
+/// Whether a file that can hold JSON or YAML holds YAML.
+pub(crate) fn is_yaml(path: &Path, source: &[u8]) -> bool {
+    let name = path.file_name().and_then(OsStr::to_str);
+    name.is_some_and(|name| JSON_OR_YAML.contains(&name))
+        && !source.trim_ascii_start().starts_with(b"{")
 }
 
 /// Whether SOPS wrote the file. Its signature covers every value, encrypted or not.
@@ -23,12 +50,22 @@ pub(crate) fn is_encrypted(source: &[u8], syntax: &Syntax) -> bool {
         && (memmem::find(source, ENCRYPTED_VALUE).is_some()
             || match syntax.name {
                 "TOML" => has_sops_table(source),
+                "JSON" => has_sops_member(source),
                 _ => has_sops_key(source),
             })
 }
 
 fn is_configuration(syntax: &Syntax) -> bool {
-    matches!(syntax.name, "YAML" | "TOML")
+    matches!(syntax.name, "YAML" | "TOML" | "JSON")
+}
+
+fn has_sops_member(source: &[u8]) -> bool {
+    let name = b"\"sops\"";
+    memmem::find_iter(source, name).any(|at| {
+        let rest = source[at + name.len()..].trim_ascii_start();
+        let value = rest.strip_prefix(b":").map(<[u8]>::trim_ascii_start);
+        value.is_some_and(|value| value.starts_with(b"{"))
+    })
 }
 
 fn has_sops_key(source: &[u8]) -> bool {
