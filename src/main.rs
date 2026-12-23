@@ -182,6 +182,9 @@ fn main() -> ExitCode {
             found.skipped.append(&mut nested.take_skipped());
             repository::check(&mut found, &paths, &config);
             let runs_scripts = is_named && !arguments.no_scripts;
+            if runs_scripts && mode == Mode::Write {
+                scripts::fix(&mut found, &config, &is_wanted);
+            }
             scripts::check(&mut found, &config, runs_scripts, &is_wanted);
         } else {
             found.lines.clear();

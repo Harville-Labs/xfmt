@@ -165,12 +165,6 @@ impl Config {
         checks.collect()
     }
 
-    /// Whether a path from the root is in a folder or a file that the settings exclude.
-    pub(crate) fn excludes_below(&self, path: &Path) -> bool {
-        let exclude = self.exclude.as_ref();
-        exclude.is_some_and(|exclude| covers(exclude, path, false))
-    }
-
     /// Returns how to print a path from the root, if it is one of those that the run is about.
     pub(crate) fn shown(&self, path: &Path) -> Option<PathBuf> {
         let resolved = self.root.as_ref()?.join(path);

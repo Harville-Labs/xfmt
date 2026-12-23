@@ -334,3 +334,45 @@ fn only_the_named_checks_run_and_nothing_changes() {
         "{errors}"
     );
 }
+
+#[test]
+fn a_tool_repairs_files_before_it_judges_them() {
+    let settings = "[[check]]\nname = \"swift\"\nrun = \"grep -n bad a.swift && exit 1 || true\"\nfix = \"sed s/bad/good/ a.swift > b && cp b a.swift\"\n";
+    let folder = folder(&with(settings, &[("a.swift", "let bad = 1\n")]));
+    let (code, findings, _) = run(folder.path(), &["--check", "."]);
+    assert!(
+        code == Some(1) && findings.contains(" swift: "),
+        "{findings}"
+    );
+    let (code, _, _) = run(folder.path(), &["--no-scripts", "."]);
+    assert_eq!(code, Some(0));
+    assert_eq!(
+        fs::read_to_string(folder.path().join("a.swift")).unwrap(),
+        "let bad = 1\n"
+    );
+    let (code, findings, errors) = run(folder.path(), &["."]);
+    assert_eq!(
+        (code, findings.as_str(), errors.as_str()),
+        (Some(0), "", "")
+    );
+    assert_eq!(
+        fs::read_to_string(folder.path().join("a.swift")).unwrap(),
+        "let good = 1\n"
+    );
+}
+
+#[test]
+fn only_a_named_exception_hides_what_a_command_finds() {
+    let settings =
+        "exclude = [\"/old/\"]\n\n[[check]]\nname = \"banned\"\nrun = \"! grep -rn P256 old\"\n";
+    let files = [("old/a.swift", "let key = P256()\n")];
+    let excluded = folder(&with(settings, &files));
+    let (code, findings, _) = run(excluded.path(), &["--check", "."]);
+    assert_eq!(code, Some(1), "{findings}");
+    assert!(findings.contains("old/a.swift:1:1 banned: "), "{findings}");
+    let allow =
+        "\n[[allow]]\nrule = \"banned\"\npaths = [\"/old/\"]\nreason = \"It predates the rule.\"\n";
+    let settings = [settings, allow].concat();
+    let allowed = folder(&with(&settings, &files));
+    assert_eq!(run(allowed.path(), &["--check", "."]).0, Some(0));
+}

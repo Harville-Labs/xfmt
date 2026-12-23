@@ -313,7 +313,7 @@ impl Worker {
     fn note_forbidden(&mut self, job: &Job) {
         let forbidden = job.checks.iter().filter_map(|check| match &check.kind {
             Kind::Code(forbidden) => Some((&***check, forbidden)),
-            Kind::Script(_) => None,
+            Kind::Script { .. } => None,
         });
         let (checks, forbidden): (Vec<&Check>, Vec<_>) = forbidden.unzip();
         let mut found = Vec::new();

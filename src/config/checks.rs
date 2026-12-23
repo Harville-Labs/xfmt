@@ -23,6 +23,7 @@ pub(super) struct CheckSettings {
     forbid: Option<Spanned<Texts>>,
     forbid_import: Option<Spanned<Texts>>,
     run: Option<Spanned<Texts>>,
+    fix: Option<Spanned<Texts>>,
     directory: Option<Spanned<String>>,
     timeout: Option<Spanned<u32>>,
     bad: Option<Spanned<Texts>>,
@@ -85,7 +86,8 @@ impl CheckSettings {
                 .as_ref()
                 .map(|value| ("directory", value.span()));
             let timeout = self.timeout.as_ref().map(|value| ("timeout", value.span()));
-            if let Some((key, span)) = directory.or(timeout) {
+            let fix = self.fix.as_ref().map(|value| ("fix", value.span()));
+            if let Some((key, span)) = directory.or(timeout).or(fix) {
                 let message = format!("Only a check with `run` has a `{key}`. Delete it.");
                 return Err(Mistake::at(&Spanned::new(span, ()), message));
             }
@@ -98,7 +100,10 @@ impl CheckSettings {
                 let read: Reader = |_, modules, languages| Forbidden::modules(modules, languages);
                 Kind::Code(self.forbidden(linter, modules, read)?)
             }
-            (None, None, Some(program)) => Kind::Script(self.program(program)?),
+            (None, None, Some(program)) => Kind::Script {
+                run: self.program(program)?,
+                fix: self.fix.as_ref().map(|fix| self.program(fix)).transpose()?,
+            },
             _ => {
                 let message = format!(
                     "`{}` needs one of `forbid`, `forbid-import` and `run`.",

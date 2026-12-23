@@ -29,7 +29,11 @@ pub(crate) struct Check {
 #[derive(Debug)]
 pub(crate) enum Kind {
     Code(Forbidden),
-    Script(Program),
+    Script {
+        run: Program,
+        /// Repairs what it can before `run` judges the rest.
+        fix: Option<Program>,
+    },
 }
 
 /// Something to run that decides whether the project passes.

@@ -25,10 +25,14 @@ pub(crate) fn read(output: &str, root: &Path, folder: &Path) -> Vec<Place> {
     let mut lines = output.lines().peekable();
     while let Some(line) = lines.next() {
         let text = line.trim();
-        let place = if let Some(place) = text.strip_prefix("--> ") {
+        let place = if let Some(place) = ["--> ", "┌─ "]
+            .iter()
+            .find_map(|arrow| text.strip_prefix(arrow))
+        {
             title.take().and_then(|title| files.arrow(place, title))
         } else if let Some(mut place) = files
             .colons(line)
+            .or_else(|| files.colons(line.split_once(": ")?.1))
             .or_else(|| files.brackets(line))
             .or_else(|| files.quotes(text))
         {
@@ -229,6 +233,17 @@ mod tests {
                       ../b.py:1:26\n  |\n1 | fn main() {}\n\nnote: defined here\n --> \
                       ../b.py:9:9\nerror: could not compile `t`\n";
         assert_eq!(places(output), ["b.py:1:26 error[E0308]: mismatched types"]);
+    }
+
+    #[test]
+    fn cargo_deny_draws_an_arrow_and_go_vet_starts_with_its_name() {
+        let output = "error[banned]: crate `a` is banned\n   ┌─ ROOT/b.py:16:9\n   │\nvet: ../b.py:172:19: \
+                      undefined: l\n";
+        let expected = [
+            "b.py:16:9 error[banned]: crate `a` is banned",
+            "b.py:172:19 undefined: l",
+        ];
+        assert_eq!(places(output), expected);
     }
 
     #[test]

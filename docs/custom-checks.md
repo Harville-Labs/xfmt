@@ -133,6 +133,7 @@ src/report.py:12:9 types: error[invalid-assignment]: Object of type `str` is not
 | Key | Needed | Meaning |
 |---|---|---|
 | `run` | Always | The command. `sh` reads a text with a space in it, so `&&`, pipes and variables work. A text without a space names a program or a script in the repository. A list, such as `["uv", "run", "ty", "check"]`, starts the program without a shell. |
+| `fix` | No | A command that repairs what it can. See [below](#repair-files). |
 | `message` | No | What to do instead. Leave it out for a tool that explains itself. |
 | `directory` | No | The folder to run in, from the root of the repository |
 | `timeout` | No | How many seconds it may take. The default is 60. |
@@ -155,7 +156,7 @@ xfmt finds places in the formats that most tools print:
 |---|---|
 | `path:line:column: text`, with or without the column | `grep -n`, SwiftLint, golangci-lint, `shellcheck -f gcc` |
 | `path(line,column): text` | `tsc` |
-| A message, and `--> path:line:column` below it | ty, rustc, Clippy |
+| A message, and `--> path:line:column` below it | ty, rustc, Clippy, cargo-deny |
 | A path, and `line:column text` below it | ESLint |
 | A place, and `Error: text` below it | svelte-check |
 
@@ -178,6 +179,20 @@ exit "$status"
 
 A command has no `bad` and `good`, so try it on a file that breaks the rule.
 
+### Repair files
+
+`fix` lets a formatter for a language that xfmt doesn't format, such as Swift, run as part of `xfmt .`:
+
+```toml
+[[check]]
+name = "swift-format"
+paths = ["*.swift"]
+run = "swift-format lint --strict --recursive Sources"
+fix = "swift-format format --in-place --recursive Sources"
+```
+
+It runs after xfmt has formatted the files, and before `run` reports what is left. Its exit code doesn't matter. `xfmt --check`, `--only`, `--no-scripts` and editors never start it.
+
 ### One check at a time
 
 `xfmt --only types` reports only what the check `types` finds, runs no other command, and changes nothing. It also takes the name of a [rule](rules.md), and works more than once: `xfmt --only types --only clippy`.
@@ -196,7 +211,8 @@ A command without `paths` waits for a run on the whole repository. The commands 
 
 The other settings keep their meaning:
 
-- `exclude` also leaves files out of checks, and drops what a command reports in them.
+- `exclude` leaves files out of patterns, but not out of commands, because each tool chooses its own files. To drop what a command reports in some files, name the check in an `[[allow]]`.
+- A pattern doesn't look for code inside strings, such as in `"\(key())"` in Swift. A command such as `git grep` does.
 - Patterns don't reach [the files that xfmt always leaves alone](command-line.md#files-xfmt-leaves-alone), such as those in `migrations`. A script can report them.
 - `format = false` turns off formatting, not checks.
 - An exception goes in [`[[allow]]`](configuration.md#allow-a-rule), with the name of the check as its `rule`.

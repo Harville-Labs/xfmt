@@ -48,6 +48,42 @@ pub(crate) fn check(
     add(report, found);
 }
 
+/// Lets the tools of the project repair files, one after another because they may write the same
+/// ones. What a tool can't repair is for its `run` to report.
+pub(crate) fn fix(report: &mut Report, config: &Config, is_wanted: &dyn Fn(&str) -> bool) {
+    let Some(root) = config.root() else {
+        return;
+    };
+    for (check, _, fix) in started(config, is_wanted) {
+        if let Some(Err(problem)) = fix.map(|program| start(program, root)) {
+            fail(report, root, check, &problem);
+        }
+    }
+}
+
+/// The checks whose commands this run starts, with what each runs and what repairs it.
+fn started<'a>(
+    config: &'a Config,
+    is_wanted: &'a dyn Fn(&str) -> bool,
+) -> impl Iterator<Item = (&'a Check, &'a Program, Option<&'a Program>)> {
+    let is_whole = config.is_whole();
+    let checks = config.checks().iter();
+    checks
+        .filter(|check| is_wanted(&check.name))
+        .filter_map(move |check| match &check.kind {
+            Kind::Script { run, fix } if is_whole || check.has_file() => {
+                Some((&**check, run, fix.as_ref()))
+            }
+            _ => None,
+        })
+}
+
+fn fail(report: &mut Report, root: &Path, check: &Check, problem: &str) {
+    let file = root.join(config::FILE_NAME);
+    let error = format!("{}: `{}`: {problem}", file.display(), check.name);
+    report.errors.push(error);
+}
+
 /// Runs the scripts of the project at once, after its files are formatted. A run on some files
 /// only starts those whose paths match one of them, and only reports what is wrong in them.
 fn run(
@@ -57,15 +93,7 @@ fn run(
     root: &Path,
     is_wanted: &dyn Fn(&str) -> bool,
 ) {
-    let is_whole = config.is_whole();
-    let scripts = config
-        .checks()
-        .iter()
-        .filter(|check| is_wanted(&check.name))
-        .filter_map(|check| match &check.kind {
-            Kind::Script(program) if is_whole || check.has_file() => Some((&**check, program)),
-            _ => None,
-        });
+    let scripts = started(config, is_wanted).map(|(check, program, _)| (check, program));
     let results: Vec<_> = thread::scope(|scope| {
         let threads: Vec<_> = scripts
             .map(|(check, program)| (check, program, scope.spawn(move || start(program, root))))
@@ -81,11 +109,7 @@ fn run(
         match result {
             Ok(None) => {}
             Ok(Some(output)) => read(found, config, root, check, program, &output),
-            Err(problem) => {
-                let file = root.join(config::FILE_NAME);
-                let error = format!("{}: `{}`: {problem}", file.display(), check.name);
-                report.errors.push(error);
-            }
+            Err(problem) => fail(report, root, check, &problem),
         }
     }
 }
@@ -109,8 +133,8 @@ fn note_stale(found: &mut Found, config: &Config) {
     let checks = config.checks().iter();
     for check in checks.filter(|check| check.paths.is_some() && !check.has_file()) {
         let files = match check.kind {
-            Kind::Script(_) if has_unread_file(check, config) => continue,
-            Kind::Script(_) => "no file",
+            Kind::Script { .. } if has_unread_file(check, config) => continue,
+            Kind::Script { .. } => "no file",
             Kind::Code(_) => "no file that xfmt reads",
         };
         let message = format!(
@@ -179,7 +203,7 @@ fn read(
         return;
     }
     for place in places {
-        if check.allows(&place.path) || config.excludes_below(&place.path) {
+        if check.allows(&place.path) {
             continue;
         }
         let Some(shown) = config.shown(&place.path) else {
