@@ -1,6 +1,6 @@
 # Continuous integration
 
-Check the whole repository with `xfmt --check`. The [pre-commit hook](#pre-commit) checks the files of each commit, and CI makes sure that nothing got past it. `xfmt --check` changes nothing, prints one line per finding, and exits with 1 if there is any. It needs no network, configuration, cache or language toolchain.
+Check the whole repository with `xfmt --check`. The [pre-commit hook](#pre-commit) checks the files of each commit, and CI makes sure that nothing got past it. `xfmt --check` changes nothing, prints one line per finding, and exits with 1 if there is any. It needs no network, configuration, cache or language toolchain, except for what your own [scripts](custom-checks.md#run-a-script) need.
 
 ## GitHub Actions
 
@@ -79,6 +79,7 @@ The full run in CI compares all files [with each other](rules.md#across-files). 
 
 - **`dead-code` and `unused-file`.** Whether anything uses a function takes all files to tell.
 - **Copies of code in files that the commit doesn't touch.** The hook compares only the files of the commit.
+- **Scripts of [custom checks](custom-checks.md#where-checks-run) without `paths`.** The hook runs only those whose `paths` match a file of the commit.
 - **What a commit breaks elsewhere.** If you delete a function that an untouched file imports, the hook passes, and CI reports `missing-export` in the file that imports it.
 
 Give `xfmt --check` the root of the repository in CI, not a list of changed files.

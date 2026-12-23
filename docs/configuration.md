@@ -112,7 +112,7 @@ To turn off linting too, [exclude](#exclude-files) the files.
 
 ## Allow a rule
 
-Each `[[allow]]` turns off one rule for some paths, along with its automatic fix. All three keys are required. The paths use `.gitignore` syntax too.
+Each `[[allow]]` turns off one rule for some paths, along with its automatic fix. All three keys are required. The paths use `.gitignore` syntax too. The rule can also be one of [your own checks](custom-checks.md).
 
 To turn a rule off everywhere, allow it for all paths:
 
@@ -124,6 +124,22 @@ reason = "We split files by feature, not by size."
 ```
 
 There is no comment that silences a rule on one line, because an agent would use it. An exception is made where a reviewer sees it.
+
+## Add your own checks
+
+Each `[[check]]` is a rule of your own: code or an import that must not appear, or a script that has to pass.
+
+```toml
+[[check]]
+name = "no-print"
+message = "Use the logger, so the output has a level."
+paths = ["/src/**/*.py"]
+forbid = "print(...)"
+bad = "print(user)"
+good = "log.info(user)"
+```
+
+[Custom checks](custom-checks.md) explains all of it.
 
 ## What xfmt can't see
 

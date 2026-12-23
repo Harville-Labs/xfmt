@@ -25,6 +25,10 @@ Exceptions live in one file, [`xfmt.toml`](configuration.md), and each has a rea
 /xfmt.toml @your-name
 ```
 
+## Turn your own rules into checks
+
+A rule in `AGENTS.md` can be forgotten too. Ask your agent to turn the ones that fit into [custom checks](custom-checks.md#turn-written-rules-into-checks), and review the change to `xfmt.toml`.
+
 ## What it can't promise
 
 xfmt knows no types. It compares the [files of a repository](rules.md#across-files) with each other, so it finds a helper that was written twice, an import of something that doesn't exist, and code that nothing uses any more, but only what it can be sure of. A clean run means that the code is formatted and free of the mistakes in [the rules](rules.md). It doesn't mean that the code is correct. Keep these next to it:

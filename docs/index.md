@@ -18,6 +18,7 @@ web/src/user.ts:8:21 untyped-escape: Use the real type. For outside data, parse 
 - **One tool for the repository.** Python, TypeScript, JavaScript, Rust, C, C++, Go, shell, YAML, TOML, JSON and CSS get a full formatter and linter. [Other languages](languages.md) get less.
 - **Fast.** It formats and lints 1,500 formatted Python files in 37 ms. [See the benchmark](speed.md).
 - **Strict from the start.** The [rules](rules.md) catch bugs, security mistakes, and the shortcuts agents take: swallowed errors, `any`, skipped tests, leftover debugging, and comments that restate the code.
+- **Yours too.** Write your team's own rules as [custom checks](custom-checks.md), or let an agent turn your `AGENTS.md` into them.
 - **Safe.** xfmt checks that the result still means the same before it writes a file. If it isn't sure, it leaves the file alone and says so.
 
 ## Install

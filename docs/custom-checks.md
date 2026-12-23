@@ -1,0 +1,203 @@
+# Custom checks
+
+Every team has rules of its own, such as "use the logger" or "only `billing/` talks to the payment provider". Write them in `xfmt.toml`, and xfmt enforces them like its own [rules](rules.md).
+
+```toml
+[[check]]
+name = "no-print"
+message = "Use the logger, so the output has a level."
+paths = ["/src/**/*.py"]
+forbid = "print(...)"
+bad = "print(user)"
+good = "log.info(user)"
+```
+
+```console
+$ xfmt .
+src/report.py:14:5 no-print: Use the logger, so the output has a level.
+```
+
+There are three kinds:
+
+| Key | Use it for |
+|---|---|
+| [`forbid`](#forbid-code) | Code that must not appear, such as a call |
+| [`forbid-import`](#forbid-an-import) | A package or folder that some code must not import |
+| [`run`](#run-a-script) | Everything else, with a script of your own |
+
+## Keys of a check
+
+| Key | Needed | Meaning |
+|---|---|---|
+| `name` | Always | Lower-case words with dashes. It can't be the name of another check or of a rule in xfmt. |
+| `message` | Always | What to do instead. An agent acts on this text, so name the replacement. |
+| `paths` | For `forbid` and `forbid-import` | Which files to check, in `.gitignore` syntax from the root of the repository |
+| `bad`, `good` | For `forbid` and `forbid-import` | Code that the check has to report, and code that it must not report. Both are a text or a list of texts. |
+
+**`paths`** needs entries that end in a kind of file, such as `*.py`, so that xfmt knows which languages to read. An entry that starts with `!` leaves files out: `["*.py", "!/scripts/", "!test_*.py"]`.
+
+**`bad` and `good`** are tested on every run and in every language of `paths`. If the check misses a `bad` or reports a `good`, the run stops with exit code 2 before any file changes, and shows the example. With several patterns, each one needs a `bad` of its own.
+
+## Forbid code
+
+`forbid` is a piece of code, or a list of them. xfmt compares it word by word, so spaces and line breaks don't matter, and it never matches inside comments or strings.
+
+```toml
+[[check]]
+name = "one-http-client"
+message = "Use `client` from src/http.py, which retries and logs."
+paths = ["/src/**/*.py", "!/src/http.py"]
+forbid = ["requests.get(...)", "requests.post(...)"]
+bad = ["requests.get(url, timeout=5)", "requests.post(url, json=data, timeout=5)"]
+good = "client.get(url)"
+```
+
+`...` stands for anything, or nothing:
+
+| Pattern | Matches | Doesn't match |
+|---|---|---|
+| `print(...)` | `print()`, `print(a, f(b))` | `page.print(a)`, `def print(a):` |
+| `.unwrap()` | `file.open().unwrap()` | `unwrap()` |
+| `datetime.utcnow()` | `datetime.utcnow()`, `dt.datetime.utcnow()` | `datetime.now()` |
+| `run(..., shell=True)` | `run(shell=True)`, `run(a, b, shell=True)` | `run(a)`, `run(a, shell=True, b=1)` |
+| `run(..., shell=True, ...)` | Those two, and `run(a, shell=True, b=1)` | `run(a, shell=False)` |
+| `raise ValueError("...")` | `raise ValueError('No name')` | `raise ValueError(text)` |
+| `fetch("https://...")` | `fetch("https://example.com")` | `fetch(url)` |
+
+- **Inside brackets,** `...` reaches as far as the closing bracket. Next to a comma it stands for whole arguments.
+- **Outside brackets,** it stays within the statement.
+- **In a string,** it stands for any text. A string in plain quotes matches any kind of string. Write `f"..."` or backticks to match only that kind.
+- **A call of a bare name,** such as `print(...)`, doesn't match a method or a function definition with that name. Start with a dot to match a method: `.print(...)`.
+- **A `...` in the code itself,** such as a spread, has no pattern of its own, because `...` matches it together with everything else.
+
+Patterns work in every language that [xfmt reads](languages.md), and in the scripts and the markup of Svelte and Vue components.
+
+## Forbid an import
+
+A pattern for `import billing` misses `from billing import pay`. `forbid-import` finds every way to import a module or anything below it:
+
+```toml
+[[check]]
+name = "billing-owns-payments"
+message = "Call the functions in src/billing instead."
+paths = ["*.ts", "*.svelte", "!/src/billing/"]
+forbid-import = "stripe"
+bad = ["import Stripe from 'stripe'", "const stripe = require('stripe')"]
+good = "import { pay } from '../billing/pay'"
+```
+
+Write a package or module as the code imports it, such as `stripe`, `app.internal` or `example.com/app/internal`. For a folder of the repository that code imports by a relative path, write its path with a `/` in front:
+
+```toml
+[[check]]
+name = "components-stay-off-the-server"
+message = "Load the data in +page.server.ts, and pass it in as a prop."
+paths = ["/src/components/**/*.svelte"]
+forbid-import = "/src/server"
+bad = "import { db } from '../server/db'"
+good = "import { format } from '../text/format'"
+```
+
+It works in Python, TypeScript, JavaScript, Svelte, Vue and Go. In other languages, write the import as a `forbid` pattern, such as `use billing::...`. An alias from `tsconfig.json`, such as `$lib/server`, counts as a package name, so list it next to the folder.
+
+## Run a script
+
+If a pattern can't express a rule, a script can. `run` names a program in the repository, or lists a program and its arguments:
+
+```toml
+[[check]]
+name = "migrations-are-numbered"
+message = "Name migrations 0001_name.sql."
+paths = ["/migrations/"]
+run = "scripts/check-migrations.sh"
+
+[[check]]
+name = "schema-is-current"
+message = "Run `uv run scripts/schema.py`, and commit the result."
+run = ["uv", "run", "scripts/schema.py", "--check"]
+```
+
+!!! warning
+
+    A script is code from the repository, and `xfmt` runs it with your rights. In a repository that you don't trust, use `xfmt --no-scripts`.
+
+How it runs:
+
+- From the root of the repository, without a shell and without input. All scripts run at the same time, after xfmt has formatted the files.
+- It has 60 seconds.
+- If it is missing, can't start or takes longer, the run ends with exit code 2 and says why.
+
+What its result means:
+
+- **Exit code 0** passes, whatever it prints.
+- **Any other exit code** fails. Lines such as `path:line: text` or `path:line:column: text` become findings in those files, with the `message` in front. That is what `grep -n` prints.
+- **Without such lines,** the check becomes one finding in `xfmt.toml`, followed by up to 20 lines of what the script printed.
+
+For example, this script reports every SQL file without a number:
+
+```sh
+#!/bin/sh
+status=0
+for file in migrations/*.sql; do
+  case "$file" in
+  migrations/[0-9][0-9][0-9][0-9]_*) ;;
+  *)
+    echo "$file:1:1 This has no number."
+    status=1
+    ;;
+  esac
+done
+exit "$status"
+```
+
+A script has no `bad` and `good`, so try it on a file that breaks the rule.
+
+## Where checks run
+
+| Run | `forbid` and `forbid-import` | `run` |
+|---|---|---|
+| The whole repository, such as in CI | Yes | Yes |
+| Some files or folders, such as in the [pre-commit hook](ci.md#pre-commit) | In those files | Only scripts whose `paths` match one of the files. Findings in other files are left out. |
+| An [editor](editors.md) | Yes | No |
+
+A script without `paths` waits for a run on the whole repository. The scripts of a repository inside another, such as a submodule, run only if you name that repository.
+
+The other settings keep their meaning:
+
+- `exclude` also leaves files out of checks, and drops what a script reports in them.
+- Patterns don't reach [the files that xfmt always leaves alone](command-line.md#files-xfmt-leaves-alone), such as those in `migrations`. A script can report them.
+- `format = false` turns off formatting, not checks.
+- An exception goes in [`[[allow]]`](configuration.md#allow-a-rule), with the name of the check as its `rule`.
+- If the `paths` of a check match no file, a run on the whole repository reports it as `stale-setting`.
+
+## What a pattern can't see
+
+xfmt reads words, not types:
+
+- A renamed import gets past a pattern. After `from requests import get`, a call is only `get(url)`. Forbid that import too if it matters.
+- It finds what is there, not what is missing. "Every route has a test" needs a script.
+- Comments and file names need a script as well.
+
+## Turn written rules into checks
+
+Files such as `AGENTS.md` hold rules that an agent can forget. xfmt doesn't read them, but an agent can turn the ones that fit into checks. If you are that agent:
+
+1. **Sort the rules.** One that names code that must not appear becomes `forbid`. One about who may import what becomes `forbid-import`. One that a short script can decide becomes `run`. Leave out what [a rule in xfmt](rules.md) already covers.
+2. **Leave out the rest.** A rule that needs judgment, such as "keep functions simple", stays in the text. A check that only guesses teaches people to work around it.
+3. **Write the check.** Take `bad` from a real mistake, if the history has one, and `good` from the code that does it right. Add a `good` for code that looks similar and is allowed.
+4. **Run `xfmt --check .` on the whole repository,** and read every finding. If one is allowed by the written rule, make the pattern or `paths` narrower. If it breaks the rule, report it. Don't hide it with an `[[allow]]`.
+5. **Try the scripts.** Break the rule in a file, see the finding, and undo it.
+6. **Report** which rules became checks, which can't and why, and what the checks found. Shorten the written rules only if you were asked to.
+
+A prompt to paste:
+
+```text
+Read https://github.com/Harville-Labs/xfmt/blob/main/docs/custom-checks.md.
+Then go through every rule in AGENTS.md. Turn each one that fits into a [[check]] in xfmt.toml,
+with real `bad` and `good` examples. Prefer forbid and forbid-import, and use a script only where
+they can't express the rule. Don't force rules that need judgment.
+Run `xfmt --check .` and look at every finding. Fix the checks that report allowed code, but
+don't change other code and don't add exceptions.
+At the end, list the rules that became checks, the rules that can't and why, and what the checks
+found.
+```

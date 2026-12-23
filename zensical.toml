@@ -11,6 +11,7 @@ nav = [
   { "Guides" = [
     { "Command line" = "command-line.md" },
     { "Continuous integration" = "ci.md" },
+    { "Custom checks" = "custom-checks.md" },
     { "Editors" = "editors.md" },
     { "Working with agents" = "agents.md" },
     { "Replace your tools" = "replace-your-tools.md" },

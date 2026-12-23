@@ -55,7 +55,7 @@ These rules compare the files of a repository with each other.
 | `undeclared-package` | Python, TypeScript | An import of a package that isn't in `package.json`, or in `pyproject.toml` or `requirements.txt` | Yes |
 | `dead-code` | Python, TypeScript, Go | A function, class, type or constant that nothing in the repository uses | No |
 | `unused-file` | TypeScript, Svelte, Vue | A module or component that nothing imports | No |
-| `stale-setting` | `xfmt.toml` | An entry in [`used-elsewhere` or `provided-packages`](configuration.md#what-xfmt-cant-see) that matches nothing any more | No |
+| `stale-setting` | `xfmt.toml` | An entry in [`used-elsewhere` or `provided-packages`](configuration.md#what-xfmt-cant-see) that matches nothing any more, or a [custom check](custom-checks.md) whose `paths` match no file | No |
 
 Each of them leaves alone what it can't be sure of.
 
