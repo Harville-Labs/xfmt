@@ -1,5 +1,6 @@
 [package]
 name = "xfmt_repo"
+description = "The rules inside xfmt that compare the files of a repository. Use the xfmt crate instead: this one can change in any release."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
