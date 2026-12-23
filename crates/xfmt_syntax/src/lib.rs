@@ -1,7 +1,7 @@
 mod languages;
 mod scan;
 
-pub use languages::{LANGUAGES, for_path, script};
+pub use languages::{LANGUAGES, for_path, script, shell};
 pub use scan::{
     Kind, Scanner, Span,
     component::{Component, ComponentReader, Malformed, Script},

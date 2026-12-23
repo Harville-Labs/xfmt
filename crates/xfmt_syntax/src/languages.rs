@@ -164,8 +164,15 @@ pub static LANGUAGES: &[Syntax] = &[
     Syntax {
         name: "Shell",
         trims_whitespace: false,
-        extensions: &["sh", "bash", "zsh"],
-        filenames: &[".bashrc", ".zshrc", ".profile"],
+        extensions: &["sh", "bash"],
+        filenames: &[
+            ".bashrc",
+            ".bash_aliases",
+            ".bash_login",
+            ".bash_logout",
+            ".bash_profile",
+            ".profile",
+        ],
         line_comments: &["#"],
         quotes: SHELL_QUOTES,
         grammar: Grammar::WordStartComments,
@@ -242,6 +249,16 @@ pub static LANGUAGES: &[Syntax] = &[
     },
     component("Svelte", &["svelte"], Framework::Svelte),
     component("Vue", &["vue"], Framework::Vue),
+    Syntax {
+        name: "Zsh",
+        trims_whitespace: false,
+        extensions: &["zsh"],
+        filenames: &[".zprofile", ".zshenv", ".zshrc"],
+        line_comments: &["#"],
+        quotes: SHELL_QUOTES,
+        grammar: Grammar::WordStartComments,
+        ..BASE
+    },
 ];
 
 pub fn script(dialect: Dialect) -> &'static Syntax {
@@ -250,6 +267,14 @@ pub fn script(dialect: Dialect) -> &'static Syntax {
         Dialect::Tsx => &TSX,
         Dialect::JavaScript => &JAVASCRIPT,
     }
+}
+
+/// Returns the language of scripts for `sh` and Bash.
+pub fn shell() -> Option<(usize, &'static Syntax)> {
+    LANGUAGES
+        .iter()
+        .enumerate()
+        .find(|(_, syntax)| syntax.name == "Shell")
 }
 
 pub fn for_path(path: &Path) -> Option<(usize, &'static Syntax)> {

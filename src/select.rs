@@ -1,12 +1,17 @@
 use std::{
+    fs::File,
+    io::Read,
     path::{Path, PathBuf},
     sync::Arc,
 };
 
 use ignore::{DirEntry, WalkBuilder};
-use xfmt_syntax::{Syntax, for_path};
+use xfmt_format::shell::{Dialect, dialect};
+use xfmt_syntax::{Syntax, for_path, shell};
 
 use crate::{authored, config::Config, protected};
+
+const LONGEST_FIRST_LINE: usize = 128;
 
 /// Walks the paths without the folders that a run skips. `is_wanted` can narrow it further.
 pub(crate) fn walker(
@@ -47,7 +52,19 @@ pub(crate) fn language_by_name(path: &Path, config: &Config) -> Option<(usize, &
 }
 
 fn authored_language(path: &Path) -> Option<(usize, &'static Syntax)> {
-    for_path(path).filter(|(_, syntax)| {
+    let language = for_path(path).or_else(|| names_a_shell(path).then(shell).flatten());
+    language.filter(|(_, syntax)| {
         !protected::is_lockfile(path, syntax) && !authored::has_generated_name(path)
     })
+}
+
+/// Whether a file without an extension starts with a `#!` line for `sh` or Bash.
+fn names_a_shell(path: &Path) -> bool {
+    if path.extension().is_some() {
+        return false;
+    }
+    let mut start = [0; LONGEST_FIRST_LINE];
+    let read = File::open(path).and_then(|mut file| file.read(&mut start));
+    let shell = read.ok().and_then(|length| dialect(&start[..length]));
+    matches!(shell, Some(Dialect::Bash | Dialect::Posix))
 }

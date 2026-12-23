@@ -332,3 +332,34 @@ fn safety_comments_stay_above_unsafe_code_with_the_flag_or_the_setting() {
     let setting = ("xfmt.toml", "safety-comments = true\n");
     assert_eq!(lines(&[code, setting], &["."]), ["5", "7"]);
 }
+
+#[cfg(unix)]
+#[test]
+fn scripts_without_an_extension_are_found_by_their_first_line() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let files = [
+        ("run", "#!/usr/bin/env bash\nif a; then\n    b\nfi\n"),
+        ("LICENSE", "a   b\n"),
+        ("tool", "#!/usr/bin/env python3\nx = (  1)\n"),
+        ("a.zsh", "if a; then\n    b\nfi\n"),
+        ("chart.sh.tpl", "a   b\n"),
+    ];
+    let (directory, _) = run(&files, &["missing"]);
+    let script = directory.path().join("run");
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_xfmt"))
+        .arg(".")
+        .current_dir(directory.path())
+        .output()
+        .unwrap();
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "");
+    let formatted = "#!/usr/bin/env bash\nif a; then\n  b\nfi\n";
+    assert_eq!(fs::read_to_string(&script).unwrap(), formatted);
+    let mode = fs::metadata(&script).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o755);
+    for (name, contents) in &files[1..] {
+        let kept = fs::read_to_string(directory.path().join(name)).unwrap();
+        assert_eq!(kept, *contents, "{name}");
+    }
+}
