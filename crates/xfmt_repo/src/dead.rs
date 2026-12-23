@@ -9,7 +9,7 @@ use crate::{
     conventions::{is_called_by_framework, is_entry, is_settings, is_test},
     hashing::Numbers,
     manifest::Manifests,
-    parallel::in_parallel,
+    parallel::{Work, in_parallel},
     python::is_python,
     requirements,
     source::Sources,
@@ -134,7 +134,7 @@ impl<'a> Repository<'a> {
                     && tree.summary(file).language == "TypeScript"
                     && !self.uses.has_export(file, definition.name))
         });
-        let named = in_parallel(found.len(), |range| {
+        let named = in_parallel(found.len(), Work::Reads, |range| {
             let mut sources = Sources::new(tree.files);
             let named = found[range].iter().map(|&(file, definition)| Candidate {
                 file,
@@ -215,7 +215,7 @@ impl<'a> Repository<'a> {
         for name in names {
             sieve[usize::from(low(*name))] = true;
         }
-        let found = in_parallel(self.tree.files.len(), |range| {
+        let found = in_parallel(self.tree.files.len(), Work::Looks, |range| {
             let mut found = Numbers::default();
             for file in range {
                 let summary = self.tree.summary(file);

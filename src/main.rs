@@ -33,6 +33,7 @@ use crate::{
     file::{Job, Line, Mode, Worker},
     listing::Listing,
     projects::{Nested, Project, Projects},
+    surroundings::Skipped,
 };
 
 const XFMT_LICENSE: &str = include_str!("../LICENSE");
@@ -72,7 +73,7 @@ struct Report {
     /// What the files say about each other.
     known: Vec<Known>,
     /// What the run didn't read, apart from what it didn't even look into.
-    skipped: Vec<PathBuf>,
+    skipped: Skipped,
     /// The project around the paths, if it had to be looked at.
     listing: Option<Listing>,
 }
@@ -83,7 +84,7 @@ impl Report {
         self.errors.extend(other.errors);
         self.waiting.extend(other.waiting);
         self.known.extend(other.known);
-        self.skipped.extend(other.skipped);
+        self.skipped.append(other.skipped);
     }
 }
 
@@ -133,7 +134,7 @@ fn main() -> ExitCode {
         let mut found = run(&paths, mode, &config, &nested);
         let strays = nested.take_strays();
         if strays.is_empty() {
-            found.skipped.append(&mut nested.take_skipped());
+            found.skipped.append(nested.take_skipped());
             repository::check(&mut found, &paths, &config);
         } else {
             found.lines.clear();
@@ -224,7 +225,7 @@ fn pass(
             let path = entry.path();
             let Some((index, syntax)) = select::language(&entry, config) else {
                 if entry.file_type().is_some_and(|kind| kind.is_file()) {
-                    report.skipped.push(path.to_owned());
+                    report.skipped.add(path, true);
                 }
                 return WalkState::Continue;
             };
@@ -252,7 +253,7 @@ fn pass(
                 Ok(Some(lines)) => {
                     match known {
                         Some(known) => report.known.push(known),
-                        None => report.skipped.push(path.to_owned()),
+                        None => report.skipped.add(path, true),
                     }
                     if !lines.is_empty() {
                         report.lines.push((path.to_owned(), lines));

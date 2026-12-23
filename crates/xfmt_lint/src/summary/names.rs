@@ -158,20 +158,61 @@ impl Names {
     }
 }
 
+const NAME: u8 = 1;
+const STEM: u8 = 2;
+
+/// Whether each byte can be inside a name, and inside a path.
+static PARTS: [u8; 256] = parts();
+
+const fn parts() -> [u8; 256] {
+    let mut parts = [0; 256];
+    let mut index = 0;
+    let mut byte = 0u8;
+    while index < parts.len() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'$') || byte >= 0x80 {
+            parts[index] |= NAME;
+        }
+        let ends_path = matches!(
+            byte,
+            b'"' | b'\'' | b'`' | b'(' | b')' | b',' | b';' | b'=' | b'<' | b'>' | b'?'
+        );
+        if byte > b' ' && !ends_path {
+            parts[index] |= STEM;
+        }
+        index += 1;
+        byte = byte.wrapping_add(1);
+    }
+    parts
+}
+
+/// The longest runs of bytes that a text has of a kind.
+fn runs(text: &[u8], kind: u8) -> impl Iterator<Item = &[u8]> {
+    let mut at = 0;
+    std::iter::from_fn(move || {
+        let is_part = |byte: &u8| PARTS[usize::from(*byte)] & kind != 0;
+        let start = at + text.get(at..)?.iter().position(is_part)?;
+        let rest = &text[start..];
+        let length = rest.iter().position(|byte| !is_part(byte));
+        at = start + length.unwrap_or(rest.len());
+        text.get(start..at)
+    })
+}
+
 /// The words in a text that isn't code.
 pub fn names_in(text: &[u8]) -> impl Iterator<Item = &[u8]> {
-    text.split(|&byte| !is_part_of_name(byte))
-        .filter(|word| word.len() > 1 && !word[0].is_ascii_digit())
+    runs(text, NAME).filter(|word| word.len() > 1 && !word[0].is_ascii_digit())
 }
 
 /// The names, without folders and extensions, of what could be files in a text.
 pub fn file_stems(text: &[u8]) -> impl Iterator<Item = &[u8]> {
-    text.split(|&byte| byte <= b' ' || b"\"'`(),;=<>?".contains(&byte))
+    runs(text, STEM)
         .filter(|part| {
+            let may_be_script = matches!(part.last(), Some(b's' | b'x' | b'e'));
             memchr(b'/', part).is_some()
-                || SCRIPTS
-                    .iter()
-                    .any(|ending| part.ends_with(ending.as_bytes()))
+                || (may_be_script
+                    && SCRIPTS
+                        .iter()
+                        .any(|ending| part.ends_with(ending.as_bytes())))
         })
         .filter_map(|part| part.rsplit(|&byte| byte == b'/').next())
         .filter_map(|name| name.split(|&byte| byte == b'.').next())
@@ -181,11 +222,6 @@ pub fn file_stems(text: &[u8]) -> impl Iterator<Item = &[u8]> {
 /// How a summary writes a name.
 pub fn name_hash(name: &[u8]) -> u32 {
     short(stable_hash(name))
-}
-
-/// Whether a byte can be inside a name.
-fn is_part_of_name(byte: u8) -> bool {
-    byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'$') || byte >= 0x80
 }
 
 pub(super) fn short(hash: u64) -> u32 {

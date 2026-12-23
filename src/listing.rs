@@ -6,7 +6,7 @@ use std::{
 use ignore::WalkState;
 use xfmt_syntax::Syntax;
 
-use crate::{config::Config, projects::Nested, select};
+use crate::{config::Config, projects::Nested, select, surroundings::Skipped};
 
 /// The files of a project, for a run on a part of it.
 #[derive(Default)]
@@ -16,7 +16,7 @@ pub(crate) struct Listing {
     /// The files that xfmt reads, each with the index of its language.
     pub(crate) files: Vec<(PathBuf, usize)>,
     /// What it leaves out.
-    pub(crate) skipped: Vec<PathBuf>,
+    pub(crate) skipped: Skipped,
 }
 
 impl Listing {

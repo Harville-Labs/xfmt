@@ -7,13 +7,25 @@ use std::{
     thread,
 };
 
-/// How many pieces of work make another thread worth its start.
-const PIECE: usize = 64;
+/// How much work comes in one piece. A thread has to be worth its start, and the pieces have to
+/// be small enough for all threads to end at about the same time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Work {
+    /// Each number leads to a file or folder on the disk.
+    Reads = 4,
+    /// Each number leads to something in memory.
+    Looks = 64,
+}
 
 /// Splits the numbers up to `count` into pieces, works on them with all cores, and returns the
 /// results in order.
-pub fn in_parallel<T: Send>(count: usize, work: impl Fn(Range<usize>) -> T + Sync) -> Vec<T> {
-    let pieces = count.div_ceil(PIECE);
+pub fn in_parallel<T: Send>(
+    count: usize,
+    size: Work,
+    work: impl Fn(Range<usize>) -> T + Sync,
+) -> Vec<T> {
+    let size = size as usize;
+    let pieces = count.div_ceil(size);
     let threads = thread::available_parallelism()
         .map_or(1, usize::from)
         .min(pieces);
@@ -25,8 +37,8 @@ pub fn in_parallel<T: Send>(count: usize, work: impl Fn(Range<usize>) -> T + Syn
             if piece >= pieces {
                 return;
             }
-            let start = piece * PIECE;
-            let result = work(start..count.min(start + PIECE));
+            let start = piece * size;
+            let result = work(start..count.min(start + size));
             let mut results = results.lock().unwrap_or_else(PoisonError::into_inner);
             results.push((piece, result));
         }
@@ -44,12 +56,12 @@ pub fn in_parallel<T: Send>(count: usize, work: impl Fn(Range<usize>) -> T + Syn
 
 #[cfg(test)]
 mod tests {
-    use super::in_parallel;
+    use super::{Work, in_parallel};
 
     #[test]
     fn results_come_in_order_and_cover_every_number() {
-        let pieces = in_parallel(1000, |range| range.collect::<Vec<_>>());
+        let pieces = in_parallel(1000, Work::Looks, |range| range.collect::<Vec<_>>());
         assert_eq!(pieces.concat(), (0..1000).collect::<Vec<_>>());
-        assert!(in_parallel(0, |range| range.len()).is_empty());
+        assert!(in_parallel(0, Work::Reads, |range| range.len()).is_empty());
     }
 }

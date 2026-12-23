@@ -7,7 +7,7 @@ use xfmt_lint::{Link, LinkKind, Rule, name_hash};
 use crate::{
     Problem, Surroundings,
     manifest::Manifests,
-    parallel::in_parallel,
+    parallel::{Work, in_parallel},
     python::{self, is_python},
     requirements::has_inline_metadata,
     script,
@@ -96,7 +96,7 @@ impl<'a> Imports<'a> {
     /// Follows every import, and returns what the scripts use.
     pub(crate) fn check(&self, problems: &mut Vec<Problem>) -> Uses<'a> {
         let files = self.tree.files.len();
-        let found = in_parallel(files, |range| {
+        let found = in_parallel(files, Work::Looks, |range| {
             let mut findings = Findings {
                 sources: Sources::new(self.tree.files),
                 notes: Notes::default(),

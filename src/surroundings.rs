@@ -16,7 +16,7 @@ use ignore::{
 };
 use memchr::memchr;
 use xfmt_lint::{Summary, file_stems, name_hash, names_in};
-use xfmt_repo::{Cache, Known, Search, Surroundings, in_parallel};
+use xfmt_repo::{Cache, Known, Search, Surroundings, Work, in_parallel};
 use xfmt_syntax::{LANGUAGES, Scanner};
 
 use crate::{authored, file::Worker};
@@ -72,7 +72,7 @@ pub(crate) fn read_imported(root: &Path, known: &mut Vec<Known>, surroundings: &
         if missing.is_empty() {
             return;
         }
-        let read = in_parallel(missing.len(), |range| {
+        let read = in_parallel(missing.len(), Work::Reads, |range| {
             let mut worker = Worker::default();
             let sum_up = |&file: &usize| {
                 let Known { path, summary, .. } = &known[file];
@@ -95,8 +95,35 @@ pub(crate) fn read_imported(root: &Path, known: &mut Vec<Known>, surroundings: &
     }
 }
 
-/// Removes the names and files from a search that the files in some places mention.
-pub(crate) fn narrow(places: &[PathBuf], search: &mut Search) {
+/// Files and folders that a run left out.
+#[derive(Default)]
+pub(crate) struct Skipped {
+    pub(crate) files: Vec<PathBuf>,
+    pub(crate) folders: Vec<PathBuf>,
+}
+
+impl Skipped {
+    pub(crate) fn add(&mut self, path: &Path, is_file: bool) {
+        if path.ends_with(".git") {
+            return;
+        }
+        let is_folder = !is_file && path.is_dir();
+        let list = if is_folder {
+            &mut self.folders
+        } else {
+            &mut self.files
+        };
+        list.push(path.to_owned());
+    }
+
+    pub(crate) fn append(&mut self, mut other: Self) {
+        self.files.append(&mut other.files);
+        self.folders.append(&mut other.folders);
+    }
+}
+
+/// Removes the names and files from a search that skipped files mention.
+pub(crate) fn narrow(skipped: &Skipped, search: &mut Search) {
     let (names, files) = (Needles::new(&search.names), Needles::new(&search.files));
     let look = |path: &Path, text: &mut Vec<u8>| {
         if read_text(path, text).is_none() {
@@ -107,9 +134,8 @@ pub(crate) fn narrow(places: &[PathBuf], search: &mut Search) {
             files.find(file_stems(text));
         }
     };
-    let (folders, single): (Vec<_>, Vec<_>) = places.iter().partition(|place| place.is_dir());
     let look_inside = || {
-        let Some((first, rest)) = folders.split_first() else {
+        let Some((first, rest)) = skipped.folders.split_first() else {
             return;
         };
         let mut builder = WalkBuilder::new(first);
@@ -134,12 +160,12 @@ pub(crate) fn narrow(places: &[PathBuf], search: &mut Search) {
         });
     };
     thread::scope(|scope| {
-        if !folders.is_empty() {
+        if !skipped.folders.is_empty() {
             scope.spawn(look_inside);
         }
-        in_parallel(single.len(), |range| {
+        in_parallel(skipped.files.len(), Work::Reads, |range| {
             let mut text = Vec::new();
-            for path in &single[range] {
+            for path in &skipped.files[range] {
                 look(path, &mut text);
             }
         });
@@ -151,6 +177,8 @@ pub(crate) fn narrow(places: &[PathBuf], search: &mut Search) {
 /// Texts to look for in many files, by their hashes.
 struct Needles<'a> {
     texts: &'a [String],
+    /// For each byte, the lengths of the texts that start with it, as bits.
+    lengths: [u64; 256],
     hashes: Vec<u32>,
     found: Vec<AtomicBool>,
 }
@@ -160,8 +188,15 @@ impl<'a> Needles<'a> {
         let hashes = texts.iter().map(|text| name_hash(text.as_bytes()));
         let mut hashes: Vec<_> = hashes.collect();
         hashes.sort_unstable();
+        let mut lengths = [0; 256];
+        for text in texts {
+            if let Some(&first) = text.as_bytes().first() {
+                lengths[usize::from(first)] |= length_bit(text.as_bytes());
+            }
+        }
         Self {
             texts,
+            lengths,
             found: hashes.iter().map(|_| AtomicBool::new(false)).collect(),
             hashes,
         }
@@ -171,7 +206,9 @@ impl<'a> Needles<'a> {
         if self.texts.is_empty() {
             return;
         }
-        for word in words {
+        let may_match =
+            |word: &&[u8]| self.lengths[usize::from(word[0])] & length_bit(word) != 0;
+        for word in words.filter(may_match) {
             if let Some(found) = self.of(word) {
                 found.store(true, Ordering::Relaxed);
             }
@@ -192,6 +229,11 @@ impl<'a> Needles<'a> {
         };
         self.texts.iter().filter(is_missing).cloned().collect()
     }
+}
+
+/// Stands for the length of a text. All long ones share a bit.
+fn length_bit(text: &[u8]) -> u64 {
+    1 << text.len().min(63)
 }
 
 /// Reads a file into `text`, or returns `None` if it can't mention code.

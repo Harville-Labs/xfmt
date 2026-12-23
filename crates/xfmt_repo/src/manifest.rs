@@ -8,7 +8,7 @@ use std::{
 use serde_json::Value;
 
 use crate::{
-    parallel::in_parallel,
+    parallel::{Work, in_parallel},
     tree::{ancestors, join, parent},
 };
 
@@ -102,7 +102,7 @@ impl Manifests {
         for file in files {
             folders.extend(ancestors(file).take_while(|folder| seen.insert(*folder)));
         }
-        let read = in_parallel(folders.len(), |range| {
+        let read = in_parallel(folders.len(), Work::Reads, |range| {
             let folders = folders[range].iter();
             folders
                 .map(|folder| (*folder, read_package(folder), read_aliases(folder)))

@@ -17,9 +17,9 @@ mod uses;
 
 use std::path::PathBuf;
 
-use xfmt_lint::{Rule, Spot, Summary};
+use xfmt_lint::{Definition, Rule, Spot, Summary};
 
-pub use crate::{cache::Cache, parallel::in_parallel};
+pub use crate::{cache::Cache, parallel::{Work, in_parallel}};
 use crate::{dead::Repository, imports::Imports, manifest::Manifests, tree::Tree};
 
 /// A file of the repository and what is in it.
@@ -91,7 +91,7 @@ pub fn check(files: &[Known], surroundings: &Surroundings) -> Vec<Problem> {
     let mut problems = Vec::new();
     copies::check(files, &mut problems);
     let tree = Tree::new(files);
-    let manifests = manifests(files);
+    let manifests = manifests(files, surroundings.view);
     let imports = Imports::new(&tree, &manifests, surroundings);
     let uses = imports.check(&mut problems);
     if surroundings.view == View::Part {
@@ -111,14 +111,20 @@ pub fn check(files: &[Known], surroundings: &Surroundings) -> Vec<Problem> {
 /// they are read, it can need others.
 pub fn unread(files: &[Known], surroundings: &Surroundings) -> Vec<usize> {
     let tree = Tree::new(files);
-    Imports::new(&tree, &manifests(files), surroundings).unread()
+    Imports::new(&tree, &manifests(files, surroundings.view), surroundings).unread()
 }
 
-fn manifests(files: &[Known]) -> Manifests {
-    let scripts = files.iter().filter(|file| !python::is_python(&file.path));
-    let linked = scripts.filter(|file| {
+fn manifests(files: &[Known], view: View) -> Manifests {
+    let scripts = || files.iter().filter(|file| !python::is_python(&file.path));
+    let has_imports = scripts().any(|file| !file.summary.links.links.is_empty());
+    let linked = scripts().filter(|file| {
         let links = &file.summary.links;
-        !links.links.is_empty() || !links.unused.is_empty()
+        let asks_who_uses = |definition: &Definition| {
+            has_imports
+                || file.summary.language != "Go"
+                || (definition.is_public && view == View::Repository)
+        };
+        !links.links.is_empty() || links.unused.iter().any(asks_who_uses)
     });
     Manifests::around_all(linked.map(|file| file.path.as_str()))
 }

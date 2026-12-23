@@ -34,7 +34,8 @@ pub(crate) fn walker(
             return false;
         }
         if !authored::should_visit(entry) || config.excludes(entry.path(), is_folder) {
-            nested.skip(entry.path());
+            let is_file = entry.file_type().is_some_and(|kind| kind.is_file());
+            nested.skip(entry.path(), is_file);
             return false;
         }
         !(is_folder && entry.depth() > 0 && nested.claims(entry.path(), &config))

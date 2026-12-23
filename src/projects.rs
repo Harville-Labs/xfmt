@@ -7,7 +7,10 @@ use std::{
     },
 };
 
-use crate::config::{self, Config, ConfigError};
+use crate::{
+    config::{self, Config, ConfigError},
+    surroundings::Skipped,
+};
 
 /// The paths of a run that are in one project, with its settings.
 pub(crate) struct Project {
@@ -64,7 +67,7 @@ pub(crate) struct Nested {
     projects: Mutex<BTreeSet<PathBuf>>,
     strays: Mutex<BTreeSet<PathBuf>>,
     has_stray: AtomicBool,
-    skipped: Mutex<Vec<PathBuf>>,
+    skipped: Mutex<Skipped>,
 }
 
 impl Nested {
@@ -87,13 +90,11 @@ impl Nested {
     }
 
     /// Notes a file or folder that the run doesn't read.
-    pub(crate) fn skip(&self, path: &Path) {
-        if !path.ends_with(".git") {
-            lock(&self.skipped).push(path.to_owned());
-        }
+    pub(crate) fn skip(&self, path: &Path, is_file: bool) {
+        lock(&self.skipped).add(path, is_file);
     }
 
-    pub(crate) fn take_skipped(&self) -> Vec<PathBuf> {
+    pub(crate) fn take_skipped(&self) -> Skipped {
         std::mem::take(&mut lock(&self.skipped))
     }
 
