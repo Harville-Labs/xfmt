@@ -100,7 +100,7 @@ fn text_that_a_layout_could_change_is_kept() {
     stays("a \"b   $(c   d;e)\n   f\" 'g   \n  h'\n");
     stays("[[ $a =~ ^(b  |c)$ ]]\n");
     stays("a${b:-c   d}\n");
-    stays("ab\\\ncd e\n");
+    stays("a b\\\ncd e\n");
 }
 
 #[test]
