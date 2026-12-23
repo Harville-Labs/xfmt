@@ -3,7 +3,7 @@ use xfmt_syntax::Syntax;
 
 use crate::{Finding, Rule};
 
-/// Checks a YAML or TOML file. The formatter already reports one that cannot be read.
+/// Checks a YAML, TOML or JSON file. The formatter already reports one that cannot be read.
 pub(crate) fn check(
     finder: &mut MistakeFinder,
     syntax: &Syntax,

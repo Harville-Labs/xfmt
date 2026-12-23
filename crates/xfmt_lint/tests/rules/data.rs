@@ -106,3 +106,33 @@ fn a_toml_table_is_defined_once() {
         "[a.b]\n[a]\nc.d = 2\n",
     );
 }
+
+#[test]
+fn a_json_key_is_set_once_in_its_object() {
+    let fine = "{ \"a\": [{ \"a\": 1 }, { \"a\": 1 }], \"b\": { \"a\": \"b\" }, \"c\": \"a\" }\n";
+    assert_rule("a.json", DUPLICATE, 3, "{\n\"a\": 1,\n\"a\": 2\n}\n", fine);
+    assert_rule(
+        "a.json",
+        DUPLICATE,
+        3,
+        "{\r\n\"a\": [1, 2],\r\n\"a\": 2\r\n}\r\n",
+        "{\r\n\"a\": 1\r\n}\r\n",
+    );
+    let notes = "{ \"//\": \"one\", \"//\": \"two\" }\n";
+    assert_rule("a.json5", DUPLICATE, 1, "{ a: 1, 'a': 2 }", notes);
+    let many: String = (0..50).map(|key| format!("\"{key}\": 1, ")).collect();
+    assert_rule(
+        "a.json",
+        DUPLICATE,
+        1,
+        &format!("{{ {many}\"7\": 1 }}"),
+        &format!("{{ {many}\"x\": 1 }}"),
+    );
+}
+
+#[test]
+fn a_merge_conflict_in_json_is_reported() {
+    let broken = "{\n<<<<<<< HEAD\n\"a\": 1\n=======\n\"a\": 2\n>>>>>>> b\n}\n";
+    let fine = "{\n\"a\": \"<<<<<<< HEAD\"\n}\n";
+    assert_rule("a.json", "merge-conflict", 2, broken, fine);
+}

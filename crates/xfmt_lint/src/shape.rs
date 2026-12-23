@@ -1,3 +1,4 @@
+use memchr::memmem;
 use xfmt_syntax::Syntax;
 
 use crate::{
@@ -12,6 +13,11 @@ const PLACEHOLDER: &str = "Implement this now, or delete the code path that reac
 const CONFLICT: &str = "Resolve this merge conflict.";
 
 const LESS_THAN: Code = Code::symbol(b'<');
+
+/// Whether a merge may have left its markers behind.
+pub(crate) fn may_have_conflict(source: &[u8]) -> bool {
+    memmem::find(source, b"<<<<<<< ").is_some()
+}
 
 pub(crate) fn check(syntax: &Syntax, source: &[u8], tokens: &[Token], findings: &mut Vec<Finding>) {
     let is_python = syntax.name == "Python";

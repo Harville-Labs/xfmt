@@ -110,6 +110,10 @@ impl Linter {
         findings: &mut Vec<Finding>,
     ) {
         comments_and_length(syntax, source, spans, self.limits.file_lines, findings);
+        if matches!(syntax.grammar, Grammar::Json(_)) && !shape::may_have_conflict(source) {
+            data::check(&mut self.mistakes, syntax, source, findings);
+            return;
+        }
         self.tokens.read(syntax, source, spans);
         banned::check(path, syntax, source, &mut self.tokens, findings);
         let layout = Text {
