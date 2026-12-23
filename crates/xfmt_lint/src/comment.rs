@@ -48,6 +48,9 @@ const DIRECTIVES: &[&str] = &[
     "/ <reference",
     "renovate:",
     "swiftlint:enable",
+    "shellcheck source=",
+    "shellcheck source-path=",
+    "shellcheck shell=",
 ];
 
 const LICENSE_MARKERS: &[&str] = &[
@@ -78,11 +81,17 @@ pub(crate) fn judge(
     let is_pin = syntax.name == "YAML" && is_version(body);
     let kept = is_shebang
         || is_pin
+        || is_conditional(text, body)
         || is_directive
         || is_license
         || is_doc(text)
         || links_a_constraint(body);
     (!kept).then_some((Rule::Comment, COMMENT))
+}
+
+/// Whether an HTML comment is one of the `<!--[if mso]>` blocks that Outlook runs as markup.
+fn is_conditional(text: &str, body: &str) -> bool {
+    text.starts_with("<!--") && (body.starts_with("[if ") || body.starts_with("<![endif]"))
 }
 
 /// Whether a comment is only a version, such as the `# v4.2.0` after the hash of a GitHub action.
@@ -100,9 +109,15 @@ pub(crate) fn silences(text: &str) -> bool {
     static SEARCHER: LazyLock<Option<Searcher>> = LazyLock::new(|| Searcher::new(SUPPRESSIONS));
     let is_named = |marker: &&str| text.contains(*marker);
     match &*SEARCHER {
-        Some(searcher) => searcher.find(text).is_some(),
-        None => SUPPRESSIONS.iter().any(is_named),
+        Some(searcher) => searcher.find(text).is_some() || disables_shellcheck(text),
+        None => SUPPRESSIONS.iter().any(is_named) || disables_shellcheck(text),
     }
+}
+
+/// Whether a ShellCheck directive turns a check off after its other settings, such as the shell.
+fn disables_shellcheck(text: &str) -> bool {
+    text.split_once("shellcheck ")
+        .is_some_and(|(_, settings)| settings.contains("disable="))
 }
 
 fn body<'a>(syntax: &Syntax, text: &'a str) -> &'a str {
