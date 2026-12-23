@@ -1,6 +1,7 @@
 use std::{
     collections::BTreeSet,
     fmt, fs, io,
+    num::NonZero,
     ops::Range,
     path::{Path, PathBuf},
 };
@@ -8,7 +9,7 @@ use std::{
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use serde::Deserialize;
 use toml::Spanned;
-use xfmt_lint::Rule;
+use xfmt_lint::{Limits, Rule};
 
 use crate::endings::Ending;
 
@@ -21,9 +22,28 @@ struct Settings {
     safety_comments: bool,
     line_endings: Option<Ending>,
     #[serde(default)]
+    limits: LimitSettings,
+    #[serde(default)]
     exclude: Vec<Spanned<String>>,
     #[serde(default)]
     allow: Vec<AllowSettings>,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields, rename_all = "kebab-case")]
+struct LimitSettings {
+    file_lines: Option<NonZero<usize>>,
+    nesting: Option<NonZero<usize>>,
+}
+
+impl LimitSettings {
+    fn limits(&self) -> Limits {
+        let default = Limits::default();
+        Limits {
+            file_lines: self.file_lines.map_or(default.file_lines, NonZero::get),
+            nesting: self.nesting.map_or(default.nesting, NonZero::get),
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -49,6 +69,7 @@ struct Target {
 pub(crate) struct Config {
     pub(crate) keeps_safety_comments: bool,
     pub(crate) line_endings: Option<Ending>,
+    pub(crate) limits: Limits,
     root: PathBuf,
     targets: Vec<Target>,
     exclude: Option<Gitignore>,
@@ -209,6 +230,7 @@ fn parse(text: &str, root: PathBuf, targets: Vec<Target>) -> Result<Config, Mist
     Ok(Config {
         keeps_safety_comments: settings.safety_comments,
         line_endings: settings.line_endings,
+        limits: settings.limits.limits(),
         root,
         targets,
         exclude: Some(exclude),

@@ -7,7 +7,7 @@ use std::{
 use memchr::memchr;
 use tempfile::NamedTempFile;
 use xfmt_format::{Formatter, Unformattable};
-use xfmt_lint::{Finding, Linter, Rule, allow_safety_comments};
+use xfmt_lint::{Finding, Limits, Linter, Rule, allow_safety_comments};
 use xfmt_syntax::{Scanner, Span, Syntax};
 
 use crate::{
@@ -33,6 +33,7 @@ pub(crate) struct Job<'a> {
     pub(crate) scanner: &'a Scanner,
     pub(crate) allowed: &'a [Rule],
     pub(crate) keeps_safety_comments: bool,
+    pub(crate) limits: Limits,
     /// How lines have to end, or `None` to keep what the file has.
     pub(crate) ending: Option<Ending>,
 }
@@ -233,6 +234,7 @@ impl Worker {
     }
 
     fn lint(&mut self, job: &Job) {
+        self.linter.limits = job.limits;
         self.linter.lint(
             job.path,
             job.syntax,

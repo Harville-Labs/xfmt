@@ -148,9 +148,7 @@ impl<'a> Places<'a> {
         if unix_offset < self.unix_at {
             *self = Self::new(self.text);
         }
-        while self.at < self.text.len()
-            && (self.unix_at < unix_offset || self.text[self.at] == b'\r')
-        {
+        while self.at < self.text.len() && self.unix_at < unix_offset {
             self.unix_at += usize::from(self.text[self.at] != b'\r');
             self.at += 1;
         }
@@ -212,6 +210,7 @@ mod tests {
     fn places_are_found_in_the_text_with_carriage_returns() {
         let mut places = Places::new(b"ab\r\nc\nd\r\ne");
         assert_eq!(places.find(0), 0);
+        assert_eq!(places.find(2), 2);
         assert_eq!(places.find(3), 4);
         assert_eq!(places.find(5), 6);
         assert_eq!(places.find(7), 9);

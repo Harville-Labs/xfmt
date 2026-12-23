@@ -161,7 +161,7 @@ impl Analysis<'_> {
         let offset = self.tokens[at].start();
         if let Some(block) = self.blocks.last_mut() {
             block.depth += 1;
-            nesting::report(block.depth, offset, self.findings);
+            nesting::report(block.depth, self.most_nesting, offset, self.findings);
         }
     }
 

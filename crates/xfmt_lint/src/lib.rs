@@ -8,6 +8,7 @@ mod data;
 mod fix;
 mod fstring;
 mod interner;
+mod limits;
 mod natural;
 mod nesting;
 mod place;
@@ -24,6 +25,7 @@ mod text;
 mod token;
 
 pub use fix::{Edit, Fix, apply};
+pub use limits::Limits;
 pub use rule::Rule;
 pub use safety::allow_safety_comments;
 
@@ -42,8 +44,6 @@ use crate::{
     text::{LastLine, Text},
     token::Tokens,
 };
-
-const MAX_LINES: usize = 500;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Finding {
@@ -66,6 +66,7 @@ impl Finding {
 
 #[derive(Default)]
 pub struct Linter {
+    pub limits: Limits,
     tokens: Tokens,
     python: Python,
     curly: Curly,
@@ -108,7 +109,7 @@ impl Linter {
         surroundings: Option<&Surroundings>,
         findings: &mut Vec<Finding>,
     ) {
-        comments_and_length(syntax, source, spans, findings);
+        comments_and_length(syntax, source, spans, self.limits.file_lines, findings);
         self.tokens.read(syntax, source, spans);
         banned::check(path, syntax, source, &mut self.tokens, findings);
         let layout = Text {
@@ -119,9 +120,10 @@ impl Linter {
         shape::check(syntax, source, &self.tokens.list, findings);
         security::check(path, syntax, source, &self.tokens.list, findings);
         if syntax.name == "Python" {
+            self.python.most_nesting = self.limits.nesting;
             self.python.check(path, layout, &mut self.tokens, findings);
         } else {
-            nesting::check(syntax, &self.tokens.list, findings);
+            nesting::check(syntax, &self.tokens.list, self.limits.nesting, findings);
             let input = Input {
                 path,
                 syntax,
@@ -140,6 +142,7 @@ fn comments_and_length(
     syntax: &Syntax,
     source: &[u8],
     spans: &[Span],
+    most_lines: usize,
     findings: &mut Vec<Finding>,
 ) {
     let mut in_header = true;
@@ -172,9 +175,9 @@ fn comments_and_length(
     }
     if syntax.line_limit_applies {
         let lines = memchr_iter(b'\n', source).count();
-        if lines > MAX_LINES {
+        if lines > most_lines {
             let message = format!(
-                "{lines} lines, over the limit of {MAX_LINES}. Split the file by responsibility."
+                "{lines} lines, over the limit of {most_lines}. Split the file by responsibility."
             );
             findings.push(Finding::new(Rule::FileLength, 0, message));
         }

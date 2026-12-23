@@ -44,6 +44,7 @@ use self::{
 
 #[derive(Default)]
 pub(crate) struct Python {
+    pub(crate) most_nesting: usize,
     names: Names,
     brackets: Brackets,
     frames: Vec<Frame>,
@@ -57,6 +58,7 @@ pub(crate) struct Python {
 }
 
 struct Analysis<'a> {
+    most_nesting: usize,
     path: &'a Path,
     source: &'a [u8],
     layout: Text<'a>,
@@ -105,6 +107,7 @@ impl Python {
         self.blocks.clear();
         self.blocks.push(Block::module());
         let mut analysis = Analysis {
+            most_nesting: self.most_nesting,
             path,
             source: text.source,
             layout: text,

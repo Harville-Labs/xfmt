@@ -6,18 +6,16 @@ use crate::{
     token::Token,
 };
 
-const MAX_DEPTH: usize = 4;
-
-pub(crate) fn check(syntax: &Syntax, tokens: &[Token], findings: &mut Vec<Finding>) {
+pub(crate) fn check(syntax: &Syntax, tokens: &[Token], most: usize, findings: &mut Vec<Finding>) {
     match syntax.name {
         "Rust" | "C" | "C++" | "TypeScript" | "Go" | "Java" | "Kotlin" | "Swift" | "C#" | "Zig" => {
-            braces(syntax, tokens, findings);
+            braces(syntax, tokens, most, findings);
         }
         _ => {}
     }
 }
 
-fn braces(syntax: &Syntax, tokens: &[Token], findings: &mut Vec<Finding>) {
+fn braces(syntax: &Syntax, tokens: &[Token], most: usize, findings: &mut Vec<Finding>) {
     let mut open: Vec<Option<usize>> = Vec::new();
     let mut depth = 0;
     let mut pending: Option<(usize, bool)> = None;
@@ -49,7 +47,7 @@ fn braces(syntax: &Syntax, tokens: &[Token], findings: &mut Vec<Finding>) {
             if let Some((start, is_continuation)) = opened {
                 depth += 1;
                 if !is_continuation {
-                    report(depth, start, findings);
+                    report(depth, most, start, findings);
                 }
             }
         } else if code.is(b'}') {
@@ -78,10 +76,10 @@ fn starts_block(code: Code) -> bool {
     )
 }
 
-pub(crate) fn report(depth: usize, offset: usize, findings: &mut Vec<Finding>) {
-    if depth == MAX_DEPTH + 1 {
+pub(crate) fn report(depth: usize, most: usize, offset: usize, findings: &mut Vec<Finding>) {
+    if depth == most + 1 {
         let message = format!(
-            "Nested {depth} levels deep, over the limit of {MAX_DEPTH}. Return early or extract a function."
+            "Nested {depth} levels deep, over the limit of {most}. Return early or extract a function."
         );
         findings.push(Finding::new(Rule::Nesting, offset, message));
     }

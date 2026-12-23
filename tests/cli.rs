@@ -363,3 +363,20 @@ fn scripts_without_an_extension_are_found_by_their_first_line() {
         assert_eq!(kept, *contents, "{name}");
     }
 }
+
+#[test]
+fn limits_come_from_the_config_file() {
+    let nested = "def f(a):\n    if a:\n        for b in a:\n            print(b)\n";
+    let lines = "x = 1\n".repeat(20);
+    let code = "fn f() {\n    if a {\n        while b {\n            g();\n        }\n    }\n}\n";
+    let files = [("a.py", nested), ("b.py", &lines), ("c.rs", code)];
+    assert_eq!(xfmt(&files, &["."]).2, 0);
+    let limits = ("xfmt.toml", "[limits]\nfile-lines = 10\nnesting = 1\n");
+    let (_, stdout, _) = xfmt(&[&files[..], &[limits]].concat(), &["."]);
+    assert_eq!(
+        rules(&stdout),
+        ["nesting:", "file-length:", "nesting:"],
+        "{stdout}"
+    );
+    assert!(stdout.contains("over the limit of 10"), "{stdout}");
+}
