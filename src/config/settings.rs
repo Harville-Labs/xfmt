@@ -1,4 +1,4 @@
-use std::{collections::BTreeSet, num::NonZero, ops::RangeInclusive};
+use std::{collections::BTreeSet, num::NonZero, ops::RangeInclusive, sync::Arc};
 
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use serde::{Deserialize, de::IgnoredAny};
@@ -8,12 +8,13 @@ use xfmt_lint::Rule;
 
 use super::{
     Allowance, Config,
+    checks::{self, CheckSettings},
     hints::{self, Hints},
     mistake::Mistake,
     paths::{Changes, Override, PathSettings},
     version,
 };
-use crate::endings::Ending;
+use crate::{check::Check, endings::Ending};
 
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
@@ -36,6 +37,8 @@ struct Settings {
     allow: Vec<AllowSettings>,
     #[serde(default, rename = "override")]
     overrides: Vec<OverrideSettings>,
+    #[serde(default, rename = "check")]
+    checks: Vec<CheckSettings>,
 }
 
 #[derive(Deserialize, Default)]
@@ -101,27 +104,30 @@ pub(crate) fn parse(text: &str) -> Result<Config, Mistake> {
         })
         .collect::<Result<_, Mistake>>()?;
     let exclude = globs(&settings.exclude)?;
-    let allowances = settings
-        .allow
-        .iter()
-        .map(|allow| {
-            let name = allow.rule.get_ref();
-            let rule = Rule::from_name(name)
-                .ok_or_else(|| Mistake::at(&allow.rule, unknown_rule(name)))?;
-            if allow.reason.get_ref().trim().is_empty() {
-                let message = format!("The exception for `{name}` needs a reason.");
-                return Err(Mistake::at(&allow.reason, message));
-            }
-            if allow.paths.get_ref().is_empty() {
-                let message = format!("The exception for `{name}` needs at least one path.");
-                return Err(Mistake::at(&allow.paths, message));
-            }
-            Ok(Allowance {
-                rule,
-                paths: globs(allow.paths.get_ref())?,
-            })
-        })
-        .collect::<Result<_, Mistake>>()?;
+    let mut checks = checks::read(text, &settings.checks)?;
+    let mut allowances = Vec::new();
+    for allow in &settings.allow {
+        let name = allow.rule.get_ref();
+        let rule = Rule::from_name(name);
+        let check = checks.iter().position(|check| check.name == *name);
+        if rule.is_none() && check.is_none() {
+            return Err(Mistake::at(&allow.rule, unknown_rule(name, &checks)));
+        }
+        if allow.reason.get_ref().trim().is_empty() {
+            let message = format!("The exception for `{name}` needs a reason.");
+            return Err(Mistake::at(&allow.reason, message));
+        }
+        if allow.paths.get_ref().is_empty() {
+            let message = format!("The exception for `{name}` needs at least one path.");
+            return Err(Mistake::at(&allow.paths, message));
+        }
+        let paths = globs(allow.paths.get_ref())?;
+        if let Some(check) = check.and_then(|check| checks.get_mut(check)) {
+            check.allowed.push(paths);
+        } else if let Some(rule) = rule {
+            allowances.push(Allowance { rule, paths });
+        }
+    }
     Ok(Config {
         keeps_safety_comments: settings.safety_comments,
         line_endings: settings.line_endings,
@@ -130,6 +136,7 @@ pub(crate) fn parse(text: &str) -> Result<Config, Mistake> {
         overrides,
         exclude: Some(exclude),
         allowances,
+        checks: checks.into_iter().map(Arc::new).collect(),
         ..Config::default()
     })
 }
@@ -183,8 +190,11 @@ pub(super) fn globs(patterns: &[Spanned<String>]) -> Result<Gitignore, Mistake> 
     })
 }
 
-fn unknown_rule(name: &str) -> String {
-    let names: BTreeSet<_> = Rule::ALL.iter().map(|rule| rule.name()).collect();
+fn unknown_rule(name: &str, checks: &[Check]) -> String {
+    let rules = Rule::ALL.iter().map(|rule| rule.name());
+    let names: BTreeSet<_> = rules
+        .chain(checks.iter().map(|check| &*check.name))
+        .collect();
     let names: Vec<_> = names.into_iter().collect();
     format!(
         "There is no rule called `{name}`. The rules are {}.",

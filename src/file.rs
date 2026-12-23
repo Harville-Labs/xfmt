@@ -1,17 +1,20 @@
 use std::{
+    borrow::Cow,
     fs::{self, File},
     io::{self, Read, Write},
     path::Path,
+    sync::Arc,
 };
 
 use memchr::memchr;
 use tempfile::NamedTempFile;
 use xfmt_format::{Formatter, Unformattable};
-use xfmt_lint::{Finding, Linter, Message, Rule, Spot, Summary, allow_safety_comments};
+use xfmt_lint::{Finding, Linter, Message, Place, Rule, Spot, Summary, allow_safety_comments};
 use xfmt_syntax::{Scanner, Span, Syntax};
 
 use crate::{
     authored,
+    check::{Check, Kind},
     config::PathSettings,
     endings::{self, Ending, Places, Votes},
     position::Positions,
@@ -35,6 +38,8 @@ pub(crate) struct Job<'a> {
     pub(crate) syntax: &'a Syntax,
     pub(crate) scanner: &'a Scanner,
     pub(crate) allowed: &'a [Rule],
+    /// What the project itself forbids in the file.
+    pub(crate) checks: &'a [&'a Arc<Check>],
     pub(crate) keeps_safety_comments: bool,
     pub(crate) settings: PathSettings,
     /// How lines have to end, or `None` to keep what the file has.
@@ -56,7 +61,7 @@ pub(crate) enum Outcome {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Line {
     pub(crate) spot: Spot,
-    pub(crate) rule: &'static str,
+    pub(crate) rule: Cow<'static, str>,
     pub(crate) message: Message,
 }
 
@@ -64,7 +69,7 @@ pub(crate) struct Line {
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Note {
     pub(crate) offset: usize,
-    pub(crate) rule: &'static str,
+    pub(crate) rule: Cow<'static, str>,
     pub(crate) message: Message,
 }
 
@@ -130,7 +135,7 @@ impl Worker {
                 Mode::Write => replace(job.path, &self.source)?,
                 Mode::Check => lines.push(Line {
                     spot: Spot { line: 1, column: 1 },
-                    rule: "format",
+                    rule: "format".into(),
                     message: format!("{problem} Run `xfmt` and commit the result.").into(),
                 }),
             }
@@ -180,12 +185,12 @@ impl Worker {
                 self.notes.clear();
                 self.notes.push(Note {
                     offset: 0,
-                    rule: "format",
+                    rule: "format".into(),
                     message: "Left unformatted because its lines end in different ways, and a \
                               string spans some of them."
                         .into(),
                 });
-                self.note_findings();
+                self.note_findings(job);
                 return Outcome::Unchanged;
             }
             wanted = own;
@@ -223,7 +228,7 @@ impl Worker {
             self.lint(job);
             self.findings
                 .retain(|finding| finding.rule != Rule::UnsortedImports);
-            self.note_findings();
+            self.note_findings(job);
             return Outcome::LeftAlone;
         }
         let is_changed = match self.format(job, formatter.as_deref_mut()) {
@@ -232,18 +237,18 @@ impl Worker {
                 if !problem.is_intended() {
                     self.notes.push(Note {
                         offset: problem.offset,
-                        rule: "format",
+                        rule: "format".into(),
                         message: format!("Left unformatted because {problem}.").into(),
                     });
                 }
                 self.lint(job);
-                self.note_findings();
+                self.note_findings(job);
                 return Outcome::LeftAlone;
             }
         };
         if mode == Mode::Check {
             self.lint_read(job, formatter.as_deref());
-            self.note_findings();
+            self.note_findings(job);
             return Outcome::from(is_changed);
         }
         if is_changed {
@@ -252,7 +257,7 @@ impl Worker {
         }
         self.lint(job);
         let is_fixed = has_fix(&self.findings) && self.fix(job, formatter, is_changed);
-        self.note_findings();
+        self.note_findings(job);
         Outcome::from(is_changed || is_fixed)
     }
 
@@ -287,13 +292,47 @@ impl Worker {
         self.linter.take_summary()
     }
 
-    fn note_findings(&mut self) {
+    fn note_findings(&mut self, job: &Job) {
+        let first = self.notes.len();
         let findings = self.findings.drain(..);
         self.notes.extend(findings.map(|finding| Note {
             offset: finding.offset,
-            rule: finding.rule.name(),
+            rule: finding.rule.name().into(),
             message: finding.message,
         }));
+        if !job.checks.is_empty() {
+            self.note_forbidden(job);
+            self.notes[first..].sort_by_key(|note| note.offset);
+        }
+    }
+
+    /// Notes what breaks the checks that the project wrote.
+    fn note_forbidden(&mut self, job: &Job) {
+        let forbidden = job.checks.iter().filter_map(|check| match &check.kind {
+            Kind::Code(forbidden) => Some((&***check, forbidden)),
+            Kind::Script(_) => None,
+        });
+        let (checks, forbidden): (Vec<&Check>, Vec<_>) = forbidden.unzip();
+        let mut found = Vec::new();
+        let place = Place {
+            path: job.place,
+            syntax: job.syntax,
+            source: &self.source,
+            spans: &self.spans,
+            summary: self.summary.as_ref(),
+        };
+        self.linter
+            .find_forbidden(place, &forbidden, |check, offset| {
+                found.push((offset, check))
+            });
+        found.sort_unstable();
+        found.dedup();
+        self.notes
+            .extend(found.into_iter().map(|(offset, check)| Note {
+                offset,
+                rule: checks[check].name.clone().into(),
+                message: checks[check].message.clone().into(),
+            }));
     }
 
     fn lint(&mut self, job: &Job) {

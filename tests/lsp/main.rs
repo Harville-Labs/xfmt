@@ -341,3 +341,14 @@ fn an_editor_that_goes_away_ends_the_server() {
     editor.notify("exit", json!(null));
     assert_eq!(editor.wait(), 1);
 }
+
+#[test]
+fn checks_of_the_project_show_in_the_editor_but_its_scripts_do_not_run() {
+    let settings = "[[check]]\nname = \"no-print\"\nmessage = \"Use the logger.\"\npaths = [\"*.py\"]\nforbid = \"print(...)\"\nbad = \"print(1)\"\ngood = \"log(1)\"\n\n[[check]]\nname = \"script\"\nmessage = \"No.\"\nrun = [\"sh\", \"-c\", \"touch started; exit 1\"]\n";
+    let mut editor = Editor::start(&[("xfmt.toml", settings), ("a.py", "")]);
+    editor.open("a.py", "x = 1\nprint(x)\n");
+    assert_eq!(editor.problems("a.py"), ["1:0 no-print"]);
+    assert!(!editor.folder.path().join("started").exists());
+    editor.open("xfmt.toml", &settings.replace("print(1)", "show(1)"));
+    assert_eq!(editor.problems("xfmt.toml"), ["5:6 configuration"]);
+}

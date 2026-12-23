@@ -9,6 +9,7 @@ use xfmt_syntax::{Syntax, for_path};
 
 use crate::{
     authored,
+    check::Check,
     config::{self, Config, ConfigError, PathSettings},
     select,
 };
@@ -21,6 +22,7 @@ pub(crate) struct Assignment {
     pub(crate) language: usize,
     pub(crate) syntax: &'static Syntax,
     pub(crate) allowed: Vec<Rule>,
+    pub(crate) checks: Vec<Arc<Check>>,
     pub(crate) keeps_safety_comments: bool,
     pub(crate) settings: PathSettings,
 }
@@ -50,9 +52,11 @@ pub(crate) fn assign(
     else {
         return Ok(None);
     };
+    let checks = config.checks_of(file, Some(syntax));
     let path = Path::new(".").join(file.strip_prefix(&folder).unwrap_or(file));
     Ok(Some(Assignment {
         allowed: config.allowed_rules(file),
+        checks: checks.into_iter().cloned().collect(),
         keeps_safety_comments: config.keeps_safety_comments,
         settings: config.settings(file),
         folder,
@@ -72,6 +76,7 @@ pub(crate) fn assign_unsaved(name: &str) -> Option<Assignment> {
         language,
         syntax,
         allowed: Vec::new(),
+        checks: Vec::new(),
         keeps_safety_comments: false,
         settings: PathSettings::default(),
     })

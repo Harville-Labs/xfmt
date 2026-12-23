@@ -16,12 +16,18 @@ use crate::{
 pub(crate) struct Project {
     pub(crate) paths: Vec<PathBuf>,
     pub(crate) config: Config,
+    /// Whether the command names the project, and not just a folder around it.
+    pub(crate) is_named: bool,
 }
 
 impl Project {
-    fn new(paths: Vec<PathBuf>) -> Result<Self, ConfigError> {
+    fn new(paths: Vec<PathBuf>, is_named: bool) -> Result<Self, ConfigError> {
         let config = Config::load(&paths)?;
-        Ok(Self { paths, config })
+        Ok(Self {
+            paths,
+            config,
+            is_named,
+        })
     }
 }
 
@@ -37,7 +43,7 @@ impl Projects {
         }
         let projects = groups
             .into_iter()
-            .map(|(root, paths)| Ok((root, Project::new(paths)?)));
+            .map(|(root, paths)| Ok((root, Project::new(paths, true)?)));
         projects.collect::<Result<_, _>>().map(Self)
     }
 
@@ -49,9 +55,10 @@ impl Projects {
     pub(crate) fn add(&mut self, folder: PathBuf) -> Result<(), ConfigError> {
         let root = root(&folder)?;
         let known = self.0.remove(&root);
+        let is_named = known.as_ref().is_some_and(|project| project.is_named);
         let mut paths = known.map(|project| project.paths).unwrap_or_default();
         paths.push(folder);
-        self.0.insert(root, Project::new(paths)?);
+        self.0.insert(root, Project::new(paths, is_named)?);
         Ok(())
     }
 }

@@ -1,4 +1,5 @@
 mod authored;
+mod check;
 mod config;
 mod endings;
 mod file;
@@ -11,6 +12,7 @@ mod project;
 mod projects;
 mod protected;
 mod repository;
+mod scripts;
 mod select;
 mod surroundings;
 mod whitespace;
@@ -58,11 +60,14 @@ struct Arguments {
     /// Keep `// SAFETY:` comments above `unsafe` Rust code
     #[arg(long)]
     safety_comments: bool,
+    /// Don't run the scripts that `xfmt.toml` lists as checks, for code you don't trust
+    #[arg(long)]
+    no_scripts: bool,
     /// Print the licenses of xfmt and of the code it builds on
     #[arg(long)]
     licenses: bool,
     /// Serve an editor over stdin and stdout with the Language Server Protocol
-    #[arg(long, conflicts_with_all = ["paths", "check", "safety_comments"])]
+    #[arg(long, conflicts_with_all = ["paths", "check", "safety_comments", "no_scripts"])]
     lsp: bool,
 }
 
@@ -136,7 +141,12 @@ fn main() -> ExitCode {
         }
     };
     let mut report = Report::default();
-    while let Some(Project { paths, mut config }) = projects.next() {
+    while let Some(project) = projects.next() {
+        let Project {
+            paths,
+            mut config,
+            is_named,
+        } = project;
         config.keeps_safety_comments |= arguments.safety_comments;
         let config = Arc::new(config);
         let nested = Arc::new(Nested::default());
@@ -145,6 +155,7 @@ fn main() -> ExitCode {
         if strays.is_empty() {
             found.skipped.append(&mut nested.take_skipped());
             repository::check(&mut found, &paths, &config);
+            scripts::check(&mut found, &config, is_named && !arguments.no_scripts);
         } else {
             found.lines.clear();
         }
@@ -237,6 +248,7 @@ fn pass(
             let path = entry.path();
             let Some((index, syntax)) = select::language(&entry, config) else {
                 if entry.file_type().is_some_and(|kind| kind.is_file()) {
+                    config.checks_of(path, None);
                     report.skipped.add(path, true);
                 }
                 return WalkState::Continue;
@@ -248,6 +260,7 @@ fn pass(
                 syntax,
                 scanner: &scanners[index],
                 allowed: &config.allowed_rules(path),
+                checks: &config.checks_of(path, Some(syntax)),
                 keeps_safety_comments: config.keeps_safety_comments,
                 settings: config.settings(path),
                 ending: Some(ending),

@@ -159,7 +159,7 @@ fn free_later<T: Send + 'static>(list: Vec<T>) {
 fn lines_of(stale: Vec<(Spot, String)>) -> Option<Vec<Line>> {
     let lines = stale.into_iter().map(|(spot, message)| Line {
         spot,
-        rule: Rule::StaleSetting.name(),
+        rule: Rule::StaleSetting.name().into(),
         message: message.into(),
     });
     let lines: Vec<_> = lines.collect();
@@ -178,7 +178,7 @@ fn add(report: &mut Report, config: &Config, known: &[Known], problems: Vec<xfmt
     for problem in problems {
         found.entry(problem.file).or_default().push(Line {
             spot: problem.spot,
-            rule: problem.rule.name(),
+            rule: problem.rule.name().into(),
             message: problem.message.into(),
         });
     }

@@ -35,7 +35,7 @@ fn lines_of(files: &[(PathBuf, Vec<Line>)]) -> String {
                 ":",
                 line.spot.column.format_into(&mut column_digits),
                 " ",
-                line.rule,
+                &line.rule,
                 ": ",
                 &line.message,
                 "\n",
@@ -59,7 +59,7 @@ mod tests {
                 line: 12,
                 column: 3,
             },
-            rule: "dead-code",
+            rule: "dead-code".into(),
             message: "Nothing uses it.".into(),
         };
         let mut text = Vec::new();

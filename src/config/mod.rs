@@ -1,3 +1,4 @@
+mod checks;
 mod hints;
 mod mistake;
 mod paths;
@@ -7,14 +8,16 @@ mod version;
 use std::{
     fmt, fs, io,
     path::{Path, PathBuf},
+    sync::Arc,
 };
 
 use ignore::gitignore::Gitignore;
 use xfmt_lint::Rule;
+use xfmt_syntax::Syntax;
 
 use self::{hints::Hints, paths::Override, settings::parse};
 pub(crate) use self::{mistake::Mistake, paths::PathSettings};
-use crate::{authored, endings::Ending};
+use crate::{authored, check::Check, endings::Ending};
 
 pub(crate) const FILE_NAME: &str = "xfmt.toml";
 
@@ -40,6 +43,7 @@ pub(crate) struct Config {
     targets: Vec<Target>,
     exclude: Option<Gitignore>,
     allowances: Vec<Allowance>,
+    checks: Vec<Arc<Check>>,
 }
 
 #[derive(Debug)]
@@ -142,6 +146,51 @@ impl Config {
             .collect()
     }
 
+    pub(crate) fn checks(&self) -> &[Arc<Check>] {
+        &self.checks
+    }
+
+    /// Returns the checks that a file has to pass, and notes that they have a file.
+    pub(crate) fn checks_of(&self, path: &Path, syntax: Option<&Syntax>) -> Vec<&Arc<Check>> {
+        if self.checks.is_empty() {
+            return Vec::new();
+        }
+        let Some(path) = self.relative(path) else {
+            return Vec::new();
+        };
+        let checks = self
+            .checks
+            .iter()
+            .filter(|check| check.applies_to(&path, syntax));
+        checks.collect()
+    }
+
+    /// Whether a path from the root is in a folder or a file that the settings exclude.
+    pub(crate) fn excludes_below(&self, path: &Path) -> bool {
+        let exclude = self.exclude.as_ref();
+        exclude.is_some_and(|exclude| covers(exclude, path, false))
+    }
+
+    /// Returns how to print a path from the root, if it is one of those that the run is about.
+    pub(crate) fn shown(&self, path: &Path) -> Option<PathBuf> {
+        let resolved = self.root.as_ref()?.join(path);
+        self.targets.iter().find_map(|target| {
+            let below = resolved.strip_prefix(&target.resolved).ok()?;
+            Some(if below.as_os_str().is_empty() {
+                target.given.clone()
+            } else {
+                target.given.join(below)
+            })
+        })
+    }
+
+    /// Whether the run is about the whole project.
+    pub(crate) fn is_whole(&self) -> bool {
+        let targets = self.targets.iter().map(|target| &target.resolved);
+        let mut roots = targets.zip(&self.root);
+        roots.any(|(target, root)| root.starts_with(target))
+    }
+
     /// Returns the settings of a file. Of several overrides that cover it, the last one wins for
     /// each key.
     pub(crate) fn settings(&self, path: &Path) -> PathSettings {
@@ -194,7 +243,7 @@ pub(crate) fn resolve(path: &Path) -> Result<PathBuf, ConfigError> {
     fs::canonicalize(path).map_err(|error| ConfigError::Unreadable(path.to_owned(), error))
 }
 
-fn covers(globs: &Gitignore, path: &Path, is_folder: bool) -> bool {
+pub(crate) fn covers(globs: &Gitignore, path: &Path, is_folder: bool) -> bool {
     globs
         .matched_path_or_any_parents(path, is_folder)
         .is_ignore()

@@ -44,6 +44,7 @@ impl Engine {
             syntax: file.syntax,
             scanner: &self.scanners[file.language],
             allowed: &file.allowed,
+            checks: &file.checks.iter().collect::<Vec<_>>(),
             keeps_safety_comments: file.keeps_safety_comments,
             settings: file.settings,
             ending: None,

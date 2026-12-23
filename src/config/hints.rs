@@ -141,15 +141,20 @@ fn entries<T>(
         return Err(Mistake::at(list, message));
     }
     let entries = list.get_ref().iter().map(|entry| {
-        let before = text.get(..entry.span().start).unwrap_or_default();
         let value = read(entry)?;
-        let line_start = before.rfind('\n').map_or(0, |newline| newline + 1);
-        let count = |count| u32::try_from(count).unwrap_or(u32::MAX);
-        let spot = Spot {
-            line: count(before.matches('\n').count() + 1),
-            column: count(before[line_start..].chars().count() + 1),
-        };
+        let spot = spot_of(text, entry);
         Ok(Entry { value, spot })
     });
     entries.collect()
+}
+
+/// Where a value of the settings starts.
+pub(super) fn spot_of<T>(text: &str, value: &Spanned<T>) -> Spot {
+    let before = text.get(..value.span().start).unwrap_or_default();
+    let line_start = before.rfind('\n').map_or(0, |newline| newline + 1);
+    let count = |count| u32::try_from(count).unwrap_or(u32::MAX);
+    Spot {
+        line: count(before.matches('\n').count() + 1),
+        column: count(before[line_start..].chars().count() + 1),
+    }
 }
