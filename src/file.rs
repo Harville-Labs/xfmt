@@ -105,7 +105,7 @@ impl Worker {
         let is_changed = match self.format(job.syntax, formatter.as_deref_mut()) {
             Ok(is_changed) => is_changed,
             Err(problem) => {
-                if !problem.is_template() {
+                if !problem.is_intended() {
                     self.notes.push(Note {
                         offset: problem.offset,
                         rule: "format",

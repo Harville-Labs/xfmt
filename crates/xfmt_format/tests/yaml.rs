@@ -172,7 +172,7 @@ fn templates_are_refused_as_templates() {
     ];
     for source in templates {
         let problem = format_file("a.yaml", source).unwrap_err();
-        assert!(problem.is_template(), "{source:?}: {problem}");
+        assert!(problem.is_intended(), "{source:?}: {problem}");
     }
 }
 

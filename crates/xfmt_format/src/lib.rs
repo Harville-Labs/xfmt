@@ -4,6 +4,7 @@ mod mistakes;
 mod python;
 mod rows;
 mod rust;
+pub mod shell;
 mod toml;
 mod typescript;
 mod yaml;
@@ -44,9 +45,10 @@ impl fmt::Display for Unformattable {
 const TEMPLATE: &str = "it is a template, which is not YAML until something fills it in";
 
 impl Unformattable {
-    /// Whether the file is a template, such as a Helm chart, that nobody needs to fix.
-    pub fn is_template(&self) -> bool {
-        self.reason == TEMPLATE
+    /// Whether nobody needs to fix the file, because it is a template, such as a Helm chart, or is
+    /// written for a shell that has no layout rules.
+    pub fn is_intended(&self) -> bool {
+        matches!(self.reason, TEMPLATE | shell::TEMPLATE | shell::OTHER_SHELL)
     }
 }
 
@@ -57,6 +59,7 @@ enum Language {
     Component(Box<component::Component>),
     Python(Box<python::Suite>),
     Rust(Box<rust::File>),
+    Shell(Box<shell::Shell>),
     Toml(Box<toml::Document>),
     TypeScript(Box<typescript::Script>),
     Yaml(Box<yaml::Stream>),
@@ -84,6 +87,7 @@ impl Formatter {
             Grammar::EcmaScript(dialect) => {
                 Language::TypeScript(Box::new(typescript::Script::new(dialect)))
             }
+            _ if syntax.name == "Shell" => Language::Shell(Box::default()),
             _ if syntax.name == "TOML" => Language::Toml(Box::default()),
             _ if syntax.name == "YAML" => Language::Yaml(Box::default()),
             _ => return None,
@@ -111,7 +115,8 @@ impl Formatter {
                 reason: "the file is larger than 2 GB",
             });
         }
-        let keeps_line_endings = matches!(self.language, Language::Component(_));
+        let keeps_line_endings =
+            matches!(self.language, Language::Component(_) | Language::Shell(_));
         if keeps_line_endings || memchr(b'\r', source).is_none() {
             return self.format_unix(source, spans, out);
         }
@@ -139,6 +144,7 @@ impl Formatter {
             Language::Component(component) => component.format(source, self.style, out),
             Language::Python(suite) => suite.format(&self.scanner, source, spans, self.style, out),
             Language::Rust(file) => file.format(source, out),
+            Language::Shell(shell) => shell.format(source, self.style, out),
             Language::Toml(document) => document.format(source, self.style, out),
             Language::TypeScript(script) => script.format(source, self.style, out),
             Language::Yaml(stream) => stream.format(source, self.style, out),

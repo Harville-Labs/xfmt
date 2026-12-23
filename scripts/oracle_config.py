@@ -18,6 +18,7 @@ import re
 import shutil
 import subprocess
 from collections import Counter
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 
 from oracle import ROOT, changed_lines, percent
@@ -70,7 +71,9 @@ def fill_cache(options: argparse.Namespace, files: list[pathlib.Path]) -> None:
     shutil.rmtree(folder)
 
 
-def oracle(options: argparse.Namespace, sources: dict[str, bytes]) -> dict[str, bytes | None]:
+def oracle(
+    options: argparse.Namespace, sources: dict[str, bytes], fill: Callable = fill_cache
+) -> dict[str, bytes | None]:
     cache, pending = options.work / "oracle", options.work / "pending"
     cache.mkdir(exist_ok=True)
     shutil.rmtree(pending, ignore_errors=True)
@@ -82,7 +85,7 @@ def oracle(options: argparse.Namespace, sources: dict[str, bytes]) -> dict[str, 
             (pending / name).write_bytes(sources[file])
             missing[name] = pending / name
     with ThreadPoolExecutor(WORKERS) as pool:
-        list(pool.map(lambda batch: fill_cache(options, batch), batches([*missing.values()])))
+        list(pool.map(lambda batch: fill(options, batch), batches([*missing.values()])))
     outputs = {file: (cache / name).read_bytes() for file, name in names.items()}
     return {file: None if text == FAILED else text for file, text in outputs.items()}
 
@@ -148,11 +151,20 @@ def options_from_command_line() -> argparse.Namespace:
 
 def main() -> None:
     options = options_from_command_line()
+    language = options.language
+    compare(options, ORACLES[language], SUFFIXES[language], fill_cache, meanings)
+
+
+def compare(
+    options: argparse.Namespace,
+    name: str,
+    suffixes: set[str],
+    fill: Callable,
+    find_meanings: Callable,
+) -> None:
     options.work.mkdir(parents=True, exist_ok=True)
-    name = ORACLES[options.language]
     build = ["cargo", "build", "--quiet", "-j2", "--profile", "oracle", "--example", "format_tree"]
     subprocess.run([*build, "-p", "xfmt_format"], cwd=ROOT, check=True)
-    suffixes = SUFFIXES[options.language]
     paths = (path for path in options.corpus.rglob("*") if path.suffix in suffixes)
     files = sorted(str(path.relative_to(options.corpus)) for path in paths if path.is_file())
     files = [file for file in files if options.only in file]
@@ -161,7 +173,7 @@ def main() -> None:
 
     sources = {file: (options.corpus / file).read_bytes() for file in files}
     comparable = {file: text for file, text in sources.items() if len(text) <= LARGEST}
-    outputs = oracle(options, comparable)
+    outputs = oracle(options, comparable, fill)
     ours = run_xfmt(options, files, "ours", "oracle")
     hug = run_xfmt(options, files, "hug", "hug")
     templates = {file for file, status in hug.items() if "template" in status}
@@ -184,7 +196,7 @@ def main() -> None:
     for file in set(files) - set(formattable):
         (options.work / "ours" / file).unlink()
 
-    found = meanings(options, files)
+    found = find_meanings(options, files)
     refused = {file: hug[file] for file in formattable if hug[file].startswith("unformattable")}
     count = len(formattable)
     print(f"files: {len(files)}, of which {name} formats {count}")
