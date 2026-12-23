@@ -1,3 +1,4 @@
+mod hints;
 mod mistake;
 mod paths;
 mod settings;
@@ -11,8 +12,8 @@ use std::{
 use ignore::gitignore::Gitignore;
 use xfmt_lint::Rule;
 
+use self::{hints::Hints, paths::Override, settings::parse};
 pub(crate) use self::{mistake::Mistake, paths::PathSettings};
-use self::{paths::Override, settings::parse};
 use crate::{authored, endings::Ending};
 
 pub(crate) const FILE_NAME: &str = "xfmt.toml";
@@ -32,6 +33,7 @@ struct Target {
 pub(crate) struct Config {
     pub(crate) keeps_safety_comments: bool,
     pub(crate) line_endings: Option<Ending>,
+    pub(crate) hints: Hints,
     defaults: PathSettings,
     overrides: Vec<Override>,
     root: Option<PathBuf>,

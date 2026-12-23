@@ -83,6 +83,7 @@ fn problem(copy: &Copy, message: String) -> Problem {
         file: copy.file,
         spot: copy.function.spot,
         rule: Rule::CopiedCode,
+        subject: String::new(),
         message,
     }
 }

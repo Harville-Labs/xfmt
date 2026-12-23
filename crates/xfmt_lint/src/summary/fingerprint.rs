@@ -82,7 +82,7 @@ impl Fingerprints {
             if !code.is_word() {
                 let value = if code.is_string() {
                     stable_hash(without_quotes(token.text(script.source)))
-                } else if code == Code::NUMBER {
+                } else if code == Code::NUMBER || code == Code::UPDATE {
                     stable_hash(token.text(script.source))
                 } else {
                     u64::from(code.0)

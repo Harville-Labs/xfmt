@@ -143,4 +143,5 @@ rules! {
     UndeclaredPackage "undeclared-package"
     DeadCode "dead-code"
     UnusedFile "unused-file"
+    StaleSetting "stale-setting"
 }

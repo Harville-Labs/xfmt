@@ -225,11 +225,12 @@ impl<'a> Imports<'a> {
         let from = known.summary.links.from(link);
         let is_python = is_python(&known.path);
         let sources = &mut findings.sources;
-        let mut report = |spot, rule, message| {
+        let mut report = |spot, rule, subject: &str, message| {
             findings.problems.push(Problem {
                 file,
                 spot,
                 rule,
+                subject: subject.to_owned(),
                 message,
             });
         };
@@ -242,7 +243,7 @@ impl<'a> Imports<'a> {
                     let message = format!(
                         "There is no module `{from}`. Import one that exists, or add the file."
                     );
-                    report(link.spot, Rule::MissingModule, message);
+                    report(link.spot, Rule::MissingModule, from, message);
                 }
             }
             Destination::Undeclared(package) => {
@@ -255,9 +256,10 @@ impl<'a> Imports<'a> {
                         "`package.json`"
                     };
                     let message = format!(
-                        "`{package}` isn't in {list}. Check that the package is real, then add it."
+                        "`{package}` isn't in {list}. Check that the package is real, then add it. If \
+                         something else installs it, list it in `provided-packages`."
                     );
-                    report(link.spot, Rule::UndeclaredPackage, message);
+                    report(link.spot, Rule::UndeclaredPackage, &package, message);
                     undeclared.insert(package);
                 }
             }
@@ -270,7 +272,7 @@ impl<'a> Imports<'a> {
                     }
                     let name = sources.name(file, want.spot);
                     if !(is_python && self.is_submodule(target, &name)) {
-                        report(want.spot, Rule::MissingExport, missing(from, &name));
+                        report(want.spot, Rule::MissingExport, &name, missing(from, &name));
                     }
                 }
             }
@@ -278,7 +280,7 @@ impl<'a> Imports<'a> {
                 for want in known.summary.links.wanted(link) {
                     let name = sources.name(file, want.spot);
                     if !self.modules.has_module(&folder, &name) && !is_given(&name) {
-                        report(want.spot, Rule::MissingExport, missing(from, &name));
+                        report(want.spot, Rule::MissingExport, &name, missing(from, &name));
                     }
                 }
             }

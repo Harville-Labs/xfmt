@@ -3,6 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use xfmt_lint::{Rule, Spot};
 use xfmt_repo::{Known, Surroundings, View};
 
 use crate::{
@@ -41,6 +42,15 @@ impl Scope {
             view,
             targets,
         }
+    }
+
+    /// The path to print for the settings of the project.
+    fn settings_file(&self) -> Option<PathBuf> {
+        let root = self.root.as_ref()?;
+        self.targets.iter().find_map(|(given, resolved)| {
+            let below = root.strip_prefix(resolved).ok()?;
+            Some(given.join(below).join(config::FILE_NAME))
+        })
     }
 
     /// Where a file of the run is on the disk.
@@ -98,8 +108,39 @@ pub(crate) fn check(
     {
         read_imported(root, &mut known, &surroundings);
     }
-    let problems = xfmt_repo::check(&known, &surroundings);
+    let mut problems = xfmt_repo::check(&known, &surroundings);
+    let place = |file: &Known| {
+        let path = Path::new(&file.path);
+        let place = scope
+            .root
+            .as_ref()
+            .and_then(|root| path.strip_prefix(root).ok());
+        place.unwrap_or(path).to_owned()
+    };
+    problems.retain(|problem| {
+        let path = place(&known[problem.file]);
+        !config.hints.settle(problem.rule, &problem.subject, &path)
+    });
     add(report, config, &known, problems);
+    if scope.view == View::Repository {
+        let places: Vec<_> = known.iter().map(place).collect();
+        let summaries = known.iter().map(|file| &file.summary);
+        let files: Vec<_> = places.iter().map(PathBuf::as_path).zip(summaries).collect();
+        let stale = config.hints.stale(&files);
+        report
+            .lines
+            .extend(scope.settings_file().zip(lines_of(stale)));
+    }
+}
+
+fn lines_of(stale: Vec<(Spot, String)>) -> Option<Vec<Line>> {
+    let lines = stale.into_iter().map(|(spot, message)| Line {
+        spot,
+        rule: Rule::StaleSetting.name(),
+        message,
+    });
+    let lines: Vec<_> = lines.collect();
+    (!lines.is_empty()).then_some(lines)
 }
 
 /// The files of a repository, listed again if an earlier listing is of another folder.

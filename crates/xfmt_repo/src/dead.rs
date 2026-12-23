@@ -65,7 +65,11 @@ impl<'a> Repository<'a> {
                 file,
                 spot: Spot { line: 1, column: 1 },
                 rule: Rule::UnusedFile,
-                message: "Nothing imports this file. Delete it, or use it.".to_owned(),
+                subject: String::new(),
+                message:
+                    "Nothing imports this file. Delete it, or list it in `used-elsewhere` if other \
+                          code does."
+                        .to_owned(),
             });
         }
         candidates.retain(|found| files.binary_search(&found.file).is_err());
@@ -85,7 +89,11 @@ impl<'a> Repository<'a> {
                 file,
                 spot: definition.spot,
                 rule: Rule::DeadCode,
-                message: format!("Nothing uses the {kind} `{name}`. Delete it."),
+                message: format!(
+                    "Nothing uses the {kind} `{name}`. Delete it, or list it in `used-elsewhere` \
+                     if other code does."
+                ),
+                subject: name,
             });
         }
     }

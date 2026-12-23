@@ -8,6 +8,7 @@ use xfmt_lint::Rule;
 
 use super::{
     Allowance, Config,
+    hints::{self, Hints},
     mistake::Mistake,
     paths::{Changes, Override, PathSettings},
     version,
@@ -23,6 +24,8 @@ struct Settings {
     #[serde(default)]
     safety_comments: bool,
     line_endings: Option<Ending>,
+    used_elsewhere: hints::List,
+    provided_packages: hints::List,
     indent_width: Option<Spanned<i64>>,
     line_width: Option<Spanned<i64>>,
     #[serde(default)]
@@ -122,6 +125,7 @@ pub(crate) fn parse(text: &str) -> Result<Config, Mistake> {
     Ok(Config {
         keeps_safety_comments: settings.safety_comments,
         line_endings: settings.line_endings,
+        hints: Hints::read(text, &settings.used_elsewhere, &settings.provided_packages)?,
         defaults,
         overrides,
         exclude: Some(exclude),
@@ -165,7 +169,7 @@ fn within(
         })
 }
 
-fn globs(patterns: &[Spanned<String>]) -> Result<Gitignore, Mistake> {
+pub(super) fn globs(patterns: &[Spanned<String>]) -> Result<Gitignore, Mistake> {
     let mut builder = GitignoreBuilder::new("");
     for pattern in patterns {
         builder

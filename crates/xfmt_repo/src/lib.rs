@@ -54,6 +54,8 @@ pub struct Problem {
     pub file: usize,
     pub spot: Spot,
     pub rule: Rule,
+    /// The name or the package that it is about, if there is one.
+    pub subject: String,
     pub message: String,
 }
 
