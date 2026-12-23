@@ -234,9 +234,10 @@ fn broad_raises() {
 
 #[test]
 fn nesting_counts_blocks_and_restarts_in_functions() {
-    let deep = "if 1:\n if 1:\n  for x in []:\n   with x:\n    while x:\n     x = 1\n";
+    let deep = "for x in []:\n if x:\n  for x in []:\n   with x:\n    while x:\n     x = 1\n";
     assert_eq!(lint("a.py", deep), [("nesting", 5)]);
-    let function = "if 1:\n if 1:\n  if 1:\n   def f(x):\n    if x:\n     while x:\n      x = 1\n";
+    let function =
+        "for x in []:\n if x:\n  if x:\n   def f(x):\n    if x:\n     while x:\n      x = 1\n";
     assert_eq!(lint("a.py", function), []);
 }
 

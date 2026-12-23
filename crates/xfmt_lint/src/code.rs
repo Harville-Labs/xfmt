@@ -40,6 +40,11 @@ impl Code {
         )
     }
 
+    /// Whether the token is always written the same way.
+    pub(crate) fn is_symbol(self) -> bool {
+        self < Self::STRING || (self > Self::NUMBER && self < Self::NONE)
+    }
+
     pub(crate) fn is_word(self) -> bool {
         self.0 >= FIRST_WORD
     }
@@ -207,4 +212,8 @@ words! {
     UNDEF "undef" ENDIF "endif" REALLOC "realloc" SCANF "scanf" SSCANF "sscanf" FSCANF "fscanf"
     READ "read" TEST "test" RSTEST "rstest" BENCH "bench" CFG "cfg" IGNORE "ignore"
     VEC "Vec" STRING "String" PATH_BUF "PathBuf"
+
+    STRIP "strip" LSTRIP "lstrip" RSTRIP "rstrip" LOG_DEBUG "debug" LOG_INFO "info"
+    LOG_WARNING "warning" LOG_ERROR "error" LOG_CRITICAL "critical" LOG_EXCEPTION "exception"
+    CONSOLE "console" SOME "some" EVERY "every" FIND "find" FIND_INDEX "findIndex"
 }

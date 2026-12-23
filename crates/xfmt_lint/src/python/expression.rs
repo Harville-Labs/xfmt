@@ -60,7 +60,7 @@ impl Analysis<'_> {
         for index in from..to {
             let code = self.code(index);
             if code.is_word() {
-                self.word(index, from, code, &mut top);
+                self.word(index, from, to, code, &mut top);
             } else if code.opens() {
                 let inner = self.open_frame(index, from, code, &top);
                 self.frames.push(top);
@@ -167,10 +167,10 @@ impl Analysis<'_> {
         }
     }
 
-    fn word(&mut self, index: usize, from: usize, code: Code, top: &mut Frame) {
+    fn word(&mut self, index: usize, from: usize, to: usize, code: Code, top: &mut Frame) {
         let follows_dot = index > from && self.code(index - 1).is(b'.');
         if follows_dot && !self.code(index.saturating_sub(2)).is(b'.') {
-            self.check_member(index, code);
+            self.check_member(index, from, code);
             return;
         }
         if code.is_python_name() {
@@ -195,6 +195,7 @@ impl Analysis<'_> {
             word::IF | word::ASYNC if top.is_comprehension => top.skips_own_scope = false,
             word::AS if top.kind != FrameKind::Lambda => top.store = Some(BindingKind::Resource),
             word::LAMBDA => {
+                self.check_loop_closure(index);
                 self.frames.push(*top);
                 self.names.open(ScopeKind::Lambda);
                 *top = Frame {
@@ -214,6 +215,7 @@ impl Analysis<'_> {
             word::YIELD => self.yields += 1,
             word::IS => self.check_identity(index, from),
             word::NOT => self.check_negation(index),
+            word::AND | word::OR => self.check_same_operand(index, from, to),
             _ => {}
         }
     }
@@ -264,7 +266,7 @@ impl Analysis<'_> {
             word::VARS | word::DIR => next.is(b'(') && self.code(index + 2).is(b')'),
             _ => false,
         };
-        self.check_call(index, code, next, top.kind == FrameKind::Lambda);
+        self.check_call(index, from, code, top.kind == FrameKind::Lambda);
     }
 
     fn string(&mut self, index: usize, from: usize, top: &Frame) {

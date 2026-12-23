@@ -1,9 +1,14 @@
 mod blocks;
+mod calls;
 mod checks;
+mod conditions;
 mod definitions;
+mod errors;
 mod expression;
+mod formats;
 mod imports;
 mod literals;
+mod loops;
 mod names;
 mod order;
 mod outline;
@@ -28,7 +33,9 @@ use crate::{
 
 use self::{
     blocks::{Block, BlockKind, Guarded},
+    conditions::Condition,
     expression::Frame,
+    formats::Splice,
     imports::ImportStatement,
     literals::Key,
     names::Names,
@@ -45,6 +52,8 @@ pub(crate) struct Python {
     parameter_tokens: Vec<usize>,
     imports: Vec<ImportStatement>,
     project: Project,
+    conditions: Vec<Condition>,
+    splices: Vec<Splice>,
 }
 
 struct Analysis<'a> {
@@ -62,6 +71,8 @@ struct Analysis<'a> {
     parameter_tokens: &'a mut Vec<usize>,
     imports: &'a mut Vec<ImportStatement>,
     project: &'a mut Project,
+    conditions: &'a mut Vec<Condition>,
+    splices: &'a mut Vec<Splice>,
     is_package_init: bool,
     is_stub: bool,
     is_unsure: bool,
@@ -73,6 +84,7 @@ struct Analysis<'a> {
     next_block: u32,
     is_overload: bool,
     closed_try: Option<Guarded>,
+    follows_handler: bool,
 }
 
 impl Python {
@@ -88,6 +100,8 @@ impl Python {
         self.keys.clear();
         self.parameter_tokens.clear();
         self.imports.clear();
+        self.conditions.clear();
+        self.splices.clear();
         self.blocks.clear();
         self.blocks.push(Block::module());
         let mut analysis = Analysis {
@@ -105,6 +119,8 @@ impl Python {
             parameter_tokens: &mut self.parameter_tokens,
             imports: &mut self.imports,
             project: &mut self.project,
+            conditions: &mut self.conditions,
+            splices: &mut self.splices,
             is_package_init: path.file_stem().is_some_and(|stem| stem == "__init__"),
             is_stub: path.extension().is_some_and(|extension| extension == "pyi"),
             is_unsure: tokens.has_unread_code,
@@ -116,6 +132,7 @@ impl Python {
             next_block: 1,
             is_overload: false,
             closed_try: None,
+            follows_handler: false,
         };
         analysis.run();
     }
@@ -145,6 +162,7 @@ impl Analysis<'_> {
         }
         self.names.resolve();
         self.report_names();
+        self.report_splices();
         self.check_import_order();
     }
 

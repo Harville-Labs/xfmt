@@ -7,6 +7,7 @@ mod fixes;
 mod hostile;
 mod native;
 mod python_imports;
+mod python_mistakes;
 mod python_names;
 mod python_statements;
 mod rust_mistakes;

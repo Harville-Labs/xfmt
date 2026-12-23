@@ -22,6 +22,16 @@ impl Analysis<'_> {
             self.is_unsure = true;
             return;
         }
+        let is_comparison = code.is_any(b"<>")
+            || matches!(
+                code,
+                Code::EQUAL | Code::NOT_EQUAL | Code::AT_LEAST | Code::AT_MOST
+            );
+        if is_comparison {
+            self.check_same_path(index, from, to, code);
+        } else if code.is(b'%') && index > from && self.code(index - 1) == Code::STRING {
+            self.check_percent(index, from);
+        }
         if !matches!(code, Code::EQUAL | Code::NOT_EQUAL) {
             return;
         }
@@ -269,7 +279,17 @@ impl Analysis<'_> {
         operator
     }
 
-    pub(super) fn check_call(&mut self, index: usize, code: Code, next: Code, is_deferred: bool) {
+    pub(super) fn check_call(&mut self, index: usize, from: usize, code: Code, is_deferred: bool) {
+        let next = self.code(index + 1);
+        if next.is(b'(') {
+            match code {
+                word::OPEN => self.check_open(index, from),
+                word::PRINT => self.note_splices(index + 2),
+                _ => {}
+            }
+        } else if next.is(b'.') && self.block().is_async && !is_deferred {
+            self.check_blocking_request(index);
+        }
         if code == word::TIME
             && next.is(b'.')
             && self.code(index + 2) == word::SLEEP
@@ -281,7 +301,7 @@ impl Analysis<'_> {
         }
     }
 
-    pub(super) fn check_member(&mut self, index: usize, code: Code) {
+    pub(super) fn check_member(&mut self, index: usize, from: usize, code: Code) {
         if !self.code(index + 1).is(b'(') {
             return;
         }
@@ -292,6 +312,14 @@ impl Analysis<'_> {
             && !is_inspected
             && (after.is(b')') || (code == word::ASSERT_RAISES && after.is(b',')));
         match code {
+            word::STRIP | word::LSTRIP | word::RSTRIP => self.check_strip(index, code),
+            word::FORMAT => self.check_format_call(index, from),
+            word::LOG_DEBUG
+            | word::LOG_INFO
+            | word::LOG_WARNING
+            | word::LOG_ERROR
+            | word::LOG_CRITICAL
+            | word::LOG_EXCEPTION => self.check_log_call(index, from),
             word::ASSERT_RAISES | word::RAISES if catches_all => {
                 self.report(Rule::BroadRaises, index, RAISES);
             }
@@ -367,6 +395,7 @@ impl Analysis<'_> {
         if !first.is_python_name() {
             return;
         }
+        self.check_forgotten_raise(at, outline.end);
         let mut index = at + 1;
         while index < outline.end {
             if !self.code(index).is(b'.') {

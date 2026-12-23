@@ -33,11 +33,14 @@ impl Analysis<'_> {
             },
             word::FOR => self.for_loop(at, at, end),
             word::WITH => self.with(at, at, end),
-            word::WHILE => self.branch(BlockKind::Loop, at, end),
-            word::IF => self.branch(BlockKind::Branch, at, end),
+            word::WHILE => self.branch(BlockKind::Loop, at, outline),
+            word::IF => self.branch(BlockKind::Branch, at, outline),
             word::ELIF | word::ELSE => {
                 self.open_block(BlockKind::Branch, at);
                 self.check_tuple_condition(at, end);
+                if code == word::ELIF {
+                    self.check_condition(at, outline);
+                }
                 self.walk(at + 1, end, Mode::Load);
             }
             word::TRY => {
@@ -54,7 +57,10 @@ impl Analysis<'_> {
                 self.check_tuple_condition(at, end);
                 self.walk(at + 1, end, Mode::Load);
             }
-            word::DEL => self.walk(at + 1, end, Mode::Load),
+            word::DEL => {
+                self.note_mutation(at, end);
+                self.walk(at + 1, end, Mode::Load);
+            }
             _ if code.is(b'@') => {
                 self.is_overload =
                     was_overload || (at..end).any(|index| self.text(index).ends_with("overload"));
@@ -89,6 +95,9 @@ impl Analysis<'_> {
                 return;
             };
             self.report_dead_code(block.end);
+            if let Some(mutation) = block.mutation {
+                self.leave_mutation(block.kind, mutation);
+            }
             if matches!(block.kind, BlockKind::Function | BlockKind::Class) {
                 self.names.current = block.outer_scope;
             }
@@ -103,6 +112,7 @@ impl Analysis<'_> {
             if block.silences_imports {
                 self.guard_imports(guarded.bindings.start..self.names.bindings.len());
             }
+            self.follows_handler = block.kind == BlockKind::Except;
             self.closed_try =
                 matches!(block.kind, BlockKind::Try | BlockKind::Except).then_some(guarded);
         }
@@ -155,10 +165,12 @@ impl Analysis<'_> {
         }
     }
 
-    fn branch(&mut self, kind: BlockKind, at: usize, end: usize) {
+    fn branch(&mut self, kind: BlockKind, at: usize, outline: &Outline) {
+        let end = outline.end;
         self.open_block(kind, at);
         self.count_nesting(at);
         self.check_tuple_condition(at, end);
+        self.check_condition(at, outline);
         self.walk(at + 1, end, Mode::Load);
     }
 
@@ -173,6 +185,7 @@ impl Analysis<'_> {
                 target_end + 1
             };
         }
+        self.enter_loop(keyword + 1..target_end, target_end + 1..end);
         self.walk(keyword + 1, target_end, Mode::Store(BindingKind::Loop));
         self.walk(target_end + 1, end, Mode::Load);
     }
@@ -190,6 +203,7 @@ impl Analysis<'_> {
     }
 
     fn except(&mut self, at: usize, outline: &Outline) {
+        self.check_rethrown(at, outline);
         let types_end = outline.alias.unwrap_or(outline.end);
         let mut guarded = self.closed_try.take().unwrap_or_default();
         self.open_block(BlockKind::Except, at);
@@ -261,7 +275,15 @@ impl Analysis<'_> {
                 "`NotImplemented` is not an exception. Raise `NotImplementedError` instead.",
             );
         }
+        if code == word::RAISE {
+            self.check_raised_text(at, end);
+        }
         self.walk(at + 1, end, Mode::Load);
+        if let Some(block) = self.blocks.last_mut()
+            && code != word::CONTINUE
+        {
+            block.mutation = None;
+        }
         if let Some(block) = self.blocks.last_mut()
             && block.end == Ending::Open
         {
@@ -314,6 +336,7 @@ impl Analysis<'_> {
             self.walk(assignment + 1, end, Mode::Load);
         } else {
             self.check_useless(at, outline);
+            self.note_mutation(at, end);
             self.walk(at, end, Mode::Load);
         }
     }

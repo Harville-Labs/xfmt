@@ -29,6 +29,24 @@ fn deep_or_repetitive_python_takes_linear_time_and_no_stack() {
         format!("try:\n x = 1\n{}", "except Exception: x = 1\n".repeat(many)),
         format!("def f():\n{}", " x = 1\n".repeat(many)),
         format!("x = {{{}}}\n", "1: 1, ".repeat(many)),
+        format!("x = {}a\n", "a and ".repeat(many)),
+        format!("x = {}a\n", "a == ".repeat(many)),
+        format!("x = a{0} == a{0}\n", ".b".repeat(many)),
+        format!("x = {}1{}\n", "'{}'.format(".repeat(many), ")".repeat(many)),
+        format!("x = {}1{}\n", "'%s' % (".repeat(many), ",)".repeat(many)),
+        format!("x = '{}' % (a, b)\n", "%s".repeat(many)),
+        format!("x = '{}'.format(a, b)\n", "{".repeat(many)),
+        format!("print('{}')\n", "{a}".repeat(many)),
+        format!("print('{}')\n", "{".repeat(many)),
+        format!("if a:\n x\n{}", "elif b: x\n".repeat(many)),
+        format!("if a:\n x\n{}", "elif a: x\n".repeat(many)),
+        format!("if {}b: x\n", "a or ".repeat(many)),
+        format!("try:\n x = 1\n{}", "except A: raise\n".repeat(many)),
+        format!("for a in b:\n{}", " b.remove(a)\n".repeat(many)),
+        format!("for a in b:\n{}", " c.append(lambda: a)\n".repeat(many)),
+        format!("x = {}", "c.append(lambda: ".repeat(many)),
+        format!("x = {}", "a.load(open(".repeat(many)),
+        format!("x = a.dump({}open(b))\n", "open(a), ".repeat(many)),
         format!("{}\n", "x = ".repeat(many) + "1"),
         "if x:\n".to_owned()
             + &(1..1500)
@@ -42,9 +60,12 @@ fn deep_or_repetitive_python_takes_linear_time_and_no_stack() {
 #[test]
 fn every_prefix_of_a_file_is_read_without_failing() {
     let source = "@a\nasync def f[T: int](x: 'A' = {1: 2}, *y, **z) -> B:\n    try:\n        return f\"{x!r:>{y}} {{\" is not None\n    except (A, B) as e:\n        match e:\n            case {'a': [b, *c]} if d: pass\n    finally:\n        from a.b import (c as d, e)\nimport g.h, i as j; del j\n__all__ += ['x']\n";
-    for end in 0..source.len() {
-        lint("a.py", &source[..end]);
-        lint("a.py", &source[end..]);
+    let mistakes = "for a in b.keys():\n    if a and a or 'c':\n        del b[a]\n    elif a.b == a.b: c.append(lambda x: a)\nasync def f(a):\n    try: requests.get(a)\n    except (A, B) as e: raise e\n    print('{a}'); ValueError('b'); raise 'c'\n    logger.info('a %s', b, c)\n    json.dump(a, open(b).read().lstrip('data:'))\n    return '%s %s' % (a,) + '{0} {b}'.format(a, c=1)\n";
+    for source in [source, mistakes] {
+        for end in 0..source.len() {
+            lint("a.py", &source[..end]);
+            lint("a.py", &source[end..]);
+        }
     }
 }
 

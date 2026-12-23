@@ -34,6 +34,16 @@ pub(super) struct Block {
     pub(super) guarded: Guarded,
     pub(super) handler: Option<Handler>,
     pub(super) silences_imports: bool,
+    pub(super) looping: Looping,
+    /// Where the block takes something out of what the loop around it goes over.
+    pub(super) mutation: Option<usize>,
+}
+
+/// The tokens of the innermost loop around a block. Empty ranges mean that there is none.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Looping {
+    pub(super) targets: Range<usize>,
+    pub(super) iterated: Range<usize>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -65,6 +75,8 @@ impl Block {
             guarded: Guarded::default(),
             handler: None,
             silences_imports: false,
+            looping: Looping::default(),
+            mutation: None,
         }
     }
 
@@ -81,6 +93,11 @@ impl Block {
             finally_jump: !starts_function
                 && kind != BlockKind::Loop
                 && (self.finally_jump || kind == BlockKind::Finally),
+            looping: if starts_function {
+                Looping::default()
+            } else {
+                self.looping.clone()
+            },
             ..Self::module()
         }
     }
