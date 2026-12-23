@@ -1,4 +1,5 @@
 use memchr::{memchr_iter, memrchr};
+use xfmt_lint::Spot;
 
 pub(crate) struct Positions<'a> {
     source: &'a [u8],
@@ -17,7 +18,7 @@ impl<'a> Positions<'a> {
         }
     }
 
-    pub(crate) fn locate(&mut self, offset: usize) -> (usize, usize) {
+    pub(crate) fn locate(&mut self, offset: usize) -> Spot {
         if offset < self.counted_to {
             *self = Self::new(self.source);
         }
@@ -32,7 +33,11 @@ impl<'a> Positions<'a> {
             .filter(|&&byte| byte & 0xC0 != 0x80)
             .count();
         self.counted_to = offset;
-        (self.line, self.column)
+        let narrow = |count: usize| u32::try_from(count).unwrap_or(u32::MAX);
+        Spot {
+            line: narrow(self.line),
+            column: narrow(self.column),
+        }
     }
 }
 
@@ -44,10 +49,14 @@ mod tests {
     fn positions_count_lines_and_characters_in_any_order() {
         let source = "a\né # x\nb".as_bytes();
         let mut positions = Positions::new(source);
-        assert_eq!(positions.locate(2), (2, 1));
-        assert_eq!(positions.locate(5), (2, 3));
-        assert_eq!(positions.locate(7), (2, 5));
-        assert_eq!(positions.locate(9), (3, 1));
-        assert_eq!(positions.locate(0), (1, 1));
+        let mut locate = |offset| {
+            let spot = positions.locate(offset);
+            (spot.line, spot.column)
+        };
+        assert_eq!(locate(2), (2, 1));
+        assert_eq!(locate(5), (2, 3));
+        assert_eq!(locate(7), (2, 5));
+        assert_eq!(locate(9), (3, 1));
+        assert_eq!(locate(0), (1, 1));
     }
 }

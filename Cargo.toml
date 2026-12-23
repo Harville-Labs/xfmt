@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+aho-corasick.workspace = true
 clap.workspace = true
 ignore.workspace = true
 lsp-server.workspace = true
@@ -20,6 +21,7 @@ tempfile.workspace = true
 toml.workspace = true
 xfmt_format.workspace = true
 xfmt_lint.workspace = true
+xfmt_repo.workspace = true
 xfmt_syntax.workspace = true
 
 [lints]
@@ -59,6 +61,7 @@ unicode-width = "0.2"
 xfmt_format = { path = "crates/xfmt_format" }
 xfmt_layout = { path = "crates/xfmt_layout" }
 xfmt_lint = { path = "crates/xfmt_lint" }
+xfmt_repo = { path = "crates/xfmt_repo" }
 xfmt_syntax = { path = "crates/xfmt_syntax" }
 
 [workspace.lints.rust]

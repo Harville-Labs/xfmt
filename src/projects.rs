@@ -60,6 +60,7 @@ fn root(path: &Path) -> Result<Option<PathBuf>, ConfigError> {
 pub(crate) struct Nested {
     projects: Mutex<BTreeSet<PathBuf>>,
     strays: Mutex<BTreeSet<PathBuf>>,
+    skipped: Mutex<Vec<PathBuf>>,
 }
 
 impl Nested {
@@ -80,6 +81,17 @@ impl Nested {
         true
     }
 
+    /// Notes a file or folder that the run doesn't read.
+    pub(crate) fn skip(&self, path: &Path) {
+        if !path.ends_with(".git") {
+            lock(&self.skipped).push(path.to_owned());
+        }
+    }
+
+    pub(crate) fn take_skipped(&self) -> Vec<PathBuf> {
+        std::mem::take(&mut lock(&self.skipped))
+    }
+
     pub(crate) fn has_stray(&self) -> bool {
         !lock(&self.strays).is_empty()
     }
@@ -93,6 +105,6 @@ impl Nested {
     }
 }
 
-fn lock(folders: &Mutex<BTreeSet<PathBuf>>) -> MutexGuard<'_, BTreeSet<PathBuf>> {
+fn lock<T>(folders: &Mutex<T>) -> MutexGuard<'_, T> {
     folders.lock().unwrap_or_else(PoisonError::into_inner)
 }

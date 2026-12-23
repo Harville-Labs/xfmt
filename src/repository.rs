@@ -1,0 +1,142 @@
+use std::{
+    collections::{BTreeMap, HashMap},
+    path::{Path, PathBuf},
+};
+
+use xfmt_repo::{Known, Surroundings, View};
+
+use crate::{
+    Report,
+    config::{self, Config},
+    file::Line,
+    listing::Listing,
+    surroundings::{Ignores, add_unread, narrow, portable, read_imported},
+};
+
+/// Which part of a repository a run is about.
+struct Scope {
+    /// The repository, or `None` if nothing marks where it starts.
+    root: Option<PathBuf>,
+    view: View,
+    /// The paths of the run, and where they are on the disk.
+    targets: Vec<(PathBuf, PathBuf)>,
+}
+
+impl Scope {
+    fn new(paths: &[PathBuf]) -> Self {
+        let targets: Vec<_> = paths
+            .iter()
+            .filter_map(|path| Some((path.clone(), path.canonicalize().ok()?)))
+            .collect();
+        let first = targets.first().map(|(_, path)| path.as_path());
+        let root = first.and_then(config::project_root);
+        let mut places = targets.iter().map(|(_, path)| path);
+        let view = match root {
+            Some(root) if places.any(|path| root.starts_with(path)) => View::Repository,
+            None if places.all(|path| path.is_dir()) => View::Folder,
+            _ => View::Part,
+        };
+        Self {
+            root: root.map(Path::to_owned),
+            view,
+            targets,
+        }
+    }
+
+    /// Where a file of the run is on the disk.
+    fn resolve(&self, path: &Path) -> PathBuf {
+        let mut targets = self.targets.iter();
+        let resolved = targets.find_map(|(given, resolved)| {
+            let below = path.strip_prefix(given).ok()?;
+            Some(if below.as_os_str().is_empty() {
+                resolved.clone()
+            } else {
+                resolved.join(below)
+            })
+        });
+        resolved.unwrap_or_else(|| path.to_owned())
+    }
+}
+
+/// Adds what is wrong between the files of the repository to what is wrong in each of them.
+pub(crate) fn check(
+    report: &mut Report,
+    paths: &[PathBuf],
+    config: &Config,
+    mut skipped: Vec<PathBuf>,
+) {
+    let mut known = std::mem::take(&mut report.known);
+    if known.is_empty() {
+        return;
+    }
+    let scope = Scope::new(paths);
+    for file in &mut known {
+        file.path = portable(&scope.resolve(&file.shown));
+    }
+    known.sort_unstable_by(|left, right| left.path.cmp(&right.path));
+    known.dedup_by(|left, right| left.path == right.path);
+    let has_links = known
+        .iter()
+        .any(|file| !file.summary.links.links.is_empty());
+    if let Some(root) = scope.root.as_ref()
+        && scope.view == View::Part
+        && has_links
+        && let Some(mut listing) = listing_of(root, report.listing.take())
+    {
+        add_unread(listing.files, &mut known);
+        known.sort_unstable_by(|left, right| left.path.cmp(&right.path));
+        skipped.append(&mut listing.skipped);
+    }
+    let ignores = Ignores::default();
+    let surroundings = Surroundings {
+        is_ignored: &|path, is_folder_known| ignores.cover(Path::new(path), is_folder_known),
+        narrow: &|search| narrow(&skipped, search),
+        view: scope.view,
+    };
+    if scope.view == View::Part {
+        read_imported(&mut known, &surroundings);
+    }
+    let problems = xfmt_repo::check(&known, &surroundings);
+    add(report, config, &known, problems);
+}
+
+/// The files of a repository, listed again if an earlier listing is of another folder.
+fn listing_of(root: &Path, earlier: Option<Listing>) -> Option<Listing> {
+    earlier
+        .filter(|listing| listing.root == root)
+        .or_else(|| Listing::walk(root, |_, _| {}))
+}
+
+fn add(report: &mut Report, config: &Config, known: &[Known], problems: Vec<xfmt_repo::Problem>) {
+    let mut found: BTreeMap<usize, Vec<Line>> = BTreeMap::new();
+    for problem in problems {
+        found.entry(problem.file).or_default().push(Line {
+            spot: problem.spot,
+            rule: problem.rule.name(),
+            message: problem.message,
+        });
+    }
+    if found.is_empty() {
+        return;
+    }
+    let places = report.lines.iter().enumerate();
+    let places: HashMap<PathBuf, usize> = places
+        .map(|(index, (path, _))| (path.clone(), index))
+        .collect();
+    for (file, mut lines) in found {
+        let path = &known[file].shown;
+        let allowed = config.allowed_rules(path);
+        lines.retain(|line| !allowed.iter().any(|rule| rule.name() == line.rule));
+        if lines.is_empty() {
+            continue;
+        }
+        if let Some(&place) = places.get(path) {
+            let others = &mut report.lines[place].1;
+            others.append(&mut lines);
+            others.sort_by_key(|line| (line.rule != "format", line.spot));
+        } else {
+            lines.sort_by_key(|line| line.spot);
+            report.lines.push((path.clone(), lines));
+        }
+    }
+}

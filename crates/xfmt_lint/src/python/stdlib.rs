@@ -339,7 +339,8 @@ static MODULES: &[&str] = &[
     "zoneinfo",
 ];
 
-pub(super) fn is_standard(module: &str) -> bool {
+/// Whether a module comes with Python.
+pub fn is_standard(module: &str) -> bool {
     MODULES.binary_search(&module).is_ok()
 }
 

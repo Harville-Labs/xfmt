@@ -547,6 +547,7 @@ checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
 name = "xfmt"
 version = "0.1.1"
 dependencies = [
+ "aho-corasick",
  "clap",
  "ignore",
  "lsp-server",
@@ -560,6 +561,7 @@ dependencies = [
  "toml",
  "xfmt_format",
  "xfmt_lint",
+ "xfmt_repo",
  "xfmt_syntax",
 ]
 
@@ -589,6 +591,15 @@ dependencies = [
  "tempfile",
  "xfmt_format",
  "xfmt_syntax",
+]
+
+[[package]]
+name = "xfmt_repo"
+version = "0.1.1"
+dependencies = [
+ "memchr",
+ "serde_json",
+ "xfmt_lint",
 ]
 
 [[package]]

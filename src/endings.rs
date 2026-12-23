@@ -1,22 +1,15 @@
 use std::{
     fs::File,
     io::{BufRead, BufReader},
-    path::{Path, PathBuf},
-    sync::{
-        Arc,
-        atomic::{AtomicUsize, Ordering},
-    },
+    path::PathBuf,
+    sync::atomic::{AtomicUsize, Ordering},
 };
 
-use ignore::WalkState;
 use memchr::{memchr, memchr_iter, memmem};
 use serde::Deserialize;
 use xfmt_syntax::{Kind, Span, Syntax};
 
-use crate::{
-    config::{self, Config},
-    protected, select,
-};
+use crate::{config, listing::Listing, protected};
 
 /// How the lines of a file end.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -156,12 +149,9 @@ impl<'a> Places<'a> {
     }
 }
 
-/// Returns the ending that a run on these paths uses, if it can be told before the run: from the
-/// settings, or from the rest of the project when the paths are only a part of it.
-pub(crate) fn wanted(paths: &[PathBuf], config: &Config) -> Option<Ending> {
-    if config.line_endings.is_some() {
-        return config.line_endings;
-    }
+/// Returns the ending of a project that the paths are only a part of, and the files that it was
+/// told from.
+pub(crate) fn around(paths: &[PathBuf]) -> Option<(Ending, Listing)> {
     let first = paths.first()?.canonicalize().ok()?;
     let root = config::project_root(&first)?;
     let covers_project = paths
@@ -170,39 +160,24 @@ pub(crate) fn wanted(paths: &[PathBuf], config: &Config) -> Option<Ending> {
     if covers_project {
         return None;
     }
-    count(root)
-}
-
-fn count(root: &Path) -> Option<Ending> {
-    let paths = [root.to_owned()];
-    let config = Arc::new(Config::load(&paths).ok()?);
-    let mut builder = select::walker(&paths, &config, &Arc::default(), |_| true)?;
     let votes = Votes::default();
-    builder.threads(std::thread::available_parallelism().map_or(1, usize::from));
-    builder.build_parallel().run(|| {
-        let (votes, config) = (&votes, &config);
+    let listing = Listing::walk(root, |path, syntax| {
+        if is_always_unix(syntax) {
+            return;
+        }
         let mut line = Vec::new();
-        Box::new(move |entry| {
-            if let Ok(entry) = entry
-                && let Some((_, syntax)) = select::language(&entry, config)
-                && !is_always_unix(syntax)
-                && let Ok(file) = File::open(entry.path())
-                && file
-                    .metadata()
-                    .is_ok_and(|file| !protected::is_data(file.len(), syntax))
-            {
-                line.clear();
-                if BufReader::with_capacity(512, file)
-                    .read_until(b'\n', &mut line)
-                    .is_ok()
-                {
-                    votes.add(syntax, Ending::of(&line));
-                }
-            }
-            WalkState::Continue
-        })
-    });
-    Some(votes.winner())
+        if let Ok(file) = File::open(path)
+            && file
+                .metadata()
+                .is_ok_and(|file| !protected::is_data(file.len(), syntax))
+            && BufReader::with_capacity(512, file)
+                .read_until(b'\n', &mut line)
+                .is_ok()
+        {
+            votes.add(syntax, Ending::of(&line));
+        }
+    })?;
+    Some((votes.winner(), listing))
 }
 
 #[cfg(test)]

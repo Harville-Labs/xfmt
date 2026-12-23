@@ -3,6 +3,7 @@ use std::hash::{BuildHasher, RandomState};
 use crate::code::{Code, WORDS};
 
 const INITIAL_SLOTS: usize = 4096;
+const STABLE_SEED: u64 = 0x2D35_8DCC_AA6C_78A5;
 
 #[derive(Clone, Copy)]
 struct Slot {
@@ -104,36 +105,46 @@ impl Interner {
 
     #[inline]
     pub(crate) fn hash(&self, word: &[u8]) -> u64 {
-        let length = word.len();
-        let (head, tail) = match length {
-            0 => (0, 0),
-            1..4 => {
-                let (first, middle, last) = (word[0], word[length / 2], word[length - 1]);
-                (
-                    u64::from(first) << 16 | u64::from(middle) << 8 | u64::from(last),
-                    0,
-                )
-            }
-            4..8 => (four(word), four(&word[length - 4..])),
-            _ => (eight(word), eight(&word[length - 8..])),
-        };
-        let mut state = self.seed ^ (length as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
-        if length > 16 {
-            for chunk in word[8..length - 8].chunks(8) {
-                let mut padded = [0; 8];
-                padded[..chunk.len()].copy_from_slice(chunk);
-                state = fold(state ^ u64::from_le_bytes(padded), 0xA076_1D64_78BD_642F);
-            }
-        }
-        fold(
-            state ^ head,
-            tail ^ self.seed.rotate_left(32) ^ 0xE703_7ED1_A0B4_28DB,
-        )
+        hash_with(self.seed, word)
     }
 }
 
+/// Hashes a word to the same number in every run.
+pub(crate) fn stable_hash(word: &[u8]) -> u64 {
+    hash_with(STABLE_SEED, word)
+}
+
 #[inline]
-fn fold(left: u64, right: u64) -> u64 {
+fn hash_with(seed: u64, word: &[u8]) -> u64 {
+    let length = word.len();
+    let (head, tail) = match length {
+        0 => (0, 0),
+        1..4 => {
+            let (first, middle, last) = (word[0], word[length / 2], word[length - 1]);
+            (
+                u64::from(first) << 16 | u64::from(middle) << 8 | u64::from(last),
+                0,
+            )
+        }
+        4..8 => (four(word), four(&word[length - 4..])),
+        _ => (eight(word), eight(&word[length - 8..])),
+    };
+    let mut state = seed ^ (length as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    if length > 16 {
+        for chunk in word[8..length - 8].chunks(8) {
+            let mut padded = [0; 8];
+            padded[..chunk.len()].copy_from_slice(chunk);
+            state = fold(state ^ u64::from_le_bytes(padded), 0xA076_1D64_78BD_642F);
+        }
+    }
+    fold(
+        state ^ head,
+        tail ^ seed.rotate_left(32) ^ 0xE703_7ED1_A0B4_28DB,
+    )
+}
+
+#[inline]
+pub(crate) fn fold(left: u64, right: u64) -> u64 {
     let product = u128::from(left).wrapping_mul(u128::from(right));
     let bytes = product.to_le_bytes();
     eight(&bytes) ^ eight(&bytes[8..])

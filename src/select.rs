@@ -13,8 +13,8 @@ use crate::{authored, config::Config, projects::Nested, protected};
 
 const LONGEST_FIRST_LINE: usize = 128;
 
-/// Walks the paths without the folders that a run skips and those of other projects, which it
-/// notes in `nested`. `is_wanted` can narrow it further.
+/// Walks the paths without the folders that a run skips and those of other projects, and notes
+/// both in `nested`. `is_wanted` can narrow it further.
 pub(crate) fn walker(
     paths: &[PathBuf],
     config: &Arc<Config>,
@@ -30,10 +30,14 @@ pub(crate) fn walker(
     let nested = Arc::clone(nested);
     builder.hidden(false).filter_entry(move |entry| {
         let is_folder = entry.file_type().is_some_and(|kind| kind.is_dir());
-        is_wanted(entry.path())
-            && authored::should_visit(entry)
-            && !config.excludes(entry.path(), is_folder)
-            && !(is_folder && entry.depth() > 0 && nested.claims(entry.path(), &config))
+        if !is_wanted(entry.path()) {
+            return false;
+        }
+        if !authored::should_visit(entry) || config.excludes(entry.path(), is_folder) {
+            nested.skip(entry.path());
+            return false;
+        }
+        !(is_folder && entry.depth() > 0 && nested.claims(entry.path(), &config))
     });
     Some(builder)
 }

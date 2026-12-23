@@ -137,4 +137,10 @@ rules! {
     MissingAssertion "missing-assertion"
     HiddenFailure "hidden-failure"
     MissingWhere "missing-where"
+    CopiedCode "copied-code"
+    MissingModule "missing-module"
+    MissingExport "missing-export"
+    UndeclaredPackage "undeclared-package"
+    DeadCode "dead-code"
+    UnusedFile "unused-file"
 }

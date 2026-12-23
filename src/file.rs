@@ -7,7 +7,7 @@ use std::{
 use memchr::memchr;
 use tempfile::NamedTempFile;
 use xfmt_format::{Formatter, Unformattable};
-use xfmt_lint::{Finding, Linter, Rule, allow_safety_comments};
+use xfmt_lint::{Finding, Linter, Rule, Spot, Summary, allow_safety_comments};
 use xfmt_syntax::{Scanner, Span, Syntax};
 
 use crate::{
@@ -50,6 +50,14 @@ pub(crate) enum Outcome {
     Endings(Ending),
 }
 
+/// One line to print about a file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Line {
+    pub(crate) spot: Spot,
+    pub(crate) rule: &'static str,
+    pub(crate) message: String,
+}
+
 /// Something to report about the text in `Worker::source`.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Note {
@@ -66,6 +74,8 @@ pub(crate) struct Worker {
     spans: Vec<Span>,
     findings: Vec<Finding>,
     linter: Linter,
+    /// What the rest of the run has to know about the text, if xfmt read it.
+    pub(crate) summary: Option<Summary>,
 }
 
 impl Worker {
@@ -77,8 +87,9 @@ impl Worker {
         formatter: Option<&mut Formatter>,
         mode: Mode,
         votes: Option<&Votes>,
-    ) -> io::Result<Option<Vec<String>>> {
+    ) -> io::Result<Option<Vec<Line>>> {
         self.source.clear();
+        self.summary = None;
         let mut file = File::open(job.path)?;
         if job.syntax.name == "JSON" && protected::is_data(file.metadata()?.len(), job.syntax) {
             return Ok(Some(Vec::new()));
@@ -107,20 +118,21 @@ impl Worker {
         if let Some(problem) = problem {
             match mode {
                 Mode::Write => replace(job.path, &self.source)?,
-                Mode::Check => lines.push(format!(
-                    "{}:1:1 format: {problem} Run `xfmt` and commit the result.",
-                    job.path.display()
-                )),
+                Mode::Check => lines.push(Line {
+                    spot: Spot { line: 1, column: 1 },
+                    rule: "format",
+                    message: format!("{problem} Run `xfmt` and commit the result."),
+                }),
             }
         }
         if self.notes.is_empty() {
             return Ok(Some(lines));
         }
-        let path = job.path.display().to_string();
         let mut positions = Positions::new(&self.source);
-        lines.extend(self.notes.iter().map(|note| {
-            let (line, column) = positions.locate(note.offset);
-            format!("{path}:{line}:{column} {}: {}", note.rule, note.message)
+        lines.extend(self.notes.drain(..).map(|note| Line {
+            spot: positions.locate(note.offset),
+            rule: note.rule,
+            message: note.message,
         }));
         Ok(Some(lines))
     }
@@ -193,14 +205,7 @@ impl Worker {
         mode: Mode,
     ) -> Outcome {
         self.notes.clear();
-        let probe = &self.source[..self.source.len().min(BINARY_PROBE)];
-        if memchr(0, probe).is_some()
-            || authored::is_generated(probe)
-            || protected::is_encrypted(&self.source, job.syntax)
-            || protected::is_data(self.source.len() as u64, job.syntax)
-            || protected::is_minified(job.path, &self.source, job.syntax)
-            || protected::is_yaml(job.path, &self.source)
-        {
+        if self.is_not_written_here(job.path, job.syntax) {
             return Outcome::LeftAlone;
         }
         self.scan(job.scanner);
@@ -241,6 +246,36 @@ impl Worker {
         Outcome::from(is_changed || is_fixed)
     }
 
+    /// Whether another program wrote the source, or it isn't text.
+    fn is_not_written_here(&self, path: &Path, syntax: &Syntax) -> bool {
+        let probe = &self.source[..self.source.len().min(BINARY_PROBE)];
+        memchr(0, probe).is_some()
+            || authored::is_generated(probe)
+            || protected::is_encrypted(&self.source, syntax)
+            || protected::is_data(self.source.len() as u64, syntax)
+            || protected::is_minified(path, &self.source, syntax)
+            || protected::is_yaml(path, &self.source)
+    }
+
+    /// Sums up a file that isn't part of the run.
+    pub(crate) fn sum_up(
+        &mut self,
+        path: &Path,
+        syntax: &Syntax,
+        scanner: &Scanner,
+    ) -> Option<Summary> {
+        self.source.clear();
+        let mut file = File::open(path).ok()?;
+        file.read_to_end(&mut self.source).ok()?;
+        endings::make_unix(syntax, &mut self.source);
+        if self.is_not_written_here(path, syntax) {
+            return None;
+        }
+        self.scan(scanner);
+        self.linter.read(path, syntax, &self.source, &self.spans);
+        self.linter.take_summary()
+    }
+
     fn note_findings(&mut self) {
         let findings = self.findings.drain(..);
         self.notes.extend(findings.map(|finding| Note {
@@ -259,6 +294,7 @@ impl Worker {
             &self.spans,
             &mut self.findings,
         );
+        self.summary = self.linter.take_summary();
         self.findings
             .retain(|finding| !job.allowed.contains(&finding.rule));
         if job.keeps_safety_comments {

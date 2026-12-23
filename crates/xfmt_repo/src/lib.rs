@@ -1,0 +1,123 @@
+//! Finds the mistakes that only show when a repository's files are compared with each other.
+
+mod cache;
+mod conventions;
+mod copies;
+mod dead;
+mod hashing;
+mod imports;
+mod manifest;
+mod parallel;
+mod python;
+mod requirements;
+mod script;
+mod source;
+mod tree;
+mod uses;
+
+use std::path::PathBuf;
+
+use xfmt_lint::{Rule, Spot, Summary};
+
+pub use crate::{cache::Cache, parallel::in_parallel};
+use crate::{dead::Repository, imports::Imports, manifest::Manifests, source::Sources, tree::Tree};
+
+/// A file of the repository and what is in it.
+#[derive(Debug, Clone)]
+pub struct Known {
+    /// Where it is from the root of the disk, with `/` between the folders.
+    pub path: String,
+    /// The path to print.
+    pub shown: PathBuf,
+    pub summary: Summary,
+    /// Whether to report what is wrong in this file.
+    pub is_checked: bool,
+    /// Whether the summary says what is in the file. Without it, only its language is known.
+    pub is_read: bool,
+}
+
+/// How much of a repository a run is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum View {
+    /// Some of its files, so that others can use what is in them.
+    Part,
+    /// A folder that nothing marks as a repository, so that code elsewhere can use its public names.
+    Folder,
+    /// All of it.
+    Repository,
+}
+
+/// Something wrong in one of the files.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Problem {
+    /// Which of the files it is in.
+    pub file: usize,
+    pub spot: Spot,
+    pub rule: Rule,
+    pub message: String,
+}
+
+/// Names to look for, and files by their names without an extension.
+#[derive(Debug, Clone, Default)]
+pub struct Search {
+    pub names: Vec<String>,
+    pub files: Vec<String>,
+}
+
+/// What a check has to ask about the repository around the files.
+pub struct Surroundings<'a> {
+    /// Whether Git ignores a path, so that a build may put a file there. The second argument says
+    /// that there are files in the same folder which it doesn't ignore.
+    pub is_ignored: &'a (dyn Fn(&str, bool) -> bool + Sync),
+    /// Removes what is mentioned by files without a summary.
+    pub narrow: &'a (dyn Fn(&mut Search) + Sync),
+    pub view: View,
+}
+
+impl Surroundings<'_> {
+    fn is_generated(&self, path: &str, is_folder_known: bool) -> bool {
+        let name = tree::name(path);
+        ["_pb2", ".pb", "_version", "generated", ".gen"]
+            .iter()
+            .any(|part| name.contains(part))
+            || (self.is_ignored)(path, is_folder_known)
+    }
+}
+
+/// Compares the files, which have to be sorted by their paths.
+pub fn check(files: &[Known], surroundings: &Surroundings) -> Vec<Problem> {
+    let mut problems = Vec::new();
+    copies::check(files, &mut problems);
+    let tree = Tree::new(files);
+    let manifests = manifests(files);
+    let mut sources = Sources::new(files);
+    let imports = Imports::new(&tree, &manifests, surroundings);
+    let uses = imports.check(&mut problems);
+    if surroundings.view == View::Part {
+        return problems;
+    }
+    let repository = Repository {
+        tree: &tree,
+        manifests: &manifests,
+        uses: &uses,
+        surroundings,
+    };
+    repository.check(&mut sources, &mut problems);
+    problems
+}
+
+/// The files whose contents a check on a part of a repository needs, and that weren't read. After
+/// they are read, it can need others.
+pub fn unread(files: &[Known], surroundings: &Surroundings) -> Vec<usize> {
+    let tree = Tree::new(files);
+    Imports::new(&tree, &manifests(files), surroundings).unread()
+}
+
+fn manifests(files: &[Known]) -> Manifests {
+    let scripts = files.iter().filter(|file| !python::is_python(&file.path));
+    let linked = scripts.filter(|file| {
+        let links = &file.summary.links;
+        !links.links.is_empty() || !links.unused.is_empty()
+    });
+    Manifests::around_all(linked.map(|file| file.path.as_str()))
+}

@@ -2,12 +2,15 @@ mod authored;
 mod config;
 mod endings;
 mod file;
+mod listing;
 mod lsp;
 mod position;
 mod project;
 mod projects;
 mod protected;
+mod repository;
 mod select;
+mod surroundings;
 mod whitespace;
 
 use std::{
@@ -20,12 +23,15 @@ use std::{
 use clap::Parser;
 use ignore::WalkState;
 use xfmt_format::Formatter;
+use xfmt_lint::Spot;
+use xfmt_repo::Known;
 use xfmt_syntax::{LANGUAGES, Scanner};
 
 use crate::{
     config::Config,
     endings::{Ending, Votes},
-    file::{Job, Mode, Worker},
+    file::{Job, Line, Mode, Worker},
+    listing::Listing,
     projects::{Nested, Project, Projects},
 };
 
@@ -58,16 +64,21 @@ struct Arguments {
 
 #[derive(Default)]
 struct Report {
-    lines: Vec<(PathBuf, Vec<String>)>,
+    lines: Vec<(PathBuf, Vec<Line>)>,
     errors: Vec<String>,
     /// Files that wait until the project's line endings are known.
     waiting: Vec<PathBuf>,
+    /// What the files say about each other.
+    known: Vec<Known>,
+    /// The project around the paths, if it had to be looked at.
+    listing: Option<Listing>,
 }
 
 impl Report {
     fn add(&mut self, other: Self) {
         self.lines.extend(other.lines);
         self.errors.extend(other.errors);
+        self.known.extend(other.known);
     }
 }
 
@@ -103,7 +114,9 @@ fn main() -> ExitCode {
         let nested = Arc::new(Nested::default());
         let mut found = run(&paths, mode, &config, &nested);
         let strays = nested.take_strays();
-        if !strays.is_empty() {
+        if strays.is_empty() {
+            repository::check(&mut found, &paths, &config, nested.take_skipped());
+        } else {
             found.lines.clear();
         }
         let strays = strays.iter().map(|folder| config.stray(folder));
@@ -113,14 +126,22 @@ fn main() -> ExitCode {
         found.errors.extend(errors);
         report.add(found);
     }
-    report.lines.sort();
+    report.lines.sort_by(|left, right| left.0.cmp(&right.0));
     report.errors.sort();
     let mut stdout = io::BufWriter::new(io::stdout().lock());
     let printed = report
         .lines
         .iter()
-        .flat_map(|(_, lines)| lines)
-        .try_for_each(|line| writeln!(stdout, "{line}"))
+        .flat_map(|(path, lines)| lines.iter().map(move |line| (path, line)))
+        .try_for_each(|(path, line)| {
+            let Line {
+                spot,
+                rule,
+                message,
+            } = line;
+            let (path, Spot { line, column }) = (path.display(), spot);
+            writeln!(stdout, "{path}:{line}:{column} {rule}: {message}")
+        })
         .and_then(|()| stdout.flush());
     for error in &report.errors {
         eprintln!("xfmt: {error}");
@@ -137,8 +158,15 @@ fn main() -> ExitCode {
 
 fn run(paths: &[PathBuf], mode: Mode, config: &Arc<Config>, nested: &Arc<Nested>) -> Report {
     let pass = |paths: &[PathBuf], ending, votes| pass(paths, mode, config, nested, ending, votes);
-    if let Some(ending) = endings::wanted(paths, config) {
+    if let Some(ending) = config.line_endings {
         return pass(paths, ending, None);
+    }
+    if let Some((ending, listing)) = endings::around(paths) {
+        let report = pass(paths, ending, None);
+        return Report {
+            listing: Some(listing),
+            ..report
+        };
     }
     let votes = Votes::default();
     let mut report = pass(paths, Ending::Lf, Some(&votes));
@@ -181,10 +209,13 @@ fn pass(
             if nested.has_stray() {
                 return WalkState::Continue;
             }
+            let path = entry.path();
             let Some((index, syntax)) = select::language(&entry, config) else {
+                if entry.file_type().is_some_and(|kind| kind.is_file()) {
+                    nested.skip(path);
+                }
                 return WalkState::Continue;
             };
-            let path = entry.path();
             let job = Job {
                 path,
                 syntax,
@@ -194,13 +225,27 @@ fn pass(
                 settings: config.settings(path),
                 ending: Some(ending),
             };
-            match worker.process(&job, formatters[index].as_mut(), mode, votes) {
-                Ok(None) => lock(report).waiting.push(path.to_owned()),
-                Ok(Some(lines)) if lines.is_empty() => {}
-                Ok(Some(lines)) => lock(report).lines.push((path.to_owned(), lines)),
-                Err(error) => lock(report)
-                    .errors
-                    .push(format!("{}: {error}", path.display())),
+            let result = worker.process(&job, formatters[index].as_mut(), mode, votes);
+            let known = worker.summary.take().map(|summary| Known {
+                path: String::new(),
+                shown: path.to_owned(),
+                summary,
+                is_checked: true,
+                is_read: true,
+            });
+            let mut report = lock(report);
+            match result {
+                Ok(None) => report.waiting.push(path.to_owned()),
+                Ok(Some(lines)) => {
+                    match known {
+                        Some(known) => report.known.push(known),
+                        None => nested.skip(path),
+                    }
+                    if !lines.is_empty() {
+                        report.lines.push((path.to_owned(), lines));
+                    }
+                }
+                Err(error) => report.errors.push(format!("{}: {error}", path.display())),
             }
             WalkState::Continue
         })

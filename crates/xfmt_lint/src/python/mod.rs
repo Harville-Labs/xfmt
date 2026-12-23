@@ -20,6 +20,7 @@ mod statement;
 mod stdlib;
 mod unused;
 
+pub use self::stdlib::is_standard as is_standard_module;
 use std::path::Path;
 
 use crate::{
