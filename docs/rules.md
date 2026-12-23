@@ -19,7 +19,7 @@ Every rule is on, and each finding says how to fix the code. To turn a rule off 
 | `placeholder` | TypeScript, Rust, C++, Java, Kotlin, C# | `todo!()`, or an error that says "not implemented" |
 | `debug` | Python, TypeScript, Rust | `breakpoint()`, `console.log`, `debugger` or `dbg!` |
 | `skipped-test` | Python, TypeScript, Rust, Go | A test that is skipped without a reason, or `it.only` |
-| `empty-test` | Python, TypeScript, Rust | A test that can't fail: it does nothing, only prints its result, only checks in a `catch` that may never run, or doesn't await its `expect(...).rejects` |
+| `empty-test` | Python, TypeScript | A test that can't fail: it does nothing, only prints its result, only checks in a `catch` that may never run, or doesn't await its `expect(...).rejects` |
 | `constant-assertion` | Python, TypeScript, Rust, C++ | An assertion that is always true, such as `assert True`, `expect(1).toBe(1)` or `len(a) >= 0` |
 | `untyped-escape` | TypeScript | `any`, or `as unknown as` |
 | `scattered-environment` | Python, TypeScript, Rust, Go | An environment variable that is read outside a config or settings module |

@@ -55,12 +55,11 @@ impl Reader<'_> {
     }
 
     fn is_empty(&self, body: &Range<usize>) -> bool {
-        self.language != Language::Rust
-            && body.clone().all(|index| {
-                let code = self.code(index);
-                let is_docstring = index == body.start && code == Code::STRING;
-                is_docstring || code == word::PASS || code.is(b'.')
-            })
+        body.clone().all(|index| {
+            let code = self.code(index);
+            let is_docstring = index == body.start && code == Code::STRING;
+            is_docstring || code == word::PASS || code.is(b'.')
+        })
     }
 
     /// Whether the last statement prints a value.
@@ -88,11 +87,7 @@ impl Reader<'_> {
             Language::Script => {
                 self.code(print) == word::LOG && self.code(print.saturating_sub(2)) == word::CONSOLE
             }
-            Language::Rust => {
-                self.code(print).is(b'!')
-                    && matches!(self.text(print - 1), b"println" | b"eprintln" | b"dbg")
-            }
-            Language::Cpp => false,
+            Language::Rust | Language::Cpp => false,
         };
         let arguments = open + 1..end - 1;
         let has_value = arguments.clone().any(|index| self.code(index).is_word());
@@ -106,7 +101,7 @@ impl Reader<'_> {
         let may_check = body.into_iter().any(|index| {
             let code = self.code(index);
             if !code.is_word() {
-                return code.is(b'?') && self.language == Language::Rust;
+                return false;
             }
             matches!(code, word::RAISE | word::THROW | word::YIELD | word::EXCEPT)
                 || self.is_check(index)
