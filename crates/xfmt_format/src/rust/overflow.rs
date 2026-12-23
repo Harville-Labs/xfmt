@@ -43,6 +43,10 @@ struct Room {
 impl Writer<'_> {
     pub(super) fn bracketed(&mut self, list: Bracketed, area: Area) -> Written {
         let used = self.advance(list.from, area);
+        let has_notes = self.has_notes(list);
+        let Some(&last) = list.items.last() else {
+            return self.empty_list(list, area, used, has_notes);
+        };
         let beside = area
             .after(self.last_width(list.from) + 1)
             .and_then(|area| area.before(1));
@@ -52,16 +56,8 @@ impl Writer<'_> {
             nested: area.block().nested().before(1)?,
             indent: area.indent,
         };
-        let has_notes = self.has_notes(list);
         self.put(list.brackets.map_or(self.text(list.open), |(open, _)| open));
         let content = self.point();
-        let Some(&last) = list.items.last() else {
-            if has_notes {
-                return Err(TooWide);
-            }
-            self.close_bracket(list);
-            return Ok(());
-        };
         let has_line_comments = has_notes && self.has_line_notes(list);
         let name = content.at - list.from - 1;
         let combines = list.is_code
@@ -98,6 +94,19 @@ impl Writer<'_> {
             return Ok(());
         }
         self.in_lines(list, room)
+    }
+
+    /// Writes brackets without items, the closing one on its own line when it does not fit.
+    fn empty_list(&mut self, list: Bracketed, area: Area, used: usize, has_notes: bool) -> Written {
+        if has_notes {
+            return Err(TooWide);
+        }
+        self.put(list.brackets.map_or(self.text(list.open), |(open, _)| open));
+        if list.is_code && used + 2 > area.width {
+            self.new_line(area.indent);
+        }
+        self.close_bracket(list);
+        Ok(())
     }
 
     fn close_bracket(&mut self, list: Bracketed) {

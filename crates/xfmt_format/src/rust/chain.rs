@@ -212,7 +212,7 @@ impl Writer<'_> {
             chain.parts.push(Part::Flat(node));
             return Ok(());
         }
-        self.node(id, area)?;
+        self.node(id, own_line?)?;
         chain.parts.push(Part::Text(self.cut(start)));
         Ok(())
     }
