@@ -124,4 +124,5 @@ rules! {
     ParameterCount "parameter-count"
     EmptyTest "empty-test"
     ConstantAssertion "constant-assertion"
+    MissingTimeout "missing-timeout"
 }

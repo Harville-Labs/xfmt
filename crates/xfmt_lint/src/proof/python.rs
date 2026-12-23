@@ -13,6 +13,7 @@ impl Reader<'_> {
         let is_collected =
             stem.is_some_and(|stem| stem.starts_with("test") || stem.ends_with("_test"));
         let mut class_indent = None;
+        let mut test_end = 0;
         let mut at = 0;
         while at < self.tokens.len() {
             let token = self.tokens[at];
@@ -35,8 +36,9 @@ impl Reader<'_> {
             let keyword = at + usize::from(token.code() == word::ASYNC);
             if self.code(keyword) == word::DEF {
                 let is_reachable = indent == 0 || class_indent.is_some();
-                let body = self.python_body(keyword, indent);
-                if is_reachable && self.text(keyword + 1).starts_with(b"test") {
+                if is_reachable && at >= test_end && self.text(keyword + 1).starts_with(b"test") {
+                    let body = self.python_body(keyword, indent);
+                    test_end = body.end;
                     self.check_python_test(at, keyword + 1, body);
                 }
             }

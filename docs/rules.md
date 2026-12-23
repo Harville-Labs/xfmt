@@ -14,7 +14,7 @@ Every rule is on, and each finding says how to fix the code. To turn a rule off 
 | `nesting` | All code languages | More than four levels of nested blocks |
 | `function-length` | All code languages but shell, Go and Lua | A function with more than 100 lines of code. Tests, and the parts of a list, a call or markup, don't count. |
 | `parameter-count` | All code languages but shell, Go and Lua | A function with more than seven parameters |
-| `swallowed-error` | Python, TypeScript, C++, Java, Kotlin, C# | An error that is caught and dropped |
+| `swallowed-error` | Python, TypeScript, C++, Java, Kotlin, C# | An error that is caught and dropped. In Python, Java, Kotlin and C#, also any error in a longer `try` that is replaced by an empty value such as `None` or `[]`, with no log and no comment |
 | `broad-catch` | Python | `except:` without the name of an error |
 | `placeholder` | TypeScript, Rust, C++, Java, Kotlin, C# | `todo!()`, or an error that says "not implemented" |
 | `debug` | Python, TypeScript, Rust | `breakpoint()`, `console.log`, `debugger` or `dbg!` |
@@ -85,6 +85,7 @@ All of these but `secret` skip tests, examples and benchmarks.
 | `raised-text` | `raise "text"`, which fails with a `TypeError` |
 | `self-assignment` | `a = a` |
 | `dangling-task` | `asyncio.create_task(...)` whose result nothing keeps |
+| `missing-timeout` | `requests.get(...)` without a `timeout`, which waits forever when the server doesn't answer |
 | `blocking-request` | `requests.get(...)` in an `async` function |
 | `naive-utc` | `datetime.utcnow()`, which has no timezone |
 | `broad-raises` | `pytest.raises(Exception)`, which passes on a typo |

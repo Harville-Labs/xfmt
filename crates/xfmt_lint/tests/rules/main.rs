@@ -5,6 +5,7 @@ mod component;
 mod css;
 mod data;
 mod fixes;
+mod hidden;
 mod hostile;
 mod limits;
 mod native;

@@ -63,6 +63,8 @@ struct Analysis<'a> {
     limits: Limits,
     lines: usize,
     is_test_code: bool,
+    /// Whether the name `requests` can be the library, once a call has asked.
+    imports_requests: Option<bool>,
     path: &'a Path,
     source: &'a [u8],
     layout: Text<'a>,
@@ -116,6 +118,7 @@ impl Python {
             limits: self.limits,
             lines: 0,
             is_test_code: Place::of(path).holds_test_code,
+            imports_requests: None,
             path,
             source: text.source,
             layout: text,

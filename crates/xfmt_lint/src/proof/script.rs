@@ -18,13 +18,17 @@ impl Reader<'_> {
         let name = path.file_name().and_then(|name| name.to_str());
         let is_collected =
             name.is_some_and(|name| name.contains(".test.") || name.contains(".spec."));
+        let mut test_end = 0;
         let mut at = 0;
         while at < self.tokens.len() {
             match self.code(at) {
                 word::EXPECT if self.code(at + 1).is(b'(') => self.check_expect(at),
                 word::ASSERT => self.check_node_assert(at),
-                word::TEST | word::IT if is_collected && !self.previous(at).is(b'.') => {
+                word::TEST | word::IT
+                    if is_collected && at >= test_end && !self.previous(at).is(b'.') =>
+                {
                     if let Some((title, close)) = self.script_test(at) {
+                        test_end = close;
                         self.check_script_test(at, title + 1..close);
                     }
                 }

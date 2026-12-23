@@ -4,6 +4,7 @@ use xfmt_syntax::Syntax;
 use crate::{
     Finding, Rule,
     code::{Code, word},
+    hidden::Handler,
     token::Token,
 };
 
@@ -21,14 +22,24 @@ pub(crate) fn may_have_conflict(source: &[u8]) -> bool {
 
 pub(crate) fn check(syntax: &Syntax, source: &[u8], tokens: &[Token], findings: &mut Vec<Finding>) {
     let is_python = syntax.name == "Python";
-    let has_catch = matches!(syntax.name, "TypeScript" | "Java" | "Kotlin" | "C#" | "C++");
+    let has_typed_catch = matches!(syntax.name, "Java" | "Kotlin" | "C#");
+    let has_catch = has_typed_catch || matches!(syntax.name, "TypeScript" | "C++");
     for (index, token) in tokens.iter().enumerate() {
         let rest = &tokens[index..];
         match token.code() {
-            word::EXCEPT if is_python && swallows_in_python(source, rest) => {
+            word::EXCEPT
+                if is_python
+                    && (swallows_in_python(source, rest)
+                        || Handler::new(source, tokens, true, index).hides_the_error()) =>
+            {
                 push(findings, Rule::SwallowedError, token.start(), SWALLOWED);
             }
-            word::CATCH if has_catch && swallows_in_braces(source, rest) => {
+            word::CATCH
+                if has_catch
+                    && (swallows_in_braces(source, rest)
+                        || (has_typed_catch
+                            && Handler::new(source, tokens, false, index).hides_the_error())) =>
+            {
                 push(findings, Rule::SwallowedError, token.start(), SWALLOWED);
             }
             word::THROW if has_catch && throws_not_implemented(source, rest) => {

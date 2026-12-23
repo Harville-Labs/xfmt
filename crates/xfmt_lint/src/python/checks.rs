@@ -290,6 +290,9 @@ impl Analysis<'_> {
         } else if next.is(b'.') && self.block().is_async && !is_deferred {
             self.check_blocking_request(index);
         }
+        if code == word::REQUESTS && next.is(b'.') && !self.is_test_code {
+            self.check_timeout(index);
+        }
         if code == word::TIME
             && next.is(b'.')
             && self.code(index + 2) == word::SLEEP

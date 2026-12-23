@@ -8,6 +8,7 @@ mod data;
 mod fix;
 mod fstring;
 mod functions;
+mod hidden;
 mod interner;
 mod limits;
 mod natural;

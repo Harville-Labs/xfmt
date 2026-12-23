@@ -1,3 +1,5 @@
+use memchr::memmem;
+
 use crate::{
     Rule,
     code::{Code, word},
@@ -8,6 +10,8 @@ use super::Analysis;
 const UNCLOSED: &str =
     "Nothing closes this file. Use `with open(...) as file:`, or `Path(...).read_text()`.";
 const REQUEST: &str = "This blocks the whole event loop until it finishes. Await an async client such as `httpx.AsyncClient`, or call it with `asyncio.to_thread(...)`.";
+const TIMEOUT: &str =
+    "This waits forever when the server doesn't answer. Pass a `timeout`, such as `timeout=10`.";
 const STRIP: &str = "removes any of these characters, not the text as a whole. Use `removeprefix(...)` or `removesuffix(...)`.";
 const READS: &[&str] = &["read", "readline", "readlines", "write", "writelines"];
 const LOADS: &[&str] = &["load", "safe_load", "reader", "DictReader"];
@@ -68,6 +72,31 @@ impl Analysis<'_> {
         if blocks && self.code(index + 3).is(b'(') {
             self.report(Rule::BlockingRequest, index, REQUEST);
         }
+    }
+
+    /// Checks a call such as `requests.get(...)` for the time after which it gives up.
+    pub(super) fn check_timeout(&mut self, index: usize) {
+        let open = index + 3;
+        let is_request = VERBS.contains(&self.text(index + 2)) && self.code(open).is(b'(');
+        if !is_request || !self.imports_requests() {
+            return;
+        }
+        let close = self.brackets.close_of(open);
+        let sets_timeout = (open + 1..close).any(|at| {
+            let is_unpacked = self.code(at).is(b'*') && self.code(at + 1).is(b'*');
+            let is_limited = self.code(at) == word::TIMEOUT && self.code(at + 2) != word::NONE;
+            is_unpacked || is_limited
+        });
+        if !sets_timeout && close > open + 1 {
+            self.report(Rule::MissingTimeout, index, TIMEOUT);
+        }
+    }
+
+    fn imports_requests(&mut self) -> bool {
+        let source = self.source;
+        *self
+            .imports_requests
+            .get_or_insert_with(|| memmem::find(source, b"import requests").is_some())
     }
 
     /// Checks `a.lstrip("data:")`, which reads as if it removed a prefix.
