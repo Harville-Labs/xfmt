@@ -127,9 +127,8 @@ impl<'a> Check<'a> {
             && self.name(left).is_some_and(names_error)
     }
 
-    pub(super) fn check_panic(&mut self, step: Step) {
+    pub(super) fn check_panic(&mut self, step: Step, call: &Call) {
         let id = step.id;
-        let Some(call) = self.call(id) else { return };
         if call.target.is_some() || call.name != "panic" || self.place.holds_test_code {
             return;
         }

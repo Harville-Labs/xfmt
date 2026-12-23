@@ -1,6 +1,6 @@
-use std::collections::{HashMap, HashSet};
-
 use xfmt_format::go::{At, File, Id, Kind, Node};
+
+use crate::interner::{WordMap, WordSet};
 
 const LOCKS: &[&str] = &["Mutex", "RWMutex", "WaitGroup", "Once", "Cond"];
 
@@ -14,11 +14,11 @@ pub(super) struct Names<'a> {
     source: &'a str,
     file: &'a File,
     /// The path of each package by the name it has here.
-    packages: HashMap<&'a str, &'a str>,
+    packages: WordMap<'a, &'a str>,
     /// The structs that hold a lock.
-    locked: HashSet<&'a str>,
-    constants: HashSet<&'a str>,
-    functions: HashSet<&'a str>,
+    locked: WordSet<'a>,
+    constants: WordSet<'a>,
+    functions: WordSet<'a>,
 }
 
 impl<'a> Names<'a> {
@@ -26,10 +26,10 @@ impl<'a> Names<'a> {
         let mut names = Self {
             source,
             file,
-            packages: HashMap::new(),
-            locked: HashSet::new(),
-            constants: HashSet::new(),
-            functions: HashSet::new(),
+            packages: WordMap::default(),
+            locked: WordSet::default(),
+            constants: WordSet::default(),
+            functions: WordSet::default(),
         };
         let tree = &file.tree;
         for &declaration in tree.items(tree.declarations) {

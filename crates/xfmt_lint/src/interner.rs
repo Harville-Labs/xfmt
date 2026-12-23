@@ -1,4 +1,8 @@
-use std::hash::{BuildHasher, RandomState};
+use std::{
+    collections::{HashMap, HashSet},
+    hash::{BuildHasher, Hasher, RandomState},
+    sync::LazyLock,
+};
 
 use crate::code::{Code, FIRST_WORD, WORDS};
 
@@ -125,6 +129,37 @@ impl Interner {
     #[inline]
     pub(crate) fn hash(&self, word: &[u8]) -> u64 {
         hash_with(self.seed, word)
+    }
+}
+
+static SEED: LazyLock<u64> = LazyLock::new(|| RandomState::new().hash_one(0u8));
+
+/// Values by the words of a source.
+pub(crate) type WordMap<'a, T> = HashMap<&'a str, T, WordHashes>;
+pub(crate) type WordSet<'a> = HashSet<&'a str, WordHashes>;
+
+/// Hashes short texts quickly, and in another way in each run, so that no source can be made to
+/// have words with the same hashes.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct WordHashes;
+
+pub(crate) struct WordHasher(u64);
+
+impl BuildHasher for WordHashes {
+    type Hasher = WordHasher;
+
+    fn build_hasher(&self) -> WordHasher {
+        WordHasher(*SEED)
+    }
+}
+
+impl Hasher for WordHasher {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        self.0 = hash_with(self.0, bytes);
     }
 }
 

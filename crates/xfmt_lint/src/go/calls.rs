@@ -1,6 +1,6 @@
 use xfmt_format::go::{Id, Kind, Node};
 
-use super::Check;
+use super::{Call, Check};
 use crate::{Rule, security::names_secret};
 
 const DEBUG: &str = "Delete this debugging leftover, or use the project's logger.";
@@ -12,8 +12,7 @@ const DURATION: &str =
     "A plain number counts nanoseconds, so this hardly waits. Say the unit: `10 * time.Second`.";
 
 impl Check<'_> {
-    pub(super) fn check_call(&mut self, id: Id) {
-        let Some(call) = self.call(id) else { return };
+    pub(super) fn check_call(&mut self, id: Id, call: &Call) {
         if call.package.is_empty() {
             let is_builtin = call.target.is_none() && matches!(call.name, "println" | "print");
             if is_builtin && !self.place.holds_test_code {

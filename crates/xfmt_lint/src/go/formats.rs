@@ -1,6 +1,6 @@
 use xfmt_format::go::{Id, Node};
 
-use super::Check;
+use super::{Call, Check};
 use crate::Rule;
 
 /// How many values a format takes, and whether it ends its verbs in a way that is easy to read.
@@ -27,8 +27,7 @@ fn count_verbs(format: &str) -> Option<usize> {
 
 impl Check<'_> {
     /// Reports a format with more or fewer verbs than values.
-    pub(super) fn check_printing(&mut self, id: Id) {
-        let Some(call) = self.call(id) else { return };
+    pub(super) fn check_printing(&mut self, id: Id, call: &Call) {
         let position = match (call.package, call.name) {
             ("fmt", "Printf" | "Sprintf" | "Errorf") | ("log", "Printf" | "Fatalf" | "Panicf") => 0,
             ("fmt", "Fprintf") => 1,

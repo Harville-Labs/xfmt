@@ -25,18 +25,17 @@ const SHELLS: &[&str] = &[
 const FARTHEST_CONDITION: usize = 64;
 
 impl Check<'_> {
-    pub(super) fn check_commands(&mut self, id: Id) {
+    pub(super) fn check_commands(&mut self, call: &Call) {
         if self.place.holds_test_code {
             return;
         }
-        let Some(call) = self.call(id) else { return };
         match call.name {
-            "Command" | "CommandContext" if call.package == "os/exec" => self.check_shell(&call),
+            "Command" | "CommandContext" if call.package == "os/exec" => self.check_shell(call),
             "Query" | "QueryContext" | "QueryRow" | "QueryRowContext" | "Exec" | "ExecContext"
             | "Prepare" | "PrepareContext" | "Queryx" | "QueryRowx" | "NamedExec" | "Raw"
                 if call.target.is_some() && call.package.is_empty() =>
             {
-                self.check_sql(&call);
+                self.check_sql(call);
             }
             _ => {}
         }

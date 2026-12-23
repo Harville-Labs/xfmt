@@ -12,13 +12,13 @@ mod security;
 mod sizes;
 mod tests;
 
-use std::{collections::HashMap, path::Path};
+use std::path::Path;
 
 use memchr::memmem;
 use xfmt_format::go::{At, File, Id, Kind, List, Node};
 
 use self::names::Names;
-use crate::{Finding, Limits, Rule, place::Place};
+use crate::{Finding, Limits, Rule, interner::WordMap, place::Place};
 
 #[derive(Default)]
 pub(crate) struct Go {
@@ -59,7 +59,7 @@ struct Check<'a> {
     /// The function that holds the current node.
     function: &'a str,
     /// What each name in the current function was last set to.
-    values: HashMap<&'a str, Id>,
+    values: WordMap<'a, Id>,
     findings: &'a mut Vec<Finding>,
 }
 
@@ -80,6 +80,7 @@ impl Go {
         }
         let file = read.unwrap_or(&self.file);
         let has = |text: &str| memmem::find(source.as_bytes(), text.as_bytes()).is_some();
+        let is_for_some_systems = has("//go:build");
         let mut place = Place::of(path);
         place.holds_test_code |= is_test_helper(path);
         let mut check = Check {
@@ -89,13 +90,13 @@ impl Go {
             place,
             is_test_file: is_test_file(path),
             traits: Traits {
-                is_for_some_systems: has("//go:build"),
-                is_script: has("//go:build ignore"),
+                is_for_some_systems,
+                is_script: is_for_some_systems && has("//go:build ignore"),
                 limits_requests: has("WithContext("),
                 checks_certificates: has("VerifyPeerCertificate") || has("VerifyConnection"),
             },
             function: "",
-            values: HashMap::new(),
+            values: WordMap::default(),
             findings,
         };
         for &declaration in file.tree.items(file.tree.declarations) {
@@ -173,10 +174,12 @@ impl<'a> Check<'a> {
         match self.tree().node(id) {
             Node::Name | Node::Literal | Node::Selector { .. } => {}
             Node::Call { .. } => {
-                self.check_call(id);
-                self.check_printing(id);
-                self.check_commands(id);
-                self.check_panic(step);
+                if let Some(call) = self.call(id) {
+                    self.check_call(id, &call);
+                    self.check_printing(id, &call);
+                    self.check_commands(&call);
+                    self.check_panic(step, &call);
+                }
             }
             Node::Assign { left, right, .. } => {
                 self.check_self_assignment(id, left, right);

@@ -1,3 +1,6 @@
+use std::sync::LazyLock;
+
+use aho_corasick::packed::Searcher;
 use memchr::memchr;
 use xfmt_syntax::Syntax;
 
@@ -94,7 +97,12 @@ fn is_version(body: &str) -> bool {
 
 /// Whether a comment turns off a linter, or a type checker, for the code around it.
 pub(crate) fn silences(text: &str) -> bool {
-    SUPPRESSIONS.iter().any(|marker| text.contains(marker))
+    static SEARCHER: LazyLock<Option<Searcher>> = LazyLock::new(|| Searcher::new(SUPPRESSIONS));
+    let is_named = |marker: &&str| text.contains(*marker);
+    match &*SEARCHER {
+        Some(searcher) => searcher.find(text).is_some(),
+        None => SUPPRESSIONS.iter().any(is_named),
+    }
 }
 
 fn body<'a>(syntax: &Syntax, text: &'a str) -> &'a str {
