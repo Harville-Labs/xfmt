@@ -115,6 +115,13 @@ fn a_depth_that_is_not_set_is_the_usual_one_of_the_language() {
 }
 
 #[test]
+fn go_ignores_both_settings() {
+    let source = "package a\n\nfunc f() {\n\tgather(alpha, beta, gamma, delta, epsilon)\n}\n";
+    let text = format_styled("a.go", source, style(3, 40)).unwrap();
+    assert_eq!(text, source);
+}
+
+#[test]
 fn yaml_dashes_stay_two_columns_wide_and_a_text_block_says_how_deep_it_is() {
     let source = "a:\n  - b: 1\n    c:\n      d: |2\n          e\n        f\n";
     let expected =
