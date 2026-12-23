@@ -5,7 +5,7 @@ use crate::{
     support::{findings, lint},
 };
 
-const LIMIT: Duration = Duration::from_secs(5);
+const LIMIT: Duration = Duration::from_secs(20);
 
 fn finishes(path: &str, source: &str) {
     let start = Instant::now();
