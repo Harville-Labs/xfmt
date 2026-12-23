@@ -37,8 +37,8 @@ pub use python::is_standard_module;
 pub use rule::Rule;
 pub use safety::allow_safety_comments;
 pub use summary::{
-    Definition, Function, Kind as DefinitionKind, Link, LinkKind, Links, SCRIPTS, Spot, Summary,
-    Wanted, is_part_of_name, name_hash,
+    Definition, Function, Kind as DefinitionKind, Link, LinkKind, Links, Spot, Summary, Wanted,
+    file_stems, name_hash, names_in,
 };
 
 use std::path::Path;

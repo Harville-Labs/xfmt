@@ -2,7 +2,6 @@ use std::{
     collections::HashSet,
     fs::File,
     io::Read,
-    ops::Range,
     path::{Path, PathBuf},
     sync::{
         Arc,
@@ -11,13 +10,12 @@ use std::{
     thread,
 };
 
-use aho_corasick::{AhoCorasick, MatchKind};
 use ignore::{
     WalkBuilder, WalkState,
     gitignore::{Gitignore, GitignoreBuilder},
 };
 use memchr::memchr;
-use xfmt_lint::{SCRIPTS, Summary, is_part_of_name};
+use xfmt_lint::{Summary, file_stems, name_hash, names_in};
 use xfmt_repo::{Cache, Known, Search, Surroundings, in_parallel};
 use xfmt_syntax::{LANGUAGES, Scanner};
 
@@ -99,17 +97,14 @@ pub(crate) fn read_imported(root: &Path, known: &mut Vec<Known>, surroundings: &
 
 /// Removes the names and files from a search that the files in some places mention.
 pub(crate) fn narrow(places: &[PathBuf], search: &mut Search) {
-    let (Some(names), Some(files)) = (Needles::new(&search.names), Needles::new(&search.files))
-    else {
-        return;
-    };
+    let (names, files) = (Needles::new(&search.names), Needles::new(&search.files));
     let look = |path: &Path, text: &mut Vec<u8>| {
         if read_text(path, text).is_none() {
             return;
         }
-        names.find(text, stands_alone);
+        names.find(names_in(text));
         if path.extension().is_none_or(|extension| extension != "md") {
-            files.find(text, is_path);
+            files.find(file_stems(text));
         }
     };
     let (folders, single): (Vec<_>, Vec<_>) = places.iter().partition(|place| place.is_dir());
@@ -153,65 +148,50 @@ pub(crate) fn narrow(places: &[PathBuf], search: &mut Search) {
     search.files = files.missing();
 }
 
-/// Texts to look for in many files.
+/// Texts to look for in many files, by their hashes.
 struct Needles<'a> {
     texts: &'a [String],
-    machine: AhoCorasick,
+    hashes: Vec<u32>,
     found: Vec<AtomicBool>,
 }
 
 impl<'a> Needles<'a> {
-    fn new(texts: &'a [String]) -> Option<Self> {
-        let mut builder = AhoCorasick::builder();
-        builder.match_kind(MatchKind::LeftmostLongest);
-        Some(Self {
+    fn new(texts: &'a [String]) -> Self {
+        let hashes = texts.iter().map(|text| name_hash(text.as_bytes()));
+        let mut hashes: Vec<_> = hashes.collect();
+        hashes.sort_unstable();
+        Self {
             texts,
-            machine: builder.build(texts).ok()?,
-            found: texts.iter().map(|_| AtomicBool::new(false)).collect(),
-        })
+            found: hashes.iter().map(|_| AtomicBool::new(false)).collect(),
+            hashes,
+        }
     }
 
-    fn find(&self, text: &[u8], is_real: impl Fn(&[u8], Range<usize>) -> bool) {
+    fn find<'t>(&self, words: impl Iterator<Item = &'t [u8]>) {
         if self.texts.is_empty() {
             return;
         }
-        for place in self.machine.find_iter(text) {
-            if is_real(text, place.range()) {
-                self.found[place.pattern().as_usize()].store(true, Ordering::Relaxed);
+        for word in words {
+            if let Some(found) = self.of(word) {
+                found.store(true, Ordering::Relaxed);
             }
         }
     }
 
+    fn of(&self, word: &[u8]) -> Option<&AtomicBool> {
+        let hash = name_hash(word);
+        let first = self.hashes.partition_point(|&other| other < hash);
+        (self.hashes.get(first) == Some(&hash)).then(|| &self.found[first])
+    }
+
     /// The texts that were in no file.
     fn missing(&self) -> Vec<String> {
-        let found = self.texts.iter().zip(&self.found);
-        let found: HashSet<&String> = found
-            .filter(|(_, found)| found.load(Ordering::Relaxed))
-            .map(|(text, _)| text)
-            .collect();
-        let missing = self.texts.iter().filter(|text| !found.contains(text));
-        missing.cloned().collect()
+        let is_missing = |text: &&String| {
+            let found = self.of(text.as_bytes());
+            found.is_none_or(|found| !found.load(Ordering::Relaxed))
+        };
+        self.texts.iter().filter(is_missing).cloned().collect()
     }
-}
-
-/// Whether a place in a text is a whole name.
-fn stands_alone(text: &[u8], place: Range<usize>) -> bool {
-    let is_part = |byte: Option<&u8>| byte.is_some_and(|&byte| is_part_of_name(byte));
-    let before = place.start.checked_sub(1).and_then(|at| text.get(at));
-    !is_part(before) && !is_part(text.get(place.end))
-}
-
-/// Whether a place in a text is the name of a script, with a folder or an extension.
-fn is_path(text: &[u8], place: Range<usize>) -> bool {
-    let has_folder = place
-        .start
-        .checked_sub(1)
-        .is_some_and(|at| text[at] == b'/');
-    let rest = &text[place.end..];
-    let has_extension = SCRIPTS
-        .iter()
-        .any(|ending| rest.starts_with(ending.as_bytes()));
-    stands_alone(text, place) && (has_folder || has_extension)
 }
 
 /// Reads a file into `text`, or returns `None` if it can't mention code.

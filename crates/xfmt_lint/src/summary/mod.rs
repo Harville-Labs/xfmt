@@ -11,7 +11,7 @@ mod script;
 
 use std::{ops::Range, path::Path};
 
-use memchr::memchr_iter;
+use memchr::{memchr_iter, memrchr};
 use xfmt_syntax::Syntax;
 
 use crate::{
@@ -20,10 +20,10 @@ use crate::{
 };
 
 pub use self::links::{Definition, Kind, Link, LinkKind, Links, Wanted};
-pub use self::names::{SCRIPTS, is_part_of_name, name_hash};
+pub use self::names::{file_stems, name_hash, names_in};
 use self::{
     fingerprint::Fingerprints,
-    names::{Names, file_stems, names_in},
+    names::Names,
     outline::{Body, Outline},
 };
 
@@ -206,7 +206,7 @@ fn is_test(script: &Script, tokens: &[Token], body: &Body) -> bool {
     })
 }
 
-/// Turns offsets into places. It is quick if they come in order.
+/// Turns offsets into places. It is quick if each one is near the last.
 struct Spots<'a> {
     source: &'a [u8],
     start: Spot,
@@ -227,9 +227,13 @@ impl<'a> Spots<'a> {
     }
 
     fn locate(&mut self, offset: usize) -> Spot {
-        if offset < self.at {
-            *self = Self::new(self.source, self.start);
+        while offset < self.line_start {
+            let before = &self.source[..self.line_start - 1];
+            self.line -= 1;
+            self.line_start = memrchr(b'\n', before).map_or(0, |newline| newline + 1);
+            self.at = self.line_start;
         }
+        self.at = self.at.min(offset);
         for newline in memchr_iter(b'\n', &self.source[self.at..offset]) {
             self.line += 1;
             self.line_start = self.at + newline + 1;

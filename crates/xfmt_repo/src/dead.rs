@@ -1,6 +1,6 @@
 //! Finds code and files that nothing in a repository uses.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use xfmt_lint::{Definition, DefinitionKind, Rule, Spot, name_hash};
 
@@ -55,11 +55,10 @@ impl<'a> Repository<'a> {
                 .collect(),
         };
         (self.surroundings.narrow)(&mut search);
-        candidates.retain(|found| search.names.contains(&found.name));
-        files.retain(|&file| {
-            let stem = stem(&tree.files[file].path);
-            search.files.iter().any(|other| other == stem)
-        });
+        let names: HashSet<&str> = search.names.iter().map(String::as_str).collect();
+        candidates.retain(|found| names.contains(found.name.as_str()));
+        let stems: HashSet<&str> = search.files.iter().map(String::as_str).collect();
+        files.retain(|&file| stems.contains(stem(&tree.files[file].path)));
         for &file in &files {
             problems.push(Problem {
                 file,

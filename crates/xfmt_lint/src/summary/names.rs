@@ -74,7 +74,7 @@ fn is_docstring(tokens: &[Token], index: usize) -> bool {
 }
 
 /// The endings of files that others can import.
-pub const SCRIPTS: &[&str] = &[
+const SCRIPTS: &[&str] = &[
     ".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".svelte", ".vue",
 ];
 
@@ -159,13 +159,13 @@ impl Names {
 }
 
 /// The words in a text that isn't code.
-pub(super) fn names_in(text: &[u8]) -> impl Iterator<Item = &[u8]> {
+pub fn names_in(text: &[u8]) -> impl Iterator<Item = &[u8]> {
     text.split(|&byte| !is_part_of_name(byte))
         .filter(|word| word.len() > 1 && !word[0].is_ascii_digit())
 }
 
 /// The names, without folders and extensions, of what could be files in a text.
-pub(super) fn file_stems(text: &[u8]) -> impl Iterator<Item = &[u8]> {
+pub fn file_stems(text: &[u8]) -> impl Iterator<Item = &[u8]> {
     text.split(|&byte| byte <= b' ' || b"\"'`(),;=<>?".contains(&byte))
         .filter(|part| {
             memchr(b'/', part).is_some()
@@ -184,7 +184,7 @@ pub fn name_hash(name: &[u8]) -> u32 {
 }
 
 /// Whether a byte can be inside a name.
-pub fn is_part_of_name(byte: u8) -> bool {
+fn is_part_of_name(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'$') || byte >= 0x80
 }
 
