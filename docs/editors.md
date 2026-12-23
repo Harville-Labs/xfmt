@@ -2,7 +2,10 @@
 
 `xfmt --lsp` serves any editor that speaks the Language Server Protocol, over stdin and stdout. It needs no settings of its own.
 
-A file gets the settings at the [root of its repository](configuration.md#one-file-per-repository). The result is what `xfmt .` gives there, with one difference. xfmt doesn't report a text that is only unformatted, because formatting it is one key away.
+A file gets the settings at the [root of its repository](configuration.md#one-file-per-repository). The result is what `xfmt .` gives there, with two differences:
+
+- xfmt doesn't report a text that is only unformatted, because formatting it is one key away.
+- It leaves out the rules that [compare files](rules.md#across-files). Run `xfmt .` for those.
 
 A mistake in `xfmt.toml` is shown in that file, and nothing in its project is linted or formatted until you fix it. Changes to `xfmt.toml`, `.gitignore` and `.ignore` apply when you save a file, and right away in editors that watch files for the server.
 

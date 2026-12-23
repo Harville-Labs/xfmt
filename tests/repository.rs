@@ -1,28 +1,19 @@
 #![allow(clippy::unwrap_used)]
 
+mod support;
+
 use std::{
-    fs,
     path::Path,
     process::Command,
     time::{Duration, Instant},
 };
 
-use tempfile::TempDir;
+use self::support::folder;
 
 const COPY: &str = "def total(rows, rate):\n    result = 0\n    for row in rows:\n        if row.is_open:\n            result += row.price * rate\n    return round(result, 2)\n";
 
 /// Long enough for a slow machine, and far too short for work that grows with the square.
 const LIMIT: Duration = Duration::from_secs(30);
-
-fn folder(files: &[(&str, &str)]) -> TempDir {
-    let folder = TempDir::new().unwrap();
-    for (name, contents) in files {
-        let path = folder.path().join(name);
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(path, contents).unwrap();
-    }
-    folder
-}
 
 /// Runs xfmt and returns what it finds with the rules that compare files.
 fn check(folder: &Path, paths: &[&str]) -> Vec<String> {

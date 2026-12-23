@@ -125,6 +125,20 @@ reason = "We split files by feature, not by size."
 
 There is no comment that silences a rule on one line, because an agent would use it. An exception is made where a reviewer sees it.
 
+## What xfmt can't see
+
+`dead-code` and `undeclared-package` know only the repository. If something outside it matters, say so:
+
+```toml
+used-elsewhere = ["render_widget", "/plugins/"]
+provided-packages = ["acme_sdk", "@acme/sdk"]
+```
+
+- **`used-elsewhere`** lists code that something else calls, such as a plugin host. An entry is the name of a function, class, type or constant, or a path in `.gitignore` syntax. A path has a `/`, `*` or `.` in it, and also turns off `unused-file`.
+- **`provided-packages`** lists packages that the project doesn't declare because something else installs them, such as a base image. Write them as the code imports them.
+
+xfmt already knows [many of these cases](rules.md#across-files), so fix the code first. A run on the whole repository reports an entry that matches nothing any more as `stale-setting`.
+
 ## Limits
 
 | Key in `[limits]` | Default | Rule |

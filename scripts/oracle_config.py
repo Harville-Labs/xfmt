@@ -22,7 +22,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 
 from oracle import ROOT, changed_lines, percent
-from oracle_typescript import FAILED, LARGEST, WORKERS, batches, guarded, key, run_xfmt
+from oracle_typescript import FAILED, LARGEST, WORKERS, batches, guarded, key, run_xfmt, run_checker
 
 SUFFIXES = {"toml": {".toml"}, "yaml": {".yaml", ".yml"}}
 ORACLES = {"toml": "Taplo", "yaml": "Prettier"}
@@ -111,18 +111,9 @@ def meanings(options: argparse.Namespace, files: list[str]) -> dict[str, str]:
         else:
             pending.append(f"{file}\t{before}\t{after}")
 
-    def run(command: list, batch: list[str]) -> list[str]:
-        result = guarded(options, command, input="\n".join(batch))
-        if result.returncode == 0:
-            return result.stdout.splitlines()
-        if len(batch) == 1:
-            return [f"checker failed\t{batch[0].split(chr(9))[0]}"]
-        middle = len(batch) // 2
-        return run(command, batch[:middle]) + run(command, batch[middle:])
-
     with ThreadPoolExecutor(WORKERS) as pool:
         for command in checkers:
-            results = pool.map(lambda batch, c=command: run(c, batch), batches(pending))
+            results = pool.map(lambda batch, c=command: run_checker(options, c, batch), batches(pending))
             found = dict(reversed(line.split("\t")) for lines in results for line in lines)
             statuses |= {
                 file: s for file, s in found.items() if statuses.get(file, "same") == "same"

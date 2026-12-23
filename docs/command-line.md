@@ -34,6 +34,10 @@ path:line:column rule: What is wrong, and how to fix it.
 
 Errors about xfmt itself go to standard error. The order of the findings is the same in every run.
 
+## Part of a repository
+
+`xfmt` at the root of a repository compares all files [with each other](rules.md#across-files). A run on some files or on a folder below the root reports findings in those only. It looks at the rest of the repository just enough to know what an import leads to, and leaves out the rules that would need all of it: `dead-code` and `unused-file`. It never reports something only because it didn't see the rest.
+
 ## Files xfmt leaves alone
 
 - Files that `.gitignore` or `.ignore` excludes, and what `xfmt.toml` excludes.

@@ -73,6 +73,16 @@ repos:
         require_serial: true
 ```
 
+## What the hook leaves to CI
+
+The full run in CI compares all files [with each other](rules.md#across-files). The hook sees only the files of the commit, so it leaves this to CI:
+
+- **`dead-code` and `unused-file`.** Whether anything uses a function takes all files to tell.
+- **Copies of code in files that the commit doesn't touch.** The hook compares only the files of the commit.
+- **What a commit breaks elsewhere.** If you delete a function that an untouched file imports, the hook passes, and CI reports `missing-export` in the file that imports it.
+
+Give `xfmt --check` the root of the repository in CI, not a list of changed files.
+
 ## Verify a download
 
 Every release has a `SHA256SUMS` file. This proves that a download was built from the repository:

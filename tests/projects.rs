@@ -1,22 +1,16 @@
 #![allow(clippy::unwrap_used)]
 
+mod support;
+
 use std::{fs, path::Path, process::Command};
 
 use tempfile::TempDir;
 
+use self::support::folder;
+
 const DEEP: &str = "def f(a):\n    return a\n";
 const SHALLOW: &str = "def f(a):\n  return a\n";
 const TWO: &str = "indent-width = 2\n";
-
-fn folder(files: &[(&str, &str)]) -> TempDir {
-    let folder = TempDir::new().unwrap();
-    for (name, contents) in files {
-        let path = folder.path().join(name);
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(path, contents).unwrap();
-    }
-    folder
-}
 
 /// Runs xfmt and returns its exit code, its findings, and what else it says.
 fn xfmt(folder: &Path, arguments: &[&str]) -> (i32, String, String) {

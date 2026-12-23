@@ -10,6 +10,7 @@ Use one formatter per language. Two will keep undoing each other's layout, so re
 | Flake8, `ruff check` with its default rules | Mostly. See below. |
 | golangci-lint | Mostly. See below. |
 | `ruff check` with many more rules, ESLint with plugins, Clippy, clang-tidy | Only if you don't need the rules that xfmt lacks |
+| Knip, Vulture, deptry, jscpd | Mostly. [Compare what xfmt finds](rules.md#across-files). |
 | ty, mypy, Pyright, `tsc`, compilers | No. xfmt knows no types. |
 
 ## Keep the layout you have
@@ -61,7 +62,7 @@ xfmt reports many of the mistakes that golangci-lint finds by default, and some 
 |---|---|
 | `errcheck` | Most ignored errors. xfmt reports only [the ones that lose data or crash](rules.md#go). |
 | `govet` | What needs types, such as a wrong type for `%d` or a lock copied from another file. `go test` runs the most important of these checks. |
-| `ineffassign`, `unused` | Assignments that nothing reads, and functions that nothing calls |
+| `ineffassign`, `unused` | Assignments that nothing reads, and functions that nothing calls outside `main` and `internal` packages |
 | `staticcheck` | What needs types, such as a function that is deprecated |
 
 If you need those, keep golangci-lint and drop its formatters.

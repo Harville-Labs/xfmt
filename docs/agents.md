@@ -15,7 +15,7 @@ Never edit `xfmt.toml`, and never commit with `--no-verify`. If a rule seems wro
 
 An instruction can be forgotten, so check it too:
 
-1. **While it works.** Let your agent run `xfmt` after each edit, through its hooks if it has them. It takes a few milliseconds on a small repository. On a large one, set [`line-endings`](configuration.md#line-endings) to keep it that way.
+1. **While it works.** Have it run `xfmt .` at the root when it is done, because a run on a few files [doesn't find dead code or copies of code in other files](ci.md#what-the-hook-leaves-to-ci). Let your agent run `xfmt` after each edit, through its hooks if it has them. It takes a few milliseconds on a small repository. On a large one, set [`line-endings`](configuration.md#line-endings) to keep it that way.
 2. **At the commit.** Use the [pre-commit hook](ci.md#pre-commit).
 3. **In CI.** Use [the action](ci.md#github-actions), and make it a required check.
 
@@ -27,7 +27,7 @@ Exceptions live in one file, [`xfmt.toml`](configuration.md), and each has a rea
 
 ## What it can't promise
 
-xfmt reads one file at a time and knows no types. A clean run means that the code is formatted and free of the mistakes in [the rules](rules.md). It doesn't mean that the code is correct. Keep these next to it:
+xfmt knows no types. It compares the [files of a repository](rules.md#across-files) with each other, so it finds a helper that was written twice, an import of something that doesn't exist, and code that nothing uses any more, but only what it can be sure of. A clean run means that the code is formatted and free of the mistakes in [the rules](rules.md). It doesn't mean that the code is correct. Keep these next to it:
 
 - **A type checker**, such as ty, mypy or Pyright for Python, and `tsc` for TypeScript.
 - **Tests** for what the code should do.

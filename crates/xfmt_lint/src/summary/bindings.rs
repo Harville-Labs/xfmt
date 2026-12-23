@@ -83,9 +83,9 @@ impl Binder<'_> {
                 depth += 1;
             } else if code.closes() {
                 depth = depth.saturating_sub(1);
-            } else if depth == 0 && (code.is_any(ends) || code == word::IN || code == word::OF) {
-                return;
-            } else if code == Code::NONE {
+            } else if code == Code::NONE
+                || depth == 0 && (code.is_any(ends) || code == word::IN || code == word::OF)
+            {
                 return;
             } else if code.is_word() && !(depth > 0 && self.code(index + 1).is(b':')) {
                 bind(code);

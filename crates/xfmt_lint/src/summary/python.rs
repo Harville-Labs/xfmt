@@ -297,9 +297,9 @@ impl<'a> Reader<'a> {
                 depth += 1;
             } else if code.is(b']') {
                 depth = depth.saturating_sub(1);
-            } else if code.is(b'=') {
-                return false;
-            } else if depth == 0 && code.is_word() && !PLAIN_BASES.contains(&self.text(at)) {
+            } else if code.is(b'=')
+                || depth == 0 && code.is_word() && !PLAIN_BASES.contains(&self.text(at))
+            {
                 return false;
             }
         }

@@ -105,31 +105,7 @@ impl Outline {
                 continue;
             }
             if code.is_any(b"([{") {
-                let mut open = Open::new(code, index);
-                if code.is(b'{')
-                    && let Some(outer) = self.open.last_mut()
-                {
-                    let name = name_of(tokens, index, outer, style);
-                    let parameters = outer.parentheses;
-                    if !before_is_type(tokens, index, style) {
-                        outer.header = None;
-                        outer.parentheses = None;
-                    }
-                    if let Some((name, is_named)) = name
-                        && self.unfinished.len() < DEEPEST_FUNCTION
-                    {
-                        open.is_body = true;
-                        self.unfinished.push((self.bodies.len(), 0));
-                        self.bodies.push(Body {
-                            name,
-                            is_named,
-                            parameters: parameters.map_or(0..0, |(open, close)| open + 1..close),
-                            start: index + 1,
-                            end: 0,
-                        });
-                    }
-                }
-                self.open.push(open);
+                self.open_bracket(tokens, index, style);
             } else if code.is_any(b")]}") {
                 let is_end_of_pattern = code.is(b')')
                     && self.open.last().is_some_and(|open| open.code.is(b'{'))
@@ -148,14 +124,15 @@ impl Outline {
                 {
                     self.bodies[body].end = index;
                 }
-                if let Some(outer) = self.open.last_mut() {
-                    if closed.code.is(b'(') && code.is(b')') {
-                        let is_header = outer.parentheses.is_some_and(|(_, close)| {
-                            style == Style::Native && code_at(tokens, close + 1).is(b':')
-                        });
-                        if !is_header {
-                            outer.parentheses = Some((closed.at, index));
-                        }
+                if closed.code.is(b'(')
+                    && code.is(b')')
+                    && let Some(outer) = self.open.last_mut()
+                {
+                    let is_header = outer.parentheses.is_some_and(|(_, close)| {
+                        style == Style::Native && code_at(tokens, close + 1).is(b':')
+                    });
+                    if !is_header {
+                        outer.parentheses = Some((closed.at, index));
                     }
                 }
             } else if code.is(b';')
@@ -165,6 +142,34 @@ impl Outline {
                 open.header = None;
             }
         }
+    }
+
+    fn open_bracket(&mut self, tokens: &[Token], index: usize, style: Style) {
+        let mut open = Open::new(tokens[index].code(), index);
+        if open.code.is(b'{')
+            && let Some(outer) = self.open.last_mut()
+        {
+            let name = name_of(tokens, index, outer, style);
+            let parameters = outer.parentheses;
+            if !before_is_type(tokens, index, style) {
+                outer.header = None;
+                outer.parentheses = None;
+            }
+            if let Some((name, is_named)) = name
+                && self.unfinished.len() < DEEPEST_FUNCTION
+            {
+                open.is_body = true;
+                self.unfinished.push((self.bodies.len(), 0));
+                self.bodies.push(Body {
+                    name,
+                    is_named,
+                    parameters: parameters.map_or(0..0, |(open, close)| open + 1..close),
+                    start: index + 1,
+                    end: 0,
+                });
+            }
+        }
+        self.open.push(open);
     }
 
     fn read_python(&mut self, source: &[u8], tokens: &[Token]) {
