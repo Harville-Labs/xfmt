@@ -1,7 +1,7 @@
 //! Two operands or more with something between them.
 
 use super::{
-    area::{Area, STEP, TooWide, Written},
+    area::{Area, TooWide, Written},
     token::{Kind, SPACE},
     tree::{Id, Shape},
     writer::{Point, Writer},
@@ -70,11 +70,11 @@ impl Writer<'_> {
         };
         self.put(between.open);
         let overhead = area.used() + between.open.len() + ending;
-        let width = super::area::MAX_WIDTH.saturating_sub(overhead);
+        let width = self.max_width().saturating_sub(overhead);
         self.node(left, Area { width, ..area })?;
         let middle = self.point();
         let left_width = self.last_width(start);
-        let is_short = self.out.len() - start <= STEP;
+        let is_short = self.out.len() - start <= self.step();
         let is_beside = self.attempt(|writer| {
             let area = area
                 .after(left_width + infix.len())?
@@ -177,7 +177,7 @@ impl Writer<'_> {
         let starts = self.out[tail..].first().copied();
         if self.is_multiline(start.at)
             && starts != Some(b'{')
-            && (starts == Some(b'(') || prefix > STEP)
+            && (starts == Some(b'(') || prefix > self.step())
         {
             return Err(TooWide);
         }
@@ -282,7 +282,9 @@ impl Writer<'_> {
         }
         let (breaks, ends) = (self.breaks(content), self.first_line_end(content));
         let overflowed = self.cut(start);
-        let nested = Area::line(beside.deeper().margin()).before(beside.reserved());
+        let nested = self
+            .area(beside.deeper().margin())
+            .before(beside.reserved());
         let nested = nested?;
         self.new_line(nested.margin());
         self.block_comments_before(node.first);

@@ -1,7 +1,5 @@
-use super::{
-    INDENT, WIDTH,
-    class::{CLASSES, ENDS_BASIC, ENDS_LITERAL, KEY, WORD},
-};
+use super::class::{CLASSES, ENDS_BASIC, ENDS_LITERAL, KEY, WORD};
+use crate::Widths;
 
 const MAX_DEPTH: usize = 8;
 
@@ -15,12 +13,17 @@ pub(super) struct Settled {
 
 struct Matcher<'a> {
     source: &'a [u8],
+    widths: Widths,
     at: usize,
 }
 
 /// Reads `key = value`, with nothing after it, if it is already formatted.
-pub(super) fn entry(source: &[u8], start: usize) -> Option<Settled> {
-    let mut matcher = Matcher { source, at: start };
+pub(super) fn entry(source: &[u8], start: usize, widths: Widths) -> Option<Settled> {
+    let mut matcher = Matcher {
+        source,
+        widths,
+        at: start,
+    };
     matcher.key()?;
     let key_width = matcher.at - start;
     matcher.text(b" = ")?;
@@ -30,7 +33,7 @@ pub(super) fn entry(source: &[u8], start: usize) -> Option<Settled> {
         matcher.items()?;
     } else {
         matcher.value(0)?;
-        if matches!(opener, b'[' | b'{') && matcher.at - start > WIDTH {
+        if matches!(opener, b'[' | b'{') && matcher.at - start > widths.line {
             return None;
         }
     }
@@ -38,9 +41,10 @@ pub(super) fn entry(source: &[u8], start: usize) -> Option<Settled> {
 }
 
 /// Reads `[table]` or `[[table]]`, with nothing after it, if it is already formatted.
-pub(super) fn header(source: &[u8], start: usize) -> Option<Settled> {
+pub(super) fn header(source: &[u8], start: usize, widths: Widths) -> Option<Settled> {
     let mut matcher = Matcher {
         source,
+        widths,
         at: start + 1,
     };
     let is_array = matcher.text(b"[").is_some();
@@ -158,21 +162,28 @@ impl Matcher<'_> {
         }
     }
 
+    fn margin(&mut self) -> Option<()> {
+        for _ in 0..self.widths.indent {
+            self.text(b" ")?;
+        }
+        Some(())
+    }
+
     fn items(&mut self) -> Option<()> {
-        const MARGIN: [u8; INDENT] = [b' '; INDENT];
-        self.text(&MARGIN)?;
+        let Widths { indent, line } = self.widths;
+        self.margin()?;
         loop {
             let start = self.at;
             let opener = self.peek()?;
             self.value(1)?;
-            if matches!(opener, b'[' | b'{') && self.at - start + INDENT > WIDTH {
+            if matches!(opener, b'[' | b'{') && self.at - start + indent > line {
                 return None;
             }
             while !matches!(opener, b'"' | b'\'' | b'[' | b'{') && self.text(b", ").is_some() {
                 if self.until(|class| class & WORD == 0)? == 0 {
                     return None;
                 }
-                if self.at - start + INDENT >= WIDTH {
+                if self.at - start + indent >= line {
                     return None;
                 }
             }
@@ -180,7 +191,7 @@ impl Matcher<'_> {
             if self.text(b"]").is_some() {
                 return Some(());
             }
-            self.text(&MARGIN)?;
+            self.margin()?;
         }
     }
 }

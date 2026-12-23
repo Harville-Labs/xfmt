@@ -1,6 +1,6 @@
 use xfmt_layout::{display_width, write_spaces};
 
-use super::{reader::Reader, settled, value::Writer, verify};
+use super::{USUAL_INDENT, reader::Reader, settled, value::Writer, verify};
 use crate::{
     Style, Unformattable,
     rows::{Row, Rows},
@@ -54,7 +54,8 @@ impl Document {
         style: Style,
         out: &mut Vec<u8>,
     ) -> Result<(), Unformattable> {
-        self.rows.clear();
+        let widths = style.widths(USUAL_INDENT);
+        self.rows.start(widths.line);
         let start = if source.starts_with(BYTE_ORDER_MARK) {
             out.extend_from_slice(BYTE_ORDER_MARK);
             BYTE_ORDER_MARK.len()
@@ -67,6 +68,7 @@ impl Document {
                 line: out.len(),
                 out,
                 rows: &mut self.rows,
+                widths,
                 follows_oracle: !style.hug,
             },
             block: None,
@@ -139,8 +141,8 @@ impl Statements<'_, '_> {
         let is_entry = !matches!(source[start], b'[' | b'#');
         let settled = match source[start] {
             b'#' => settled::comment(source, start),
-            b'[' => settled::header(source, start),
-            _ => settled::entry(source, start),
+            b'[' => settled::header(source, start, writer.widths),
+            _ => settled::entry(source, start, writer.widths),
         };
         let Some(settled) = settled else {
             return Ok(false);

@@ -67,7 +67,7 @@ impl Writer<'_> {
         let combines = list.is_code
             && list.items.len() == 1
             && !self.has_attributes(last)
-            && name < super::area::STEP;
+            && name < self.step();
         let overflows = combines || self.can_overflow_list(list, last);
         if !has_line_comments && overflows {
             let written = self.overflowing(list, room, last, combines, has_notes)?;

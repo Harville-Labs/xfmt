@@ -1,8 +1,8 @@
 use xfmt_layout::{display_width, write_spaces};
 
-use super::{INDENT, MAX_DEPTH, WIDTH, reader::Reader};
+use super::{MAX_DEPTH, reader::Reader};
 use crate::{
-    Unformattable,
+    Unformattable, Widths,
     rows::{Row, Rows},
 };
 
@@ -21,6 +21,7 @@ pub(super) struct Writer<'a, 'b> {
     pub(super) rows: &'b mut Rows,
     /// Where the current line of output starts.
     pub(super) line: usize,
+    pub(super) widths: Widths,
     pub(super) follows_oracle: bool,
 }
 
@@ -67,7 +68,8 @@ impl<'a> Writer<'a, '_> {
 
     fn fits(&self, extra: usize) -> bool {
         let line = &self.out[self.line..];
-        line.len() + extra <= WIDTH || display_width(line) + extra <= WIDTH
+        let limit = self.widths.line;
+        line.len() + extra <= limit || display_width(line) + extra <= limit
     }
 
     fn scalar(&mut self) -> Result<(), Unformattable> {
@@ -215,7 +217,7 @@ impl<'a> Writer<'a, '_> {
         self.reader.at += 1;
         self.out.push(b'[');
         let base = self.rows.len();
-        let inner = indent + INDENT;
+        let inner = indent + self.widths.indent;
         let mut gap = self.reader.skip_gap();
         if gap.newlines == 0 && self.reader.peek() == Some(b'#') {
             self.out.push(b' ');

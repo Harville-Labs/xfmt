@@ -10,14 +10,13 @@ use super::{
     lex::{End, Lexer, Unit},
     plan,
     spacing::{self, Shape},
-    suite::{INDENT, Suite},
+    suite::Suite,
     token::{Comment, Kind, MULTILINE},
     verbatim::ends_kept,
     verify::changed,
 };
 use crate::{Style, Unformattable};
 
-const LIMIT: usize = 100;
 const STUB: &[u8] = b"...";
 const MAX_ROUNDS: usize = 4;
 
@@ -37,7 +36,7 @@ impl Suite {
         out: &mut Vec<u8>,
     ) -> Result<(), Unformattable> {
         let source = lexer.source;
-        let indent = (self.blocks.len() - 1) * INDENT;
+        let indent = self.indent();
         write_spaces(out, indent);
         let is_docstring = self.is_docstring(source, unit);
         let body = self.stub_body(lexer, unit)?;
@@ -151,7 +150,7 @@ impl Suite {
             let (text, columns) = comment_text(source, *comment, &mut self.doc);
             width += reserved_width(self.doc.bytes(source, text), columns);
         }
-        width <= LIMIT
+        width <= self.widths.line
     }
 
     fn lay_out(
@@ -239,10 +238,10 @@ impl Suite {
                 self.doc.suffix(text, reserved);
             }
         }
-        let indent = (self.blocks.len() - 1) * INDENT;
+        let indent = self.indent();
         let page = Page {
-            limit: LIMIT,
-            indent_width: INDENT,
+            limit: self.widths.line,
+            indent_width: self.widths.indent,
             indent,
             column: indent,
         };

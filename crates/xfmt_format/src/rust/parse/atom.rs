@@ -3,16 +3,8 @@ use super::{
         token::{Kind, MULTILINE},
         tree::{EXTRA, FLAT, Id, NONE, Shape, TRAILING},
     },
-    LastComma, Mark, Parsed, Parser,
-    expression::LIST_WIDTH,
-    flat_if,
+    LastComma, Mark, Parsed, Parser, flat_if,
 };
-
-/// The widest list of fields that stays on one line in a struct literal or pattern.
-pub(in super::super) const FIELDS_WIDTH: usize = 18;
-
-/// The widest `if a { b } else { c }` that stays on one line.
-const IF_WIDTH: usize = 50;
 
 impl Parser<'_> {
     pub(super) fn atom(&mut self) -> Parsed {
@@ -66,7 +58,7 @@ impl Parser<'_> {
         self.bump();
         if count != 1 || has_comma {
             let trailing = if has_comma { TRAILING } else { 0 };
-            let flags = flat_if(count < 2 || width <= LIST_WIDTH) | trailing;
+            let flags = flat_if(count < 2 || width <= self.limits.list) | trailing;
             return Ok(self.close(mark, Shape::Tuple, flags, mark.first));
         }
         let inner = self.tree.node(self.waiting[mark.waiting]);
@@ -77,7 +69,8 @@ impl Parser<'_> {
             && self.tokens[inner.first as usize].comments
                 == self.tokens[mark.first as usize].comments
             && self.tokens[last + 1].comments == self.tokens[last].comments;
-        let drops = is_nested && inner.has(FLAT) && inner.end - inner.first < 2 * LIST_WIDTH as u32;
+        let drops =
+            is_nested && inner.has(FLAT) && inner.end - inner.first < 2 * self.limits.list as u32;
         if drops {
             self.drop_pair(inner.first as usize, last);
             self.at -= 1;
@@ -162,7 +155,7 @@ impl Parser<'_> {
         self.gap();
         self.bump();
         let trailing = if has_comma { TRAILING } else { 0 };
-        let flags = flat_if(width <= FIELDS_WIDTH) | trailing;
+        let flags = flat_if(width <= self.limits.fields) | trailing;
         Ok(self.close(mark, Shape::StructLiteral, flags, op))
     }
 
@@ -220,7 +213,7 @@ impl Parser<'_> {
         let kids = &self.waiting[mark.waiting..];
         let is_short = has_else
             && kids.len() == 3
-            && self.width(mark.first, self.at as u32) <= IF_WIDTH
+            && self.width(mark.first, self.at as u32) <= self.limits.if_else
             && self.tree.kids(kids[1]).len() == 1
             && self.tree.kids(kids[2]).len() == 1;
         let flags = flat_if(is_short) | if has_else { EXTRA } else { 0 };

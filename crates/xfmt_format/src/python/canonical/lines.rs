@@ -1,6 +1,6 @@
 use memchr::memmem;
 
-use super::{Canonical, INDENT, LIMIT, LINE_START, Place, Reader};
+use super::{Canonical, LINE_START, Place, Reader};
 use crate::python::{
     head::Head,
     lex::{BLANK, CLASS, End},
@@ -40,11 +40,12 @@ impl Reader<'_> {
 
     pub(super) fn line_fits(&mut self, end: usize) -> bool {
         let length = end - self.line_start;
+        let limit = self.widths.line;
         let had_to_break = self.joined.take().is_none_or(|before| {
-            let lines = &self.source[self.line_start.saturating_sub(before + 2 * LIMIT)..end];
-            before + length - self.indent > LIMIT && lines.is_ascii()
+            let lines = &self.source[self.line_start.saturating_sub(before + 2 * limit)..end];
+            before + length - self.indent > limit && lines.is_ascii()
         });
-        length <= LIMIT && had_to_break
+        length <= limit && had_to_break
     }
 
     pub(super) fn next_line(&mut self, end: usize) -> Option<()> {
@@ -65,7 +66,7 @@ impl Reader<'_> {
                 continue;
             }
             if matches!(byte, b')' | b']' | b'}') {
-                self.indent -= INDENT;
+                self.indent -= self.widths.indent;
                 if self.previous != Kind::Comma && !self.current.is_left {
                     return None;
                 }

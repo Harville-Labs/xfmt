@@ -2,12 +2,15 @@ use xfmt_layout::{display_width, write_spaces};
 use xfmt_syntax::Notation;
 
 use super::{
-    BYTE_ORDER_MARK, INDENT, MAX_DEPTH, WIDTH,
+    BYTE_ORDER_MARK, MAX_DEPTH, USUAL_INDENT,
     flat::Flat,
     reader::{Reader, is_number},
     verify,
 };
-use crate::{Style, Unformattable};
+use crate::{Style, Unformattable, Widths};
+
+/// How long a line can be that someone wrote by hand.
+const LONGEST_BY_HAND: usize = 100;
 
 /// An object or an array that takes several lines.
 #[derive(Debug, Clone, Copy)]
@@ -44,6 +47,7 @@ struct Writer<'a, 'b> {
     /// Where the comma after the last item goes, if there is one in these brackets. A `//`
     /// comment has to come after it.
     comma_place: Option<usize>,
+    widths: Widths,
     follows_oracle: bool,
 }
 
@@ -69,18 +73,22 @@ impl Document {
         style: Style,
         out: &mut Vec<u8>,
     ) -> Result<(), Unformattable> {
+        let widths = style.widths(USUAL_INDENT);
         let start = if source.starts_with(BYTE_ORDER_MARK) {
             BYTE_ORDER_MARK.len()
         } else {
             0
         };
-        if source[start..].trim_ascii().is_empty() || is_written_by_a_program(&source[start..]) {
+        if source[start..].trim_ascii().is_empty()
+            || is_written_by_a_program(&source[start..], widths)
+        {
             out.extend_from_slice(source);
             return Ok(());
         }
         out.reserve(source.len() + source.len() / 8);
         out.extend_from_slice(&source[..start]);
         self.frames.clear();
+        self.flat.line_width = widths.line;
         let reader = Reader {
             source,
             at: start,
@@ -94,6 +102,7 @@ impl Document {
             frames: &mut self.frames,
             flat: &mut self.flat,
             last: Last::Start,
+            widths,
             follows_oracle: !style.hug,
         }
         .write()?;
@@ -108,9 +117,10 @@ impl Document {
 }
 
 /// Whether the file is one line that is too long for anyone to have written it by hand.
-fn is_written_by_a_program(source: &[u8]) -> bool {
+fn is_written_by_a_program(source: &[u8], widths: Widths) -> bool {
     let line = source.trim_ascii();
-    line.len() > WIDTH && !line.contains(&b'\n') && display_width(line) > WIDTH
+    let limit = widths.line.max(LONGEST_BY_HAND);
+    line.len() > limit && !line.contains(&b'\n') && display_width(line) > limit
 }
 
 impl Writer<'_, '_> {
@@ -277,7 +287,7 @@ impl Writer<'_, '_> {
             self.out.push(b'\n');
             self.line_start = self.out.len();
             if has_stars {
-                write_spaces(self.out, self.frames.len() * INDENT + 1);
+                write_spaces(self.out, self.frames.len() * self.widths.indent + 1);
                 self.out.extend_from_slice(line.trim_ascii());
             } else {
                 self.out.extend_from_slice(line);
@@ -307,7 +317,7 @@ impl Writer<'_, '_> {
         let word = after.word();
         after.at += word.len();
         let comma = usize::from(after.has_item_after_comma());
-        self.out.len() - self.line_start + 1 + word.len() + comma <= WIDTH
+        self.out.len() - self.line_start + 1 + word.len() + comma <= self.widths.line
     }
 
     fn new_line(&mut self, has_blank: bool) {
@@ -320,7 +330,7 @@ impl Writer<'_, '_> {
         }
         self.out.push(b'\n');
         self.line_start = self.out.len();
-        write_spaces(self.out, self.frames.len() * INDENT);
+        write_spaces(self.out, self.frames.len() * self.widths.indent);
     }
 }
 

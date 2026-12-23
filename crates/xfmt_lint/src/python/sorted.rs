@@ -8,7 +8,8 @@ use super::{
     order::{Key, Name},
 };
 
-const LINE_WIDTH: usize = 88;
+/// The widest statement with a comment that stays on one line, unless lines have to be shorter.
+const WIDEST_WITH_COMMENT: usize = 88;
 
 /// A name in a `from` statement, with the comments around it.
 struct Import<'a> {
@@ -76,7 +77,7 @@ impl Entry<'_> {
         self.key.first_name = self.names.first().map(|import| import.name);
     }
 
-    fn write(&self, indent: &str, out: &mut String) {
+    fn write(&self, indent: &str, line_width: usize, out: &mut String) {
         for comment in &self.above {
             push_line(out, &[indent, comment]);
         }
@@ -96,7 +97,8 @@ impl Entry<'_> {
         let on_names: usize = self.names.iter().map(Import::comments).sum();
         let on_statement = [self.beside, self.after].iter().flatten().count();
         let has_one_place = on_names == 0 || (self.names.len() == 1 && on_statement == 0);
-        let is_wide = on_names + on_statement > 0 && self.width(indent) > LINE_WIDTH;
+        let is_wide =
+            on_names + on_statement > 0 && self.width(indent) > line_width.min(WIDEST_WITH_COMMENT);
         if self.has_comma || is_wide || on_names + on_statement > 1 || !has_one_place {
             self.write_list(indent, out);
             return;
@@ -250,7 +252,7 @@ impl<'a> Analysis<'a> {
             if is_new_section || (!entry.above.is_empty() && (!is_first || has_header)) {
                 sorted.push('\n');
             }
-            entry.write(indent, &mut sorted);
+            entry.write(indent, self.limits.line_width, &mut sorted);
             previous = Some(entry.key.section);
         }
         sorted.pop();

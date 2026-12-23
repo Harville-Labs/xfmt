@@ -9,7 +9,5 @@ mod verify;
 pub(crate) use document::Document;
 pub(crate) use mistakes::find_mistakes;
 
-/// The spaces an item of a broken array is indented by.
-const INDENT: usize = 2;
-const WIDTH: usize = 100;
+const USUAL_INDENT: usize = 2;
 const MAX_DEPTH: usize = 128;

@@ -4,6 +4,7 @@ use std::{
     sync::Arc,
 };
 
+use xfmt_format::Style;
 use xfmt_lint::{Limits, Rule};
 use xfmt_syntax::{Syntax, for_path};
 
@@ -23,6 +24,7 @@ pub(crate) struct Assignment {
     pub(crate) allowed: Vec<Rule>,
     pub(crate) keeps_safety_comments: bool,
     pub(crate) limits: Limits,
+    pub(crate) style: Style,
 }
 
 /// Finds the project that holds a file and returns how a run there treats the file, or `None` if
@@ -53,6 +55,7 @@ pub(crate) fn assign(
         allowed: config.allowed_rules(file),
         keeps_safety_comments: config.keeps_safety_comments,
         limits: config.limits,
+        style: config.style,
         folder,
         path,
         language,
@@ -72,6 +75,7 @@ pub(crate) fn assign_unsaved(name: &str) -> Option<Assignment> {
         allowed: Vec::new(),
         keeps_safety_comments: false,
         limits: Limits::default(),
+        style: Style::default(),
     })
 }
 

@@ -1,5 +1,5 @@
 use super::{
-    area::{Area, MAX_WIDTH, TooWide, Written},
+    area::{Area, TooWide, Written},
     token::{Comment, Kind},
     tree::{IN_MACRO, Id},
     writer::Writer,
@@ -340,7 +340,7 @@ impl<'a> Writer<'a> {
             }
             let padding = group.map_or(0, |widest| widest.saturating_sub(beside.width));
             let used = text_width + writer.last_width(0) + padding + 1;
-            if used <= MAX_WIDTH {
+            if used <= writer.max_width() {
                 return Some(padding);
             }
             *group = None;
@@ -382,7 +382,7 @@ impl<'a> Writer<'a> {
             let is_multiline = self.is_multiline(point.at);
             let width = self.columns(&self.out[point.at..]);
             self.back(point);
-            if !is_written || is_multiline || width + overhead > MAX_WIDTH {
+            if !is_written || is_multiline || width + overhead > self.max_width() {
                 break;
             }
             widest = widest.max(width);

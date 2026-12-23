@@ -6,7 +6,7 @@ use super::{
         node::{Kind, NONE, Node, flag},
         token::Kind as Token,
     },
-    WIDTH, Writer,
+    Writer,
 };
 
 const LONGEST_SHORT_REGEX: usize = 5;
@@ -109,7 +109,7 @@ impl Writer<'_> {
 
     /// Whether a sole argument is too short for a break around it to help.
     fn is_short_argument(&self, id: u32) -> bool {
-        let threshold = WIDTH / 4;
+        let threshold = self.widths.line / 4;
         let node = self.tree.get(id);
         match node.kind {
             Kind::Name => self.width_of(id) <= threshold,

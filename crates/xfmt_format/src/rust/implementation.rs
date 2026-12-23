@@ -1,5 +1,5 @@
 use super::{
-    area::{Area, MAX_WIDTH, STEP, TooWide, Written},
+    area::{Area, TooWide, Written},
     function::Clause,
     token::Kind,
     tree::{EXTRA, Id, Shape},
@@ -36,7 +36,7 @@ impl Writer<'_> {
         }
         self.qualifiers(node.head, keyword);
         if let Some(generics) = generics {
-            self.generics_after(generics, start, Area::line(indent))?;
+            self.generics_after(generics, start, self.area(indent))?;
             if self.is_multiline(start) {
                 return self.implementation_below(id, generics, start, indent);
             }
@@ -91,7 +91,7 @@ impl Writer<'_> {
                 writer.flat_between(at, first);
                 let used = column(writer) + margin(writer);
                 let from = writer.out.len();
-                writer.node(target, Area::line(used))?;
+                writer.node(target, writer.area(used))?;
                 if writer.is_multiline(from) {
                     Err(TooWide)
                 } else {
@@ -99,9 +99,9 @@ impl Writer<'_> {
                 }
             });
             if !is_beside {
-                self.new_line(indent + STEP);
+                self.new_line(indent + self.step());
                 self.flat_between(at, first);
-                self.node(target, Area::line(indent + STEP))?;
+                self.node(target, self.area(indent + self.step()))?;
             }
             target = kids[1];
         }
@@ -112,7 +112,7 @@ impl Writer<'_> {
         let joiner: &[u8] = if has_trait { b"for " } else { b"" };
         let is_beside = self.attempt(|writer| {
             let used = column(writer) + margin(writer) + 4 * usize::from(has_trait) + brace + 1;
-            let width = MAX_WIDTH.checked_sub(used).ok_or(TooWide)?;
+            let width = writer.max_width().checked_sub(used).ok_or(TooWide)?;
             writer.put(b" ");
             writer.put(joiner);
             if !has_trait {
@@ -123,9 +123,7 @@ impl Writer<'_> {
                 target,
                 Area {
                     width,
-                    indent,
-                    align: 0,
-                    offset: 0,
+                    ..writer.area(indent)
                 },
             )?;
             if writer.is_multiline(from) {
@@ -135,19 +133,17 @@ impl Writer<'_> {
             }
         });
         if !is_beside {
-            self.new_line(indent + STEP);
+            self.new_line(indent + self.step());
             self.put(joiner);
             if !has_trait {
                 self.flat_between(at, first);
             }
-            let width = MAX_WIDTH.saturating_sub(self.last_width(start));
+            let width = self.max_width().saturating_sub(self.last_width(start));
             self.node(
                 target,
                 Area {
                     width,
-                    indent: indent + STEP,
-                    align: 0,
-                    offset: 0,
+                    ..self.area(indent + self.step())
                 },
             )?;
         }
@@ -224,7 +220,8 @@ impl Writer<'_> {
         }
         let is_empty = kids.is_empty() && !self.has_comments(node.op, close);
         let breaks = self.is_multiline(start);
-        let is_wide = self.last_width(start) + 2 + if breaks { 0 } else { indent } > MAX_WIDTH;
+        let is_wide =
+            self.last_width(start) + 2 + if breaks { 0 } else { indent } > self.max_width();
         self.before_body(node.op, clause.is_some(), breaks || is_wide, indent);
         if is_empty && breaks {
             self.put(b"{");
@@ -240,7 +237,7 @@ impl Writer<'_> {
         let head = &self.out[start..];
         let name = head.windows(keyword.len()).position(|word| word == keyword);
         let used = self.last_width(start) + name.map_or(0, |name| name + keyword.len());
-        let beside = Area::line(indent).after(used + 1);
+        let beside = self.area(indent).after(used + 1);
         let is_beside = beside.is_ok_and(|area| {
             self.attempt(|writer| {
                 writer.put(b" ");
@@ -256,7 +253,7 @@ impl Writer<'_> {
         if is_beside {
             return Ok(());
         }
-        self.new_line(indent + STEP);
-        self.node(bounds, Area::line(indent).before(1)?)
+        self.new_line(indent + self.step());
+        self.node(bounds, self.area(indent).before(1)?)
     }
 }

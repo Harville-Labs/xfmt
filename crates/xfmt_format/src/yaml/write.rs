@@ -2,13 +2,13 @@ use memchr::memchr;
 use xfmt_layout::{display_width, write_spaces};
 
 use super::{
-    INDENT, WIDTH,
+    DASH_WIDTH,
     event::{Event, Kind},
     flow::FlowWriter,
     scalar::{write_block, write_scalar},
 };
 use crate::{
-    Unformattable,
+    Unformattable, Widths,
     rows::{Row, Rows},
 };
 
@@ -16,6 +16,9 @@ pub(super) struct Writer<'a> {
     pub(super) source: &'a [u8],
     pub(super) out: &'a mut Vec<u8>,
     pub(super) rows: &'a mut Rows,
+    /// The column of the collection at each depth that the current line is inside.
+    pub(super) columns: &'a mut Vec<usize>,
+    pub(super) widths: Widths,
     pub(super) follows_oracle: bool,
 }
 
@@ -37,14 +40,17 @@ impl Column {
 
 impl Writer<'_> {
     pub(super) fn write(&mut self, events: &[Event]) -> Result<(), Unformattable> {
-        self.rows.clear();
+        self.rows.start(self.widths.line);
+        self.columns.clear();
+        self.columns.push(0);
         let start = self.out.len();
         let mut line = start;
         let mut previous = None;
         let mut column: Option<Column> = None;
         for (index, event) in events.iter().enumerate() {
             let text = event.text(self.source);
-            let indent = event.depth as usize * INDENT;
+            let depth = event.depth as usize;
+            let indent = self.columns[depth];
             if event.kind == Kind::Trailing {
                 write_spaces(self.out, self.comment_gap());
                 if !column.is_some_and(|column| column.has(event, line)) {
@@ -82,14 +88,23 @@ impl Writer<'_> {
                 self.out.push(b' ');
             }
             match event.kind {
-                Kind::Key => self.key(text),
+                Kind::Key => {
+                    self.key(text);
+                    self.open(depth, indent + self.widths.indent);
+                }
+                Kind::Dash => {
+                    self.out.push(b'-');
+                    self.open(depth, indent + DASH_WIDTH);
+                }
                 Kind::Scalar => {
                     self.scalar(text, indent, line, previous == Some(Kind::Key));
                     line = line_start(self.out).max(line);
                 }
                 Kind::Block => {
                     let gap = self.comment_gap();
-                    write_block(text, event.column as usize, indent, gap, self.out)
+                    let width = self.widths.indent;
+                    let indent = self.columns[depth - 1] + width;
+                    write_block(text, event.column as usize, (indent, width), gap, self.out)
                         .map_err(|problem| moved(problem, event.start as usize))?;
                 }
                 Kind::Flow => {
@@ -104,6 +119,12 @@ impl Writer<'_> {
         }
         self.rows.finish(0, false, self.out);
         Ok(())
+    }
+
+    /// Notes the column of what is inside the collection at `depth`.
+    fn open(&mut self, depth: usize, column: usize) {
+        self.columns.truncate(depth + 1);
+        self.columns.push(column);
     }
 
     /// Writes a comment that stays in the column of the comments next to it.
@@ -130,7 +151,9 @@ impl Writer<'_> {
         let start = self.out.len();
         write_scalar(text, indent, self.out);
         let first_end = memchr(b'\n', &self.out[start..]).map(|end| start + end);
-        if is_value && first_end.is_some_and(|end| display_width(&self.out[line..end]) > WIDTH) {
+        if is_value
+            && first_end.is_some_and(|end| display_width(&self.out[line..end]) > self.widths.line)
+        {
             self.out.truncate(start - 1);
             self.out.push(b'\n');
             write_spaces(self.out, indent);
@@ -168,9 +191,13 @@ impl Writer<'_> {
             at: event.start as usize,
             line,
             out: self.out,
+            widths: self.widths,
             follows_oracle: self.follows_oracle,
         };
-        writer.write(indent - if is_value { INDENT } else { 0 }, is_value)
+        writer.write(
+            indent - if is_value { self.widths.indent } else { 0 },
+            is_value,
+        )
     }
 }
 

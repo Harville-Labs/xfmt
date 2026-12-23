@@ -1,10 +1,9 @@
 use memchr::memrchr;
 
 use super::{
-    area::{Area, STEP, Written},
+    area::{Area, Written},
     overflow::Bracketed,
     pair::Between,
-    parse::LIST_WIDTH,
     token::{Kind, MULTILINE},
     tree::{EXTRA, IN_MACRO, Id, Node, PARSED, SPLIT},
     writer::Writer,
@@ -36,10 +35,14 @@ impl Writer<'_> {
             self.put(self.text(open));
             for (index, &item) in self.kids(id).iter().enumerate() {
                 let node = self.tree_node(item);
-                self.lead(node.first, area.margin() + STEP, index == 0);
-                self.item(item, area.margin() + STEP);
+                self.lead(node.first, area.margin() + self.step(), index == 0);
+                self.item(item, area.margin() + self.step());
             }
-            self.comments_in_lines(self.unwritten_comments(close), area.margin() + STEP, false);
+            self.comments_in_lines(
+                self.unwritten_comments(close),
+                area.margin() + self.step(),
+                false,
+            );
             self.new_line(area.margin());
             self.put(self.text(close));
             if !node.has(IN_MACRO) && !self.has_same_tokens(node, start.at) {
@@ -71,7 +74,7 @@ impl Writer<'_> {
             open,
             close,
             from: start.at,
-            limit: LIST_WIDTH,
+            limit: self.limits.list,
             trailing: if is_vec {
                 super::list::Trailing::InColumn
             } else if node.has(super::tree::TRAILING) {

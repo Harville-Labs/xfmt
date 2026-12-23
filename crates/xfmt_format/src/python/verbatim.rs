@@ -3,7 +3,7 @@ use xfmt_layout::Doc;
 use super::{
     blanks::Next,
     lex::{End, Lexer, Unit},
-    suite::{INDENT, Suite, is_switch},
+    suite::{Suite, is_switch},
     token::Comment,
 };
 use crate::Unformattable;
@@ -36,7 +36,7 @@ impl Suite {
         };
         self.leading_comments(source, &before, depth, next, newlines, out);
         let column = self.block().column;
-        if (self.blocks.len() - 1) * INDENT != column as usize || comment.column != column {
+        if self.indent() != column as usize || comment.column != column {
             let start = comment.start as usize;
             return lexer.fail(start, "`# fmt: off` is inside a block that has to move");
         }

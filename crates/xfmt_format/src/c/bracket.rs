@@ -1,6 +1,6 @@
 use super::{
     layout::Room,
-    page::{INDENT, LIMIT, Page},
+    page::Page,
     shape::Shape,
     token::{Kind, NONE, Role},
 };
@@ -30,7 +30,7 @@ impl Page<'_> {
 
     pub fn bracket(&mut self, open: usize, close: usize, room: Room) {
         let token = self.tokens[open];
-        self.put(open, room.indent + INDENT);
+        self.put(open, room.indent + self.widths.indent);
         if close == open + 1 {
             return self.put(close, room.indent);
         }
@@ -38,9 +38,9 @@ impl Page<'_> {
         let shape = self.shape(from, to);
         if token.role == Role::ControlOpen && shape.semicolons == 0 {
             let is_joined = shape.precedence > 0 || shape.ternary || shape.assignment.is_some();
-            let mut inner = Room::new(room.indent, 1 + room.tail);
+            let mut inner = self.room(room.indent, 1 + room.tail);
             if is_joined || !self.hug {
-                inner.indent += INDENT;
+                inner.indent += self.widths.indent;
             }
             self.range(from, to, inner);
             return self.put(close, room.indent);
@@ -58,11 +58,11 @@ impl Page<'_> {
             let next = self.tokens[close + 1].kind;
             let ends = matches!(next, Kind::Semicolon | Kind::Comma | Kind::CloseParen);
             if !is_value || !ends {
-                self.range(from, to, Room::new(room.indent, 1 + room.tail));
+                self.range(from, to, self.room(room.indent, 1 + room.tail));
                 return self.put(close, room.indent);
             }
         }
-        let mut inner = Room::new(room.indent + INDENT, 0);
+        let mut inner = self.room(room.indent + self.widths.indent, 0);
         if shape.commas == 0 {
             inner.operators = inner.indent;
         }
@@ -112,8 +112,8 @@ impl Page<'_> {
         }
         let is_sole = shape.commas == 0;
         let is_simple = shape.precedence == 0 && !shape.ternary && shape.assignment.is_none();
-        let fits_next_line =
-            self.is_whole(from, to) && room.indent + INDENT + self.width(from, to) <= LIMIT;
+        let fits_next_line = self.is_whole(from, to)
+            && room.indent + self.widths.indent + self.width(from, to) <= self.widths.line;
         self.hug
             && is_sole
             && is_simple

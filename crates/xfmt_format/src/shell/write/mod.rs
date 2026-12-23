@@ -5,6 +5,7 @@ use super::{
     page::Page,
     token::{Kind, Token},
 };
+use crate::Style;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Shape {
@@ -46,7 +47,7 @@ impl<'a> Writer<'a> {
         source: &'a [u8],
         tokens: &'a [Token],
         out: &'a mut Vec<u8>,
-        keeps_groups: bool,
+        style: Style,
     ) -> Self {
         let top = Frame {
             shape: Shape::Block,
@@ -58,8 +59,8 @@ impl<'a> Writer<'a> {
         Self {
             source,
             tokens,
-            page: Page::new(source, tokens, out),
-            keeps_groups,
+            page: Page::new(source, tokens, out, style),
+            keeps_groups: style.hug,
             frames: vec![top],
             operator: None,
         }

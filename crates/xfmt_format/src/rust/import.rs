@@ -1,7 +1,7 @@
 use std::cmp::Ordering;
 
 use super::{
-    area::{Area, MAX_WIDTH, TooWide, Written},
+    area::{Area, TooWide, Written},
     order::{Path, Segment, by_version},
     token::Kind,
     tree::{IN_MACRO, Id, NONE, Node, Shape},
@@ -209,7 +209,7 @@ impl<'a> Writer<'a> {
         }
         self.flat(node.head, start);
         self.put(b" ");
-        let area = Area::line(indent).after(4)?.before(1)?;
+        let area = self.area(indent).after(4)?.before(1)?;
         self.import_segments(&mut path, area)?;
         self.put(b";");
         Ok(())
@@ -274,7 +274,7 @@ impl<'a> Writer<'a> {
                 }
                 self.import_segments(path, nested)?;
             }
-            if self.last_width(0) < MAX_WIDTH - 3 {
+            if self.last_width(0) < self.max_width() - 3 {
                 self.put(b"}");
                 return Ok(());
             }

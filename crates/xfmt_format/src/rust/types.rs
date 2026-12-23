@@ -1,5 +1,5 @@
 use super::{
-    area::{Area, MAX_WIDTH, TooWide, Written},
+    area::{Area, TooWide, Written},
     list::{List, Tactic, Trailing},
     overflow::Bracketed,
     token::Kind,
@@ -70,7 +70,7 @@ impl Writer<'_> {
             open: node.op,
             close: node.end - 1,
             from,
-            limit: MAX_WIDTH,
+            limit: self.max_width(),
             trailing: Trailing::InColumn,
             message: None,
             is_code: false,
@@ -100,7 +100,7 @@ impl Writer<'_> {
             breaks_output = self.is_multiline(start.at);
         }
         let output_text = self.cut(start);
-        let nested = Area::line(area.indent + super::area::STEP);
+        let nested = self.area(area.indent + self.step());
         let list = List {
             items: inputs,
             open: node.op,

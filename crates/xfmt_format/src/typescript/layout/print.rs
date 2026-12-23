@@ -1,13 +1,12 @@
 use memchr::memrchr;
 use xfmt_layout::{display_width, write_spaces};
 
+use crate::Widths;
+
 use super::doc::{
     BROKEN, Doc, ENCLOSING, Element, FLAT, FORCED, HUG, INEXACT, MIXED, MODES, TARGET_FORCED, Tag,
     kind,
 };
-
-const INDENT: usize = 2;
-const LIMIT: usize = 100;
 
 #[derive(Debug, Clone, Copy)]
 struct Frame {
@@ -34,18 +33,27 @@ pub(crate) struct Printer {
     column: usize,
     indent: usize,
     line_indent: usize,
+    widths: Widths,
+    /// The columns that the current line may take, which is no limit in some places.
     limit: usize,
     at_line_start: bool,
     remeasures: bool,
 }
 
 impl Printer {
-    pub(crate) fn print(&mut self, doc: &mut Doc, source: &[u8], indent: usize, out: &mut Vec<u8>) {
+    pub(crate) fn print(
+        &mut self,
+        doc: &mut Doc,
+        source: &[u8],
+        widths: Widths,
+        out: &mut Vec<u8>,
+    ) {
         self.frames.clear();
         self.frames.push(Frame::new(BROKEN));
         self.suffixes.clear();
-        (self.column, self.indent, self.line_indent) = (indent, indent, indent);
-        self.limit = LIMIT;
+        (self.column, self.indent, self.line_indent) = (0, 0, 0);
+        self.widths = widths;
+        self.limit = widths.line;
         self.at_line_start = true;
         self.remeasures = false;
         let mut at = 0;
@@ -144,12 +152,12 @@ impl Printer {
             }
             Tag::Indent => {
                 if applies(doc, element, self.mode()) {
-                    self.indent += INDENT;
+                    self.indent += self.widths.indent;
                 }
             }
             Tag::Dedent => {
                 if applies(doc, element, self.mode()) {
-                    self.indent = self.indent.saturating_sub(INDENT);
+                    self.indent = self.indent.saturating_sub(self.widths.indent);
                 }
             }
             Tag::Only => {
@@ -165,7 +173,7 @@ impl Printer {
                 }
             }
             Tag::Unlimited => self.limit = usize::MAX,
-            Tag::Limited => self.limit = LIMIT,
+            Tag::Limited => self.limit = self.widths.line,
         }
         at + 1
     }
@@ -290,7 +298,7 @@ impl Printer {
             return FLAT;
         }
         let width = doc.width_of_group(at) - "()".len() + ",".len();
-        if self.indent + INDENT + width <= self.limit {
+        if self.indent + self.widths.indent + width <= self.limit {
             return BROKEN;
         }
         self.hug_if_it_fits(doc, at)

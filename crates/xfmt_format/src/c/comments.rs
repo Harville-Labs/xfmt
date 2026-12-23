@@ -3,10 +3,13 @@ use xfmt_layout::write_spaces;
 
 use super::{
     line::column,
-    page::{LIMIT, Page},
+    page::Page,
     parse::may_continue_comment,
     token::{Kind, Token},
 };
+
+/// How far the lines of a comment can move, however narrow a line has to be.
+const MOST_COLUMNS: usize = 100;
 
 /// A comment that ends an output line, and so can be lined up with its neighbours.
 #[derive(Debug, Clone, Copy)]
@@ -32,8 +35,9 @@ pub(super) fn write(page: &mut Page, at: usize) {
     } else if memchr(b'\n', text).is_none() {
         page.out.extend_from_slice(text);
     } else {
-        let from = column(page.source, token).min(LIMIT);
-        block_comment(text, from, page.column.min(LIMIT), page.out);
+        let most = page.widths.line.max(MOST_COLUMNS);
+        let from = column(page.source, token).min(most);
+        block_comment(text, from, page.column.min(most), page.out);
     }
 }
 
@@ -100,6 +104,7 @@ pub(super) fn align(
     source: &[u8],
     tokens: &[Token],
     trailing: &[Trailing],
+    line_width: usize,
     out: &mut Vec<u8>,
     spare: &mut Vec<u8>,
 ) {
@@ -113,7 +118,7 @@ pub(super) fn align(
     };
     let mut breaks_next = true;
     for (index, comment) in trailing.iter().enumerate() {
-        let most = LIMIT.saturating_sub(comment.width).max(comment.column);
+        let most = line_width.saturating_sub(comment.width).max(comment.column);
         let follows = index > group.start && {
             let between = &out[trailing[index - 1].at..comment.at];
             memchr_iter(b'\n', between).take(2).count() == 1

@@ -1,7 +1,6 @@
 use super::{
     area::{Area, TooWide, Written},
     overflow::Bracketed,
-    parse::LIST_WIDTH,
     token::{DROPPED, Kind, MULTILINE},
     tree::{EXTRA, Id, NONE, Shape},
     writer::Writer,
@@ -179,7 +178,7 @@ impl Writer<'_> {
             open: node.op,
             close: node.end - 1,
             from: self.out.len(),
-            limit: LIST_WIDTH,
+            limit: self.limits.list,
             trailing: self.trailing(id),
             message: None,
             is_code: true,
@@ -195,7 +194,7 @@ impl Writer<'_> {
             open: node.op,
             close: node.end - 1,
             from: self.out.len(),
-            limit: LIST_WIDTH,
+            limit: self.limits.list,
             trailing: self.trailing(id),
             message: None,
             is_code: true,
@@ -214,7 +213,7 @@ impl Writer<'_> {
             open: node.op,
             close: node.end - 1,
             from,
-            limit: LIST_WIDTH,
+            limit: self.limits.list,
             trailing: self.trailing(id),
             message: None,
             is_code: true,
@@ -249,7 +248,7 @@ impl Writer<'_> {
             open: node.op,
             close: node.end - 1,
             from,
-            limit: LIST_WIDTH,
+            limit: self.limits.list,
             trailing: self.trailing(id),
             message: None,
             is_code: true,
@@ -268,7 +267,7 @@ impl Writer<'_> {
         let reserved = area.reserved();
         let beside = if self.is_multiline(from) {
             Area {
-                width: super::area::MAX_WIDTH,
+                width: self.max_width(),
                 offset: 0,
                 ..area
             }
@@ -355,7 +354,7 @@ impl Writer<'_> {
         if is_beside {
             return Ok(());
         }
-        let nested = Area::line(area.deeper().margin());
+        let nested = self.area(area.deeper().margin());
         self.new_line(nested.margin());
         self.node(value, nested)
     }

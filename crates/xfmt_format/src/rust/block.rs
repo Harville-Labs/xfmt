@@ -1,12 +1,9 @@
 use super::{
-    area::{Area, STEP, TooWide, Written},
+    area::{Area, TooWide, Written},
     token::Kind,
     tree::{EXTRA, IN_MACRO, Id, NONE, SPLIT, Shape},
     writer::Writer,
 };
-
-/// The widest `let a = b else { c };` that stays on one line.
-const LET_ELSE_WIDTH: usize = 50;
 
 impl Writer<'_> {
     /// Writes a block, on one line if it holds one short expression.
@@ -66,10 +63,10 @@ impl Writer<'_> {
         let start = self.point();
         self.put(b"{");
         let outer = std::mem::replace(&mut self.one_line_chain, false);
-        let written = self.statements(statements, margin + STEP);
+        let written = self.statements(statements, margin + self.step());
         self.one_line_chain = outer;
         written?;
-        self.close_block(close, margin + STEP, margin, false);
+        self.close_block(close, margin + self.step(), margin, false);
         if self.memory.wants(id, margin) {
             let piece = self.copy(start);
             self.memory.keep(id, margin, piece);
@@ -101,7 +98,12 @@ impl Writer<'_> {
         if first.is_some_and(|comment| comment.lines > 1) {
             self.blank_line();
         }
-        self.close_block(close, area.margin() + STEP, area.margin(), !keeps_line);
+        self.close_block(
+            close,
+            area.margin() + self.step(),
+            area.margin(),
+            !keeps_line,
+        );
         Ok(())
     }
 
@@ -161,7 +163,7 @@ impl Writer<'_> {
     pub(super) fn expression_statement(&mut self, id: Id, indent: usize, is_last: bool) -> Written {
         let node = self.tree_node(id);
         let value = self.kids(id)[0];
-        let area = Area::line(indent);
+        let area = self.area(indent);
         let inner = self.tree_node(value);
         let shape = inner.shape;
         let in_macro = inner.has(IN_MACRO);
@@ -224,7 +226,7 @@ impl Writer<'_> {
     fn let_statement(&mut self, id: Id, indent: usize) -> Written {
         let node = self.tree_node(id);
         let kids = self.kids(id);
-        let area = Area::line(indent);
+        let area = self.area(indent);
         if self.fits(node, area) {
             self.flat_node(node);
             return Ok(());
@@ -284,7 +286,7 @@ impl Writer<'_> {
         }
         self.put(b"else ");
         if is_beside && !self.is_multiline(start) && self.kids(block).len() <= 1 {
-            let limit = LET_ELSE_WIDTH.min(area.width);
+            let limit = self.limits.let_else.min(area.width);
             let used = self.columns(&self.out[start..]);
             let is_row = self.attempt(|writer| {
                 let from = writer.out.len();

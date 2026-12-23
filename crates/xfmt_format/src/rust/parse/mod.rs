@@ -13,12 +13,10 @@ mod pattern;
 mod statement;
 mod types;
 
-pub(super) use atom::FIELDS_WIDTH;
-pub(super) use expression::LIST_WIDTH;
-
 use super::{
     token::{DROPPED, Kind, RAW, SPACE, TIGHT, Token},
     tree::{FLAT, IN_MACRO, Id, NONE, Node, Shape, Tree, token_width, width},
+    widths::Limits,
 };
 use crate::Unformattable;
 
@@ -45,6 +43,7 @@ pub(super) struct Parser<'a> {
     macro_depth: usize,
     retries: usize,
     allows_struct: bool,
+    limits: Limits,
 }
 
 /// Where a node starts.
@@ -81,6 +80,7 @@ impl<'a> Parser<'a> {
         tokens: &'a mut [Token],
         tree: &'a mut Tree,
         waiting: &'a mut Vec<Id>,
+        limits: Limits,
     ) -> Self {
         tree.clear();
         waiting.clear();
@@ -96,6 +96,7 @@ impl<'a> Parser<'a> {
             macro_depth: 0,
             retries,
             allows_struct: true,
+            limits,
         }
     }
 

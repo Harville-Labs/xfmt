@@ -6,7 +6,8 @@ use super::{
     Place, Writer,
 };
 
-const LONGEST_SHORT_KEY: usize = 4;
+/// How much longer than the indentation a key can be before a break after it helps.
+const SHORT_KEY_OVERHANG: usize = 2;
 
 /// Both sides of anything that gives a value to a name.
 #[derive(Debug, Clone, Copy)]
@@ -195,7 +196,7 @@ impl Writer<'_> {
         }
         let has_short_key = node.kind == Kind::Property
             && !node.has(flag::COMPUTED)
-            && left_width <= LONGEST_SHORT_KEY;
+            && left_width <= self.widths.indent + SHORT_KEY_OVERHANG;
         let start = &self.source[right.start as usize..];
         if start.starts_with(b"this.")
             && self.is_member_chain(side.right)

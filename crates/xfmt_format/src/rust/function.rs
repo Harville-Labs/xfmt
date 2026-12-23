@@ -1,5 +1,5 @@
 use super::{
-    area::{Area, MAX_WIDTH, STEP, TooWide, Written},
+    area::{Area, TooWide, Written},
     list::{List, Tactic, Trailing},
     token::Kind,
     tree::{Id, Shape},
@@ -55,10 +55,9 @@ impl Writer<'_> {
             let used = self.columns(&self.out[start..name_start]) + indent;
             let overhead = if has_body { 4 } else { 2 };
             let area = Area {
-                width: MAX_WIDTH.saturating_sub(used + overhead),
-                indent,
-                align: 0,
+                width: self.max_width().saturating_sub(used + overhead),
                 offset: used,
+                ..self.area(indent)
             };
             self.generics_after(generics, name_start, area)?;
         }
@@ -79,18 +78,20 @@ impl Writer<'_> {
             (true, false) => 2,
             (false, _) => 1,
         };
-        let room = MAX_WIDTH.saturating_sub(used + output_width + overhead + ending);
+        let room = self
+            .max_width()
+            .saturating_sub(used + output_width + overhead + ending);
         let row = if is_split || breaks_output { 0 } else { room };
         let in_block = self.parameters(parameters, indent, row)?;
-        if is_empty && parts.output.is_none() && self.last_width(start) > MAX_WIDTH {
+        if is_empty && parts.output.is_none() && self.last_width(start) > self.max_width() {
             return Err(TooWide);
         }
         if let Some(output) = parts.output {
             let width = self.last_width(start) + indent + output_width + 1;
             let limit = match (is_empty, has_clause) {
-                (true, _) => MAX_WIDTH + 1,
-                (false, true) => MAX_WIDTH,
-                (false, false) => MAX_WIDTH - 2,
+                (true, _) => self.max_width() + 1,
+                (false, true) => self.max_width(),
+                (false, false) => self.max_width() - 2,
             };
             let moves = if in_block || is_empty && breaks_output {
                 false
@@ -113,18 +114,19 @@ impl Writer<'_> {
             return Ok(());
         };
         let first = self.tree_node(body).first;
-        let breaks = clause.is_some() || self.last_width(start) + indent + 2 > MAX_WIDTH;
+        let breaks = clause.is_some() || self.last_width(start) + indent + 2 > self.max_width();
         self.before_body(first, clause.is_some(), breaks, indent);
         let open = self.tree_node(body).op;
         let is_bare = self.kids(body).is_empty() && !self.has_comments(open, open + 1);
-        if is_bare && (self.is_multiline(start) || self.last_width(start) + indent + 2 > MAX_WIDTH)
+        if is_bare
+            && (self.is_multiline(start) || self.last_width(start) + indent + 2 > self.max_width())
         {
             self.put(b"{");
             self.new_line(indent);
             self.put(b"}");
             return Ok(());
         }
-        self.block_in_lines(body, Area::line(indent))
+        self.block_in_lines(body, self.area(indent))
     }
 
     /// Returns the width of `-> Type`, or 0 and `true` when the type spans lines.
@@ -133,7 +135,7 @@ impl Writer<'_> {
             return Ok((0, false));
         };
         let node = self.tree_node(output);
-        let area = Area::line(indent).after(3)?;
+        let area = self.area(indent).after(3)?;
         if self.fits(node, area) {
             return Ok((self.node_width(node) + 3, false));
         }
@@ -168,7 +170,7 @@ impl Writer<'_> {
             self.put(b")");
             return Ok(false);
         }
-        let nested = Area::line(indent + STEP).before(1)?;
+        let nested = self.area(indent + self.step()).before(1)?;
         let list = List {
             items: kids,
             open: node.op,
@@ -193,7 +195,7 @@ impl Writer<'_> {
         } else {
             Trailing::InColumn
         };
-        self.new_line(indent + STEP);
+        self.new_line(indent + self.step());
         self.list(List {
             tactic: Tactic::Column,
             trailing,
@@ -211,7 +213,7 @@ impl Writer<'_> {
         }
         let area = if moves {
             self.new_line(indent);
-            Area::line(indent)
+            self.area(indent)
         } else {
             self.put(b" ");
             let used = if self.is_multiline(start) {
@@ -219,7 +221,7 @@ impl Writer<'_> {
             } else {
                 self.last_width(start)
             };
-            let line = Area::line(indent);
+            let line = self.area(indent);
             let wider = Area {
                 width: line.width + 1,
                 ..line
@@ -250,10 +252,10 @@ impl Writer<'_> {
         if place == Clause::Whole && kids.len() == 1 && comments.is_empty() {
             let is_row = self.attempt(|writer| {
                 writer.put(b" where ");
-                let area = Area::line(indent + STEP).before(1)?;
+                let area = writer.area(indent + writer.step()).before(1)?;
                 writer.predicate(kids[0], area)?;
                 let width = writer.columns(&writer.out[start..]) + indent + 3;
-                let is_fine = !writer.is_multiline(start) && width <= MAX_WIDTH;
+                let is_fine = !writer.is_multiline(start) && width <= writer.max_width();
                 if is_fine { Ok(()) } else { Err(TooWide) }
             });
             if is_row {
@@ -266,7 +268,7 @@ impl Writer<'_> {
             self.new_line(indent)
         }
         self.put(b"where");
-        let area = Area::line(indent + STEP).before(1)?;
+        let area = self.area(indent + self.step()).before(1)?;
         self.new_line(area.margin());
         let list = List {
             items: kids,

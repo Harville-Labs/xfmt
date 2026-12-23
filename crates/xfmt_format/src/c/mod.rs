@@ -31,6 +31,7 @@ use token::Token;
 
 use crate::{Style, Unformattable};
 
+const USUAL_INDENT: usize = 4;
 const BYTE_ORDER_MARK: &[u8] = b"\xEF\xBB\xBF";
 
 /// Formats C and C++, reusing its buffers between files.
@@ -60,13 +61,14 @@ impl Unit {
         style: Style,
         out: &mut Vec<u8>,
     ) -> Result<(), Unformattable> {
+        let widths = style.widths(USUAL_INDENT);
         self.tokens.clear();
         Lexer::new(source, self.is_cpp).run(&mut self.tokens)?;
         Parser::new(source, &mut self.tokens, &mut self.outline).run()?;
         let (lines, lists) = (&self.outline.lines, &self.outline.lists);
         for line in lines {
             Reader::new(&mut self.tokens, &mut self.contexts, line, self.is_cpp).run();
-            measure::measure(source, &mut self.tokens, lines, lists, line);
+            measure::measure(source, &mut self.tokens, lines, lists, line, widths.line);
         }
         self.trailing.clear();
         let mut page = Page {
@@ -79,6 +81,7 @@ impl Unit {
             directives: &mut self.directives,
             column: 0,
             is_cpp: self.is_cpp,
+            widths,
             hug: style.hug,
             pending: None,
             after_comment: false,
@@ -86,7 +89,14 @@ impl Unit {
             breaks: 0,
         };
         page.document();
-        comments::align(source, &self.tokens, &self.trailing, out, &mut self.spare);
+        comments::align(
+            source,
+            &self.tokens,
+            &self.trailing,
+            widths.line,
+            out,
+            &mut self.spare,
+        );
         if source.starts_with(BYTE_ORDER_MARK) {
             out.splice(0..0, BYTE_ORDER_MARK.iter().copied());
         }

@@ -1,5 +1,4 @@
 use super::{
-    area::STEP,
     token::{Comment, Kind},
     writer::Writer,
 };
@@ -53,7 +52,7 @@ impl Writer<'_> {
         let columns = lines()
             .skip(1)
             .filter(is_movable)
-            .map(|(line, ..)| indentation(line));
+            .map(|(line, ..)| self.indentation(line));
         let least = columns.min().unwrap_or(0);
         let mut keeps = false;
         for (index, (line, _, ends_in)) in lines().enumerate() {
@@ -66,7 +65,7 @@ impl Writer<'_> {
             } else if content.is_empty() {
                 self.new_line(0);
             } else {
-                self.new_line(margin + indentation(line).saturating_sub(least));
+                self.new_line(margin + self.indentation(line).saturating_sub(least));
                 self.put(content);
             }
             keeps = ends_in;
@@ -140,7 +139,7 @@ impl Writer<'_> {
     fn source_column(&self, at: u32) -> usize {
         let before = &self.source[..at as usize];
         let line = memchr::memrchr(b'\n', before).map_or(0, |end| end + 1);
-        indentation(&before[line..])
+        self.indentation(&before[line..])
     }
 
     /// Writes the comments before a closing brace, then the brace on its own line.
@@ -154,17 +153,17 @@ impl Writer<'_> {
         self.new_line(outer);
         self.put(b"}");
     }
-}
 
-/// Counts the columns that a line starts with, where a tab moves to the next multiple of 4.
-fn indentation(line: &[u8]) -> usize {
-    let mut width = 0;
-    for byte in line {
-        match byte {
-            b' ' => width += 1,
-            b'\t' => width += STEP,
-            _ => break,
+    /// Counts the columns that a line starts with, where a tab counts as one level.
+    fn indentation(&self, line: &[u8]) -> usize {
+        let mut width = 0;
+        for byte in line {
+            match byte {
+                b' ' => width += 1,
+                b'\t' => width += self.step(),
+                _ => break,
+            }
         }
+        width
     }
-    width
 }

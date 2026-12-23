@@ -14,7 +14,7 @@ mod yaml;
 
 pub use mistakes::{Mistake, MistakeFinder};
 
-use std::fmt;
+use std::{fmt, ops::RangeInclusive};
 
 use memchr::memchr;
 use xfmt_syntax::{Grammar, Scanner, Span, Syntax};
@@ -22,17 +22,46 @@ use xfmt_syntax::{Grammar, Scanner, Span, Syntax};
 /// The license of gofmt, whose algorithm the Go formatter follows.
 pub const GO_LICENSE: &str = include_str!("go/LICENSE");
 
-/// Layout choices that differ from Ruff's.
+/// Layout choices that a project, or a comparison with another formatter, makes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Style {
     /// Lets a sole bracketed item share its line with the brackets around it.
     pub hug: bool,
+    /// How many spaces one level is indented by, or `None` for what the language usually has.
+    pub indent_width: Option<usize>,
+    /// How many columns a line may have.
+    pub line_width: usize,
+}
+
+impl Style {
+    /// YAML has a single digit for the indentation of a `|` block, so it can't go past 9.
+    pub const INDENT_WIDTHS: RangeInclusive<usize> = 1..=8;
+    /// Below 40, a few levels of 8 spaces leave no room for code.
+    pub const LINE_WIDTHS: RangeInclusive<usize> = 40..=320;
+
+    fn widths(self, usual_indent: usize) -> Widths {
+        Widths {
+            indent: self.indent_width.unwrap_or(usual_indent),
+            line: self.line_width,
+        }
+    }
 }
 
 impl Default for Style {
     fn default() -> Self {
-        Self { hug: true }
+        Self {
+            hug: true,
+            indent_width: None,
+            line_width: 100,
+        }
     }
+}
+
+/// The columns that one level of indentation and a whole line take in one language.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+struct Widths {
+    indent: usize,
+    line: usize,
 }
 
 /// Why a file was left alone.
@@ -158,7 +187,7 @@ impl Formatter {
             Language::Css(document) => document.format(source, self.style, out),
             Language::Json(document) => document.format(source, self.style, out),
             Language::Python(suite) => suite.format(&self.scanner, source, spans, self.style, out),
-            Language::Rust(file) => file.format(source, out),
+            Language::Rust(file) => file.format(source, self.style, out),
             Language::Shell(shell) => shell.format(source, self.style, out),
             Language::Toml(document) => document.format(source, self.style, out),
             Language::TypeScript(script) => script.format(source, self.style, out),

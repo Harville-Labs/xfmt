@@ -1,5 +1,5 @@
 use super::{
-    page::{INDENT, LIMIT, Page},
+    page::Page,
     shape::Shape,
     token::{Kind, Role},
 };
@@ -16,17 +16,15 @@ pub(super) struct Room {
     pub tail: usize,
 }
 
-impl Room {
-    pub fn new(indent: usize, tail: usize) -> Self {
-        Self {
+impl Page<'_> {
+    pub fn room(&self, indent: usize, tail: usize) -> Room {
+        Room {
             indent,
-            operators: indent + INDENT,
+            operators: indent + self.widths.indent,
             tail,
         }
     }
-}
 
-impl Page<'_> {
     /// Writes `from..=to`, breaking it by its structure when it is too wide.
     pub fn range(&mut self, from: usize, to: usize, room: Room) {
         let mut from = from;
@@ -169,29 +167,29 @@ impl Page<'_> {
         }
     }
 
-    fn operand_room(room: Room) -> Room {
-        Room::new(room.operators, room.tail)
+    fn operand_room(&self, room: Room) -> Room {
+        self.room(room.operators, room.tail)
     }
 
-    fn deeper(room: Room) -> Room {
-        Room::new(room.indent + INDENT, room.tail)
+    fn deeper(&self, room: Room) -> Room {
+        self.room(room.indent + self.widths.indent, room.tail)
     }
 
     fn bases(&mut self, from: usize, colon: usize, to: usize, room: Room) {
         self.range(from, colon - 1, Room { tail: 0, ..room });
-        let inner = Self::deeper(room);
+        let inner = self.deeper(room);
         self.newline_before(colon, inner.indent);
         if self.fits(colon, to, room.tail) {
             return self.flat(colon, to, inner.indent);
         }
         self.put(colon, inner.indent);
         let indent = inner.indent + 2;
-        self.items(colon + 1, to, Room::new(indent, room.tail), Kind::Comma);
+        self.items(colon + 1, to, self.room(indent, room.tail), Kind::Comma);
     }
 
     /// Writes `int a, b, c` with as many variables on each line as fit.
     fn declarators(&mut self, from: usize, to: usize, room: Room) {
-        let inner = Self::deeper(room);
+        let inner = self.deeper(room);
         let mut at = from;
         while at <= to {
             let end = self.part_end(at, to, Kind::Comma);
@@ -207,18 +205,23 @@ impl Page<'_> {
 
     fn assignment(&mut self, from: usize, at: usize, to: usize, room: Room) {
         self.sequence(from, at - 1, Room { tail: 2, ..room });
-        self.put(at, room.indent + INDENT);
+        self.put(at, room.indent + self.widths.indent);
         let value = at + 1;
         if value > to {
             return;
         }
-        let inner = Self::deeper(room);
+        let inner = self.deeper(room);
         let first = &self.tokens[value];
         let stays = first.kind == Kind::OpenBrace || first.role == Role::LambdaOpen;
         let is_whole = self.is_whole(value, to);
         let next_line = inner.indent + self.width(value, to) + room.tail;
         let is_text = first.kind == Kind::String && !is_whole;
-        if is_text || is_whole && !stays && next_line <= LIMIT && !self.fits(value, to, room.tail) {
+        if is_text
+            || is_whole
+                && !stays
+                && next_line <= self.widths.line
+                && !self.fits(value, to, room.tail)
+        {
             self.newline_before(value, inner.indent);
             return self.range(value, to, inner);
         }
@@ -226,7 +229,7 @@ impl Page<'_> {
     }
 
     fn ternary(&mut self, from: usize, to: usize, room: Room) {
-        let inner = Self::operand_room(room);
+        let inner = self.operand_room(room);
         let mut start = from;
         let mut at = from;
         while at <= to {
@@ -252,11 +255,11 @@ impl Page<'_> {
         }
         let room = Room { tail: 0, ..room };
         if start == from && self.tokens[start].kind == Kind::OpenParen {
-            self.range(start, end - 1, Room::new(room.operators, 0));
+            self.range(start, end - 1, self.room(room.operators, 0));
         } else if start == from {
             self.range(start, end - 1, room);
         } else {
-            self.last_operand(start, end - 1, Self::operand_room(room));
+            self.last_operand(start, end - 1, self.operand_room(room));
         }
     }
 
@@ -267,7 +270,7 @@ impl Page<'_> {
 
     /// Writes a line for each operand of the loosest operator.
     fn operands(&mut self, from: usize, to: usize, room: Room, precedence: u8) {
-        let inner = Self::operand_room(room);
+        let inner = self.operand_room(room);
         let mut start = from;
         let mut at = from;
         while at <= to {
@@ -309,7 +312,7 @@ impl Page<'_> {
     }
 
     fn chain(&mut self, from: usize, to: usize, room: Room) {
-        let inner = Self::operand_room(room);
+        let inner = self.operand_room(room);
         let mut start = from;
         let mut at = from;
         while at <= to {
@@ -333,7 +336,7 @@ impl Page<'_> {
 
     /// Writes tokens one after another, breaking the brackets that don't fit.
     fn sequence(&mut self, from: usize, to: usize, room: Room) {
-        let mut wrap = room.indent + if from == to { 0 } else { INDENT };
+        let mut wrap = room.indent + if from == to { 0 } else { self.widths.indent };
         if self.tokens[from].kind == Kind::String {
             wrap = self.column;
         }

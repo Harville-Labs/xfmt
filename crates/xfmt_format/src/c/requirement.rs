@@ -1,6 +1,5 @@
 use super::{
-    layout::Room,
-    page::{INDENT, Page},
+    page::Page,
     token::{Kind, Role},
 };
 
@@ -10,10 +9,10 @@ impl Page<'_> {
         let Some(next) = self.after_requirement(first, last) else {
             return first;
         };
-        let inner = indent + INDENT;
+        let inner = indent + self.widths.indent;
         xfmt_layout::write_spaces(self.out, inner.saturating_sub(self.column));
         self.column = inner;
-        self.range(first, next - 1, Room::new(inner, 0));
+        self.range(first, next - 1, self.room(inner, 0));
         self.newline(indent, false);
         next
     }

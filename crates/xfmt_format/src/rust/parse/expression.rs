@@ -7,9 +7,6 @@ use super::{
     operator::{ASSIGN, CAST, COMPARE, OR, Operator, RANGE},
 };
 
-/// The widest list of arguments, array or chain that stays on one line.
-pub(in super::super) const LIST_WIDTH: usize = 60;
-
 impl Parser<'_> {
     pub(super) fn expression(&mut self) -> Parsed {
         self.enter()?;
@@ -296,7 +293,7 @@ impl Parser<'_> {
 
     /// Whether a list of arguments this wide stays on one line, wherever it is.
     pub(super) fn fits_in_row(&self, waiting: usize, width: usize) -> bool {
-        width <= LIST_WIDTH
+        width <= self.limits.list
             || match self.waiting[waiting..] {
                 [] => true,
                 [only] => !self.tree.is_nested_call(self.tokens, only),
@@ -333,7 +330,7 @@ impl Parser<'_> {
         Ok(self.close(
             mark,
             Shape::Chain,
-            flat_if(items < 2 || width <= LIST_WIDTH),
+            flat_if(items < 2 || width <= self.limits.list),
             NONE,
         ))
     }

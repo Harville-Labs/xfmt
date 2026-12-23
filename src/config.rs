@@ -2,13 +2,14 @@ use std::{
     collections::BTreeSet,
     fmt, fs, io,
     num::NonZero,
-    ops::Range,
+    ops::{Range, RangeInclusive},
     path::{Path, PathBuf},
 };
 
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use serde::Deserialize;
 use toml::Spanned;
+use xfmt_format::Style;
 use xfmt_lint::{Limits, Rule};
 
 use crate::endings::Ending;
@@ -21,6 +22,8 @@ struct Settings {
     #[serde(default)]
     safety_comments: bool,
     line_endings: Option<Ending>,
+    indent_width: Option<Spanned<i64>>,
+    line_width: Option<Spanned<i64>>,
     #[serde(default)]
     limits: LimitSettings,
     #[serde(default)]
@@ -48,6 +51,7 @@ impl LimitSettings {
                 .function_lines
                 .map_or(default.function_lines, NonZero::get),
             parameters: self.parameters.map_or(default.parameters, NonZero::get),
+            ..default
         }
     }
 }
@@ -75,6 +79,7 @@ struct Target {
 pub(crate) struct Config {
     pub(crate) keeps_safety_comments: bool,
     pub(crate) line_endings: Option<Ending>,
+    pub(crate) style: Style,
     pub(crate) limits: Limits,
     root: PathBuf,
     targets: Vec<Target>,
@@ -211,6 +216,7 @@ fn parse(text: &str, root: PathBuf, targets: Vec<Target>) -> Result<Config, Mist
         message: error.message().to_owned(),
         excerpt: Some(error.to_string()),
     })?;
+    let style = style(&settings)?;
     let exclude = globs(&settings.exclude)?;
     let allowances = settings
         .allow
@@ -236,12 +242,50 @@ fn parse(text: &str, root: PathBuf, targets: Vec<Target>) -> Result<Config, Mist
     Ok(Config {
         keeps_safety_comments: settings.safety_comments,
         line_endings: settings.line_endings,
-        limits: settings.limits.limits(),
+        style,
+        limits: Limits {
+            line_width: style.line_width,
+            ..settings.limits.limits()
+        },
         root,
         targets,
         exclude: Some(exclude),
         allowances,
     })
+}
+
+fn style(settings: &Settings) -> Result<Style, Mistake> {
+    let default = Style::default();
+    let indent_width = settings
+        .indent_width
+        .as_ref()
+        .map(|width| within("indent-width", width, &Style::INDENT_WIDTHS))
+        .transpose()?;
+    let line_width = settings
+        .line_width
+        .as_ref()
+        .map(|width| within("line-width", width, &Style::LINE_WIDTHS))
+        .transpose()?;
+    Ok(Style {
+        indent_width,
+        line_width: line_width.unwrap_or(default.line_width),
+        ..default
+    })
+}
+
+fn within(
+    key: &str,
+    value: &Spanned<i64>,
+    allowed: &RangeInclusive<usize>,
+) -> Result<usize, Mistake> {
+    usize::try_from(*value.get_ref())
+        .ok()
+        .filter(|value| allowed.contains(value))
+        .ok_or_else(|| {
+            let (least, most) = (allowed.start(), allowed.end());
+            let message = format!("`{key}` has to be a number from {least} to {most}.");
+            Mistake::at(value, message)
+        })
 }
 
 fn globs(patterns: &[Spanned<String>]) -> Result<Gitignore, Mistake> {

@@ -167,6 +167,7 @@ fn pass(
                 allowed: &config.allowed_rules(path),
                 keeps_safety_comments: config.keeps_safety_comments,
                 limits: config.limits,
+                style: config.style,
                 ending: Some(ending),
             };
             match worker.process(&job, formatters[index].as_mut(), mode, votes) {

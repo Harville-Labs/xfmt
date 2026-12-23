@@ -1,15 +1,12 @@
 use super::{
-    area::{Area, STEP, TooWide, Written},
+    area::{Area, TooWide, Written},
     token::{Kind, MULTILINE},
     tree::{NONE, Node, Shape},
     writer::Writer,
 };
 
-/// The widest list of arguments that stays on one line in an attribute.
-const ATTRIBUTE_WIDTH: usize = 70;
-
-/// The widest line that a list of derived traits may end on.
-const DERIVES_WIDTH: usize = 96;
+/// What closes a list of derived traits, and what rustfmt leaves free after it.
+const DERIVES_END: usize = 4;
 
 impl Writer<'_> {
     /// Writes the attributes before some code and moves to where the code goes.
@@ -170,21 +167,21 @@ impl Writer<'_> {
         self.put(b"#[derive(");
         self.names(&names, b", ");
         let width = self.columns(&self.out[start.at..]) + 2;
-        if width + margin <= DERIVES_WIDTH {
+        if width + margin <= self.max_width() - DERIVES_END {
             self.put(b")]");
             return Ok(());
         }
         self.back(start);
         self.put(b"#[derive(");
-        self.new_line(margin + STEP);
+        self.new_line(margin + self.step());
         let from = self.out.len();
         self.names(&names, b", ");
-        let is_wide = self.columns(&self.out[from..]) + margin + STEP > super::area::MAX_WIDTH;
+        let is_wide = self.columns(&self.out[from..]) + margin + self.step() > self.max_width();
         if is_wide {
             self.out.truncate(from);
             for (index, &(start, end)) in names.iter().enumerate() {
                 if index > 0 {
-                    self.new_line(margin + STEP);
+                    self.new_line(margin + self.step());
                 }
                 self.names(&[(start, end)], b"");
                 self.put(b",");
@@ -217,7 +214,7 @@ impl Writer<'_> {
         for at in first..=open {
             self.put(self.text(at));
         }
-        let area = Area::line(margin).after((open - first) as usize + 1)?;
+        let area = self.area(margin).after((open - first) as usize + 1)?;
         let next = self.meta(open + 1, end - 1, area)?;
         if next != end - 1 {
             return Err(TooWide);
@@ -289,7 +286,7 @@ impl Writer<'_> {
         while at < end && self.token(at).kind != Kind::CloseParen {
             items.push(at);
             let start = self.point();
-            at = self.meta_item(at, end, Area::line(0))?;
+            at = self.meta_item(at, end, self.area(0))?;
             self.back(start);
             has_comma = self.token(at).kind == Kind::Comma;
             if has_comma {
@@ -312,7 +309,7 @@ impl Writer<'_> {
         let limit = if items.len() == 1 {
             row
         } else {
-            row.min(ATTRIBUTE_WIDTH)
+            row.min(self.limits.attribute)
         };
         let fits = if self.is_multiline(content.at) {
             items.len() == 1 && self.first_width(content.at) <= row

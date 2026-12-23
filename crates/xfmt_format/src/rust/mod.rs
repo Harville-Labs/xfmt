@@ -31,10 +31,13 @@ mod token;
 mod tree;
 mod types;
 mod verify;
+mod widths;
 mod words;
 mod writer;
 
-use crate::Unformattable;
+use crate::{Style, Unformattable};
+
+const USUAL_INDENT: usize = 4;
 
 #[derive(Default)]
 pub(crate) struct File {
@@ -45,14 +48,31 @@ pub(crate) struct File {
 }
 
 impl File {
-    pub(crate) fn format(&mut self, source: &[u8], out: &mut Vec<u8>) -> Result<(), Unformattable> {
+    pub(crate) fn format(
+        &mut self,
+        source: &[u8],
+        style: Style,
+        out: &mut Vec<u8>,
+    ) -> Result<(), Unformattable> {
+        let limits = widths::Limits::new(style.widths(USUAL_INDENT));
         lex::lex(source, &mut self.tokens, &mut self.comments)?;
-        let mut parser =
-            parse::Parser::new(source, &mut self.tokens, &mut self.tree, &mut self.waiting);
+        let mut parser = parse::Parser::new(
+            source,
+            &mut self.tokens,
+            &mut self.tree,
+            &mut self.waiting,
+            limits,
+        );
         let root = parser.file()?;
         let taken = std::mem::take(out);
-        let mut writer =
-            writer::Writer::new(source, &self.tokens, &self.comments, &self.tree, taken);
+        let mut writer = writer::Writer::new(
+            source,
+            &self.tokens,
+            &self.comments,
+            &self.tree,
+            limits,
+            taken,
+        );
         writer.file(root);
         let mut moved = std::mem::take(&mut writer.moved);
         *out = writer.out;

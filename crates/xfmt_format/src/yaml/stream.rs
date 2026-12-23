@@ -1,4 +1,5 @@
 use super::{
+    USUAL_INDENT,
     event::{Event, Kind},
     mistakes::Finder,
     parse::{Buffers, Parser},
@@ -17,6 +18,7 @@ pub(crate) struct Stream {
     new_events: Vec<Event>,
     buffers: Buffers,
     rows: Rows,
+    columns: Vec<usize>,
 }
 
 impl Stream {
@@ -74,6 +76,8 @@ impl Stream {
             source,
             out,
             rows: &mut self.rows,
+            columns: &mut self.columns,
+            widths: style.widths(USUAL_INDENT),
             follows_oracle: !style.hug,
         };
         writer.write(&self.events)?;

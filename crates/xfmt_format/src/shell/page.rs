@@ -1,10 +1,11 @@
 use super::{
-    INDENT, WIDTH,
+    USUAL_INDENT,
     align::{self, Comments},
     arithmetic,
     level::Levels,
     token::{Kind, Token},
 };
+use crate::{Style, Widths};
 
 /// The text written so far, and what the end of its last line depends on.
 pub(super) struct Page<'a> {
@@ -13,6 +14,7 @@ pub(super) struct Page<'a> {
     out: &'a mut Vec<u8>,
     pub(super) levels: Levels,
     comments: Comments,
+    widths: Widths,
     /// The number of the line being written.
     pub(super) line: usize,
     line_start: usize,
@@ -24,7 +26,12 @@ pub(super) struct Page<'a> {
 }
 
 impl<'a> Page<'a> {
-    pub(super) fn new(source: &'a [u8], tokens: &'a [Token], out: &'a mut Vec<u8>) -> Self {
+    pub(super) fn new(
+        source: &'a [u8],
+        tokens: &'a [Token],
+        out: &'a mut Vec<u8>,
+        style: Style,
+    ) -> Self {
         out.clear();
         out.reserve(source.len() + source.len() / 16);
         Self {
@@ -33,6 +40,7 @@ impl<'a> Page<'a> {
             out,
             levels: Levels::default(),
             comments: Comments::default(),
+            widths: style.widths(USUAL_INDENT),
             line: 0,
             line_start: 0,
             must_break: false,
@@ -111,7 +119,8 @@ impl<'a> Page<'a> {
         }
         self.line_start = self.out.len();
         let level = self.levels.use_current();
-        self.out.resize(self.out.len() + level * INDENT, b' ');
+        self.out
+            .resize(self.out.len() + level * self.widths.indent, b' ');
     }
 
     pub(super) fn is_at_line_start(&self) -> bool {
@@ -158,6 +167,8 @@ impl<'a> Page<'a> {
 
     /// Returns how many columns are left on the line.
     pub(super) fn room(&self) -> usize {
-        WIDTH.saturating_sub(align::width(&self.out[self.line_start..]))
+        self.widths
+            .line
+            .saturating_sub(align::width(&self.out[self.line_start..]))
     }
 }

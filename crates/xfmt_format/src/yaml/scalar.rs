@@ -2,7 +2,7 @@ use memchr::{memchr, memmem};
 use xfmt_layout::write_spaces;
 
 use super::{
-    INDENT,
+    USUAL_INDENT,
     reader::{fail, line_end, skip_spaces},
     value::has_template,
 };
@@ -93,21 +93,21 @@ pub(super) fn block_end(
     if header.chomping == Some(b'+') {
         end = last_blank.min(source.len());
     }
-    Ok((end, column.unwrap_or(parent + INDENT)))
+    Ok((end, column.unwrap_or(parent + USUAL_INDENT)))
 }
 
 /// Writes a `|` or `>` scalar with its text at another column.
 pub(super) fn write_block(
     text: &[u8],
     column: usize,
-    indent: usize,
+    (indent, indent_width): (usize, usize),
     comment_gap: usize,
     out: &mut Vec<u8>,
 ) -> Result<(), Unformattable> {
     let header = header(text, 0)?;
     out.push(header.opener);
     if header.indentation > 0 {
-        out.push(b'0' + INDENT as u8);
+        out.push(b'0' + indent_width as u8);
     }
     out.extend(header.chomping);
     if let Some(comment) = header.comment {

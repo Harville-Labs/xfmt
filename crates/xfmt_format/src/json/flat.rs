@@ -1,6 +1,6 @@
 use xfmt_layout::display_width;
 
-use super::{WIDTH, reader::Reader};
+use super::reader::Reader;
 
 /// What the items of an array are. Prettier always breaks one that holds only objects, or only
 /// arrays, with more than one item each.
@@ -23,6 +23,7 @@ struct Open {
 #[derive(Default)]
 pub(super) struct Flat {
     open: Vec<Open>,
+    pub(super) line_width: usize,
 }
 
 impl Flat {
@@ -78,7 +79,7 @@ impl Flat {
                         write_key(reader, out)?;
                     }
                     column += out.len() - length;
-                    if column > WIDTH {
+                    if column > self.line_width {
                         return None;
                     }
                     continue;
@@ -90,7 +91,8 @@ impl Flat {
             }
             self.after_item(reader, follows_oracle, out)?;
             column += display_width(&out[length..]);
-            if column + usize::from(!self.open.is_empty() || reader.has_item_after_comma()) > WIDTH
+            if column + usize::from(!self.open.is_empty() || reader.has_item_after_comma())
+                > self.line_width
             {
                 return None;
             }

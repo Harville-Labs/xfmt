@@ -1,7 +1,4 @@
-/// The widest line.
-pub(super) const MAX_WIDTH: usize = 100;
-/// How far one level is indented.
-pub(super) const STEP: usize = 4;
+use super::widths::Page;
 
 /// The code does not fit in the room it was given.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -12,6 +9,7 @@ pub(super) type Written<T = ()> = Result<T, TooWide>;
 /// The room that some code has, starting where the cursor is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Area {
+    pub(super) page: Page,
     /// Columns left on this line.
     pub(super) width: usize,
     /// The indentation of the lines that follow.
@@ -24,9 +22,10 @@ pub(super) struct Area {
 
 impl Area {
     /// A whole line at some indentation.
-    pub(super) fn line(indent: usize) -> Self {
+    pub(super) fn line(page: Page, indent: usize) -> Self {
         Self {
-            width: MAX_WIDTH.saturating_sub(indent),
+            page,
+            width: page.line().saturating_sub(indent),
             indent,
             align: 0,
             offset: 0,
@@ -35,7 +34,7 @@ impl Area {
 
     /// The line at the indentation this area has.
     pub(super) fn own_line(self) -> Self {
-        let width = MAX_WIDTH.saturating_sub(self.margin());
+        let width = self.page.line().saturating_sub(self.margin());
         Self {
             width,
             offset: self.align,
@@ -55,12 +54,12 @@ impl Area {
 
     /// Columns kept for what follows on the same line.
     pub(super) fn reserved(self) -> usize {
-        MAX_WIDTH.saturating_sub(self.used() + self.width)
+        self.page.line().saturating_sub(self.used() + self.width)
     }
 
     pub(super) fn whole_width(self) -> Self {
         Self {
-            width: MAX_WIDTH.saturating_sub(self.margin()),
+            width: self.page.line().saturating_sub(self.margin()),
             ..self
         }
     }
@@ -96,14 +95,14 @@ impl Area {
     pub(super) fn deeper(self) -> Self {
         if self.align == 0 {
             Self {
-                indent: self.indent + STEP,
+                indent: self.indent + self.page.step(),
                 offset: 0,
                 ..self
             }
         } else {
             Self {
-                align: self.align + STEP,
-                offset: self.align + STEP,
+                align: self.align + self.page.step(),
+                offset: self.align + self.page.step(),
                 ..self
             }
         }

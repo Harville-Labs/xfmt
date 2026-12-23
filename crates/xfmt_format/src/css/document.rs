@@ -1,7 +1,7 @@
 use xfmt_layout::write_spaces;
 
 use super::{
-    BYTE_ORDER_MARK, INDENT,
+    BYTE_ORDER_MARK, USUAL_INDENT,
     atom::{Atoms, Place, Shape},
     lex::{Lexer, is_space, name_end},
     params::Params,
@@ -24,6 +24,7 @@ pub(crate) struct Document {
 struct Writer<'a, 'b> {
     sheet: Sheet<'a>,
     parts: &'b mut Document,
+    indent_width: usize,
     out: &'b mut Vec<u8>,
 }
 
@@ -35,6 +36,8 @@ impl Document {
         out: &mut Vec<u8>,
     ) -> Result<(), Unformattable> {
         self.values.follows_oracle = !style.hug;
+        let widths = style.widths(USUAL_INDENT);
+        self.atoms.start(widths);
         let start = if source.starts_with(BYTE_ORDER_MARK) {
             BYTE_ORDER_MARK.len()
         } else {
@@ -50,6 +53,7 @@ impl Document {
         Writer {
             sheet,
             parts: self,
+            indent_width: widths.indent,
             out,
         }
         .write()?;
@@ -70,6 +74,7 @@ impl<'a> Writer<'a, '_> {
         while let Some(piece) = self.sheet.next()? {
             let opens = piece.kind == PieceKind::Statement(End::Block);
             let depth = self.sheet.depth - usize::from(opens);
+            let indent = depth * self.indent_width;
             let shares_line = piece.kind == PieceKind::Comment && piece.newlines == 0 && !is_first;
             if shares_line {
                 self.out.push(b' ');
@@ -77,7 +82,7 @@ impl<'a> Writer<'a, '_> {
                 let has_blank = piece.newlines > 1 && !is_first && piece.kind != PieceKind::Close;
                 self.out
                     .extend_from_slice(if has_blank { b"\n\n" } else { b"\n" });
-                write_spaces(self.out, depth * INDENT);
+                write_spaces(self.out, indent);
             }
             is_first = opens;
             match piece.kind {
@@ -94,16 +99,16 @@ impl<'a> Writer<'a, '_> {
                 }
                 PieceKind::Statement(End::Block) => {
                     if piece.text.starts_with(b"@") {
-                        self.at_rule(piece, b" {", depth * INDENT);
+                        self.at_rule(piece, b" {", indent);
                     } else {
-                        self.selector(piece, depth * INDENT);
+                        self.selector(piece, indent);
                     }
                 }
                 PieceKind::Statement(_) => {
                     if piece.text.starts_with(b"@") {
-                        self.at_rule(piece, b";", depth * INDENT);
+                        self.at_rule(piece, b";", indent);
                     } else {
-                        self.declaration(piece, depth * INDENT)?;
+                        self.declaration(piece, indent)?;
                     }
                 }
             }

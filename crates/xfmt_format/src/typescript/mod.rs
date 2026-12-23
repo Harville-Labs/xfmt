@@ -19,10 +19,11 @@ use self::{
     verify::{Parsed, Work, verify},
     write::Writer,
 };
-use crate::{Style, Unformattable};
+use crate::{Style, Unformattable, Widths};
 
 /// How often the result of a statement is laid out again before giving up on it.
 const MOST_PASSES: usize = 4;
+const USUAL_INDENT: usize = 2;
 const BYTE_ORDER_MARK: &[u8] = b"\xEF\xBB\xBF";
 
 /// Everything that decides a layout, other than the code.
@@ -30,6 +31,12 @@ const BYTE_ORDER_MARK: &[u8] = b"\xEF\xBB\xBF";
 pub(crate) struct Setting {
     pub(crate) dialect: Dialect,
     pub(crate) style: Style,
+}
+
+impl Setting {
+    fn widths(self) -> Widths {
+        self.style.widths(USUAL_INDENT)
+    }
 }
 
 pub(crate) struct Script {
@@ -99,14 +106,7 @@ impl Script {
             &mut self.pieces,
         )?;
         let (tree, comments) = (&self.tree, self.comments.as_slice());
-        let mut writer = Writer::new(
-            source,
-            tree,
-            comments,
-            &mut self.doc,
-            setting.style,
-            setting.dialect,
-        );
+        let mut writer = Writer::new(source, tree, comments, &mut self.doc, setting);
         let end = source.len() as u32;
         let start_of = |id: u32| if id == NONE { end } else { tree.get(id).start };
         let mut at = first;
@@ -125,7 +125,8 @@ impl Script {
                     reason: "this code is nested too deeply",
                 });
             }
-            self.printer.print(writer.doc, source, 0, out);
+            self.printer
+                .print(writer.doc, source, setting.widths(), out);
             let statement = Parsed {
                 source,
                 tree,
@@ -181,20 +182,14 @@ impl Check {
             if verify(statement, formatted, &mut self.work)? {
                 return Ok(());
             }
-            let mut writer = Writer::new(
-                text,
-                &self.tree,
-                &self.comments,
-                &mut self.doc,
-                setting.style,
-                setting.dialect,
-            );
+            let mut writer = Writer::new(text, &self.tree, &self.comments, &mut self.doc, setting);
             writer.top_level_statement(first, text.len() as u32);
             if writer.too_deep_at.is_some() {
                 return Err(fault("this code is nested too deeply"));
             }
             self.text.clear();
-            self.printer.print(writer.doc, text, 0, &mut self.text);
+            self.printer
+                .print(writer.doc, text, setting.widths(), &mut self.text);
             if self.text == text {
                 return Ok(());
             }

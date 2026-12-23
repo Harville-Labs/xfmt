@@ -4,7 +4,6 @@ use super::{
     area::{Area, TooWide, Written},
     list::{List, Tactic, Trailing},
     overflow::Bracketed,
-    parse::FIELDS_WIDTH,
     token::Kind,
     tree::{EXTRA, IN_MACRO, Id, Shape, TRAILING},
     writer::Writer,
@@ -64,7 +63,7 @@ impl Writer<'_> {
             aligns_comments: true,
             ends_line: true,
         };
-        let limit = FIELDS_WIDTH.min(area.width.saturating_sub(used + 3));
+        let limit = self.limits.fields.min(area.width.saturating_sub(used + 3));
         let is_row = !is_split
             && !self.has_line_comments(node.op, close)
             && self.row_width(list, limit).is_some();
@@ -137,7 +136,7 @@ impl Writer<'_> {
             open: node.op,
             close: node.end - 1,
             from,
-            limit: super::area::MAX_WIDTH,
+            limit: self.max_width(),
             trailing,
             message: None,
             is_code: false,

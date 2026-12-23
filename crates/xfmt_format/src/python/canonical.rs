@@ -9,9 +9,8 @@ use super::{
     token::Kind,
     words::Word,
 };
+use crate::Widths;
 
-const LIMIT: usize = 100;
-const INDENT: usize = 4;
 const MAX_DEPTH: usize = 16;
 
 #[derive(Debug, Clone, Copy)]
@@ -122,6 +121,7 @@ struct Reader<'a> {
     is_simple_operand: bool,
     is_exponent: bool,
     joined: Option<usize>,
+    widths: Widths,
     hug: bool,
 }
 
@@ -129,7 +129,7 @@ pub(super) fn read(
     source: &[u8],
     start: usize,
     indent: usize,
-    hug: bool,
+    (widths, hug): (Widths, bool),
     buffers: &mut Buffers,
 ) -> Option<Canonical> {
     buffers.quotes.clear();
@@ -152,6 +152,7 @@ pub(super) fn read(
         is_simple_operand: false,
         is_exponent: false,
         joined: None,
+        widths,
         hug,
     };
     reader.statement()

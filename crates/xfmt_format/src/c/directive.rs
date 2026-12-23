@@ -1,11 +1,12 @@
 use memchr::{memchr, memmem};
+use xfmt_layout::write_spaces;
 
 use super::{
     lex::Lexer,
-    page::{INDENT, LIMIT},
     regions,
     token::{Kind, Token},
 };
+use crate::Widths;
 
 /// The parts of a preprocessor line that are written separately.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,12 +25,19 @@ pub(super) struct Directives {
 }
 
 impl Directives {
-    pub fn write(&mut self, source: &[u8], token: Token, is_cpp: bool, out: &mut Vec<u8>) {
+    pub fn write(
+        &mut self,
+        source: &[u8],
+        token: Token,
+        is_cpp: bool,
+        widths: Widths,
+        out: &mut Vec<u8>,
+    ) {
         let parts = split(token.text(source));
         out.push(b'#');
         out.extend_from_slice(parts.name);
         if matches!(parts.name, b"if" | b"elif") && self.read(source, token, is_cpp) {
-            return write_condition(source, &self.tokens, out);
+            return write_condition(source, &self.tokens, widths, out);
         }
         if let Some((name, parameters)) = parts.head {
             out.push(b' ');
@@ -160,18 +168,18 @@ fn depth_change(kind: Kind) -> i32 {
     }
 }
 
-fn write_condition(source: &[u8], tokens: &[Token], out: &mut Vec<u8>) {
+fn write_condition(source: &[u8], tokens: &[Token], widths: Widths, out: &mut Vec<u8>) {
     let line = memchr::memrchr(b'\n', out).map_or(0, |newline| newline + 1);
     let start = out.len();
     write_piece(source, tokens, out);
-    if out.len() - line > LIMIT {
+    if out.len() - line > widths.line {
         out.truncate(start);
-        write_broken_condition(source, tokens, out);
+        write_broken_condition(source, tokens, widths, out);
     }
 }
 
 /// Writes a condition with a line for each operand of its loosest operator.
-fn write_broken_condition(source: &[u8], tokens: &[Token], out: &mut Vec<u8>) {
+fn write_broken_condition(source: &[u8], tokens: &[Token], widths: Widths, out: &mut Vec<u8>) {
     let mut depth = 0;
     let mut has_or = false;
     for token in tokens {
@@ -185,7 +193,7 @@ fn write_broken_condition(source: &[u8], tokens: &[Token], out: &mut Vec<u8>) {
         if depth == 0 && token.kind == splits && at > first {
             write_piece(source, &tokens[first..at], out);
             out.extend_from_slice(b" \\\n");
-            out.extend_from_slice(&[b' '; INDENT - 1]);
+            write_spaces(out, widths.indent - 1);
             first = at;
         }
     }

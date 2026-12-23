@@ -1,17 +1,13 @@
 use super::{
-    area::{Area, MAX_WIDTH, STEP, TooWide, Written},
+    area::{Area, TooWide, Written},
     function::Clause,
     list::{List, Tactic, Trailing},
     overflow::Bracketed,
     pair::Fallback,
-    parse::LIST_WIDTH,
     token::Kind,
     tree::{EXTRA, Id, NONE, Shape},
     writer::Writer,
 };
-
-/// The widest list of fields that stays on one line in an enum variant.
-const VARIANT_WIDTH: usize = 35;
 
 impl Writer<'_> {
     pub(super) fn structure(&mut self, id: Id, indent: usize) -> Written {
@@ -46,7 +42,7 @@ impl Writer<'_> {
         }
         let brace = if kids.is_empty() { 3 } else { 2 };
         let used = self.last_width(start) + if self.is_multiline(start) { 0 } else { indent };
-        let is_below = clause.is_some() && !kids.is_empty() || used + brace > MAX_WIDTH;
+        let is_below = clause.is_some() && !kids.is_empty() || used + brace > self.max_width();
         self.before_body(open, clause.is_some(), is_below, indent);
         self.fields(kids, node.op, node.end - 1, indent)
     }
@@ -56,13 +52,13 @@ impl Writer<'_> {
         self.put(b"{");
         if fields.is_empty() {
             if self.has_comments(open, close) {
-                self.close_block(close, indent + STEP, indent, true);
+                self.close_block(close, indent + self.step(), indent, true);
             } else {
                 self.put(b"}");
             }
             return Ok(());
         }
-        let area = Area::line(indent + STEP).before(1)?;
+        let area = self.area(indent + self.step()).before(1)?;
         self.new_line(area.margin());
         self.list(List {
             items: fields,
@@ -113,13 +109,13 @@ impl Writer<'_> {
             open: node.op,
             close,
             from: start,
-            limit: LIST_WIDTH,
+            limit: self.limits.list,
             trailing: Trailing::InColumn,
             message: None,
             is_code: false,
             brackets: None,
         };
-        self.bracketed(list, Area::line(indent).before(1)?)?;
+        self.bracketed(list, self.area(indent).before(1)?)?;
         if let Some(clause) = clause {
             self.where_clause(clause, start, indent, Clause::Below, false)?;
         }
@@ -153,7 +149,7 @@ impl Writer<'_> {
         if kids.is_empty() {
             return self.fields(kids, node.op, node.end - 1, indent);
         }
-        let outer = std::mem::replace(&mut self.variant_width, VARIANT_WIDTH);
+        let outer = std::mem::replace(&mut self.variant_width, self.limits.variant);
         if self.has_mixed_variants(kids, indent) {
             self.variant_width = 0;
         }
@@ -172,8 +168,8 @@ impl Writer<'_> {
             return false;
         }
         let area = Area {
-            width: MAX_WIDTH.saturating_sub(indent + STEP + 1),
-            ..Area::line(indent + STEP)
+            width: self.max_width().saturating_sub(indent + self.step() + 1),
+            ..self.area(indent + self.step())
         };
         let mut has_long = false;
         let mut has_short = false;
@@ -213,13 +209,13 @@ impl Writer<'_> {
                 open: node.op,
                 close: end - 1,
                 from: start,
-                limit: LIST_WIDTH,
+                limit: self.limits.list,
                 trailing: Trailing::InColumn,
                 message: None,
                 is_code: false,
                 brackets: None,
             };
-            self.bracketed(list, Area::line(area.margin()).before(1)?)?;
+            self.bracketed(list, self.area(area.margin()).before(1)?)?;
         } else if node.op != NONE {
             self.put(b" ");
             self.variant_fields(fields, node.op, end - 1, start, area)?;
@@ -240,12 +236,14 @@ impl Writer<'_> {
         area: Area,
     ) -> Written {
         let used = self.last_width(start) + 1 + 3 + area.margin();
-        let limit = self.variant_width.min(MAX_WIDTH.saturating_sub(used));
+        let limit = self
+            .variant_width
+            .min(self.max_width().saturating_sub(used));
         let list = List {
             items: fields,
             open,
             close,
-            area: Area::line(area.margin() + STEP).before(1)?,
+            area: self.area(area.margin() + self.step()).before(1)?,
             tactic: Tactic::Row,
             trailing: Trailing::Never,
             keeps_blanks: true,

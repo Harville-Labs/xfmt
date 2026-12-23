@@ -6,7 +6,7 @@ use std::{
 
 use memchr::memchr;
 use tempfile::NamedTempFile;
-use xfmt_format::{Formatter, Unformattable};
+use xfmt_format::{Formatter, Style, Unformattable};
 use xfmt_lint::{Finding, Limits, Linter, Rule, allow_safety_comments};
 use xfmt_syntax::{Scanner, Span, Syntax};
 
@@ -34,6 +34,7 @@ pub(crate) struct Job<'a> {
     pub(crate) allowed: &'a [Rule],
     pub(crate) keeps_safety_comments: bool,
     pub(crate) limits: Limits,
+    pub(crate) style: Style,
     /// How lines have to end, or `None` to keep what the file has.
     pub(crate) ending: Option<Ending>,
 }
@@ -201,7 +202,7 @@ impl Worker {
             return Outcome::LeftAlone;
         }
         self.scan(job.scanner);
-        let is_changed = match self.format(job.syntax, formatter.as_deref_mut()) {
+        let is_changed = match self.format(job, formatter.as_deref_mut()) {
             Ok(is_changed) => is_changed,
             Err(problem) => {
                 if !problem.is_intended() {
@@ -273,7 +274,7 @@ impl Worker {
         }
         for _ in 0..MAX_FIX_ROUNDS {
             self.apply_fixes(job);
-            if self.format(job.syntax, formatter.as_deref_mut()).is_err() {
+            if self.format(job, formatter.as_deref_mut()).is_err() {
                 self.source = plain;
                 self.scan(job.scanner);
                 self.lint(job);
@@ -308,14 +309,16 @@ impl Worker {
     /// Formats the source into `formatted` and returns whether it differs.
     fn format(
         &mut self,
-        syntax: &Syntax,
+        job: &Job,
         formatter: Option<&mut Formatter>,
     ) -> Result<bool, Unformattable> {
         if let Some(formatter) = formatter {
+            formatter.style = job.style;
             formatter.format(&self.source, &self.spans, &mut self.formatted)?;
             return Ok(self.formatted != self.source);
         }
-        let cleaned = syntax
+        let cleaned = job
+            .syntax
             .trims_whitespace
             .then(|| whitespace::clean(&self.source, &self.spans))
             .flatten();

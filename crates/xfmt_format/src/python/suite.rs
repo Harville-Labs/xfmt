@@ -14,9 +14,9 @@ use super::{
     verify::Verifier,
     write::{Stub, settle_head},
 };
-use crate::{Style, Unformattable};
+use crate::{Style, Unformattable, Widths};
 
-pub(super) const INDENT: usize = 4;
+const USUAL_INDENT: usize = 4;
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Block {
@@ -38,6 +38,7 @@ pub(crate) struct Suite {
     pub(super) opens: Option<Scope>,
     pub(super) verifier: Verifier,
     canonical: canonical::Buffers,
+    pub(super) widths: Widths,
 }
 
 impl Suite {
@@ -49,6 +50,7 @@ impl Suite {
         style: Style,
         out: &mut Vec<u8>,
     ) -> Result<(), Unformattable> {
+        self.widths = style.widths(USUAL_INDENT);
         let mut unit = self.unit.take().unwrap_or_else(Unit::new);
         let formatted = self.units(scanner, source, spans, style, &mut unit, out);
         self.unit = Some(unit);
@@ -122,6 +124,11 @@ impl Suite {
         });
     }
 
+    /// The columns that the innermost open block is indented by.
+    pub(super) fn indent(&self) -> usize {
+        (self.blocks.len() - 1) * self.widths.indent
+    }
+
     pub(super) fn block(&mut self) -> &mut Block {
         let last = self.blocks.len() - 1;
         &mut self.blocks[last]
@@ -169,7 +176,7 @@ impl Suite {
         let depth = self.enter(lexer, unit, start)?;
         let indent = unit.column as usize;
         let is_spaces = start >= indent && source[start - indent..start].iter().all(|&b| b == b' ');
-        if indent != depth * INDENT || !is_spaces {
+        if indent != depth * self.widths.indent || !is_spaces {
             return Ok(false);
         }
         let is_docstring = self.is_docstring_place();
@@ -199,7 +206,8 @@ impl Suite {
             lexer.at = span + 1;
             return Ok(true);
         }
-        let Some(found) = canonical::read(source, start, indent, style.hug, &mut self.canonical)
+        let layout = (self.widths, style.hug);
+        let Some(found) = canonical::read(source, start, indent, layout, &mut self.canonical)
         else {
             return Ok(false);
         };
@@ -339,7 +347,7 @@ impl Suite {
     }
 
     fn comment(&mut self, source: &[u8], comment: Comment, out: &mut Vec<u8>) {
-        write_spaces(out, (self.blocks.len() - 1) * INDENT);
+        write_spaces(out, self.indent());
         let (text, _) = comment_text(source, comment, &mut self.doc);
         out.extend_from_slice(self.doc.bytes(source, text));
         out.push(b'\n');

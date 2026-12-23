@@ -1,6 +1,5 @@
 use super::{
     line::{Line, List},
-    page::LIMIT,
     spacing,
     token::{Kind, NONE, Role, Token},
 };
@@ -12,6 +11,7 @@ pub(super) fn measure(
     lines: &[Line],
     lists: &[List],
     line: &Line,
+    line_width: usize,
 ) {
     let (first, last) = (line.first as usize, line.last as usize);
     let (mut column, mut forced) = (0, 0);
@@ -42,7 +42,7 @@ pub(super) fn measure(
         let close = token.mate as usize;
         match token.role {
             Role::LambdaBrace => {
-                match joined_width(tokens, lines, lists, token.lines) {
+                match joined_width(tokens, lines, lists, token.lines, line_width) {
                     Some(0) => {}
                     Some(width) => column += width + 2,
                     None => forced += 1,
@@ -64,6 +64,7 @@ pub(super) fn joined_width(
     lines: &[Line],
     lists: &[List],
     list: u32,
+    line_width: usize,
 ) -> Option<u32> {
     let list = lists.get(list as usize)?;
     if list.first == NONE {
@@ -72,11 +73,11 @@ pub(super) fn joined_width(
     if list.first != list.last {
         return None;
     }
-    statement_width(tokens, &lines[list.first as usize])
+    statement_width(tokens, &lines[list.first as usize], line_width)
 }
 
 /// Returns the width of a statement that may share a line with the braces around it.
-pub(super) fn statement_width(tokens: &[Token], line: &Line) -> Option<u32> {
+pub(super) fn statement_width(tokens: &[Token], line: &Line, line_width: usize) -> Option<u32> {
     let (first, last) = (&tokens[line.first as usize], &tokens[line.last as usize]);
     let can_join = first.forced == last.forced
         && first.forced == 0
@@ -86,7 +87,7 @@ pub(super) fn statement_width(tokens: &[Token], line: &Line) -> Option<u32> {
         && !matches!(last.kind, Kind::OpenBrace | Kind::Colon)
         && !line.continues;
     let width = last.offset + last.width;
-    (can_join && (width as usize) < LIMIT).then_some(width)
+    (can_join && (width as usize) < line_width).then_some(width)
 }
 
 fn ends_with_comma(tokens: &[Token], close: usize) -> bool {

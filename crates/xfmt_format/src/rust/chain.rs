@@ -1,6 +1,5 @@
 use super::{
-    area::{Area, MAX_WIDTH, STEP, TooWide, Written},
-    parse::LIST_WIDTH,
+    area::{Area, TooWide, Written},
     token::Comment,
     tree::{Id, Node},
     writer::{Piece, Writer},
@@ -58,7 +57,7 @@ impl Writer<'_> {
         self.node(kids[0], area.before(root_tries as usize)?)?;
         self.tries(root_tries);
         let mut ends_in_block = self.is_block_like(kids[0], start);
-        let tab = STEP.saturating_sub(area.offset);
+        let tab = self.step().saturating_sub(area.offset);
         let count = links.len();
         let mut taken = 0;
         while self.out.len() - start <= tab && !self.is_multiline(start) {
@@ -171,7 +170,7 @@ impl Writer<'_> {
         let limit = if chain.count == 1 {
             area.width
         } else {
-            area.width.min(LIST_WIDTH)
+            area.width.min(self.limits.list)
         };
         let budget = limit.saturating_sub(before);
         is_one_line &= budget > 0;
@@ -249,8 +248,8 @@ impl Writer<'_> {
         }
         let lines = self.out[from..].split(|&byte| byte == b'\n').skip(1);
         let is_wide = |line: &[u8]| {
-            line.len() > MAX_WIDTH
-                && self.columns(line) > MAX_WIDTH
+            line.len() > self.max_width()
+                && self.columns(line) > self.max_width()
                 && !line.trim_ascii_start().starts_with(b"//")
         };
         if lines.into_iter().any(is_wide) {

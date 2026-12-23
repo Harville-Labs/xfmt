@@ -32,13 +32,12 @@ use self::binary::Operand;
 pub(crate) use self::literal::normalize_number;
 
 use super::{
+    Setting,
     layout::{Doc, Group, Id, When},
     node::{Kind, NONE, Node, Tree},
     token::{Comment, Kind as Token},
 };
-use crate::Style;
-
-pub(crate) const WIDTH: usize = 100;
+use crate::{Style, Widths};
 
 /// What an arrow function needs to know about the place it is in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -59,6 +58,7 @@ pub(crate) struct Writer<'a> {
     pub(crate) comments: &'a [Comment],
     pub(crate) doc: &'a mut Doc,
     pub(crate) style: Style,
+    widths: Widths,
     pub(crate) next_comment: usize,
     next_comment_start: u32,
     path: Vec<u32>,
@@ -87,16 +87,17 @@ impl<'a> Writer<'a> {
         tree: &'a Tree,
         comments: &'a [Comment],
         doc: &'a mut Doc,
-        style: Style,
-        dialect: Dialect,
+        setting: Setting,
     ) -> Self {
+        let dialect = setting.dialect;
         doc.start_file(source);
         Self {
             source,
             tree,
             comments,
             doc,
-            style,
+            style: setting.style,
+            widths: setting.widths(),
             next_comment: 0,
             next_comment_start: comments.first().map_or(NONE, |comment| comment.start),
             path: Vec::new(),

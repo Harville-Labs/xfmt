@@ -21,8 +21,7 @@ pub use token::{Kind, Token};
 
 use crate::{Style, Unformattable};
 
-const INDENT: usize = 2;
-const WIDTH: usize = 100;
+const USUAL_INDENT: usize = 2;
 const MAX_DEPTH: usize = 128;
 /// How often a result is formatted again until that changes nothing.
 const MAX_ROUNDS: usize = 4;
@@ -83,7 +82,7 @@ impl Shell {
             });
         }
         self.before.read_as(source, style)?;
-        write::Writer::new(source, &self.before.tokens, out, style.hug).write();
+        write::Writer::new(source, &self.before.tokens, out, style).write();
         if out == source {
             return Ok(());
         }
@@ -92,7 +91,7 @@ impl Shell {
                 return verify::fail(0);
             }
             verify::same_tokens((source, &self.before.tokens), (out, &self.after.tokens))?;
-            write::Writer::new(out, &self.after.tokens, &mut self.again, style.hug).write();
+            write::Writer::new(out, &self.after.tokens, &mut self.again, style).write();
             if self.again == *out {
                 return Ok(());
             }

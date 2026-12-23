@@ -3,9 +3,7 @@ use super::{
         token::Kind,
         tree::{EXTRA, FLAT, Id, NONE, Shape, TRAILING},
     },
-    LastComma, Mark, Parsed, Parser,
-    expression::LIST_WIDTH,
-    flat_if,
+    LastComma, Mark, Parsed, Parser, flat_if,
 };
 
 impl Parser<'_> {
@@ -106,7 +104,7 @@ impl Parser<'_> {
         self.bump();
         if count != 1 || has_comma {
             let trailing = if has_comma { TRAILING } else { 0 };
-            let flags = flat_if(count < 2 || width <= LIST_WIDTH) | trailing;
+            let flags = flat_if(count < 2 || width <= self.limits.list) | trailing;
             return Ok(self.close(mark, Shape::Tuple, flags, mark.first));
         }
         if bounds && self.is(Kind::Plus) {

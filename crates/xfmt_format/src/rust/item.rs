@@ -1,5 +1,5 @@
 use super::{
-    area::{Area, STEP, TooWide, Written},
+    area::{TooWide, Written},
     function::Clause,
     token::Kind,
     tree::{EXTRA, Id, NONE, Node, Shape},
@@ -72,7 +72,7 @@ impl Writer<'_> {
         if node.first != node.head {
             self.attributes(node.first, node.head, indent)?;
         }
-        let line = Area::line(indent);
+        let line = self.area(indent);
         if self.width(node.head, node.end) <= line.width
             && matches!(node.shape, Shape::Static | Shape::TypeAlias)
             && self
@@ -111,7 +111,7 @@ impl Writer<'_> {
     fn item_macro(&mut self, id: Id, indent: usize) -> Written {
         let node = self.tree_node(id);
         let call = self.kids(id)[0];
-        self.node(call, Area::line(indent).before(1)?)?;
+        self.node(call, self.area(indent).before(1)?)?;
         if node.op != NONE {
             self.put(b";");
         }
@@ -127,18 +127,18 @@ impl Writer<'_> {
             && self.tree_node(first).shape == Shape::InnerAttributes
         {
             let node = self.tree_node(first);
-            self.lead(node.first, indent + STEP, true);
-            self.attribute_lines(node.first, node.end, indent + STEP)?;
+            self.lead(node.first, indent + self.step(), true);
+            self.attribute_lines(node.first, node.end, indent + self.step())?;
             items = &items[1..];
             opens = false;
         }
-        self.items(items, indent + STEP, opens);
+        self.items(items, indent + self.step(), opens);
         if items.is_empty() && opens && !self.has_comments(open, close) {
             self.put(b"}");
             return Ok(());
         }
         let comments = self.unwritten_comments(close);
-        self.comments_in_lines(comments, indent + STEP, items.is_empty() && opens);
+        self.comments_in_lines(comments, indent + self.step(), items.is_empty() && opens);
         self.new_line(indent);
         self.put(b"}");
         Ok(())
@@ -195,7 +195,7 @@ impl Writer<'_> {
         if let Some(generics) = generics {
             let used = self.columns(&self.out[start..]);
             let name = self.columns(self.text(end - 1));
-            let area = Area::line(indent).after(used - name)?.before(reserved)?;
+            let area = self.area(indent).after(used - name)?.before(reserved)?;
             self.generics_after(generics, self.out.len() - self.text(end - 1).len(), area)?;
         }
         Ok(())
@@ -205,7 +205,7 @@ impl Writer<'_> {
         let node = self.tree_node(id);
         let mut kids = self.kids(id);
         let start = self.out.len();
-        let line = Area::line(indent);
+        let line = self.area(indent);
         let value = if node.has(EXTRA) {
             let (&last, rest) = kids.split_last().ok_or(TooWide)?;
             kids = rest;
@@ -232,8 +232,8 @@ impl Writer<'_> {
                 writer.node(kind, line.after(used)?.before(2)?)
             });
             if !is_beside {
-                self.new_line(indent + STEP);
-                self.node(kind, Area::line(indent + STEP))?;
+                self.new_line(indent + self.step());
+                self.node(kind, self.area(indent + self.step()))?;
             }
         } else {
             self.flat(node.head, end);
@@ -250,7 +250,7 @@ impl Writer<'_> {
         let node = self.tree_node(id);
         let mut kids = self.kids(id);
         let start = self.out.len();
-        let line = Area::line(indent);
+        let line = self.area(indent);
         let limit = if node.op == NONE {
             node.end - 1
         } else {
@@ -287,7 +287,7 @@ impl Writer<'_> {
             if has_clause {
                 self.new_line(indent)
             } else if clause.is_some() {
-                self.new_line(indent + STEP)
+                self.new_line(indent + self.step())
             } else {
                 self.put(b" ")
             }

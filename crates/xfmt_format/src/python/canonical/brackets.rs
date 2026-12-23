@@ -1,4 +1,4 @@
-use super::{Bracket, INDENT, LIMIT, MAX_DEPTH, Place, Reader};
+use super::{Bracket, MAX_DEPTH, Place, Reader};
 use crate::python::{head::Head, token::Kind};
 
 impl Reader<'_> {
@@ -119,7 +119,7 @@ impl Reader<'_> {
             inner = *outer;
         }
         self.current.exploded = true;
-        self.indent += INDENT;
+        self.indent += self.widths.indent;
         Some(())
     }
 
@@ -151,7 +151,7 @@ impl Reader<'_> {
         }
         if bracket.strings > 0 {
             let is_string = bracket.tokens == 1 && self.previous == Kind::String;
-            if !is_string || bracket.strings as usize + end - self.line_start <= LIMIT {
+            if !is_string || bracket.strings as usize + end - self.line_start <= self.widths.line {
                 return None;
             }
         }

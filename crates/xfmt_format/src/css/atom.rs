@@ -1,6 +1,6 @@
 use xfmt_layout::{Breaks, Doc, Group, Origin, Page, Printer, Text, display_width};
 
-use super::{INDENT, WIDTH};
+use crate::Widths;
 
 /// What stands between a piece of text and the one before it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -63,6 +63,7 @@ pub(super) struct Atoms {
     pub(super) list: Vec<Atom>,
     /// Text that differs from the source.
     pub(super) scratch: Vec<u8>,
+    widths: Widths,
     doc: Doc,
     printer: Printer,
     levels: Vec<Level>,
@@ -70,6 +71,10 @@ pub(super) struct Atoms {
 }
 
 impl Atoms {
+    pub(super) fn start(&mut self, widths: Widths) {
+        self.widths = widths;
+    }
+
     pub(super) fn clear(&mut self) {
         self.list.clear();
         self.scratch.clear();
@@ -119,7 +124,8 @@ impl Atoms {
     pub(super) fn write(&mut self, source: &[u8], shape: Shape, place: Place, out: &mut Vec<u8>) {
         let lead = usize::from(place.follows_name);
         let has_rows = shape == Shape::Rows || self.list.iter().any(|atom| atom.gap == Gap::Hard);
-        if !has_rows && place.column + lead + self.flat_width() + place.tail.len() <= WIDTH {
+        let flat_end = place.column + lead + self.flat_width() + place.tail.len();
+        if !has_rows && flat_end <= self.widths.line {
             if place.follows_name {
                 out.push(b' ');
             }
@@ -129,8 +135,8 @@ impl Atoms {
         }
         self.describe(shape, place);
         let page = Page {
-            limit: WIDTH,
-            indent_width: INDENT,
+            limit: self.widths.line,
+            indent_width: self.widths.indent,
             indent: place.indent,
             column: place.column,
         };
@@ -180,7 +186,7 @@ impl Atoms {
         self.mark_words();
         self.doc.clear();
         self.doc.scratch().clone_from(&self.scratch);
-        let room = (WIDTH - place.indent.min(WIDTH)) as u32;
+        let room = self.widths.line.saturating_sub(place.indent) as u32;
         let mut parts = Parts {
             doc: &mut self.doc,
             levels: &mut self.levels,

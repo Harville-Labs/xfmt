@@ -1,11 +1,11 @@
 use xfmt_layout::{display_width, write_spaces};
 
 use super::{
-    INDENT, MAX_DEPTH, WIDTH,
+    MAX_DEPTH,
     reader::{fail, flow, is_blank, line_end, quoted, skip_spaces},
     scalar::write_joined,
 };
-use crate::Unformattable;
+use crate::{Unformattable, Widths};
 
 /// Whether a collection could be written on one line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,6 +23,7 @@ pub(super) struct FlowWriter<'a, 'b> {
     pub(super) out: &'b mut Vec<u8>,
     /// Where the current line of output starts.
     pub(super) line: usize,
+    pub(super) widths: Widths,
     pub(super) follows_oracle: bool,
 }
 
@@ -84,7 +85,8 @@ impl FlowWriter<'_, '_> {
 
     fn width_so_far(&self, reserved: usize) -> Flat {
         let line = &self.out[self.line..];
-        if line.len() + reserved <= WIDTH || display_width(line) + reserved <= WIDTH {
+        let limit = self.widths.line;
+        if line.len() + reserved <= limit || display_width(line) + reserved <= limit {
             Flat::Fits
         } else {
             Flat::TooWide
@@ -108,7 +110,7 @@ impl FlowWriter<'_, '_> {
         if !is_value {
             return self.broken(indent, depth);
         }
-        let indent = indent + INDENT;
+        let indent = indent + self.widths.indent;
         if flat == Flat::TooWide {
             self.out.truncate(self.out.trim_ascii_end().len());
             self.newline(indent);
@@ -311,6 +313,7 @@ impl FlowWriter<'_, '_> {
             at: self.at + 1,
             out: &mut Vec::new(),
             line: 0,
+            widths: self.widths,
             follows_oracle: false,
         };
         inner.skip_gap();
@@ -330,7 +333,7 @@ impl FlowWriter<'_, '_> {
             return Ok(false);
         }
         let place = self.place();
-        self.newline(indent + INDENT);
+        self.newline(indent + self.widths.indent);
         self.at += 1;
         self.skip_gap();
         let fits = self.flat(depth + 1, 1)? == Flat::Fits;
@@ -362,7 +365,7 @@ impl FlowWriter<'_, '_> {
         let close = if open == b'{' { b'}' } else { b']' };
         self.out.push(open);
         self.at += 1;
-        let inner = indent + INDENT;
+        let inner = indent + self.widths.indent;
         let mut newlines = self.skip_gap();
         if newlines == 0 && self.peek() == Some(b'#') {
             self.trailing_comment();

@@ -3,10 +3,7 @@ use super::{
         token::Kind,
         tree::{EXTRA, FLAT, NONE, Shape, TRAILING},
     },
-    LastComma, Mark, Parsed, Parser,
-    atom::FIELDS_WIDTH,
-    expression::LIST_WIDTH,
-    flat_if,
+    LastComma, Mark, Parsed, Parser, flat_if,
 };
 
 impl Parser<'_> {
@@ -60,7 +57,7 @@ impl Parser<'_> {
                 let count = self.waiting.len() - mark.waiting;
                 let width = self.width(mark.first + 1, self.at as u32);
                 self.bump();
-                let flags = flat_if(count < 2 || width <= LIST_WIDTH);
+                let flags = flat_if(count < 2 || width <= self.limits.list);
                 let trailing = if has_comma { TRAILING } else { 0 };
                 self.close(mark, Shape::Array, flags | trailing, mark.first)
             }
@@ -199,7 +196,7 @@ impl Parser<'_> {
         self.gap();
         self.bump();
         let trailing = if has_comma { TRAILING } else { 0 };
-        let flags = flat_if(width <= FIELDS_WIDTH) | trailing;
+        let flags = flat_if(width <= self.limits.fields) | trailing;
         Ok(self.close(mark, Shape::PatternStruct, flags, op))
     }
 

@@ -7,9 +7,10 @@ use super::{
     line::{Line, List},
     token::{Kind, Role, Token},
 };
+use crate::Widths;
 
-pub(super) const LIMIT: usize = 100;
-pub(super) const INDENT: usize = 4;
+/// How far back a line that only closes a scope can start.
+const CLOSING_LINE: usize = 200;
 
 /// Writes lines out, breaking those that are too wide.
 pub(super) struct Page<'a> {
@@ -22,6 +23,7 @@ pub(super) struct Page<'a> {
     pub directives: &'a mut Directives,
     pub column: usize,
     pub is_cpp: bool,
+    pub widths: Widths,
     pub hug: bool,
     /// The comment that was just written, if any.
     pub pending: Option<Trailing>,
@@ -53,7 +55,8 @@ impl Page<'_> {
     /// Whether `from..=to` can stay on one line that has `tail` more columns to hold.
     pub fn fits(&self, from: usize, to: usize, tail: usize) -> bool {
         let space = usize::from(!self.is_fresh() && self.tokens[from].space);
-        self.is_whole(from, to) && self.column + space + self.width(from, to) + tail <= LIMIT
+        self.is_whole(from, to)
+            && self.column + space + self.width(from, to) + tail <= self.widths.line
     }
 
     pub fn is_whole(&self, from: usize, to: usize) -> bool {
@@ -105,7 +108,11 @@ impl Page<'_> {
             token: at as u32,
             at: start,
             column,
-            width: if end.is_none() { width } else { LIMIT },
+            width: if end.is_none() {
+                width
+            } else {
+                self.widths.line
+            },
             newlines: self.fresh_lines,
             follows_comment: self.after_comment,
             ends_scope: self.fresh_lines == 0 && self.closes_scope(start),
@@ -122,7 +129,7 @@ impl Page<'_> {
 
     /// Whether the output line before `end` starts by closing a brace and holds nothing more.
     fn closes_scope(&self, end: usize) -> bool {
-        let nearby = &self.out[end.saturating_sub(2 * LIMIT)..end];
+        let nearby = &self.out[end.saturating_sub(CLOSING_LINE)..end];
         let start = memrchr(b'\n', nearby).map_or(0, |newline| newline + 1);
         let line = nearby[start..].trim_ascii();
         line.starts_with(b"}") && line.iter().all(|byte| matches!(byte, b'}' | b')' | b';'))
@@ -137,7 +144,7 @@ impl Page<'_> {
         let start = self.out.len();
         if token.is_directive() {
             self.directives
-                .write(self.source, token, self.is_cpp, self.out);
+                .write(self.source, token, self.is_cpp, self.widths, self.out);
         } else {
             self.out.extend_from_slice(token.text(self.source));
         }
@@ -160,7 +167,7 @@ impl Page<'_> {
                 continue;
             }
             if !token.is_comment() && !token.is_island() {
-                wrap = indent + INDENT;
+                wrap = indent + self.widths.indent;
             }
             at += 1;
         }

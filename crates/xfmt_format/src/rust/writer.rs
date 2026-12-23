@@ -6,6 +6,7 @@ use super::{
     memory::Memory,
     token::{Comment, DROPPED, MULTILINE, RAW, SPACE, Token},
     tree::{FLAT, Id, Node, Shape, Tree, width},
+    widths::Limits,
 };
 
 /// How close to the limit a line must be for the end of its chains to matter.
@@ -35,6 +36,7 @@ pub(super) struct Writer<'a> {
     pub(super) memory: Memory,
     /// The widest list of fields that a variant can have on one line.
     pub(super) variant_width: usize,
+    pub(super) limits: Limits,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -50,6 +52,7 @@ impl<'a> Writer<'a> {
         tokens: &'a [Token],
         comments: &'a [Comment],
         tree: &'a Tree,
+        limits: Limits,
         out: Vec<u8>,
     ) -> Self {
         Self {
@@ -67,7 +70,23 @@ impl<'a> Writer<'a> {
             moved: Vec::new(),
             memory: Memory::default(),
             variant_width: 0,
+            limits,
         }
+    }
+
+    /// The widest line.
+    pub(super) fn max_width(&self) -> usize {
+        self.limits.page.line()
+    }
+
+    /// How far one level is indented.
+    pub(super) fn step(&self) -> usize {
+        self.limits.page.step()
+    }
+
+    /// A whole line at some indentation.
+    pub(super) fn area(&self, indent: usize) -> Area {
+        Area::line(self.limits.page, indent)
     }
 
     pub(super) fn token(&self, at: u32) -> Token {

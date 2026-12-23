@@ -1,5 +1,5 @@
 use super::{
-    area::{Area, MAX_WIDTH, STEP, TooWide, Written},
+    area::{Area, TooWide, Written},
     list::Beside,
     token::Comment,
     tree::{EXTRA, IN_MACRO, Id, Shape},
@@ -82,7 +82,7 @@ impl<'a> Writer<'a> {
             let is_multiline = self.is_multiline(point.at);
             let width = self.columns(&self.out[point.at..]);
             self.back(point);
-            if !is_written || is_multiline || width + overhead > MAX_WIDTH {
+            if !is_written || is_multiline || width + overhead > self.max_width() {
                 break;
             }
             widest = widest.max(width);
@@ -124,7 +124,7 @@ impl<'a> Writer<'a> {
             return Err(TooWide);
         }
         let width = self.trimmed_last_width(start);
-        let starts_line = self.is_multiline(start) && width > STEP;
+        let starts_line = self.is_multiline(start) && width > self.step();
         let beside = area.after(width + 4).and_then(|area| area.before(5));
         let is_beside = !starts_line
             && beside.is_ok_and(|beside| {
@@ -132,14 +132,14 @@ impl<'a> Writer<'a> {
                     writer.put(b" if ");
                     let from = writer.out.len();
                     writer.node(guard, beside)?;
-                    let is_fine = !writer.is_multiline(from) || width <= STEP;
+                    let is_fine = !writer.is_multiline(from) || width <= writer.step();
                     if is_fine { Ok(()) } else { Err(TooWide) }
                 })
             });
         if is_beside {
             return Ok(());
         }
-        let nested = Area::line(area.deeper().margin());
+        let nested = self.area(area.deeper().margin());
         self.new_line(nested.margin());
         self.put(b"if ");
         self.node(guard, nested.after(3)?.before(5)?)
@@ -266,7 +266,7 @@ impl<'a> Writer<'a> {
         self.new_line(indent);
         let content = self.out.len();
         let has_semicolon = has_braces && self.leaves_block(body);
-        let below = Area::line(indent).before(usize::from(has_semicolon))?;
+        let below = self.area(indent).before(usize::from(has_semicolon))?;
         let is_below = self.value(body, below, false).is_ok();
         let keeps_beside = if !is_beside {
             if !is_below {

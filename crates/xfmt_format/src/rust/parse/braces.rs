@@ -4,7 +4,6 @@ use super::{
         tree::{FLAT, Id, NONE, Shape},
     },
     Parser,
-    expression::LIST_WIDTH,
 };
 
 impl Parser<'_> {
@@ -15,7 +14,7 @@ impl Parser<'_> {
         let mut body = body;
         while let Some(expression) = self.lone_expression(body) {
             let block = self.tree.node(body);
-            if block.has(FLAT) && self.width(block.first, block.end) <= 2 * LIST_WIDTH {
+            if block.has(FLAT) && self.width(block.first, block.end) <= 2 * self.limits.list {
                 self.drop_pair(block.op as usize, block.end as usize - 1);
             }
             inner = Some(expression);

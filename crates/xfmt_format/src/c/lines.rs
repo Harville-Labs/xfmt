@@ -1,8 +1,7 @@
 use super::{
-    layout::Room,
     line::Line,
     measure::{joined_width, statement_width},
-    page::{INDENT, LIMIT, Page},
+    page::Page,
     token::{Kind, NONE, Role},
 };
 
@@ -27,7 +26,7 @@ impl Page<'_> {
         let mut before = None;
         while index != NONE {
             let line = self.lines[index as usize];
-            let indent = base + usize::from(line.level) * INDENT;
+            let indent = base + usize::from(line.level) * self.widths.indent;
             if before.is_some() || !self.out.is_empty() {
                 let is_blank = before.is_some_and(|before| self.has_blank(&before, &line));
                 self.start_line(indent, is_blank);
@@ -73,7 +72,7 @@ impl Page<'_> {
     fn line(&mut self, line: &Line, indent: usize) {
         let (mut first, last) = (line.first as usize, line.last as usize);
         let indent = if line.continues && self.tokens[first].kind != Kind::CloseBrace {
-            indent + INDENT
+            indent + self.widths.indent
         } else {
             indent
         };
@@ -94,11 +93,15 @@ impl Page<'_> {
         let ends_block = matches!(self.tokens[end].kind, Kind::OpenBrace | Kind::Semicolon);
         if ends_block && end > first {
             let tail = usize::from(self.tokens[end].space) + 1;
-            self.range(first, end - 1, Room::new(indent, tail));
+            self.range(first, end - 1, self.room(indent, tail));
             let is_brace = self.tokens[end].kind == Kind::OpenBrace;
-            self.flat(end, end, indent + if is_brace { 0 } else { INDENT });
+            self.flat(
+                end,
+                end,
+                indent + if is_brace { 0 } else { self.widths.indent },
+            );
         } else {
-            self.range(first, end, Room::new(indent, 0));
+            self.range(first, end, self.room(indent, 0));
         }
         for at in end + 1..=last {
             self.put(at, indent);
@@ -112,7 +115,7 @@ impl Page<'_> {
         if self.tokens[open].role != Role::TemplateOpen || close >= last {
             return first;
         }
-        self.range(first, close, Room::new(indent, 0));
+        self.range(first, close, self.room(indent, 0));
         self.newline(indent, false);
         self.requirement(close + 1, last, indent)
     }
@@ -138,10 +141,10 @@ impl Page<'_> {
         if open.role != Role::FunctionBrace || last.first != open.mate || !is_one_line {
             return None;
         }
-        let width = statement_width(self.tokens, &next)? as usize;
+        let width = statement_width(self.tokens, &next, self.widths.line)? as usize;
         let closing = &self.tokens[last.first as usize..=last.last as usize];
         let closing: usize = closing.iter().map(|token| token.width as usize + 1).sum();
-        if self.column + 1 + width + closing > LIMIT {
+        if self.column + 1 + width + closing > self.widths.line {
             return None;
         }
         self.out.push(b' ');
@@ -157,8 +160,14 @@ impl Page<'_> {
     pub fn block(&mut self, open: usize, indent: usize) {
         let brace = self.tokens[open];
         let close = brace.mate as usize;
-        let is_joined = joined_width(self.tokens, self.lines, self.lists, brace.lines)
-            .filter(|&width| self.column + width as usize + 3 <= LIMIT);
+        let is_joined = joined_width(
+            self.tokens,
+            self.lines,
+            self.lists,
+            brace.lines,
+            self.widths.line,
+        )
+        .filter(|&width| self.column + width as usize + 3 <= self.widths.line);
         match is_joined {
             Some(0) => {}
             Some(_) => {
@@ -171,7 +180,7 @@ impl Page<'_> {
                 self.column += 1;
             }
             None => {
-                self.list(brace.lines, indent + INDENT);
+                self.list(brace.lines, indent + self.widths.indent);
                 self.newline(indent, false);
             }
         }

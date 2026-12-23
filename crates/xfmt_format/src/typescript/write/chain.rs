@@ -8,7 +8,6 @@ use super::{
     Writer,
 };
 
-const LONGEST_SHORT_NAME: usize = 2;
 const MOST_CALLS_ON_A_LINE: usize = 2;
 
 /// A chain of members and calls, as places in the writer's `links` and `link_groups`. The first
@@ -217,7 +216,7 @@ impl Writer<'_> {
             let is_statement = self.parent_kind() == Some(Kind::ExpressionStatement);
             return name == b"this"
                 || is_factory(name)
-                || is_statement && name.len() <= LONGEST_SHORT_NAME
+                || is_statement && name.len() <= self.widths.indent
                 || has_index;
         }
         let last = self.linked(head.end - 1);

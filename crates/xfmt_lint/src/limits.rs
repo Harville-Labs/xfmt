@@ -9,6 +9,8 @@ pub struct Limits {
     pub function_lines: usize,
     /// Parameters that a call has to put in the right order.
     pub parameters: usize,
+    /// Columns in a line that a fix writes.
+    pub line_width: usize,
 }
 
 impl Default for Limits {
@@ -18,6 +20,7 @@ impl Default for Limits {
             nesting: 4,
             function_lines: 100,
             parameters: 7,
+            line_width: 100,
         }
     }
 }

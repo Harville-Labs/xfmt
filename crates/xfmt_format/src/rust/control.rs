@@ -1,13 +1,10 @@
 use super::{
-    area::{Area, MAX_WIDTH, STEP, TooWide, Written},
+    area::{Area, TooWide, Written},
     arm::Arms,
     token::Kind,
     tree::{EXTRA, Id, NONE, Shape},
     writer::Writer,
 };
-
-/// The widest `if a { b } else { c }` that stays on one line.
-const IF_WIDTH: usize = 50;
 
 /// `if`, `while`, `for` or `loop`, up to the block.
 #[derive(Clone, Copy)]
@@ -53,7 +50,7 @@ impl Writer<'_> {
     /// Writes the keyword, the condition and the space or line break before the block.
     fn head(&mut self, head: Head, area: Area) -> Written {
         let fresh = Area {
-            width: MAX_WIDTH.saturating_sub(area.used()),
+            width: self.max_width().saturating_sub(area.used()),
             ..area
         };
         let fresh = if head.is_nested {
@@ -82,7 +79,7 @@ impl Writer<'_> {
         let start = self.out.len();
         self.condition(head, condition, fresh, offset)?;
         let is_multiline = self.is_multiline(start);
-        let limit = MAX_WIDTH.saturating_sub(fresh.used() + offset + 2);
+        let limit = self.max_width().saturating_sub(fresh.used() + offset + 2);
         let is_wide = is_multiline || self.columns(&self.out[start..]) > limit;
         let indent = self
             .last_line(start)
@@ -177,7 +174,7 @@ impl Writer<'_> {
         let kids = self.kids(id);
         if node.has(EXTRA)
             && kids.len() == 3
-            && self.node_width(node) <= IF_WIDTH + 8
+            && self.node_width(node) <= self.limits.if_else + 8
             && self.attempt(|writer| writer.if_in_row(kids, area))
         {
             return Ok(());
@@ -202,7 +199,7 @@ impl Writer<'_> {
                 return Ok(());
             }
             at += 2;
-            area = Area::line(area.margin());
+            area = self.area(area.margin());
             let is_last = at + 1 == kids.len();
             let next = self.tree_node(kids[at]).first;
             let keyword = if is_last { next - 1 } else { next - 2 };
@@ -231,7 +228,7 @@ impl Writer<'_> {
         };
         let start = self.out.len();
         let line = Area {
-            width: IF_WIDTH.min(area.width),
+            width: self.limits.if_else.min(area.width),
             ..area
         };
         let parts: [(&[u8], Id); 3] = [(b"if ", kids[0]), (b" { ", yes), (b" } else { ", no)];
@@ -258,7 +255,7 @@ impl Writer<'_> {
         self.put(b"match ");
         let content = self.out.len();
         let fresh = Area {
-            width: MAX_WIDTH.saturating_sub(area.used()),
+            width: self.max_width().saturating_sub(area.used()),
             ..area
         }
         .after(6)?;
@@ -310,9 +307,11 @@ impl Writer<'_> {
     /// Writes an expression in braces, on a line of its own.
     pub(super) fn braced(&mut self, body: Id, margin: usize) -> Written {
         self.put(b"{");
-        self.new_line(margin + STEP);
+        self.new_line(margin + self.step());
         let start = self.point();
-        let line = Area::line(margin + STEP).before(usize::from(self.leaves_block(body)))?;
+        let line = self
+            .area(margin + self.step())
+            .before(usize::from(self.leaves_block(body)))?;
         if self.value(body, line, true).is_err() {
             return Err(TooWide);
         }

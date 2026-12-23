@@ -45,6 +45,7 @@ impl Engine {
             allowed: &file.allowed,
             keeps_safety_comments: file.keeps_safety_comments,
             limits: file.limits,
+            style: file.style,
             ending: None,
         };
         let formatter = self.formatters[file.language].as_mut();
