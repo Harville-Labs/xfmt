@@ -34,6 +34,7 @@ fn dropped_errors_are_reported() {
             "if err != nil {\n}",
             "json.Unmarshal(b, &a)",
             "os.WriteFile(a, b, 0o600)",
+            "defer os.Chdir(a)",
             "g, _ := os.Open(a)\ng.Close()",
             "r, _ := http.NewRequest(\"GET\", a, nil)\nr.Do()",
         ],

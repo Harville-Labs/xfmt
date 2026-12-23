@@ -4,6 +4,7 @@ mod cache;
 mod conventions;
 mod copies;
 mod dead;
+mod dropped;
 mod hashing;
 mod imports;
 mod manifest;
@@ -113,17 +114,21 @@ fn check_uses(files: &[Known], surroundings: &Surroundings) -> Vec<Problem> {
         || manifests(files, surroundings.view),
     );
     let imports = Imports::new(&tree, &manifests, modules, surroundings);
-    let uses = imports.check(&mut problems);
-    if surroundings.view == View::Part {
-        return problems;
-    }
-    let repository = Repository {
-        tree: &tree,
-        manifests: &manifests,
-        uses: &uses,
-        surroundings,
+    let compare = || {
+        let uses = imports.check(&mut problems);
+        if surroundings.view == View::Part {
+            return;
+        }
+        let repository = Repository {
+            tree: &tree,
+            manifests: &manifests,
+            uses: &uses,
+            surroundings,
+        };
+        repository.check(&mut problems);
     };
-    repository.check(&mut problems);
+    let (mut dropped, ()) = beside(|| dropped::check(&tree), compare);
+    problems.append(&mut dropped);
     problems
 }
 
@@ -133,7 +138,11 @@ pub fn unread(files: &[Known], surroundings: &Surroundings) -> Vec<usize> {
     let tree = Tree::new(files);
     let manifests = manifests(files, surroundings.view);
     let modules = python::Resolver::new(&tree);
-    Imports::new(&tree, &manifests, modules, surroundings).unread()
+    let mut unread = Imports::new(&tree, &manifests, modules, surroundings).unread();
+    unread.extend(dropped::unread(&tree));
+    unread.sort_unstable();
+    unread.dedup();
+    unread
 }
 
 fn manifests(files: &[Known], view: View) -> Manifests {

@@ -144,4 +144,6 @@ rules! {
     DeadCode "dead-code"
     UnusedFile "unused-file"
     StaleSetting "stale-setting"
+    UnreadAssignment "unread-assignment"
+    IneffectiveBreak "ineffective-break"
 }

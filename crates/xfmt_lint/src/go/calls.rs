@@ -36,7 +36,7 @@ impl Check<'_> {
                 self.check_trimmed(id);
             }
             _ if self.place.holds_test_code => {}
-            ("net/http", "Get" | "Head" | "Post" | "PostForm") if !self.traits.is_script => {
+            ("net/http", "Get" | "Head" | "Post" | "PostForm") if !self.traits().is_script => {
                 self.report(Rule::MissingTimeout, id, TIMEOUT);
             }
             ("os", "Create" | "OpenFile" | "WriteFile" | "Mkdir" | "MkdirAll")
@@ -105,13 +105,13 @@ impl Check<'_> {
             (Some("net/http"), "Client") => {
                 let is_limited = key("Timeout").is_some()
                     || key("Transport").is_some()
-                    || self.traits.limits_requests;
+                    || self.traits().limits_requests;
                 if !is_limited && !self.place.holds_test_code {
                     self.report(Rule::MissingTimeout, id, CLIENT);
                 }
             }
             (Some("crypto/tls"), "Config") => {
-                let checks_itself = self.traits.checks_certificates;
+                let checks_itself = self.traits().checks_certificates;
                 let skipped = key("InsecureSkipVerify");
                 if let Some(value) = skipped
                     && self.name(value) == Some("true")

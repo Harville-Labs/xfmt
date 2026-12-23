@@ -39,8 +39,8 @@ pub use python::is_standard_module;
 pub use rule::Rule;
 pub use safety::allow_safety_comments;
 pub use summary::{
-    Definition, Function, Kind as DefinitionKind, Link, LinkKind, Links, Spot, Summary, Wanted,
-    file_stems, name_hash, names_in,
+    Callable, Definition, Dropped, Function, Holder, Kind as DefinitionKind, Link, LinkKind, Links,
+    Results, Spot, Summary, Wanted, file_stems, name_hash, names_in,
 };
 
 use std::{borrow::Cow, path::Path};
@@ -148,7 +148,10 @@ impl Linter {
             self.code(path, syntax, source, spans, None, findings);
         }
         if syntax.name == "Go" {
-            self.go.check(path, source, go_file, self.limits, findings);
+            let dropped = self.go.check(path, source, go_file, self.limits, findings);
+            if let Some(summary) = &mut self.summary {
+                summary.results.dropped = dropped;
+            }
         }
         self.secrets.check(path, source, findings);
         findings.sort_by_key(|finding| finding.offset);
@@ -272,6 +275,9 @@ fn comments_and_length(
             in_header = false;
             continue;
         }
+        if syntax.name == "Go" && go_docs.contain(source, span.end) {
+            continue;
+        }
         let text = String::from_utf8_lossy(&source[span.start..span.end]);
         if text.trim_end() == "# /// script" {
             in_script_metadata = true;
@@ -279,9 +285,6 @@ fn comments_and_length(
         }
         if in_script_metadata {
             in_script_metadata = text.trim_end() != "# ///";
-            continue;
-        }
-        if syntax.name == "Go" && go_docs.contain(source, span.end) {
             continue;
         }
         let Some((rule, message)) = comment::judge(syntax, &text, in_header, span.start) else {

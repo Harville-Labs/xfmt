@@ -120,6 +120,40 @@ impl Check<'_> {
         self.check_needless_bool(list);
     }
 
+    /// Reports a `break` at the end of a branch in a loop, which leaves the `switch` or `select`
+    /// that ends there anyway. One alone in a `case` of a `switch` says that there is nothing to do.
+    pub(super) fn check_last_break(&mut self, step: Step, body: List, around: &str) {
+        let is_nothing =
+            around == "switch" && matches!(self.items(body), &[only] if self.is_plain_break(only));
+        if !step.in_loop || is_nothing {
+            return;
+        }
+        let mut waiting: Vec<Id> = self.items(body).last().copied().into_iter().collect();
+        while let Some(last) = waiting.pop() {
+            match self.tree().node(last) {
+                Node::Block(list) => waiting.extend(self.items(list).last()),
+                Node::If {
+                    body, otherwise, ..
+                } => {
+                    waiting.push(body);
+                    waiting.extend(otherwise);
+                }
+                _ if self.is_plain_break(last) => {
+                    let message = format!(
+                        "This only leaves the `{around}`, which ends here anyway, and the loop goes on. To end the loop, give it a label and write `break loop`. Otherwise delete the line."
+                    );
+                    self.report(Rule::IneffectiveBreak, last, message);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn is_plain_break(&self, statement: Id) -> bool {
+        self.tree().node(statement) == Node::Branch(None)
+            && self.kind(self.tree().first(statement)) == Kind::Break
+    }
+
     /// Reports a loop whose last line always leaves it, if nothing else starts another round. A
     /// `for` without a condition, or one with several ways out, stands in for a `goto`.
     pub(super) fn check_single_iteration(&mut self, id: Id, body: Id) {

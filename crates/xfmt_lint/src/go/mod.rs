@@ -3,22 +3,28 @@
 mod built;
 mod calls;
 mod conditions;
+mod dropped;
 mod errors;
 mod flow;
 mod formats;
+mod graph;
 mod locks;
 mod names;
+mod needs;
+mod paths;
+mod scopes;
 mod security;
 mod sizes;
 mod tests;
+mod values;
 
-use std::path::Path;
+use std::{cell::OnceCell, path::Path, rc::Rc};
 
 use memchr::memmem;
 use xfmt_format::go::{At, File, Id, Kind, List, Node};
 
-use self::names::Names;
-use crate::{Finding, Limits, Message, Rule, interner::WordMap, place::Place};
+use self::{names::Names, needs::Needs, paths::Paths};
+use crate::{Finding, Limits, Message, Rule, interner::WordMap, place::Place, summary::Dropped};
 
 #[derive(Default)]
 pub(crate) struct Go {
@@ -37,7 +43,7 @@ struct Step {
     returns_error: bool,
 }
 
-/// What the text of the whole file says, read once.
+/// What the text of the whole file says, read once and only if something asks.
 struct Traits {
     /// It has a build constraint, so it may be the half for other systems.
     is_for_some_systems: bool,
@@ -49,21 +55,36 @@ struct Traits {
     checks_certificates: bool,
 }
 
+impl Traits {
+    fn read(source: &str) -> Self {
+        let has = |text: &str| memmem::find(source.as_bytes(), text.as_bytes()).is_some();
+        let is_for_some_systems = has("//go:build");
+        Self {
+            is_for_some_systems,
+            is_script: is_for_some_systems && has("//go:build ignore"),
+            limits_requests: has("WithContext("),
+            checks_certificates: has("VerifyPeerCertificate") || has("VerifyConnection"),
+        }
+    }
+}
+
 struct Check<'a> {
     source: &'a str,
     file: &'a File,
-    names: Names<'a>,
+    names: Rc<Names<'a>>,
     place: Place,
     is_test_file: bool,
-    traits: Traits,
+    traits: OnceCell<Traits>,
     /// The function that holds the current node.
     function: &'a str,
     /// What each name in the current function was last set to.
     values: WordMap<'a, Id>,
+    needs: Needs,
     findings: &'a mut Vec<Finding>,
 }
 
 impl Go {
+    /// Checks a file, and returns the calls whose results it drops.
     pub(crate) fn check(
         &mut self,
         path: &Path,
@@ -71,32 +92,30 @@ impl Go {
         read: Option<&File>,
         limits: Limits,
         findings: &mut Vec<Finding>,
-    ) {
+    ) -> Vec<Dropped> {
         let Ok(source) = std::str::from_utf8(source) else {
-            return;
+            return Vec::new();
         };
         if read.is_none() && self.file.read(source).is_err() {
-            return;
+            return Vec::new();
         }
         let file = read.unwrap_or(&self.file);
-        let has = |text: &str| memmem::find(source.as_bytes(), text.as_bytes()).is_some();
-        let is_for_some_systems = has("//go:build");
         let mut place = Place::of(path);
         place.holds_test_code |= is_test_helper(path);
+        let names = Rc::new(Names::read(source, file));
+        let keeps_dropped = !place.holds_test_code;
+        let mut paths = Paths::new(source, file, Rc::clone(&names), keeps_dropped);
+        let is_followed = !is_test_data(path);
         let mut check = Check {
             source,
             file,
-            names: Names::read(source, file),
+            names,
             place,
             is_test_file: is_test_file(path),
-            traits: Traits {
-                is_for_some_systems,
-                is_script: is_for_some_systems && has("//go:build ignore"),
-                limits_requests: has("WithContext("),
-                checks_certificates: has("VerifyPeerCertificate") || has("VerifyConnection"),
-            },
+            traits: OnceCell::new(),
             function: "",
             values: WordMap::default(),
+            needs: Needs::default(),
             findings,
         };
         for &declaration in file.tree.items(file.tree.declarations) {
@@ -111,18 +130,27 @@ impl Go {
                 self.children.clear();
                 file.tree.children(step.id, &mut self.children);
                 let inner = check.inside(step);
-                let children = self.children.iter().rev();
+                let has_parts =
+                    |id: &&Id| !matches!(file.tree.node(**id), Node::Name | Node::Literal);
+                let children = self.children.iter().rev().filter(has_parts);
                 self.waiting
                     .extend(children.map(|&id| Step { id, ..inner }));
             }
+            if let Some(wanted) = check.wanted(declaration).filter(|_| is_followed) {
+                paths.follow(wanted, |at| check.report_unread(at));
+            }
         }
+        paths.dropped.take().unwrap_or_default()
     }
 }
 
 /// Whether `go test` runs this file, which it doesn't below `testdata`.
 fn is_test_file(path: &Path) -> bool {
-    let is_data = || path.components().any(|part| part.as_os_str() == "testdata");
-    path.to_str().is_some_and(|path| path.ends_with("_test.go")) && !is_data()
+    path.to_str().is_some_and(|path| path.ends_with("_test.go")) && !is_test_data(path)
+}
+
+fn is_test_data(path: &Path) -> bool {
+    path.components().any(|part| part.as_os_str() == "testdata")
 }
 
 /// Whether this is in a package such as `httptest`, which by custom helps other packages' tests.
@@ -132,9 +160,14 @@ fn is_test_helper(path: &Path) -> bool {
 }
 
 impl<'a> Check<'a> {
+    fn traits(&self) -> &Traits {
+        self.traits.get_or_init(|| Traits::read(self.source))
+    }
+
     fn enter(&mut self, declaration: Id, limits: Limits) {
         self.function = "";
         self.values.clear();
+        self.needs.clear();
         let Node::Method {
             name,
             receiver,
@@ -171,10 +204,12 @@ impl<'a> Check<'a> {
 
     fn node(&mut self, step: Step) {
         let id = step.id;
-        match self.tree().node(id) {
-            Node::Name | Node::Literal | Node::Selector { .. } => {}
+        let node = self.tree().node(id);
+        self.note_needs(node);
+        match node {
             Node::Call { .. } => {
                 if let Some(call) = self.call(id) {
+                    self.note_lone_call(id, &call);
                     self.check_call(id, &call);
                     self.check_printing(id, &call);
                     self.check_commands(&call);
@@ -195,8 +230,13 @@ impl<'a> Check<'a> {
             } => self.check_operands(id, left, operator, right),
             Node::If { .. } => self.check_if(id),
             Node::Block(list) => self.check_block(step, list),
-            Node::Case { body, .. } | Node::Communication { body, .. } => {
+            Node::Case { body, .. } => {
                 self.check_block(step, body);
+                self.check_last_break(step, body, "switch");
+            }
+            Node::Communication { body, .. } => {
+                self.check_block(step, body);
+                self.check_last_break(step, body, "select");
             }
             Node::Switch { body, .. } => self.check_switch(body),
             Node::For { body, .. } => self.check_single_iteration(id, body),

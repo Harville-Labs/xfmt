@@ -99,12 +99,13 @@ pub(crate) fn check(report: &mut Report, paths: &[PathBuf], config: &Config) {
     }
     known.sort_unstable_by(|left, right| left.path.cmp(&right.path));
     known.dedup_by(|left, right| left.path == right.path);
-    let has_links = known
-        .iter()
-        .any(|file| !file.summary.links.links.is_empty());
+    let asks_about_others = known.iter().any(|file| {
+        let summary = &file.summary;
+        !summary.links.links.is_empty() || !summary.results.dropped.is_empty()
+    });
     if let Some(root) = scope.root.as_ref()
         && scope.view == View::Part
-        && has_links
+        && asks_about_others
         && let Some(mut listing) = listing_of(root, report.listing.take())
     {
         add_unread(listing.files, &mut known);
