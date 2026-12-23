@@ -1,6 +1,6 @@
 use std::{ffi::OsStr, path::Path};
 
-use memchr::{memchr, memmem, memrchr};
+use memchr::{memchr, memchr_iter, memchr2_iter, memmem, memrchr};
 use xfmt_syntax::Syntax;
 
 const ENCRYPTED_VALUE: &[u8] = b"ENC[AES256_GCM";
@@ -14,6 +14,9 @@ const OWNED_NAMES: &[&str] = &[
 /// Files that hold either JSON or YAML.
 const JSON_OR_YAML: &[&str] = &[".eslintrc", ".prettierrc", ".stylelintrc"];
 const MAX_JSON_SIZE: u64 = 1_000_000;
+/// The bytes in an average line of a minified style sheet, and the `{` and `;` in it.
+const LONG_LINE: usize = 200;
+const ENDS_PER_LINE: usize = 4;
 
 /// Whether a file belongs to a tool that has to be the only one to write it.
 pub(crate) fn is_lockfile(path: &Path, syntax: &Syntax) -> bool {
@@ -35,6 +38,19 @@ pub(crate) fn is_lockfile(path: &Path, syntax: &Syntax) -> bool {
 /// Whether a file is JSON that holds data, which nobody reads or wants to see rewritten.
 pub(crate) fn is_data(size: u64, syntax: &Syntax) -> bool {
     syntax.name == "JSON" && size > MAX_JSON_SIZE
+}
+
+/// Whether a program squeezed a style sheet onto a few long lines. A long `url(data:...)` alone
+/// doesn't count, since a person can have pasted it.
+pub(crate) fn is_minified(path: &Path, source: &[u8], syntax: &Syntax) -> bool {
+    if syntax.name != "CSS" {
+        return false;
+    }
+    let name = path.file_name().and_then(OsStr::to_str);
+    let lines = memchr_iter(b'\n', source).count() + 1;
+    let ends = memchr2_iter(b'{', b';', source).count();
+    name.is_some_and(|name| name.contains(".min."))
+        || (source.len() > LONG_LINE * lines && ends > ENDS_PER_LINE * lines)
 }
 
 /// Whether a file that can hold JSON or YAML holds YAML.

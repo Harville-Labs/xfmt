@@ -96,6 +96,16 @@ fn json_that_holds_data_is_neither_formatted_nor_linted() {
 }
 
 #[test]
+fn minified_css_is_neither_formatted_nor_linted() {
+    let rules = ".a{color:red;color:red}".repeat(20);
+    is_left_alone("a.css", &format!("{rules}\n"));
+    is_left_alone("a.min.css", ".a{color:red}");
+    let image = "A".repeat(3_000);
+    let (_, after) = xfmt("a.css", &format!("a{{b:url(data:x;base64,{image})}}\n"));
+    assert!(after.starts_with("a {\n  b: url("), "{after}");
+}
+
+#[test]
 fn a_file_that_can_hold_json_or_yaml_is_only_read_as_json() {
     is_left_alone(".prettierrc", "semi:   false # why\n");
     let (printed, after) = xfmt(".prettierrc", "{\"semi\":false}");

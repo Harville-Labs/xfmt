@@ -195,6 +195,7 @@ impl Worker {
             || authored::is_generated(probe)
             || protected::is_encrypted(&self.source, job.syntax)
             || protected::is_data(self.source.len() as u64, job.syntax)
+            || protected::is_minified(job.path, &self.source, job.syntax)
             || protected::is_yaml(job.path, &self.source)
         {
             return Outcome::LeftAlone;
