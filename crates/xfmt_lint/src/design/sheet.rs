@@ -12,7 +12,11 @@ use super::{
 
 const DEEPEST: usize = 32;
 /// Packages whose style sheets have no class for a component to use.
-const CLASSLESS: &[&str] = &["@fontsource", "fonts.googleapis.com", "tailwindcss/preflight"];
+const CLASSLESS: &[&str] = &[
+    "@fontsource",
+    "fonts.googleapis.com",
+    "tailwindcss/preflight",
+];
 
 /// Finds the file that an import of a package means, if it is in the repository.
 pub type FindFile<'a> = &'a dyn Fn(&str) -> Option<String>;
@@ -268,7 +272,11 @@ pub(super) fn class_names(text: &str) -> Vec<String> {
         rest = &rest[dot + 1..];
         let mut name = String::new();
         let mut letters = rest.chars();
-        if letters.clone().next().is_some_and(|first| first.is_ascii_digit()) {
+        if letters
+            .clone()
+            .next()
+            .is_some_and(|first| first.is_ascii_digit())
+        {
             continue;
         }
         while let Some(letter) = letters.next() {

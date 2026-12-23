@@ -41,11 +41,25 @@ impl Look {
             None
         } else if name.ends_with("color") || starts(&["fill", "stroke", "gradient"]) {
             Some(Self::Color)
-        } else if starts(&["padding", "gap", "row-gap", "column-gap", "border-spacing", "space-"]) {
+        } else if starts(&[
+            "padding",
+            "gap",
+            "row-gap",
+            "column-gap",
+            "border-spacing",
+            "space-",
+        ]) {
             Some(Self::Spacing)
         } else if starts(&["border", "outline", "divide", "ring"]) {
             Some(Self::Shape)
-        } else if starts(&["transition", "animation", "duration", "ease", "enter", "exit"]) {
+        } else if starts(&[
+            "transition",
+            "animation",
+            "duration",
+            "ease",
+            "enter",
+            "exit",
+        ]) {
             Some(Self::Motion)
         } else if starts(TYPE) {
             Some(Self::Type)

@@ -90,7 +90,8 @@ impl Vocabulary {
     }
 
     pub(super) fn add_theme(&mut self, table: &'static Table) {
-        self.theme.extend(table.theme.iter().map(|&name| name.to_owned()));
+        self.theme
+            .extend(table.theme.iter().map(|&name| name.to_owned()));
     }
 
     /// Follows a line of `@theme`. `initial` takes away what was there before.
@@ -145,7 +146,10 @@ impl Vocabulary {
             || is_marker(base)
             || named.is_some_and(is_marker)
             || self.own_look(base).is_some()
-            || self.tables.iter().any(|table| table.plain.contains_key(base))
+            || self
+                .tables
+                .iter()
+                .any(|table| table.plain.contains_key(base))
             || self.root_of(base).is_some()
     }
 
@@ -163,11 +167,11 @@ impl Vocabulary {
     }
 
     /// Finds the start of a class if Tailwind accepts what follows it.
-    fn root_of(&self, base: &str) -> Option<(&'static Root, Option<Look>)> {
+    fn root_of<'b>(&self, base: &'b str) -> Option<(&'static Root, &'b str)> {
         let slash = last_outside_brackets(base, b'/');
         let whole = slash.map_or(base, |slash| &base[..slash]);
         let mut roots = self.tables.iter().flat_map(|table| &table.roots);
-        let (_, root) = roots.find(|(name, root)| {
+        let (name, root) = roots.find(|(name, root)| {
             let Some(value) = base.strip_prefix(**name) else {
                 return false;
             };
@@ -182,8 +186,30 @@ impl Vocabulary {
                         })
                 })
         })?;
-        let look = Look::of(root.properties.split(','));
-        Some((root, look))
+        Some((root, whole.get(name.len() + 1..).unwrap_or_default()))
+    }
+
+    /// What a class changes, where `text-red-500` is about the color and `text-sm` isn't.
+    fn look_of_root(&self, root: &Root, value: &str) -> Option<Look> {
+        let looks = root.properties.split(',');
+        let sets_color = Look::of(looks.clone()) == Some(Look::Color);
+        let other = looks
+            .filter_map(Look::of_property)
+            .find(|look| *look != Look::Color);
+        let is_size = |value: &str| value.starts_with(|first: char| first.is_ascii_digit());
+        let inner = value.trim_start_matches(['[', '(']);
+        let is_color = match value.starts_with(['[', '(']) {
+            true => !is_size(inner) && !inner.starts_with(['.', '-']) && !inner.contains("calc("),
+            false => {
+                root.values.contains(&value) && value != "none"
+                    || self.theme.contains(&format!("color-{value}"))
+            }
+        };
+        if sets_color && (is_color || other.is_none()) {
+            Some(Look::Color)
+        } else {
+            other.or_else(|| Look::of(root.properties.split(',')))
+        }
     }
 
     pub(super) fn accepts(&self, root: &Root, value: &str) -> bool {
@@ -211,7 +237,10 @@ impl Vocabulary {
         variants.all(|variant| self.knows_variant(variant))
             && !self.safelist.iter().any(is_safe)
             && !self.own.keys().any(is_own)
-            && (self.tables.iter().any(|table| table.roots.contains_key(name))
+            && (self
+                .tables
+                .iter()
+                .any(|table| table.roots.contains_key(name))
                 || (parts.base.is_empty() && !parts.variants.is_empty()))
     }
 
@@ -270,7 +299,8 @@ impl Vocabulary {
         if let Some(properties) = tables.find_map(|table| table.plain.get(base)) {
             return Look::of(properties.split(','));
         }
-        self.root_of(base).and_then(|(_, look)| look)
+        let (root, value) = self.root_of(base)?;
+        self.look_of_root(root, value)
     }
 }
 

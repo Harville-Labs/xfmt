@@ -16,6 +16,7 @@ pub(super) struct Guess {
 
 const LONG: usize = 6;
 const SHORTEST: usize = 4;
+const SHORTEST_ALONE: usize = 5;
 const UNITS: &[&str] = &[
     "px", "rem", "em", "%", "vh", "vw", "dvh", "svh", "lvh", "ch", "ms", "s", "deg", "fr",
 ];
@@ -76,7 +77,8 @@ impl Vocabulary {
             } else if wrong.is_some() {
                 return None;
             } else {
-                let guess = self.suggest_variant(variant)?;
+                let mut guess = self.suggest_variant(variant)?;
+                guess.is_slip &= !self.is_open || variant.len() >= SHORTEST_ALONE;
                 variants.push_str(&guess.class);
                 wrong = Some(guess);
             }
@@ -154,15 +156,37 @@ impl Vocabulary {
                 }
             }
         }
-        search.guess().map(with_modifier)
+        let guess = search.guess()?;
+        let is_slip = guess.is_slip && (!self.is_open || self.is_sure(name, &guess.class));
+        Some(with_modifier(Guess { is_slip, ..guess }))
+    }
+
+    /// Whether a name is a mistake even if something that can't be read adds classes and colors.
+    fn is_sure(&self, name: &str, guess: &str) -> bool {
+        let is_like = |name: &str, guess: &str, least: usize| {
+            name.len() >= least && name.bytes().next() == guess.bytes().next()
+        };
+        let takes_theme = |start: &str| {
+            let mut tables = self.tables.iter();
+            tables.any(|table| {
+                let root = table.roots.get(start);
+                root.is_some_and(|root| !root.namespaces.is_empty())
+            })
+        };
+        let dashes = name.match_indices('-').filter(|(dash, _)| *dash > 0);
+        let mut themed = dashes.filter(|(dash, _)| takes_theme(&name[..*dash]));
+        is_like(name, guess, SHORTEST_ALONE)
+            && themed.all(|(dash, _)| {
+                let value = guess.strip_prefix(&name[..=dash]);
+                value.is_some_and(|value| is_like(&name[dash + 1..], value, LONG))
+            })
     }
 
     /// Whether a value such as `13px` or `#fff` only lacks its brackets.
     fn with_brackets(&self, name: &str) -> Option<Guess> {
         let is_length = |value: &str| {
-            let unit = value.trim_start_matches(|letter: char| {
-                letter.is_ascii_digit() || letter == '.'
-            });
+            let unit =
+                value.trim_start_matches(|letter: char| letter.is_ascii_digit() || letter == '.');
             value.starts_with(|first: char| first.is_ascii_digit()) && UNITS.contains(&unit)
         };
         let mut dashes = name.match_indices('-').filter(|(dash, _)| *dash > 0);
@@ -190,10 +214,8 @@ fn distance(left: &str, right: &str) -> usize {
         for (column, other) in right.iter().enumerate() {
             let changed = last[column] + usize::from(letter != other);
             let mut least = changed.min(last[column + 1] + 1).min(line[column] + 1);
-            let is_swapped = row > 0
-                && column > 0
-                && *letter == right[column - 1]
-                && left[row - 1] == *other;
+            let is_swapped =
+                row > 0 && column > 0 && *letter == right[column - 1] && left[row - 1] == *other;
             if is_swapped {
                 least = least.min(before[column - 1] + 1);
             }

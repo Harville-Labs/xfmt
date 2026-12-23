@@ -2,6 +2,8 @@
 
 mod look;
 mod markup;
+mod pieces;
+mod shape;
 mod sheet;
 mod suggest;
 mod table;
@@ -15,22 +17,38 @@ use std::{
 
 use xfmt_syntax::Syntax;
 
-pub use self::{
-    sheet::{FindFile, is_tailwind_entry},
-    vocabulary::Vocabulary,
-};
 use self::{
     look::Look,
     markup::{Parts as FileParts, Site, Value, constants, imports},
-    value::{Lexer, Mode, Name, Reader},
+    pieces::Lexer,
+    value::{Mode, Name, Reader},
     vocabulary::Parts,
+};
+pub use self::{
+    sheet::{FindFile, is_tailwind_entry},
+    vocabulary::Vocabulary,
 };
 use crate::Rule;
 
 /// The starts of classes that are also common words for something else, such as `tab-1`.
 const COMMON_WORDS: &[&str] = &[
-    "block", "content", "end", "filter", "flex", "from", "grid", "inline", "list", "object",
-    "order", "row", "start", "tab", "table", "to", "transition",
+    "block",
+    "content",
+    "end",
+    "filter",
+    "flex",
+    "from",
+    "grid",
+    "inline",
+    "list",
+    "object",
+    "order",
+    "row",
+    "start",
+    "tab",
+    "table",
+    "to",
+    "transition",
 ];
 
 /// A file with the classes that it may use.

@@ -186,7 +186,13 @@ impl<'a> Walk<'a> {
         let is_static = is_root && matches!(name, b"script" | b"style");
         let has_expressions = self.framework == Framework::Svelte && !is_static;
         let after_name = start + 1 + name.len();
-        let tag = Tag::read(&mut self.run, after_name, has_expressions, self.reads_classes).ok_or(Malformed {
+        let tag = Tag::read(
+            &mut self.run,
+            after_name,
+            has_expressions,
+            self.reads_classes,
+        )
+        .ok_or(Malformed {
             offset: start,
             reason: "this tag has no `>`",
         })?;

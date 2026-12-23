@@ -25,7 +25,8 @@ pub use crate::{
     parallel::{Work, in_parallel},
 };
 use crate::{
-    dead::Repository, design::Design, imports::Imports, manifest::Manifests, parallel::beside, tree::Tree,
+    dead::Repository, design::Design, imports::Imports, manifest::Manifests, parallel::beside,
+    tree::Tree,
 };
 
 /// A file of the repository and what is in it.

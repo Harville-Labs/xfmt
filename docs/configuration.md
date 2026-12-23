@@ -155,6 +155,21 @@ provided-packages = ["acme_sdk", "@acme/sdk"]
 
 xfmt already knows [many of these cases](rules.md#across-files), so fix the code first. A run on the whole repository reports an entry that matches nothing any more as `stale-setting`.
 
+## Describe the design system
+
+xfmt finds Tailwind and shadcn's components [by itself](rules.md#tailwind-and-design-systems). If your design system is somewhere else, or something outside the repository declares classes, say so:
+
+```toml
+[design]
+components = ["/src/parts/", "@acme/ui"]
+classes = ["prose", "legal-*"]
+```
+
+- **`components`** lists folders and packages whose components keep their look. A folder starts with `/`, which is the root of the repository. A package is written as the code imports it.
+- **`classes`** lists classes that `unknown-class` and `dynamic-class` leave alone. `*` at the end stands for any ending.
+
+All three rules need Tailwind 4 in the same package.
+
 ## Limits
 
 | Key in `[limits]` | Default | Rule |

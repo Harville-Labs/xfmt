@@ -39,13 +39,16 @@ impl Root {
 
     /// Whether a value is a number that the class accepts.
     pub(super) fn takes_number(&self, value: &str) -> bool {
-        let digits = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
+        let digits =
+            |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
         let is_decimal = |text: &str| {
             text.split_once('.')
                 .is_some_and(|(whole, rest)| digits(whole) && digits(rest))
         };
         let is_quarter = |text: &str| {
-            let rest = text.split_once('.').map(|(_, rest)| rest.trim_end_matches('0'));
+            let rest = text
+                .split_once('.')
+                .map(|(_, rest)| rest.trim_end_matches('0'));
             is_decimal(text) && matches!(rest, Some("" | "25" | "5" | "75"))
         };
         self.flags.chars().any(|flag| match flag {

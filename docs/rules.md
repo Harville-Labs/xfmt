@@ -217,3 +217,20 @@ It doesn't report every error that is ignored. For that, use [errcheck](https://
 | `overridden-property` | A property that a shorthand further down in the same rule sets again, such as `padding-left` above `padding` |
 | `unknown-property` | A property that CSS doesn't have, such as `text-size`. Names with a leading `-` are never reported. |
 | `invalid-value` | A color such as `#abcde`, or a unit that CSS doesn't have, such as `10xp` |
+
+## Tailwind and design systems
+
+These rules look at the classes in Svelte, Vue, JSX and TSX, and in calls such as `cn(...)`, `clsx(...)`, `cva(...)` and `tv(...)`. They need no settings, no `node_modules` and no Node. Editors don't show them yet, like the rules across files.
+
+| Rule | What it reports |
+|---|---|
+| `restyled-component` | A class that changes the color, type, inner spacing, shape, effects or motion of a component from the design system, such as `<Button class="bg-red-500">`. Classes for layout, such as `mt-2` or `w-full`, are fine. |
+| `unknown-class` | A class that Tailwind makes no CSS for, such as `itmes-center`, `hvoer:p-2` or a color that the theme doesn't have |
+| `dynamic-class` | A class that code puts together, such as `` `bg-${color}` ``, which Tailwind never sees. A choice between whole names is fine. |
+
+- **Tailwind** is found by a CSS file with `@import "tailwindcss"`. It counts for the components of the same package, which is the nearest folder with a `package.json`. Tailwind 3 isn't supported, so projects that use it get no findings.
+- **The design system** is the `ui` folder in shadcn's `components.json`. The components in it can use each other as they like.
+- **Known classes** are those of Tailwind 4 and `tw-animate-css`, what `@theme`, `@utility` and `@custom-variant` add, and every class that a style sheet or a selector in the repository names.
+- **If a plugin, a `@config` or a style sheet from a package can add more classes**, `unknown-class` only reports a name that is one letter away from a known one.
+
+[Two settings](configuration.md#describe-the-design-system) add what xfmt can't find by itself.

@@ -26,6 +26,7 @@ const BARE = [
   ["q", "7.25"],
   ["d", "7.3"],
   ["p", "7%"],
+  ["p", "75%"],
   ["f", "7/9"],
 ];
 const ARBITRARY = ["[3px]", "[red]", "[foo]", "[url(x)]", "[3]", "(--x)", "[1fr_2fr]", "['x']"];
@@ -79,8 +80,8 @@ function describe(system, root, spaces) {
   const found = known(system, all.map(([, name]) => name));
   const accepted = (list) => list.filter(([, name]) => found.has(name)).map(([key]) => key);
   const isBare = (name) => bare.some(([, other]) => other === name);
-  const whole = [...found.keys()].filter((name) => !isBare(name));
-  const modified = whole.flatMap((name) => MODIFIERS.map((modifier) => `${name}/${modifier}`));
+  const modifiers = (name) => MODIFIERS.filter((modifier) => modifier !== "50" || !isBare(name));
+  const modified = [...found.keys(), root].flatMap((name) => modifiers(name).map((modifier) => `${name}/${modifier}`));
   const takesModifier = known(system, modified).size > 0;
   const letters = new Set([...accepted(bare), ...accepted(arbitrary)]);
   if (takesModifier) letters.add("m");
@@ -96,7 +97,12 @@ function utilities(system, base, spaces) {
     const old = new Set(base?.utilities.keys(kind));
     return system.utilities.keys(kind).filter((name) => !old.has(name));
   };
-  const functional = isNew("functional");
+  const letters = (system, root) => describe(system, root, spaces).letters;
+  const fresh = isNew("functional");
+  const extended = (base ? system.utilities.keys("functional") : []).filter(
+    (root) => !fresh.includes(root) && letters(system, root) !== letters(base, root),
+  );
+  const functional = [...fresh, ...extended];
   const lines = [];
   const plain = known(system, [...isNew("static"), ...functional]);
   const roots = functional.map((root) => [root, describe(system, root, spaces)]);
@@ -105,7 +111,7 @@ function utilities(system, base, spaces) {
     const values = listed
       .filter((name) => name.startsWith(`${root}-`) && !plain.has(name))
       .map((name) => name.slice(root.length + 1))
-      .filter((value) => /^[a-z]/.test(value) && !MADE_UP.test(value) && !base)
+      .filter((value) => /^[a-z]/.test(value) && !MADE_UP.test(value))
       .filter((value) => !own.some((space) => system.theme.get([`--${space}-${value}`])));
     const isLonger = (value) =>
       functional.some((other) => other.length > root.length && `${root}-${value}`.startsWith(`${other}-`));

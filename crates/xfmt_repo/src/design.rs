@@ -9,7 +9,7 @@ use std::{
 use memchr::memchr_iter;
 use serde_json::Value;
 use xfmt_lint::{
-    LinkKind, Rule, Spot,
+    Rule, Spot,
     design::{ClassLinter, Misuse, Styled, Vocabulary, is_tailwind_entry},
 };
 use xfmt_syntax::for_path;
@@ -106,7 +106,7 @@ impl Design<'_> {
                 continue;
             };
             let is_checked = |known: &crate::Known| {
-                known.is_checked && is_component(known.summary.language) && is_in(&known.path, folder)
+                known.is_checked && is_component(&known.path) && is_in(&known.path, folder)
             };
             let is_setup = || fs::read(path).is_ok_and(|text| is_tailwind_entry(&text));
             if !self.tree.files.iter().any(is_checked) || !is_setup() {
@@ -125,17 +125,31 @@ impl Design<'_> {
 
     /// Whether the code in a folder imports the styles of a package, which can declare classes.
     fn has_foreign_styles(&self, folder: &str) -> bool {
-        let mut files = self.tree.files.iter();
-        files.any(|file| {
+        let files = self.tree.files.iter();
+        let (read, unread): (Vec<_>, Vec<_>) = files
+            .filter(|file| is_in(&file.path, folder) && is_component(&file.path))
+            .partition(|file| file.is_read);
+        let is_found = read.iter().any(|file| {
             let links = &file.summary.links;
-            is_in(&file.path, folder)
-                && links.links.iter().any(|link| {
-                    let from = links.from(link);
-                    link.kind == LinkKind::Module
-                        && from.ends_with(".css")
-                        && !from.starts_with(['.', '@', '$', '~', '#'])
-                })
-        })
+            let mut froms = links.links.iter().map(|link| links.from(link));
+            froms.any(|from| self.is_foreign_style(from))
+        });
+        let found = in_parallel(unread.len(), Work::Reads, |range| {
+            unread[range].iter().any(|file| {
+                let text = fs::read_to_string(&file.path).unwrap_or_default();
+                let mut quoted = text.split(['"', '\'']);
+                quoted.any(|text| self.is_foreign_style(text))
+            })
+        });
+        is_found || found.contains(&true)
+    }
+
+    fn is_foreign_style(&self, from: &str) -> bool {
+        let starts = [".", "/", "$", "~", "#", "@/", "@fontsource", "tailwindcss"];
+        from.ends_with(".css")
+            && !from.contains(char::is_whitespace)
+            && !starts.iter().any(|start| from.starts_with(start))
+            && self.manifests.file_of(from).is_none()
     }
 
     /// Finds the design system that shadcn's settings and those of the repository name.
@@ -162,16 +176,21 @@ impl Design<'_> {
         project
     }
 
-    /// Finds the only folder that an alias can mean, if just a bundler knows where it leads.
+    /// Finds the folder that an alias means, if just a bundler knows where it leads. A deeper one,
+    /// such as that of the tests, can have the same name.
     fn folder_like(&self, package: &str, alias: &str) -> Option<String> {
         let (_, below) = alias.split_once('/')?;
         let named = alias.trim_start_matches(|letter: char| !letter.is_alphanumeric());
         for ending in [format!("/{named}"), format!("/{below}")] {
             let folders = self.tree.folders();
-            let mut folders =
-                folders.filter(|folder| is_in(folder, package) && folder.ends_with(&ending));
-            if let Some(folder) = folders.next() {
-                return folders.next().is_none().then(|| folder.to_owned());
+            let mut found: Vec<_> = folders
+                .filter(|folder| is_in(folder, package) && folder.ends_with(&ending))
+                .map(|folder| (folder.matches('/').count(), folder))
+                .collect();
+            found.sort_unstable();
+            if let Some(&(depth, folder)) = found.first() {
+                let is_only = found.get(1).is_none_or(|(other, _)| *other > depth);
+                return is_only.then(|| folder.to_owned());
             }
         }
         None
@@ -183,7 +202,7 @@ impl Design<'_> {
         projects: &'p HashMap<String, Project>,
     ) -> Option<&'p Project> {
         let known = &self.tree.files[file];
-        if !known.is_checked || !is_component(known.summary.language) {
+        if !known.is_checked || !is_component(&known.path) {
             return None;
         }
         match self.manifests.around(&known.path).next() {
@@ -247,7 +266,9 @@ impl Design<'_> {
     fn keep_unused(&self, found: &mut Vec<Found>) {
         let is_about = |rule: Rule| rule != Rule::RestyledComponent;
         let of = |wanted: Rule| {
-            let found = found.iter().filter(move |(_, _, misuse)| misuse.rule == wanted);
+            let found = found
+                .iter()
+                .filter(move |(_, _, misuse)| misuse.rule == wanted);
             found.map(|(_, _, misuse)| misuse.class.as_str())
         };
         let wanted = Wanted {
@@ -270,9 +291,7 @@ impl Design<'_> {
             mentions
         });
         let mentions: HashSet<String> = mentions.into_iter().flatten().collect();
-        found.retain(|(_, _, misuse)| {
-            !is_about(misuse.rule) || !mentions.contains(&misuse.class)
-        });
+        found.retain(|(_, _, misuse)| !is_about(misuse.rule) || !mentions.contains(&misuse.class));
     }
 }
 
@@ -301,8 +320,9 @@ impl Wanted<'_> {
     }
 }
 
-fn is_component(language: &str) -> bool {
-    LANGUAGES.contains(&language)
+fn is_component(path: &str) -> bool {
+    let syntax = for_path(Path::new(path)).map(|(_, syntax)| syntax);
+    syntax.is_some_and(|syntax| LANGUAGES.contains(&syntax.name))
 }
 
 /// The alias of the folder with the components, from shadcn's settings.

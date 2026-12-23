@@ -6,7 +6,7 @@ use xfmt_syntax::{ClassAttribute, ComponentReader, Framework, Grammar, Syntax, s
 
 use crate::code::word;
 
-use super::value::{Lexer, Piece, close_of, top_level};
+use super::pieces::{Lexer, Piece, close_of, top_level};
 
 /// The classes of one element.
 #[derive(Debug, Clone)]
@@ -36,7 +36,11 @@ pub(super) struct Parts<'a> {
 }
 
 impl<'a> Parts<'a> {
-    pub(super) fn read(syntax: &'static Syntax, source: &'a str, lexer: &mut Lexer) -> Option<Self> {
+    pub(super) fn read(
+        syntax: &'static Syntax,
+        source: &'a str,
+        lexer: &mut Lexer,
+    ) -> Option<Self> {
         let bytes = source.as_bytes();
         let Grammar::Component(framework) = syntax.grammar else {
             let code = lexer.file(syntax, bytes, 0..bytes.len());
@@ -155,13 +159,17 @@ fn jsx_value(source: &str, code: &[Piece], at: usize) -> Option<Value> {
 }
 
 fn ends_operand(source: &str, piece: &Piece) -> bool {
-    let is_keyword = matches!(&source[piece.start..piece.end], "return" | "default" | "case");
+    let is_keyword = matches!(
+        &source[piece.start..piece.end],
+        "return" | "default" | "case"
+    );
     let is_name = piece.code.is_word() && !is_keyword;
     is_name || piece.code.is(b')') || piece.code.is(b']') || piece.code == crate::code::Code::NUMBER
 }
 
 fn element_name(source: &str, start: usize) -> &str {
-    let is_part = |letter: char| letter.is_alphanumeric() || matches!(letter, '.' | '_' | '$' | '-');
+    let is_part =
+        |letter: char| letter.is_alphanumeric() || matches!(letter, '.' | '_' | '$' | '-');
     let rest = &source[start..];
     let end = rest.find(|letter| !is_part(letter));
     &rest[..end.unwrap_or(rest.len())]
@@ -226,13 +234,13 @@ fn constant_value(code: &[Piece]) -> Option<&[Piece]> {
         let is_joined = |piece: &Piece| {
             !piece.code.is_word() && !piece.code.is_string() && !piece.code.closes()
         };
-        at > 0
-            && value[at].starts_line
-            && value[at].code.is_word()
-            && !is_joined(&value[at - 1])
+        at > 0 && value[at].starts_line && value[at].code.is_word() && !is_joined(&value[at - 1])
     };
     let end = top_level(value, |at| {
         value[at].code.is_any(b";,)}]") || starts_statement(at)
     });
-    code[equals].code.is(b'=').then(|| &value[..end.unwrap_or(value.len())])
+    code[equals]
+        .code
+        .is(b'=')
+        .then(|| &value[..end.unwrap_or(value.len())])
 }

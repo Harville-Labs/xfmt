@@ -441,11 +441,11 @@ root	divide-x	ia	border-width,divide-width	border-inline-end-width,border-inline
 root	divide-y	ia	border-width,divide-width	border-bottom-style,border-bottom-width,border-top-style,border-top-width	
 root	bg-size	a		background-size	
 root	bg-position	a		background-position	
-root	-bg-linear	if		--tw-gradient-position	
+root	-bg-linear	ifm		--tw-gradient-position	
 root	bg-linear	ifam		--tw-gradient-position,background-image	to-b to-bl to-br to-l to-r to-t to-tl to-tr
-root	-bg-conic	ifa		background-image	
-root	bg-conic	ifa		background-image	
-root	bg-radial	a		background-image	
+root	-bg-conic	ifam		background-image	
+root	bg-conic	ifam		background-image	
+root	bg-radial	am		background-image	
 root	bg	am	background-color,background-image,color	background-color,background-image,background-position	current inherit transparent
 root	from	pam	background-color,color,gradient-color-stop-positions	--tw-gradient-from,--tw-gradient-from-position,--tw-gradient-stops	current inherit transparent
 root	via	pam	background-color,color,gradient-color-stop-positions	--tw-gradient-stops,--tw-gradient-via,--tw-gradient-via-position,--tw-gradient-via-stops	current inherit transparent
@@ -496,7 +496,7 @@ root	indent	iqa	spacing,text-indent	text-indent
 root	align	a		vertical-align	
 root	font	a	font,font-weight	font-family,font-weight	
 root	font-features	a		font-feature-settings	
-root	font-stretch	a		font-stretch	
+root	font-stretch	pa		font-stretch	
 root	placeholder	am	color,placeholder-color	color	current inherit transparent
 root	decoration	iam	color,text-decoration-color,text-decoration-thickness	text-decoration-color,text-decoration-thickness	current inherit transparent
 root	animate	a	animate	animation	none
@@ -568,12 +568,12 @@ plain	--tw-exit-translate-x	slide-out-to-left slide-out-to-right slide-out-to-st
 plain	--tw-exit-translate-y	slide-out-to-top slide-out-to-bottom
 plain	animation	shadow-in shadow-out
 plain	animation-play-state	running paused
-root	animation-duration	iqa	animation-duration	animation-duration	
-root	animation-delay	iqa	animation-delay	animation-delay	
-root	repeat	iqa	animation-repeat	animation-iteration-count	
-root	direction	a	animation-direction	animation-direction	
-root	fill-mode	a	animation-fill-mode	animation-fill-mode	
-root	play-state	a		animation-play-state	
+root	animation-duration	iqa	animation-duration	animation-duration	initial
+root	animation-delay	iqa	animation-delay	animation-delay	initial
+root	repeat	iqa	animation-repeat	animation-iteration-count	initial
+root	direction	a	animation-direction	animation-direction	initial
+root	fill-mode	a	animation-fill-mode	animation-fill-mode	initial
+root	play-state	a		animation-play-state	initial
 root	blur-in	iqa	blur	--tw-enter-blur	
 root	blur-out	iqa	blur	--tw-exit-blur	
 root	shadow-in	a	shadow	animation	
@@ -612,3 +612,4 @@ root	slide-out-to-start	iqfa	length-translate,percentage,percentage-translate,tr
 root	-slide-out-to-start	iqfa	length-translate,percentage,percentage-translate,translate	--tw-exit-translate-x	
 root	slide-out-to-end	iqfa	length-translate,percentage,percentage-translate,translate	--tw-exit-translate-x	
 root	-slide-out-to-end	iqfa	length-translate,percentage,percentage-translate,translate	--tw-exit-translate-x	
+root	delay	iqa	animation-delay,transition-delay	animation-delay,transition-delay	initial

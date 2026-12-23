@@ -2,93 +2,14 @@
 
 use std::{collections::HashMap, ops::Range};
 
-use xfmt_syntax::{Dialect, Scanner, Span, Syntax, script};
+use crate::code::word;
 
-use crate::{
-    code::{Code, word},
-    token::Tokens,
+use super::{
+    pieces::{Lexer, Piece, close_of, hole_end, split_entry},
+    shape::{Shape, Shaper, takes_classes},
 };
 
-/// Functions that join class names.
-const JOINERS: &[&[u8]] = &[
-    b"cn",
-    b"cx",
-    b"clsx",
-    b"twMerge",
-    b"twJoin",
-    b"classNames",
-    b"classnames",
-];
-/// Functions that take class names for each variant of a component.
-const VARIANTS: &[&[u8]] = &[b"cva", b"tv"];
 const DEEPEST: usize = 24;
-
-/// A token, by its place in the whole file.
-#[derive(Debug, Clone, Copy)]
-pub(super) struct Piece {
-    pub(super) start: usize,
-    pub(super) end: usize,
-    pub(super) code: Code,
-    pub(super) starts_line: bool,
-}
-
-/// Splits code into tokens, reusing its buffers.
-pub(super) struct Lexer {
-    scanner: Scanner,
-    tokens: Tokens,
-    spans: Vec<Span>,
-}
-
-impl Default for Lexer {
-    fn default() -> Self {
-        Self {
-            scanner: Scanner::new(script(Dialect::TypeScript)),
-            tokens: Tokens::default(),
-            spans: Vec::new(),
-        }
-    }
-}
-
-impl Lexer {
-    fn expression(&mut self, source: &[u8], range: Range<usize>) -> Vec<Piece> {
-        let syntax = script(Dialect::TypeScript);
-        self.spans.clear();
-        let spans = &mut self.spans;
-        let code = &source[range.clone()];
-        self.scanner.scan(code, |span| spans.push(span));
-        pieces(&mut self.tokens, syntax, code, &self.spans, range.start)
-    }
-
-    pub(super) fn file(
-        &mut self,
-        syntax: &'static Syntax,
-        source: &[u8],
-        range: Range<usize>,
-    ) -> Vec<Piece> {
-        self.spans.clear();
-        let spans = &mut self.spans;
-        let code = &source[range.clone()];
-        Scanner::new(syntax).scan(code, |span| spans.push(span));
-        pieces(&mut self.tokens, syntax, code, &self.spans, range.start)
-    }
-}
-
-fn pieces(
-    tokens: &mut Tokens,
-    syntax: &'static Syntax,
-    code: &[u8],
-    spans: &[Span],
-    base: usize,
-) -> Vec<Piece> {
-    tokens.read(syntax, code, spans);
-    let pieces = tokens.list.iter().map(|token| Piece {
-        start: base + token.start(),
-        end: base + token.end(),
-        code: token.code(),
-        starts_line: token.starts_line(),
-    });
-    pieces.collect()
-}
 
 /// Whether the names in an object are its keys, as in `{ "font-bold": isOpen }`, or its values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -145,8 +66,18 @@ impl<'a> Reader<'a> {
         }
     }
 
-    pub(super) fn text(&self, piece: &Piece) -> &'a [u8] {
-        &self.source[piece.start..piece.end]
+    fn text(&self, piece: &Piece) -> &'a [u8] {
+        self.shaper().text(piece)
+    }
+
+    fn shaper(&self) -> Shaper<'a> {
+        Shaper {
+            source: self.source,
+        }
+    }
+
+    fn shape(&self, code: &[Piece]) -> Shape<'a> {
+        self.shaper().shape(code)
     }
 
     /// Reads the text of an attribute with `{code}` in it.
@@ -261,7 +192,13 @@ impl<'a> Reader<'a> {
             .map(|part| match part {
                 Part::Text(range) if range.is_empty() => (Edge::Space, Edge::Space),
                 Part::Text(range) => {
-                    let edge = |at| if is_space(at) { Edge::Space } else { Edge::Letters };
+                    let edge = |at| {
+                        if is_space(at) {
+                            Edge::Space
+                        } else {
+                            Edge::Letters
+                        }
+                    };
                     (edge(range.start), edge(range.end - 1))
                 }
                 Part::Code(code) => (self.edge(code, true), self.edge(code, false)),
@@ -402,104 +339,13 @@ impl<'a> Reader<'a> {
         }
     }
 
-    fn shape(&self, code: &[Piece]) -> Shape<'a> {
-        let (from, code) = without_parentheses(code);
-        let moved = |range: Range<usize>| range.start + from..range.end + from;
-        let all = |ranges: Vec<Range<usize>>| ranges.into_iter().map(moved).collect();
-        if let Some(cast) = top_level(code, |at| {
-            at > 0 && matches!(self.text(&code[at]), b"as" | b"satisfies")
-        }) {
-            return self.shape(&code[..cast]).moved(from);
-        }
-        if let Some(arrow) = top_level(code, |at| code[at].code == Code::ARROW) {
-            let body = arrow + 1..code.len();
-            return if code.get(arrow + 1).is_some_and(|next| next.code.is(b'{')) {
-                Shape::Other
-            } else {
-                Shape::Choice(all(vec![body]))
-            };
-        }
-        if let Some((question, colon)) = ternary(code) {
-            return Shape::Choice(all(vec![question + 1..colon, colon + 1..code.len()]));
-        }
-        let is_twice = |at: usize, byte| {
-            code[at].code.is(byte) && code.get(at + 1).is_some_and(|next| next.code.is(byte))
-        };
-        if let Some(or) = top_level(code, |at| is_twice(at, b'|') || is_twice(at, b'?')) {
-            return Shape::Choice(all(vec![0..or, or + 2..code.len()]));
-        }
-        if let Some(and) = top_level(code, |at| is_twice(at, b'&')) {
-            return Shape::Choice(all(vec![and + 2..code.len()]));
-        }
-        let terms = split_at(code, b'+');
-        if terms.len() > 1 {
-            return Shape::Sum(all(terms));
-        }
-        self.single(code, from)
-    }
-
-    /// The shape of an expression without operators, which starts at `from` in a larger one.
-    fn single(&self, code: &[Piece], from: usize) -> Shape<'a> {
-        let (Some(first), Some(last)) = (code.first(), code.last()) else {
-            return Shape::Other;
-        };
-        let inside = |open: usize, close: usize| {
-            let items = split_at(&code[open + 1..close], b',').into_iter();
-            let start = from + open + 1;
-            items
-                .map(|item| item.start + start..item.end + start)
-                .collect()
-        };
-        if code.len() == 1 && first.code.is_string() {
-            let inner = first.start + 1..first.end.saturating_sub(1).max(first.start + 1);
-            return if self.source[first.start] == b'`' {
-                Shape::Template(inner)
-            } else {
-                Shape::Text(inner)
-            };
-        }
-        if code.len() == 1 && first.code.is_word() {
-            return Shape::Constant(self.text(first));
-        }
-        let Some(close) = close_of(code, 0) else {
-            return self.call(code, last, inside);
-        };
-        if first.code.is(b'[') && code.get(close + 1).is_none_or(|next| next.code.is(b'.')) {
-            Shape::List(inside(0, close))
-        } else if first.code.is(b'{') && close + 1 == code.len() {
-            Shape::Object(inside(0, close))
-        } else {
-            Shape::Other
-        }
-    }
-
-    fn call(
-        &self,
-        code: &[Piece],
-        last: &Piece,
-        inside: impl Fn(usize, usize) -> Vec<Range<usize>>,
-    ) -> Shape<'a> {
-        let is_call = code.len() > 2 && code[1].code.is(b'(') && last.code.is(b')');
-        if !is_call || close_of(code, 1) != Some(code.len() - 1) {
-            return Shape::Other;
-        }
-        let name = self.text(&code[0]);
-        if JOINERS.contains(&name) || name == b"$derived" {
-            Shape::List(inside(1, code.len() - 1))
-        } else if VARIANTS.contains(&name) {
-            Shape::Variants(inside(1, code.len() - 1))
-        } else {
-            Shape::Other
-        }
-    }
-
     /// Reads the calls in a script that join class names.
     pub(super) fn calls(&mut self, code: &[Piece]) {
         for at in 0..code.len() {
             let name = self.text(&code[at]);
-            let is_known = JOINERS.contains(&name) || VARIANTS.contains(&name);
-            let is_member = at > 0
-                && (code[at - 1].code.is(b'.') || code[at - 1].code == word::FUNCTION);
+            let is_known = takes_classes(name);
+            let is_member =
+                at > 0 && (code[at - 1].code.is(b'.') || code[at - 1].code == word::FUNCTION);
             if !is_known || is_member || !code.get(at + 1).is_some_and(|next| next.code.is(b'(')) {
                 continue;
             }
@@ -508,158 +354,4 @@ impl<'a> Reader<'a> {
             }
         }
     }
-}
-
-/// What an expression is made of. The ranges are places in its tokens, or in the file for text.
-enum Shape<'a> {
-    Choice(Vec<Range<usize>>),
-    Sum(Vec<Range<usize>>),
-    Text(Range<usize>),
-    Template(Range<usize>),
-    List(Vec<Range<usize>>),
-    Object(Vec<Range<usize>>),
-    Variants(Vec<Range<usize>>),
-    Constant(&'a [u8]),
-    Other,
-}
-
-impl Shape<'_> {
-    fn moved(self, by: usize) -> Self {
-        let all = |ranges: Vec<Range<usize>>| {
-            let ranges = ranges.into_iter();
-            ranges.map(|range| range.start + by..range.end + by).collect()
-        };
-        match self {
-            Self::Choice(ranges) => Self::Choice(all(ranges)),
-            Self::Sum(ranges) => Self::Sum(all(ranges)),
-            Self::List(ranges) => Self::List(all(ranges)),
-            Self::Object(ranges) => Self::Object(all(ranges)),
-            Self::Variants(ranges) => Self::Variants(all(ranges)),
-            other => other,
-        }
-    }
-}
-
-/// Finds the end of the code that starts after a brace.
-fn hole_end(source: &[u8], from: usize, limit: usize) -> usize {
-    let mut depth = 0usize;
-    let mut quote = None;
-    let mut at = from;
-    while at < limit {
-        let byte = source[at];
-        match quote {
-            _ if byte == b'\\' => at += 1,
-            Some(b'`') if source[at..limit].starts_with(b"${") => {
-                at = hole_end(source, at + 2, limit);
-            }
-            Some(open) if byte == open => quote = None,
-            Some(_) => {}
-            None => match byte {
-                b'"' | b'\'' | b'`' => quote = Some(byte),
-                b'{' => depth += 1,
-                b'}' if depth == 0 => return at,
-                b'}' => depth -= 1,
-                _ => {}
-            },
-        }
-        at += 1;
-    }
-    limit
-}
-
-/// Finds the first token outside any brackets that `is_wanted`.
-pub(super) fn top_level(code: &[Piece], is_wanted: impl Fn(usize) -> bool) -> Option<usize> {
-    let mut depth = 0usize;
-    (0..code.len()).find(|&at| {
-        let token = code[at].code;
-        if token.closes() {
-            depth = depth.saturating_sub(1);
-        }
-        let is_found = depth == 0 && is_wanted(at);
-        if token.opens() {
-            depth += 1;
-        }
-        is_found
-    })
-}
-
-pub(super) fn close_of(code: &[Piece], open: usize) -> Option<usize> {
-    if !code.get(open)?.code.opens() {
-        return None;
-    }
-    let mut depth = 0usize;
-    for (at, piece) in code.iter().enumerate().skip(open) {
-        if piece.code.opens() {
-            depth += 1;
-        } else if piece.code.closes() {
-            depth = depth.saturating_sub(1);
-            if depth == 0 {
-                return Some(at);
-            }
-        }
-    }
-    None
-}
-
-/// Splits code at a symbol outside any brackets, and leaves out what is empty.
-fn split_at(code: &[Piece], symbol: u8) -> Vec<Range<usize>> {
-    let mut ranges = Vec::new();
-    let mut from = 0;
-    while from < code.len() {
-        let end = top_level(&code[from..], |at| code[from + at].code.is(symbol));
-        let end = end.map_or(code.len(), |end| from + end);
-        if end > from {
-            ranges.push(from..end);
-        }
-        from = end + 1;
-    }
-    ranges
-}
-
-/// Splits `key: value`.
-fn split_entry(entry: &[Piece]) -> Option<(Piece, &[Piece])> {
-    let colon = entry.get(1).filter(|colon| colon.code.is(b':'))?;
-    debug_assert!(colon.start >= entry[0].end);
-    Some((entry[0], &entry[2..]))
-}
-
-fn without_parentheses(code: &[Piece]) -> (usize, &[Piece]) {
-    let mut from = 0;
-    let mut inner = code;
-    while inner.len() > 1
-        && inner[0].code.is(b'(')
-        && close_of(inner, 0) == Some(inner.len() - 1)
-    {
-        inner = &inner[1..inner.len() - 1];
-        from += 1;
-    }
-    (from, inner)
-}
-
-/// Finds the `?` and the `:` of a choice.
-fn ternary(code: &[Piece]) -> Option<(usize, usize)> {
-    let is_mark = |at: usize| code.get(at).is_some_and(|piece| piece.code.is(b'?'));
-    let is_choice = |at: usize| {
-        let is_chain = code.get(at + 1).is_some_and(|next| next.code.is(b'.'));
-        is_mark(at) && !is_mark(at + 1) && !(at > 0 && is_mark(at - 1)) && !is_chain
-    };
-    let question = top_level(code, is_choice)?;
-    let rest = &code[question + 1..];
-    let mut open = 0usize;
-    let mut depth = 0usize;
-    for (at, piece) in rest.iter().enumerate() {
-        if piece.code.opens() {
-            depth += 1;
-        } else if piece.code.closes() {
-            depth = depth.saturating_sub(1);
-        } else if depth == 0 && is_choice(question + 1 + at) {
-            open += 1;
-        } else if depth == 0 && piece.code.is(b':') {
-            if open == 0 {
-                return Some((question, question + 1 + at));
-            }
-            open -= 1;
-        }
-    }
-    None
 }
