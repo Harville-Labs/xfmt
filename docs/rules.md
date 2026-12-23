@@ -97,7 +97,7 @@ An image from no known registry may be one you build yourself, so an `image` wit
 | `collapsible-if` | TypeScript, Rust, C, C++ | An `if` in an `if` or `else` that could be one |
 | `empty-block` | TypeScript, C, C++, Go, CSS | An `if` with nothing in it, or with a `;` right after its condition. In CSS, a rule, `@media`, `@supports` or `@container` with nothing in it |
 | `self-assignment` | Python, Go | `a = a` |
-| `format-arguments` | Python, Go | A text with more or fewer placeholders than values |
+| `format-arguments` | Python, Go, shell | A text with more or fewer placeholders than values. In shell, a value inside the format of `printf`. |
 | `strip-characters` | Python, Go | `a.lstrip("data:")` or `strings.TrimLeft(a, "data:")`, which removes any of those characters |
 | `empty-format` | Rust, Go | `format!` or `fmt.Sprintf` without placeholders |
 | `missing-timeout` | Python, Go | `requests.get(...)` without a `timeout`, `http.Get(...)`, or an `http.Client` without a `Timeout`, which wait forever when the server doesn't answer |
@@ -194,12 +194,16 @@ It doesn't report every error that is ignored. For that, use [errcheck](https://
 
 | Rule | What it reports |
 |---|---|
-| `unquoted-variable` | `$@`, `$1`, `$dir/file` or an operand of `[ ... ]` without double quotes |
+| `unquoted-variable` | `$@`, `$1`, `$dir/file`, `cp $(...)` or an operand of `[ ... ]` without double quotes |
 | `unsafe-delete` | `rm -rf "$dir/"`, which deletes from the root of the disk if `dir` is empty |
 | `unchecked-cd` | A `cd` that can fail in a script without `set -e`, so the next commands run in the wrong folder |
 | `masked-failure` | `local a=$(...)` or `export a=$(...)`, which hides a failure from `set -e` |
+| `lost-status` | `$?` in a test after an `echo` or `printf`, which already replaced the status |
+| `early-expansion` | `trap "exit $?"`, or another value that the shell reads before the trap runs |
 | `raw-read` | `while read a` without `-r`, which drops backslashes |
 | `bash-in-sh` | Something that only Bash has in a script that starts with `#!/bin/sh` |
+
+`undefined-name` reports a variable that a script never sets if its name is one letter away from one that it does set. A script that reads other files with `.` or `eval` is left alone.
 
 `unquoted-variable` skips variables that the script only sets to plain words or numbers, and names that sound like a list, such as `flags`.
 

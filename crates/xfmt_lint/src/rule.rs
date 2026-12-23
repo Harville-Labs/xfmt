@@ -118,6 +118,8 @@ rules! {
     UnsafeDelete "unsafe-delete"
     UncheckedCd "unchecked-cd"
     MaskedFailure "masked-failure"
+    LostStatus "lost-status"
+    EarlyExpansion "early-expansion"
     RawRead "raw-read"
     BashInSh "bash-in-sh"
     FunctionLength "function-length"
