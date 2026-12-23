@@ -77,11 +77,16 @@ function describe(system, root, spaces) {
   const bare = BARE.map(([letter, value]) => [letter, `${root}-${value}`]);
   const arbitrary = ARBITRARY.map((value) => ["a", `${root}-${value}`]);
   const all = [...themed, ...bare, ...arbitrary];
-  const found = known(system, all.map(([, name]) => name));
+  const found = known(
+    system,
+    all.map(([, name]) => name),
+  );
   const accepted = (list) => list.filter(([, name]) => found.has(name)).map(([key]) => key);
   const isBare = (name) => bare.some(([, other]) => other === name);
   const modifiers = (name) => MODIFIERS.filter((modifier) => modifier !== "50" || !isBare(name));
-  const modified = [...found.keys(), root].flatMap((name) => modifiers(name).map((modifier) => `${name}/${modifier}`));
+  const modified = [...found.keys(), root].flatMap((name) =>
+    modifiers(name).map((modifier) => `${name}/${modifier}`),
+  );
   const takesModifier = known(system, modified).size > 0;
   const letters = new Set([...accepted(bare), ...accepted(arbitrary)]);
   if (takesModifier) letters.add("m");
@@ -114,7 +119,9 @@ function utilities(system, base, spaces) {
       .filter((value) => /^[a-z]/.test(value) && !MADE_UP.test(value))
       .filter((value) => !own.some((space) => system.theme.get([`--${space}-${value}`])));
     const isLonger = (value) =>
-      functional.some((other) => other.length > root.length && `${root}-${value}`.startsWith(`${other}-`));
+      functional.some(
+        (other) => other.length > root.length && `${root}-${value}`.startsWith(`${other}-`),
+      );
     const rest = values.filter((value) => !isLonger(value));
     const modified = rest.flatMap((value) => MODIFIERS.map((name) => `${root}-${value}/${name}`));
     const takesModifier = letters.includes("m") || known(system, modified).size > 0;

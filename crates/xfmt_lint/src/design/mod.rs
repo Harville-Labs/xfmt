@@ -232,9 +232,9 @@ impl Check<'_> {
             return;
         }
         let message = format!(
-            "Tailwind reads the source as text, so it never sees a class that code puts together \
-             from `{class}` and a value. Choose between whole names, such as \
-             `{{isOpen ? \"{class}a\" : \"{class}b\"}}`."
+            "Tailwind only sees whole names in the source, and code puts this one together from \
+             `{class}` and a value. Choose between whole names, such as \
+             `isWide ? \"p-4\" : \"p-2\"`."
         );
         self.report(Rule::DynamicClass, range, base, message);
     }
