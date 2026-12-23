@@ -174,6 +174,18 @@ def compare(
     sources = {file: (options.corpus / file).read_bytes() for file in files}
     comparable = {file: text for file, text in sources.items() if len(text) <= LARGEST}
     outputs = oracle(options, comparable, fill)
+    report(options, name, sources, outputs, find_meanings)
+
+
+def report(
+    options: argparse.Namespace,
+    name: str,
+    sources: dict[str, bytes],
+    outputs: dict[str, bytes | None],
+    find_meanings: Callable,
+) -> None:
+    """Runs xfmt on the sources and reports how it differs from the oracle's outputs."""
+    files = [*sources]
     ours = run_xfmt(options, files, "ours", "oracle")
     hug = run_xfmt(options, files, "hug", "hug")
     templates = {file for file, status in hug.items() if "template" in status}
@@ -200,7 +212,8 @@ def compare(
     refused = {file: hug[file] for file in formattable if hug[file].startswith("unformattable")}
     count = len(formattable)
     print(f"files: {len(files)}, of which {name} formats {count}")
-    print(f"larger than {LARGEST} bytes, so not compared: {len(files) - len(comparable)}")
+    larger = sum(len(text) > LARGEST for text in sources.values())
+    print(f"larger than {LARGEST} bytes, so not compared: {larger}")
     print(f"templates, left as they are: {len(templates)}")
     print(f"identical to {name}, apart from deliberate differences: {percent(identical, count)}")
     print(f"identical to {name} as shipped: {percent(shipped, count)}")

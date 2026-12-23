@@ -1,17 +1,22 @@
-"""Checks that formatting kept the values, types and comments of TOML and YAML files.
+"""Checks that formatting kept the values, types and comments of TOML and YAML files, and the
+values of JSON files.
 
-Usage: python -I meaning_config.py toml|yaml, with lines of NAME, BEFORE and AFTER on standard
+Usage: python -I meaning_config.py toml|yaml|json, with lines of NAME, BEFORE and AFTER on standard
 input, separated by tabs. The files are read by parsers that xfmt has no part in.
 """
 
+import json
 import pathlib
 import re
 import sys
 import tomllib
 from collections.abc import Callable
 
-import yaml
-from ruamel.yaml import YAML
+try:
+    import yaml
+    from ruamel.yaml import YAML
+except ImportError:
+    yaml = YAML = None
 
 TOML_TOKEN = re.compile(
     r'"""(?:\\.|[^\\])*?"{3,5}|\'\'\'.*?\'{3,5}|"(?:\\.|[^"\\\n])*"|\'[^\'\n]*\''
@@ -156,7 +161,20 @@ def compare_comments(old: list[tuple], new: list[tuple]) -> str:
     return "comments moved" if texts[0] == texts[1] else "comments lost"
 
 
-COMPARISONS = {"toml": compare_toml, "yaml": compare_yaml}
+def read_json(text: str) -> object:
+    """Keeps the order of keys, repeated ones too, and the text of numbers."""
+    keep = {"parse_int": str, "parse_float": str, "object_pairs_hook": tuple}
+    return repr(json.loads(text.removeprefix("\ufeff"), **keep))
+
+
+def compare_json(before: str, after: str) -> str:
+    old = attempt(read_json, before)
+    if old is None:
+        return "unparseable"
+    return "same" if attempt(read_json, after) == old else "meaning changed"
+
+
+COMPARISONS = {"toml": compare_toml, "yaml": compare_yaml, "json": compare_json}
 
 
 def main() -> None:
