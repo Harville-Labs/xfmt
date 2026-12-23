@@ -9,6 +9,7 @@ mod fix;
 mod fstring;
 mod functions;
 mod hidden;
+mod infra;
 mod interner;
 mod limits;
 mod natural;
@@ -127,6 +128,7 @@ impl Linter {
         };
         shape::check(syntax, source, &self.tokens.list, findings);
         security::check(path, syntax, source, &self.tokens.list, findings);
+        infra::check(path, syntax, source, &self.tokens.list, findings);
         proof::check(path, syntax, source, &self.tokens.list, findings);
         if syntax.name == "Python" {
             self.python.limits = self.limits;

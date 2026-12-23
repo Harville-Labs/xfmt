@@ -7,6 +7,7 @@ mod data;
 mod fixes;
 mod hidden;
 mod hostile;
+mod infrastructure;
 mod limits;
 mod native;
 mod proof;

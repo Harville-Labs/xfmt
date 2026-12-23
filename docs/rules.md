@@ -29,7 +29,7 @@ Every rule is on, and each finding says how to fix the code. To turn a rule off 
 
 | Rule | Languages | What it reports |
 |---|---|---|
-| `shell-injection` | Python, TypeScript, Rust, C, C++ | A shell command built from a value |
+| `shell-injection` | Python, TypeScript, Rust, C, C++, GitHub Actions | A shell command built from a value. In a workflow, `${{ github.event.issue.title }}` or other text that anyone can write, inside `run` or `script` |
 | `sql-injection` | Python, TypeScript, Rust | A value put into the text of a query |
 | `dynamic-code` | Python, TypeScript | `eval`, `exec` or `new Function` on text that isn't fixed |
 | `unsafe-load` | Python | A loader that can run code from the file, such as `yaml.load`, or `torch.load` with `weights_only=False` |
@@ -37,9 +37,19 @@ Every rule is on, and each finding says how to fix the code. To turn a rule off 
 | `raw-html` | TypeScript, Svelte | A name, a message or other text put into a page as HTML |
 | `predictable-file` | Python, C, C++ | A temporary file with a name that others can guess |
 | `weak-random` | Python, TypeScript | A password or token made with a predictable generator |
-| `secret` | All | A private key, or a key for AWS, GitHub, Anthropic, OpenAI, Slack or Stripe. The message never shows it. |
+| `secret` | All | A private key, or a key for AWS, GitHub, Anthropic, OpenAI, Slack or Stripe. In a Dockerfile, also a password, token or key in `ENV` or `ARG`, which stays in the image. The message never shows it. |
 
 All of these but `secret` skip tests, examples and benchmarks.
+
+## Files that build and deploy
+
+| Rule | Files | What it reports |
+|---|---|---|
+| `untrusted-checkout` | GitHub Actions | A workflow on `pull_request_target` that checks out the code of the pull request, unless an `environment` has to approve it |
+| `unpinned-version` | GitHub Actions, Dockerfiles, Kubernetes manifests | An action named by a branch, such as `@main`, or an image with `latest` or no tag |
+| `public-access` | Terraform for AWS | A port other than 80 and 443 that is open to the whole internet, or `publicly_accessible = true` |
+
+An image from no known registry may be one you build yourself, so an `image` without a tag is only reported when it is a well-known one such as `python` or `node`.
 
 ## Mistakes in several languages
 

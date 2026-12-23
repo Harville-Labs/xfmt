@@ -1,0 +1,218 @@
+use crate::support::{assert_fires, assert_silent, lint};
+
+const WORKFLOW: &str = ".github/workflows/ci.yml";
+const VERSION: &str = "unpinned-version";
+
+#[test]
+fn text_that_anyone_can_write_may_not_reach_a_shell() {
+    const RULE: &str = "shell-injection";
+    let steps = |step: &str| format!("jobs:\n  a:\n    steps:\n{step}");
+    for step in [
+        "      - run: echo \"${{ github.event.issue.title }}\"\n",
+        "      - name: A\n        run: |\n          set -e\n\n          echo ${{ github.event.pull_request.body }}\n",
+        "      - run: git checkout ${{ github.head_ref }}\n",
+        "      - run: echo '${{ github.event.commits[0].message }}'\n",
+        "      - uses: actions/github-script@v7\n        with:\n          script: |\n            log(`${{ toJSON(github.event.comment.body) }}`)\n",
+    ] {
+        assert_fires(WORKFLOW, RULE, &[&steps(step)]);
+        assert_fires("action.yml", RULE, &[&steps(step)]);
+        assert_silent("notes.yml", RULE, &[&steps(step)]);
+    }
+    for step in [
+        "      - env:\n          TITLE: ${{ github.event.issue.title }}\n        run: echo \"$TITLE\"\n",
+        "      - run: |\n          echo a\n        env:\n          TITLE: ${{ github.event.issue.title }}\n",
+        "      - run: echo ${{ github.event.pull_request.number }} ${{ github.sha }}\n",
+        "      - run: echo ${{ contains(github.event.comment.body, 'a') }}\n",
+        "      - if: github.event.comment.body == 'a'\n        run: echo a\n",
+        "      - run: echo ${{ github.event.issue.title\n",
+    ] {
+        assert_silent(WORKFLOW, RULE, &[&steps(step)]);
+    }
+}
+
+#[test]
+fn a_workflow_with_secrets_may_not_check_out_a_pull_request() {
+    const RULE: &str = "untrusted-checkout";
+    let workflow = |on: &str, job: &str, checkout: &str| {
+        format!(
+            "{on}\njobs:\n  a:\n{job}    steps:\n      - uses: actions/checkout@v4\n        with:\n          ref: {checkout}\n"
+        )
+    };
+    let head = "${{ github.event.pull_request.head.sha }}";
+    for source in [
+        workflow("on: pull_request_target", "", head),
+        workflow("on:\n  pull_request_target:\n    types: [opened]", "", head),
+        workflow(
+            "on:\n  - pull_request_target",
+            "",
+            "refs/pull/${{ github.event.number }}/merge",
+        ),
+    ] {
+        assert_fires(WORKFLOW, RULE, &[&source]);
+    }
+    for source in [
+        workflow("on: pull_request", "", head),
+        workflow("on: pull_request_target", "", "main"),
+        workflow("on: pull_request_target", "    environment: review\n", head),
+        workflow("on: pull_request # not pull_request_target", "", "main"),
+    ] {
+        assert_silent(WORKFLOW, RULE, &[&source]);
+    }
+}
+
+#[test]
+fn an_action_named_by_a_branch_is_reported() {
+    assert_fires(
+        WORKFLOW,
+        VERSION,
+        &[
+            "      - uses: a/b@main\n",
+            "      - uses: 'a/b/c@master' # latest\n",
+            "      - uses: docker://a/b:latest\n",
+            "    container: node\n",
+            "    container:\n      image: node:latest\n",
+        ],
+    );
+    assert_silent(
+        WORKFLOW,
+        VERSION,
+        &[
+            "      - uses: a/b@v1\n",
+            "      - uses: a/b@main # zizmor: ignore[unpinned-uses]\n",
+            "      - uses: ./a\n",
+            "      - uses: dtolnay/rust-toolchain@master\n",
+            "    uses: a/b/.github/workflows/c.yml@main\n",
+            "    container: node:24\n",
+            "    container: ${{ matrix.image }}\n",
+        ],
+    );
+}
+
+#[test]
+fn an_image_without_a_version_is_reported() {
+    assert_fires(
+        "Dockerfile",
+        VERSION,
+        &[
+            "FROM alpine\n",
+            "from --platform=linux/amd64 docker.io/library/golang:latest AS build\n",
+            "FROM ghcr.io/a/b:latest\n",
+        ],
+    );
+    assert_silent(
+        "Dockerfile",
+        VERSION,
+        &[
+            "FROM alpine:3.24\nFROM scratch\n",
+            "FROM alpine:3.24 AS node\nFROM node\n",
+            "FROM ghcr.io/a/b@sha256:0123\n",
+            "FROM ${BASE}\nFROM base\nFROM localhost:5000/a:latest\n",
+            "RUN echo \\\n  FROM alpine\n",
+        ],
+    );
+    let manifest = |image: &str| format!("apiVersion: v1\nkind: Pod\nspec:\n  - image: {image}\n");
+    assert_fires("pod.yaml", VERSION, &[&manifest("\"ghcr.io/a/b:latest\"")]);
+    assert_silent(
+        "pod.yaml",
+        VERSION,
+        &[
+            &manifest("ghcr.io/a/b:1"),
+            &manifest("a:latest"),
+            &manifest("kind.local/a:latest"),
+            "image: ghcr.io/a/b:latest\n",
+        ],
+    );
+}
+
+#[test]
+fn a_secret_kept_in_an_image_is_reported() {
+    assert_fires(
+        "Dockerfile",
+        "secret",
+        &[
+            "ARG NPM_TOKEN\n",
+            "ENV DB_PASSWORD=hunter22\n",
+            "ENV A=1 API_KEY \"k3y-of-mine\"\n",
+        ],
+    );
+    assert_silent(
+        "Dockerfile",
+        "secret",
+        &[
+            "ARG TOKENIZER\nARG VERSION=1\n",
+            "ENV SECRET_KEY=dummy-for-build\nENV API_KEY=\n",
+            "ENV DB_PASSWORD_FILE=/run/secrets/db\n",
+            "ENV A=1\nRUN --mount=type=secret,id=TOKEN true\n",
+        ],
+    );
+}
+
+#[test]
+fn a_port_open_to_the_internet_is_reported() {
+    const RULE: &str = "public-access";
+    let rule = |port: u32, range: &str| {
+        format!(
+            "resource \"aws_security_group\" \"a\" {{\n  ingress {{\n    from_port = {port}\n    to_port = {port}\n    protocol = \"tcp\"\n    cidr_blocks = [\"{range}\"]\n  }}\n}}\n"
+        )
+    };
+    let single = |kind: &str| {
+        format!(
+            "resource \"aws_security_group_rule\" \"a\" {{\n  type = \"{kind}\"\n  from_port = 0\n  to_port = 65535\n  cidr_blocks = [\"0.0.0.0/0\"]\n}}\n"
+        )
+    };
+    assert_fires(
+        "main.tf",
+        RULE,
+        &[
+            &rule(22, "0.0.0.0/0"),
+            &rule(5432, "::/0"),
+            &single("ingress"),
+            "resource \"aws_db_instance\" \"a\" {\n  publicly_accessible = true\n}\n",
+        ],
+    );
+    assert_silent(
+        "main.tf",
+        RULE,
+        &[
+            &rule(443, "0.0.0.0/0"),
+            &rule(22, "10.0.0.0/8"),
+            &single("egress"),
+            "resource \"aws_db_instance\" \"a\" {\n  publicly_accessible = false\n}\n",
+        ],
+    );
+}
+
+#[test]
+fn broken_infrastructure_files_are_read_to_the_end() {
+    let pieces = [
+        "- ",
+        "run: |",
+        "uses: @main",
+        "${{",
+        "}}",
+        ":",
+        "\"",
+        "'",
+        "\n",
+        "  ",
+        "FROM ",
+        "ENV",
+        "ARG =",
+        "ingress {",
+        "\\",
+        "é",
+        "image: \"",
+        "resource",
+    ];
+    for path in [WORKFLOW, "Dockerfile", "main.tf", "pod.yaml"] {
+        for first in pieces {
+            for second in pieces {
+                lint(path, &format!("{first}{second}{first}"));
+                lint(
+                    path,
+                    &format!("apiVersion: a:latest\n{second}\n{first}{second}"),
+                );
+            }
+        }
+    }
+}

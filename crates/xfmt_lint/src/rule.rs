@@ -125,4 +125,7 @@ rules! {
     EmptyTest "empty-test"
     ConstantAssertion "constant-assertion"
     MissingTimeout "missing-timeout"
+    UnpinnedVersion "unpinned-version"
+    UntrustedCheckout "untrusted-checkout"
+    PublicAccess "public-access"
 }
