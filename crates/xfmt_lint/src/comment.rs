@@ -1,7 +1,7 @@
 use std::sync::LazyLock;
 
 use aho_corasick::packed::Searcher;
-use memchr::memchr;
+use memchr::{memchr, memmem::Finder};
 use xfmt_syntax::Syntax;
 
 use crate::Rule;
@@ -116,8 +116,9 @@ pub(crate) fn silences(text: &str) -> bool {
 
 /// Whether a ShellCheck directive turns a check off after its other settings, such as the shell.
 fn disables_shellcheck(text: &str) -> bool {
-    text.split_once("shellcheck ")
-        .is_some_and(|(_, settings)| settings.contains("disable="))
+    static NAME: LazyLock<Finder> = LazyLock::new(|| Finder::new("shellcheck "));
+    NAME.find(text.as_bytes())
+        .is_some_and(|start| text[start..].contains("disable="))
 }
 
 fn body<'a>(syntax: &Syntax, text: &'a str) -> &'a str {
@@ -136,14 +137,15 @@ fn is_doc(text: &str) -> bool {
 }
 
 fn links_a_constraint(body: &str) -> bool {
-    let is_issue = ["/issues/", "/pull/", "/merge_requests/"]
-        .iter()
-        .any(|path| body.contains("https://") && body.contains(path));
-    let is_rfc = body
-        .split("RFC ")
-        .skip(1)
-        .any(|rest| rest.starts_with(|first: char| first.is_ascii_digit()));
-    is_issue || is_rfc
+    static LINK: LazyLock<Finder> = LazyLock::new(|| Finder::new("https://"));
+    static RFC: LazyLock<Finder> = LazyLock::new(|| Finder::new("RFC "));
+    let bytes = body.as_bytes();
+    let is_issue = LINK.find(bytes).is_some()
+        && ["/issues/", "/pull/", "/merge_requests/"]
+            .iter()
+            .any(|path| body.contains(path));
+    let mut standards = RFC.find_iter(bytes);
+    is_issue || standards.any(|at| bytes.get(at + 4).is_some_and(u8::is_ascii_digit))
 }
 
 /// Tells which comments of a Go file are about something that other packages can use.

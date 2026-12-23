@@ -149,4 +149,6 @@ rules! {
     RestyledComponent "restyled-component"
     UnknownClass "unknown-class"
     DynamicClass "dynamic-class"
+    UnreadAssignment "unread-assignment"
+    IneffectiveBreak "ineffective-break"
 }
