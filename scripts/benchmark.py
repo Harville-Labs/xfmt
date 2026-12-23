@@ -10,7 +10,9 @@ not lint runs together with the linter it is usually paired with. "first" is cod
 published. "again" is code the same tool has already formatted.
 
 Clippy only lints projects that compile, so Rust uses this repository, reformatted to another style
-for "first". Its dependencies are compiled before the clock starts.
+for "first". Its dependencies are compiled before the clock starts. clang-tidy has the same limit, so C
+uses the library in CORPORA/c-project: aws-lc's `crypto` and `include` folders, without the C files
+that don't compile alone. clang-format, clang-tidy and run-clang-tidy come from PATH.
 """
 
 import argparse
@@ -38,6 +40,7 @@ SLOW = {
     "Prettier + ESLint": 3,
     "Prettier + yamllint": 3,
     "yamlfmt + yamllint": 3,
+    "clang-format + clang-tidy": 3,
 }
 UNTOUCHED = (b"DO NOT EDIT", b"@generated", b"ENC[AES256_GCM", b"\nsops:")
 TEMPLATE = b"{{"
@@ -55,19 +58,25 @@ LANGUAGES = {
     "rust": ("Rust", (".rs",)),
     "yaml": ("YAML", (".yaml", ".yml")),
     "toml": ("TOML", (".toml",)),
+    "c": ("C", (".c", ".h")),
 }
+C_FLAGS = ["-Iinclude", "-I.", "-D_DARWIN_C_SOURCE"]
 
 
 def commands(tools: pathlib.Path) -> dict[str, dict[str, str]]:
     node, python = tools / "node_modules/.bin", tools / "py/bin"
     xfmt = f"{ROOT}/target/release/xfmt ."
-    ruff_check = f"{python}/ruff check --isolated --no-cache --output-format=concise ."
+    ruff_check = f"{python}/ruff check --fix --isolated --no-cache --output-format=concise ."
     ruff_format = f"{python}/ruff format --isolated --no-cache --line-length=100 ."
     black = f"{python}/black --no-cache --line-length=100 --config=/dev/null ."
     flake8 = f"{python}/flake8 --isolated --max-line-length=100 ."
     prettier = f"{node}/prettier --write --no-config --print-width=100 ."
-    eslint = f"{node}/eslint --config {tools}/eslint.config.mjs ."
+    eslint = f"{node}/eslint --fix --config {tools}/eslint.config.mjs ."
     yamllint = f"{python}/yamllint -d default ."
+    clang_format = (
+        "find . -name '*.[ch]' -size -200k -print0 | xargs -0 -n 10 -P 15 "
+        "clang-format -i --style='{ColumnLimit: 100, SortIncludes: Never}'"
+    )
     biome = f"{node}/biome check --write --line-width=100 --indent-style=space ."
     return {
         "python": {
@@ -77,7 +86,7 @@ def commands(tools: pathlib.Path) -> dict[str, dict[str, str]]:
         },
         "typescript": {
             "xfmt": xfmt,
-            "oxfmt + oxlint": f"{node}/oxfmt --write .; {node}/oxlint .",
+            "oxfmt + oxlint": f"{node}/oxfmt --write .; {node}/oxlint --fix .",
             "Biome": biome,
             "Prettier + ESLint": f"{prettier}; {eslint}",
         },
@@ -95,6 +104,11 @@ def commands(tools: pathlib.Path) -> dict[str, dict[str, str]]:
             "Taplo": f"{python}/taplo format --no-auto-config -o column_width=100; "
             f"{python}/taplo lint --no-auto-config --no-schema",
             "Tombi": f"{python}/tombi format --offline .; {python}/tombi lint --offline .",
+        },
+        "c": {
+            "xfmt": xfmt,
+            "clang-format + clang-tidy": f"{clang_format}; "
+            "run-clang-tidy -quiet -checks='-*,bugprone-*'",
         },
     }
 
@@ -143,7 +157,23 @@ def sample(corpora: list, suffixes: tuple, count: int, folder: pathlib.Path) -> 
 
 
 def environment(folder: pathlib.Path) -> dict[str, str]:
-    return {**os.environ, "CARGO_TARGET_DIR": str(folder.parent / "target")}
+    sdk = subprocess.run(["xcrun", "--show-sdk-path"], capture_output=True, text=True).stdout
+    target = str(folder.parent / "target")
+    return {**os.environ, "CARGO_TARGET_DIR": target, "SDKROOT": sdk.strip()}
+
+
+def library(source: pathlib.Path, folder: pathlib.Path) -> None:
+    """Copies a C library and lists how to compile it from the folder the tools run in."""
+    shutil.copytree(source, folder, dirs_exist_ok=True)
+    entries = [
+        {
+            "directory": str(folder.parent / "run"),
+            "file": str(file.relative_to(folder)),
+            "arguments": ["clang", *C_FLAGS, "-c", str(file.relative_to(folder))],
+        }
+        for file in sorted(folder.rglob("*.c"))
+    ]
+    (folder / "compile_commands.json").write_text(json.dumps(entries))
 
 
 def project(folder: pathlib.Path) -> None:
@@ -193,6 +223,8 @@ def measure(name: str, options: argparse.Namespace) -> dict:
     source.mkdir(parents=True)
     if name == "rust":
         project(source)
+    elif name == "c":
+        library(options.corpora / "c-project", source)
     else:
         sample(
             [options.corpora / name, options.corpora / f"{name}-extra"],

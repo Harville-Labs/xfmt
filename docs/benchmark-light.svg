@@ -1,89 +1,97 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 958" width="820" height="958" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-label="How many times faster xfmt is">
-<rect width="820" height="958" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 1068" width="820" height="1068" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-label="How many times faster xfmt is">
+<rect width="820" height="1068" fill="#ffffff"/>
 <text x="20.0" y="32.0" fill="#191919" font-size="18" font-weight="600">How many times faster xfmt is</text>
 <text x="20.0" y="54.0" fill="#666666" font-size="13" >Time to lint and format the same files, using each tool&#8217;s default rules.</text>
 <rect x="20" y="75" width="12" height="12" rx="3" fill="#257de0"/>
 <text x="38.0" y="86.0" fill="#666666" font-size="13" >Code that is already formatted</text>
 <rect x="255" y="75" width="12" height="12" rx="3" fill="#f47230"/>
 <text x="273.0" y="86.0" fill="#666666" font-size="13" >Code formatted for the first time</text>
-<path stroke="#666666" d="M165.0 118V808"/>
-<text x="165.0" y="826.0" fill="#666666" font-size="12" text-anchor="middle">1×</text>
-<path stroke="#e6e6e6" d="M258.0 118V808"/>
-<text x="258.0" y="826.0" fill="#666666" font-size="12" text-anchor="middle">3×</text>
-<path stroke="#e6e6e6" d="M360.0 118V808"/>
-<text x="360.0" y="826.0" fill="#666666" font-size="12" text-anchor="middle">10×</text>
-<path stroke="#e6e6e6" d="M453.0 118V808"/>
-<text x="453.0" y="826.0" fill="#666666" font-size="12" text-anchor="middle">30×</text>
-<path stroke="#e6e6e6" d="M555.0 118V808"/>
-<text x="555.0" y="826.0" fill="#666666" font-size="12" text-anchor="middle">100×</text>
-<path stroke="#e6e6e6" d="M648.0 118V808"/>
-<text x="648.0" y="826.0" fill="#666666" font-size="12" text-anchor="middle">300×</text>
-<path stroke="#e6e6e6" d="M750.0 118V808"/>
-<text x="750.0" y="826.0" fill="#666666" font-size="12" text-anchor="middle">1,000×</text>
+<path stroke="#666666" d="M190.0 118V900"/>
+<text x="190.0" y="918.0" fill="#666666" font-size="12" text-anchor="middle">1×</text>
+<path stroke="#e6e6e6" d="M279.1 118V900"/>
+<text x="279.1" y="918.0" fill="#666666" font-size="12" text-anchor="middle">3×</text>
+<path stroke="#e6e6e6" d="M376.7 118V900"/>
+<text x="376.7" y="918.0" fill="#666666" font-size="12" text-anchor="middle">10×</text>
+<path stroke="#e6e6e6" d="M465.7 118V900"/>
+<text x="465.7" y="918.0" fill="#666666" font-size="12" text-anchor="middle">30×</text>
+<path stroke="#e6e6e6" d="M563.3 118V900"/>
+<text x="563.3" y="918.0" fill="#666666" font-size="12" text-anchor="middle">100×</text>
+<path stroke="#e6e6e6" d="M652.4 118V900"/>
+<text x="652.4" y="918.0" fill="#666666" font-size="12" text-anchor="middle">300×</text>
+<path stroke="#e6e6e6" d="M750.0 118V900"/>
+<text x="750.0" y="918.0" fill="#666666" font-size="12" text-anchor="middle">1,000×</text>
 <rect y="118" width="820" height="30" fill="#ffffff"/>
 <text x="20.0" y="138.0" fill="#191919" font-size="14" font-weight="600">Python</text>
-<text x="153.0" y="170.0" fill="#191919" font-size="13" text-anchor="end">Ruff</text>
-<path fill="#257de0" d="M165.0 150H279.4q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H165.0z"/>
-<text x="290.4" y="161.0" fill="#191919" font-size="12" >4.0×</text>
-<path fill="#f47230" d="M165.0 166H194.0q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H165.0z"/>
-<text x="205.0" y="177.0" fill="#191919" font-size="12" >1.5×</text>
-<text x="153.0" y="216.0" fill="#191919" font-size="13" text-anchor="end">Black + Flake8</text>
-<path fill="#257de0" d="M165.0 196H602.8q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H165.0z"/>
-<text x="613.8" y="207.0" fill="#191919" font-size="12" >184×</text>
-<path fill="#f47230" d="M165.0 212H558.4q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H165.0z"/>
-<text x="569.4" y="223.0" fill="#191919" font-size="12" >109×</text>
+<text x="178.0" y="170.0" fill="#191919" font-size="13" text-anchor="end">Ruff</text>
+<path fill="#257de0" d="M190.0 150H286.9q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="297.9" y="161.0" fill="#191919" font-size="12" >3.5×</text>
+<path fill="#f47230" d="M190.0 166H233.2q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="244.2" y="177.0" fill="#191919" font-size="12" >1.8×</text>
+<text x="178.0" y="216.0" fill="#191919" font-size="13" text-anchor="end">Black + Flake8</text>
+<path fill="#257de0" d="M190.0 196H600.0q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="611.0" y="207.0" fill="#191919" font-size="12" >165×</text>
+<path fill="#f47230" d="M190.0 212H549.0q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="560.0" y="223.0" fill="#191919" font-size="12" >88×</text>
 <rect y="256" width="820" height="30" fill="#ffffff"/>
 <text x="20.0" y="276.0" fill="#191919" font-size="14" font-weight="600">TypeScript and JavaScript</text>
-<text x="153.0" y="308.0" fill="#191919" font-size="13" text-anchor="end">oxfmt + oxlint</text>
-<path fill="#257de0" d="M165.0 288H287.7q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H165.0z"/>
-<text x="298.7" y="299.0" fill="#191919" font-size="12" >4.5×</text>
-<path fill="#f47230" d="M165.0 304H198.2q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H165.0z"/>
-<text x="209.2" y="315.0" fill="#191919" font-size="12" >1.6×</text>
-<text x="153.0" y="354.0" fill="#191919" font-size="13" text-anchor="end">Biome</text>
-<path fill="#257de0" d="M165.0 334H345.4q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H165.0z"/>
-<text x="356.4" y="345.0" fill="#191919" font-size="12" >8.8×</text>
-<path fill="#f47230" d="M165.0 350H228.4q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H165.0z"/>
-<text x="239.4" y="361.0" fill="#191919" font-size="12" >2.2×</text>
-<text x="153.0" y="400.0" fill="#191919" font-size="13" text-anchor="end">Prettier + ESLint</text>
-<path fill="#257de0" d="M165.0 380H650.6q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H165.0z"/>
-<text x="661.6" y="391.0" fill="#191919" font-size="12" >324×</text>
-<path fill="#f47230" d="M165.0 396H518.6q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H165.0z"/>
-<text x="529.6" y="407.0" fill="#191919" font-size="12" >68×</text>
+<text x="178.0" y="308.0" fill="#191919" font-size="13" text-anchor="end">oxfmt + oxlint</text>
+<path fill="#257de0" d="M190.0 288H307.3q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="318.3" y="299.0" fill="#191919" font-size="12" >4.5×</text>
+<path fill="#f47230" d="M190.0 304H223.6q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="234.6" y="315.0" fill="#191919" font-size="12" >1.6×</text>
+<text x="178.0" y="354.0" fill="#191919" font-size="13" text-anchor="end">Biome</text>
+<path fill="#257de0" d="M190.0 334H360.1q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="371.1" y="345.0" fill="#191919" font-size="12" >8.6×</text>
+<path fill="#f47230" d="M190.0 350H253.6q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="264.6" y="361.0" fill="#191919" font-size="12" >2.3×</text>
+<text x="178.0" y="400.0" fill="#191919" font-size="13" text-anchor="end">Prettier + ESLint</text>
+<path fill="#257de0" d="M190.0 380H649.8q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="660.8" y="391.0" fill="#191919" font-size="12" >305×</text>
+<path fill="#f47230" d="M190.0 396H534.6q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="545.6" y="407.0" fill="#191919" font-size="12" >74×</text>
 <rect y="440" width="820" height="30" fill="#ffffff"/>
 <text x="20.0" y="460.0" fill="#191919" font-size="14" font-weight="600">Rust</text>
-<text x="153.0" y="492.0" fill="#191919" font-size="13" text-anchor="end">rustfmt + Clippy</text>
-<path fill="#257de0" d="M165.0 472H497.2q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H165.0z"/>
-<text x="508.2" y="483.0" fill="#191919" font-size="12" >53×</text>
-<path fill="#f47230" d="M165.0 488H441.9q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H165.0z"/>
-<text x="452.9" y="499.0" fill="#191919" font-size="12" >28×</text>
+<text x="178.0" y="492.0" fill="#191919" font-size="13" text-anchor="end">rustfmt + Clippy</text>
+<path fill="#257de0" d="M190.0 472H526.2q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="537.2" y="483.0" fill="#191919" font-size="12" >66×</text>
+<path fill="#f47230" d="M190.0 488H458.6q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="469.6" y="499.0" fill="#191919" font-size="12" >29×</text>
 <rect y="532" width="820" height="30" fill="#ffffff"/>
 <text x="20.0" y="552.0" fill="#191919" font-size="14" font-weight="600">TOML</text>
-<text x="153.0" y="584.0" fill="#191919" font-size="13" text-anchor="end">Taplo</text>
-<path fill="#257de0" d="M165.0 564H473.0q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H165.0z"/>
-<text x="484.0" y="575.0" fill="#191919" font-size="12" >40×</text>
-<path fill="#f47230" d="M165.0 580H358.6q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H165.0z"/>
-<text x="369.6" y="591.0" fill="#191919" font-size="12" >10×</text>
-<text x="153.0" y="630.0" fill="#191919" font-size="13" text-anchor="end">Tombi</text>
-<path fill="#257de0" d="M165.0 610H391.5q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H165.0z"/>
-<text x="402.5" y="621.0" fill="#191919" font-size="12" >15×</text>
-<path fill="#f47230" d="M165.0 626H272.6q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H165.0z"/>
-<text x="283.6" y="637.0" fill="#191919" font-size="12" >3.7×</text>
+<text x="178.0" y="584.0" fill="#191919" font-size="13" text-anchor="end">Taplo</text>
+<path fill="#257de0" d="M190.0 564H481.5q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="492.5" y="575.0" fill="#191919" font-size="12" >38×</text>
+<path fill="#f47230" d="M190.0 580H377.5q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="388.5" y="591.0" fill="#191919" font-size="12" >11×</text>
+<text x="178.0" y="630.0" fill="#191919" font-size="13" text-anchor="end">Tombi</text>
+<path fill="#257de0" d="M190.0 610H399.4q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="410.4" y="621.0" fill="#191919" font-size="12" >14×</text>
+<path fill="#f47230" d="M190.0 626H292.2q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="303.2" y="637.0" fill="#191919" font-size="12" >3.7×</text>
 <rect y="670" width="820" height="30" fill="#ffffff"/>
 <text x="20.0" y="690.0" fill="#191919" font-size="14" font-weight="600">YAML</text>
-<text x="153.0" y="722.0" fill="#191919" font-size="13" text-anchor="end">yamlfmt + yamllint</text>
-<path fill="#257de0" d="M165.0 702H703.9q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H165.0z"/>
-<text x="714.9" y="713.0" fill="#191919" font-size="12" >608×</text>
-<path fill="#f47230" d="M165.0 718H576.4q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H165.0z"/>
-<text x="587.4" y="729.0" fill="#191919" font-size="12" >135×</text>
-<text x="153.0" y="768.0" fill="#191919" font-size="13" text-anchor="end">Prettier + yamllint</text>
-<path fill="#257de0" d="M165.0 748H726.1q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H165.0z"/>
-<text x="737.1" y="759.0" fill="#191919" font-size="12" >790×</text>
-<path fill="#f47230" d="M165.0 764H597.7q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H165.0z"/>
-<text x="608.7" y="775.0" fill="#191919" font-size="12" >174×</text>
-<text x="20.0" y="852.0" fill="#666666" font-size="12" >1× is the same speed as xfmt. Log scale: each gridline is about 3 times the last. Apple M5 Pro, 15 cores.</text>
-<text x="20.0" y="870.0" fill="#666666" font-size="12" >Linters check different things. All use their default rules, except ESLint, which has none and uses its recommended sets.</text>
-<text x="20.0" y="888.0" fill="#666666" font-size="12" >Clippy also checks types, which xfmt does not, so that comparison is not like for like.</text>
-<text x="20.0" y="906.0" fill="#666666" font-size="12" >yamllint takes most of the time in both YAML comparisons, and checks more YAML rules than xfmt.</text>
-<text x="20.0" y="924.0" fill="#666666" font-size="12" >Ruff prints one line per finding, as xfmt does. Its default output is slower.</text>
-<text x="20.0" y="942.0" fill="#666666" font-size="12" >1,500 real files for each language but Rust, which uses xfmt&#8217;s own source with dependencies already compiled.</text>
+<text x="178.0" y="722.0" fill="#191919" font-size="13" text-anchor="end">yamlfmt + yamllint</text>
+<path fill="#257de0" d="M190.0 702H701.5q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="712.5" y="713.0" fill="#191919" font-size="12" >578×</text>
+<path fill="#f47230" d="M190.0 718H584.0q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="595.0" y="729.0" fill="#191919" font-size="12" >136×</text>
+<text x="178.0" y="768.0" fill="#191919" font-size="13" text-anchor="end">Prettier + yamllint</text>
+<path fill="#257de0" d="M190.0 748H719.3q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="730.3" y="759.0" fill="#191919" font-size="12" >720×</text>
+<path fill="#f47230" d="M190.0 764H607.9q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="618.9" y="775.0" fill="#191919" font-size="12" >182×</text>
+<rect y="808" width="820" height="30" fill="#ffffff"/>
+<text x="20.0" y="828.0" fill="#191919" font-size="14" font-weight="600">C</text>
+<text x="178.0" y="860.0" fill="#191919" font-size="13" text-anchor="end">clang-format + clang-tidy</text>
+<path fill="#257de0" d="M190.0 840H543.8q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="554.8" y="851.0" fill="#191919" font-size="12" >83×</text>
+<path fill="#f47230" d="M190.0 856H488.3q4.0 0 4.0 4.0v6.0q0 4.0 -4.0 4.0H190.0z"/>
+<text x="499.3" y="867.0" fill="#191919" font-size="12" >42×</text>
+<text x="20.0" y="944.0" fill="#666666" font-size="12" >1× is the same speed as xfmt. Log scale: each gridline is about 3 times the last. Apple M5 Pro, 15 cores.</text>
+<text x="20.0" y="962.0" fill="#666666" font-size="12" >Linters check different things. All use their default rules, except the two below that have none.</text>
+<text x="20.0" y="980.0" fill="#666666" font-size="12" >ESLint uses its recommended sets, and clang-tidy its bugprone checks.</text>
+<text x="20.0" y="998.0" fill="#666666" font-size="12" >Clippy also checks types, which xfmt does not, so that comparison is not like for like.</text>
+<text x="20.0" y="1016.0" fill="#666666" font-size="12" >yamllint takes most of the time in both YAML comparisons, and checks more YAML rules than xfmt.</text>
+<text x="20.0" y="1034.0" fill="#666666" font-size="12" >Ruff prints one line per finding, as xfmt does. Its default output is slower.</text>
+<text x="20.0" y="1052.0" fill="#666666" font-size="12" >1,500 real files per language, but one real project each for Rust (xfmt itself) and C (part of AWS-LC).</text>
 </svg>

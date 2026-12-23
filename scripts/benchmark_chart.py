@@ -28,14 +28,15 @@ THEMES = {
 }
 CASES = {"again": "Code that is already formatted", "first": "Code formatted for the first time"}
 TICKS = [1, 3, 10, 30, 100, 300, 1000]
-WIDTH, LEFT, RIGHT = 820, 165, 70
+WIDTH, LEFT, RIGHT = 820, 190, 70
 TOP, HEADING, ROW, BAR, GAP = 118, 32, 46, 14, 14
 NOTES = [
-    "Linters check different things. All use their default rules, except ESLint, which has none and uses its recommended sets.",
+    "Linters check different things. All use their default rules, except the two below that have none.",
+    "ESLint uses its recommended sets, and clang-tidy its bugprone checks.",
     "Clippy also checks types, which xfmt does not, so that comparison is not like for like.",
     "yamllint takes most of the time in both YAML comparisons, and checks more YAML rules than xfmt.",
     "Ruff prints one line per finding, as xfmt does. Its default output is slower.",
-    "1,500 real files for each language but Rust, which uses xfmt&#8217;s own source with dependencies already compiled.",
+    "1,500 real files per language, but one real project each for Rust (xfmt itself) and C (part of AWS-LC).",
 ]
 START, END = "<!-- benchmark table -->", "<!-- end of benchmark table -->"
 
