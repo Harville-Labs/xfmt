@@ -187,7 +187,7 @@ impl FlowWriter<'_, '_> {
     /// Writes an item, or a key and its value. Without an indentation it stays on its line.
     fn entry(&mut self, indent: Option<usize>, depth: usize) -> Result<Flat, Unformattable> {
         let first = self.part(indent, depth, false)?;
-        if first != Flat::Fits {
+        if first != Flat::Fits && indent.is_none() {
             return Ok(first);
         }
         let is_json_key = matches!(self.source[self.at - 1], b'"' | b'\'' | b']' | b'}');
