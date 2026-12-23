@@ -208,6 +208,8 @@ The `unpinned-version` rule accepts a version, such as `actions/checkout@v7` or 
 - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 ```
 
+A variable in the name of an image, such as `FROM node:${VERSION}`, is a finding too, because it hides what gets pulled. It is fine if it chooses between stages of the same file, or if its `ARG` has a default with a digest.
+
 Renovate and Dependabot can update both.
 
 ## What you can't change
