@@ -143,6 +143,34 @@ reason = "The examples teach through their comments."
 
 Paths use `.gitignore` syntax. xfmt already skips ignored files, generated files, `migrations`, `node_modules`, `vendor` and `third_party`.
 
+## Mistakes in Rust, C and C++
+
+xfmt reports the mistakes that can be seen without knowing any types, so that you need only the compiler beside it. Among other things, it reports these in all three languages:
+
+- `identical-branches`: an `if` and its `else` that do the same.
+- `duplicate-case`: a condition or a `case` that an earlier branch already has.
+- `same-operands`: `a.b == a.b`, or `a && a`.
+- `single-iteration`: a loop that always stops in its first round.
+
+In Rust:
+
+- `unwrap`: outside tests, return the error with `?` or say why it can't happen with `expect`. Locks and fixed text are exempt.
+- `question-mark`: a `match` that does what `?` does.
+- `lock-across-await`: a lock from `std` that is still held at an `.await`.
+- `blocking-sleep`: `thread::sleep` in `async` code.
+- `missing-truncate`: a file opened to be written that keeps the end of its old content.
+- `owned-parameter`: `&String`, `&Vec<T>` or `&PathBuf` as a parameter.
+- `static-lifetime`: `'static` in the type of a constant, where it is implied.
+- `skipped-test`: `#[ignore]` without a reason.
+
+In C and C++:
+
+- `fallthrough`: a `case` that runs on into the next one and doesn't say so.
+- `macro-parentheses`: a macro that the operators around it can split.
+- `lost-realloc`: `a = realloc(a, n)`, which loses the memory when it fails.
+- `unbounded-write`: `gets`, `strcpy`, `sprintf`, or `scanf` with a plain `%s`.
+- `duplicate-include`: a header that is included twice.
+
 ## License
 
 [MIT](LICENSE)
