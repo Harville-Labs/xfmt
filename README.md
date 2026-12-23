@@ -24,7 +24,7 @@ Besides the layout, xfmt fixes these findings on its own:
 
 - Unused imports are deleted, and the rest are sorted, in Python, TypeScript, JavaScript, Svelte and Vue.
 - In Python, `f"text"` loses its `f`, and `not a in b` becomes `a not in b`.
-- In TypeScript and JavaScript, a `let` that never changes becomes `const`.
+- In TypeScript and JavaScript, a `let` that never changes becomes `const`, and `catch (e)` loses an `e` that nothing reads.
 - In Rust, a needless last `return` is dropped, and `a: a` in a struct becomes `a`.
 
 xfmt reports a finding instead when the fix could change what the code does. It never deletes comments. [What xfmt fixes](docs/fix-differences.md) lists every case.
@@ -44,14 +44,18 @@ It leaves out three yamllint defaults on purpose. A missing `---` and a `True` m
 Among other things, xfmt reports these in Python, TypeScript, JavaScript, Svelte and Vue:
 
 - `same-operands`: `a and a`, or `a.b == a.b`. Tests may do this on purpose, so it skips them.
-- `constant-condition`: `if False:`, or `if a == "b" or "c":`.
+- `unused-variable`: a name that nothing reads. It ignores names that start with `_`.
 - `duplicate-case`: a condition or a `case` that an earlier branch already has.
 - `useless-catch`: an `except` or `catch` that only raises the error again.
-- `missing-raise`: `ValueError("...")` on its own, without `raise`.
-- `missing-interpolation`: `"no {name}"` in an error or a log line, without the `f`.
+- `missing-raise`: `ValueError("...")` or `new Error("...")` on its own, without `raise` or `throw`.
+- `missing-interpolation`: `"no {name}"` in an error or a log line, without the `f` or the backticks.
+- `useless-expression`: a line that does nothing, such as `a == b` or `expect(a).toBeNull;`.
 
-And these in Python only:
+`missing-return` is only for TypeScript and JavaScript: `a.map(...)` or `a.filter(...)` with a callback that never returns anything.
 
+And these are only for Python:
+
+- `constant-condition`: `if False:`, or `if a == "b" or "c":`.
 - `raised-text`: `raise "text"`, which fails with a `TypeError`.
 - `format-arguments`: a text with more or fewer placeholders than values.
 - `loop-mutation`: `a.remove(b)` in a loop over `a`, which makes the loop skip items.

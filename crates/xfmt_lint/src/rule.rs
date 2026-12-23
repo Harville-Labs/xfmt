@@ -110,4 +110,5 @@ rules! {
     UnclosedFile "unclosed-file"
     StripCharacters "strip-characters"
     BlockingRequest "blocking-request"
+    MissingReturn "missing-return"
 }
