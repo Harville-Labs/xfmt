@@ -1,12 +1,12 @@
 use super::{
-    MAX_DEPTH,
+    BYTE_ORDER_MARK, MAX_DEPTH,
     lex::{comment_end, is_space, string_end},
 };
 use crate::{TEMPLATE, Unformattable};
 
 /// What ends a statement.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum End {
+pub enum End {
     Semicolon,
     /// The `{` of a block.
     Block,
@@ -130,7 +130,7 @@ fn raw_url_end(source: &[u8], open: usize) -> Option<usize> {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum PieceKind {
+pub enum PieceKind {
     Comment,
     Statement(End),
     /// The `}` that ends a block.
@@ -139,24 +139,33 @@ pub(super) enum PieceKind {
 
 /// A comment, a declaration, the part of a rule before its block, or the end of a block.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Piece<'a> {
-    pub(super) kind: PieceKind,
-    pub(super) start: usize,
+pub struct Piece<'a> {
+    pub kind: PieceKind,
+    pub start: usize,
     /// Without the space around it, nor the `;` or the `{` after it.
-    pub(super) text: &'a [u8],
+    pub text: &'a [u8],
     /// The line breaks before it.
-    pub(super) newlines: usize,
+    pub newlines: usize,
 }
 
 /// Splits a style sheet into pieces.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Sheet<'a> {
+pub struct Sheet<'a> {
     pub(super) source: &'a [u8],
     pub(super) at: usize,
     pub(super) depth: usize,
 }
 
 impl<'a> Sheet<'a> {
+    pub fn new(source: &'a [u8]) -> Self {
+        let has_mark = source.starts_with(BYTE_ORDER_MARK);
+        Self {
+            source,
+            at: if has_mark { BYTE_ORDER_MARK.len() } else { 0 },
+            depth: 0,
+        }
+    }
+
     fn skip_space(&mut self) -> usize {
         let mut newlines = 0;
         while let Some(&byte) = self.source.get(self.at) {
@@ -170,7 +179,8 @@ impl<'a> Sheet<'a> {
         newlines
     }
 
-    pub(super) fn next(&mut self) -> Result<Option<Piece<'a>>, Unformattable> {
+    /// Returns the next piece, or `None` at the end.
+    pub fn next_piece(&mut self) -> Result<Option<Piece<'a>>, Unformattable> {
         let newlines = self.skip_space();
         let start = self.at;
         let rest = &self.source[start..];

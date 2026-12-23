@@ -1,6 +1,7 @@
 mod authored;
 mod check;
 mod config;
+mod design;
 mod endings;
 mod file;
 mod listing;
@@ -27,6 +28,7 @@ use std::{
 
 use clap::Parser;
 use ignore::WalkState;
+use memchr::memmem;
 use xfmt_format::Formatter;
 use xfmt_lint::Rule;
 use xfmt_repo::Known;
@@ -89,6 +91,8 @@ struct Report {
     known: Vec<Known>,
     /// What the run didn't read, apart from what it didn't even look into.
     skipped: Skipped,
+    /// The CSS files, and whether each one names Tailwind.
+    sheets: Vec<(PathBuf, bool)>,
     /// The project around the paths, if it had to be looked at.
     listing: Option<Listing>,
 }
@@ -99,6 +103,7 @@ impl Report {
         self.errors.append(&mut other.errors);
         self.waiting.append(&mut other.waiting);
         self.known.append(&mut other.known);
+        self.sheets.append(&mut other.sheets);
         self.skipped.append(&mut other.skipped);
     }
 }
@@ -301,6 +306,10 @@ fn pass(
                 ending: Some(ending),
             };
             let result = worker.process(&job, formatters[index].as_mut(), mode, votes);
+            if syntax.name == "CSS" {
+                let names_tailwind = memmem::find(&worker.source, b"tailwindcss").is_some();
+                report.sheets.push((path.to_owned(), names_tailwind));
+            }
             let known = worker.summary.take().map(|summary| Known {
                 path: String::new(),
                 shown: path.to_owned(),

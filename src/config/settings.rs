@@ -9,6 +9,7 @@ use xfmt_lint::Rule;
 use super::{
     Allowance, Config,
     checks::{self, CheckSettings},
+    design::Design,
     hints::{self, Hints},
     mistake::Mistake,
     paths::{Changes, Override, PathSettings},
@@ -29,6 +30,8 @@ struct Settings {
     line_endings: Option<Ending>,
     used_elsewhere: hints::List,
     provided_packages: hints::List,
+    #[serde(default)]
+    design: Design,
     indent_width: Option<Spanned<i64>>,
     line_width: Option<Spanned<i64>>,
     #[serde(default)]
@@ -138,6 +141,7 @@ pub(crate) fn parse(text: &str) -> Result<Config, Mistake> {
         keeps_safety_comments: settings.safety_comments,
         line_endings: settings.line_endings,
         hints: Hints::read(text, &settings.used_elsewhere, &settings.provided_packages)?,
+        design: settings.design.read()?,
         defaults,
         overrides,
         exclude: Some(exclude),

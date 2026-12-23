@@ -11,6 +11,7 @@ repository.workspace = true
 memchr.workspace = true
 serde_json.workspace = true
 xfmt_lint.workspace = true
+xfmt_syntax.workspace = true
 
 [lints]
 workspace = true

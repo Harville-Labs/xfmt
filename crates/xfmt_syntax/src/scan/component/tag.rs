@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use memchr::{memchr, memchr2};
 
 use super::super::{Run, Span};
@@ -10,6 +12,9 @@ pub(super) struct Tag<'a> {
     kind: Option<&'a [u8]>,
     pub(super) has_source: bool,
     pub(super) is_closed: bool,
+    /// The names and values of the attributes that hold classes, if they are wanted.
+    pub(super) classes: Vec<(Range<usize>, Range<usize>)>,
+    reads_classes: bool,
     /// Where the tag ends, after its `>`.
     pub(super) end: usize,
 }
@@ -20,8 +25,12 @@ impl<'a> Tag<'a> {
         run: &mut Run<'a, V>,
         from: usize,
         has_expressions: bool,
+        reads_classes: bool,
     ) -> Option<Self> {
-        let mut tag = Self::default();
+        let mut tag = Self {
+            reads_classes,
+            ..Self::default()
+        };
         let mut at = from;
         loop {
             let next = run.byte(at + 1);
@@ -55,17 +64,23 @@ impl<'a> Tag<'a> {
         let name = &source[start..start + length];
         let equals = start + length + space_length(&source[start + length..]);
         let mut value = None;
+        let mut value_range = equals..equals;
         let mut end = start + length;
         if run.byte(equals) == Some(b'=') {
             let from = equals + 1 + space_length(&source[equals + 1..]);
             end = value_end(run, from, has_expressions)?;
             let text = &source[from..end];
             let is_quoted = matches!(text.first(), Some(b'"' | b'\''));
+            let quote = usize::from(is_quoted);
+            value_range = from + quote..end - quote;
             value = Some(if is_quoted {
                 &text[1..text.len() - 1]
             } else {
                 text
             });
+        }
+        if self.reads_classes && holds_classes(name) {
+            self.classes.push((start..start + length, value_range));
         }
         match name {
             b"lang" => self.language = value,
@@ -94,6 +109,13 @@ impl<'a> Tag<'a> {
             _ => None,
         }
     }
+}
+
+/// Whether the value of an attribute is a list of classes, going by its name.
+fn holds_classes(name: &[u8]) -> bool {
+    let name = name.to_ascii_lowercase();
+    let endings: [&[u8]; 4] = [b"class", b"classes", b"classname", b"classnames"];
+    name.starts_with(b"class:") || endings.iter().any(|ending| name.ends_with(ending))
 }
 
 fn value_end<V: FnMut(Span)>(

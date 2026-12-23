@@ -1,6 +1,6 @@
 macro_rules! rules {
     ($($rule:ident $name:literal)*) => {
-        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
         pub enum Rule { $($rule),* }
 
         impl Rule {
@@ -144,4 +144,7 @@ rules! {
     DeadCode "dead-code"
     UnusedFile "unused-file"
     StaleSetting "stale-setting"
+    RestyledComponent "restyled-component"
+    UnknownClass "unknown-class"
+    DynamicClass "dynamic-class"
 }

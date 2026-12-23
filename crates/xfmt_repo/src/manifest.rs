@@ -132,6 +132,17 @@ impl Manifests {
         })
     }
 
+    /// The file of a package in the repository that an import such as `@acme/ui/styles.css` means.
+    pub(crate) fn file_of(&self, from: &str) -> Option<String> {
+        let mut packages = self.packages.iter();
+        packages.find_map(|(folder, package)| {
+            let below = from.strip_prefix(package.name.as_str())?.strip_prefix('/')?;
+            let places = ["", "/src"].iter();
+            let mut paths = places.map(|place| join(&format!("{folder}{place}"), below));
+            paths.find(|path| Path::new(path).is_file())
+        })
+    }
+
     pub(crate) fn all(&self) -> impl Iterator<Item = &Package> {
         self.packages.values()
     }

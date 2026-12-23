@@ -599,6 +599,7 @@ dependencies = [
  "memchr",
  "serde_json",
  "xfmt_lint",
+ "xfmt_syntax",
 ]
 
 [[package]]
