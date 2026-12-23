@@ -112,3 +112,41 @@ fn an_override_says_what_it_lacks() {
         assert!(output.contains(expected), "{settings}: {output}");
     }
 }
+
+#[test]
+fn files_with_formatting_off_are_linted_and_never_written() {
+    let settings = "[[override]]\npaths = [\"/web/\"]\nformat = false\n";
+    let text =
+        "import b from 'b'\r\nimport a from 'a'  \r\n\n\nvar x = a(b)  // TODO\r\nexport {x}";
+    let files = [
+        ("xfmt.toml", settings),
+        ("web/a.js", text),
+        ("web/broken.py", "def f(:\n\tpass  \n"),
+        ("web/run.sh", "if a; then\r\n      b\r\nfi\r\n"),
+        ("web/deploy.sql", "SELECT 'a\nb' ;\r\n"),
+    ];
+    let expected = "web/a.js:5:1 var: ";
+    let (code, output) = check(&files, &["web"]);
+    assert_eq!(code, Some(1));
+    assert!(output.contains(expected), "{output}");
+    for quiet in ["format:", "unsorted-imports:"] {
+        assert!(!output.contains(quiet), "{output}");
+    }
+
+    let directory = TempDir::new().unwrap();
+    for (name, contents) in files {
+        let path = directory.path().join(name);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, contents).unwrap();
+    }
+    let written = Command::new(env!("CARGO_BIN_EXE_xfmt"))
+        .arg("web")
+        .current_dir(directory.path())
+        .output()
+        .unwrap();
+    assert_eq!(String::from_utf8(written.stdout).unwrap(), output);
+    for (name, contents) in files {
+        let after = fs::read_to_string(directory.path().join(name)).unwrap();
+        assert_eq!(after, contents, "{name}");
+    }
+}

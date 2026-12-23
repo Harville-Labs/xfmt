@@ -70,9 +70,28 @@ paths = ["/legacy/reports/**"]
 limits = { file-lines = 5000 }
 ```
 
-It takes `indent-width`, `line-width` and any key of [`[limits]`](#limits). Every other setting holds for the whole repository.
+It takes `indent-width`, `line-width`, any key of [`[limits]`](#limits), and [`format`](#lint-without-formatting). Every other setting holds for the whole repository.
 
 If several match a file, the later one wins, key by key. A file in `legacy/reports` may have 5000 lines here, and keeps the line width and nesting of `legacy`. `/legacy/` means the folder at the root, and `legacy/` every folder of that name.
+
+## Lint without formatting
+
+If another formatter owns some files, such as Prettier, turn formatting off for them. All other rules stay on:
+
+```toml
+[[override]]
+paths = ["/web/"]
+format = false
+```
+
+xfmt then never writes these files:
+
+- It leaves whitespace and line endings alone, and `--check` doesn't report them.
+- It doesn't fix findings by itself. It reports the ones it would have [fixed](fix-differences.md), and you fix them.
+- It doesn't report `unsorted-imports`, since the order of imports is up to the other formatter.
+- Formatting in an editor does nothing.
+
+To turn off linting too, [exclude](#exclude-files) the files.
 
 ## Exclude files
 

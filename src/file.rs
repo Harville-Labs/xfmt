@@ -147,7 +147,9 @@ impl Worker {
             return self.examine_unix(job, formatter, mode);
         }
         self.scan(job.scanner);
-        if endings::are_part_of_a_string(job.syntax, &self.source, &self.spans) {
+        if job.settings.formats
+            && endings::are_part_of_a_string(job.syntax, &self.source, &self.spans)
+        {
             let own = own.unwrap_or(Ending::Lf);
             if own.write(&self.source) != original {
                 self.source = original;
@@ -202,6 +204,13 @@ impl Worker {
             return Outcome::LeftAlone;
         }
         self.scan(job.scanner);
+        if !job.settings.formats {
+            self.lint(job);
+            self.findings
+                .retain(|finding| finding.rule != Rule::UnsortedImports);
+            self.note_findings();
+            return Outcome::LeftAlone;
+        }
         let is_changed = match self.format(job, formatter.as_deref_mut()) {
             Ok(is_changed) => is_changed,
             Err(problem) => {

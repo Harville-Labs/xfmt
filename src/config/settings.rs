@@ -44,6 +44,7 @@ struct LimitSettings {
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 struct OverrideSettings {
     paths: Spanned<Vec<Spanned<String>>>,
+    format: Option<bool>,
     indent_width: Option<Spanned<i64>>,
     line_width: Option<Spanned<i64>>,
     #[serde(default)]
@@ -75,16 +76,19 @@ pub(crate) fn parse(text: &str) -> Result<Config, Mistake> {
         .overrides
         .iter()
         .map(|entry| {
-            let changes = changes(
-                entry.indent_width.as_ref(),
-                entry.line_width.as_ref(),
-                &entry.limits,
-            )?;
+            let changes = Changes {
+                formats: entry.format,
+                ..changes(
+                    entry.indent_width.as_ref(),
+                    entry.line_width.as_ref(),
+                    &entry.limits,
+                )?
+            };
             let problem = if entry.paths.get_ref().is_empty() {
                 "An `[[override]]` needs at least one path."
             } else if changes == Changes::default() {
-                "An `[[override]]` needs a setting to change: `indent-width`, `line-width` or \
-                 `limits`."
+                "An `[[override]]` needs a setting to change: `format`, `indent-width`, \
+                 `line-width` or `limits`."
             } else {
                 let paths = globs(entry.paths.get_ref())?;
                 return Ok(Override { paths, changes });
@@ -141,6 +145,7 @@ fn changes(
         nesting: limits.nesting.map(NonZero::get),
         function_lines: limits.function_lines.map(NonZero::get),
         parameters: limits.parameters.map(NonZero::get),
+        ..Changes::default()
     })
 }
 

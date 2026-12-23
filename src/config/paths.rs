@@ -3,15 +3,28 @@ use xfmt_format::Style;
 use xfmt_lint::Limits;
 
 /// The settings that can differ from path to path.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy)]
 pub(crate) struct PathSettings {
+    /// Whether xfmt may write the file. Without that, it only lints.
+    pub(crate) formats: bool,
     pub(crate) style: Style,
     pub(crate) limits: Limits,
+}
+
+impl Default for PathSettings {
+    fn default() -> Self {
+        Self {
+            formats: true,
+            style: Style::default(),
+            limits: Limits::default(),
+        }
+    }
 }
 
 /// What an `xfmt.toml` says about them, for all files or for some.
 #[derive(Default, PartialEq, Eq)]
 pub(crate) struct Changes {
+    pub(crate) formats: Option<bool>,
     pub(crate) indent_width: Option<usize>,
     pub(crate) line_width: Option<usize>,
     pub(crate) file_lines: Option<usize>,
@@ -22,7 +35,12 @@ pub(crate) struct Changes {
 
 impl Changes {
     pub(crate) fn apply(&self, settings: &mut PathSettings) {
-        let PathSettings { style, limits } = settings;
+        let PathSettings {
+            formats,
+            style,
+            limits,
+        } = settings;
+        *formats = self.formats.unwrap_or(*formats);
         style.indent_width = self.indent_width.or(style.indent_width);
         for (change, setting) in [
             (self.line_width, &mut style.line_width),

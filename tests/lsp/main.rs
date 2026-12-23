@@ -179,6 +179,15 @@ fn settings_below_the_root_are_shown_in_their_own_file() {
 }
 
 #[test]
+fn formatting_does_nothing_where_it_is_off() {
+    let settings = "[[override]]\npaths = [\"/web/\"]\nformat = false\n";
+    let mut editor = Editor::start(&[("xfmt.toml", settings), ("web/a.py", MESSY)]);
+    editor.open("web/a.py", MESSY);
+    assert_eq!(editor.problems("web/a.py"), ["0:21 comment"]);
+    assert_eq!(editor.format("web/a.py").unwrap(), []);
+}
+
+#[test]
 fn each_folder_follows_its_own_settings() {
     let text = "x = 1  # why\n";
     let settings = format!("indent-width = 2\n{ALLOWED}");
