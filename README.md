@@ -39,31 +39,6 @@ xfmt fixes most of what yamllint's default rules report, such as indentation, br
 
 It leaves out three yamllint defaults on purpose. A missing `---` and a `True` mean the same everywhere. A line that is still too long after formatting is usually one long string.
 
-## Mistakes
-
-Among other things, xfmt reports these in Python, TypeScript, JavaScript, Svelte and Vue:
-
-- `same-operands`: `a and a`, or `a.b == a.b`. Tests may do this on purpose, so it skips them.
-- `unused-variable`: a name that nothing reads. It ignores names that start with `_`.
-- `duplicate-case`: a condition or a `case` that an earlier branch already has.
-- `useless-catch`: an `except` or `catch` that only raises the error again.
-- `missing-raise`: `ValueError("...")` or `new Error("...")` on its own, without `raise` or `throw`.
-- `missing-interpolation`: `"no {name}"` in an error or a log line, without the `f` or the backticks.
-- `useless-expression`: a line that does nothing, such as `a == b` or `expect(a).toBeNull;`.
-
-`missing-return` is only for TypeScript and JavaScript: `a.map(...)` or `a.filter(...)` with a callback that never returns anything.
-
-And these are only for Python:
-
-- `constant-condition`: `if False:`, or `if a == "b" or "c":`.
-- `raised-text`: `raise "text"`, which fails with a `TypeError`.
-- `format-arguments`: a text with more or fewer placeholders than values.
-- `loop-mutation`: `a.remove(b)` in a loop over `a`, which makes the loop skip items.
-- `loop-closure`: a `lambda` stored in a loop that will only see the loop's last value.
-- `unclosed-file`: `open(...).read()`, which never closes the file.
-- `strip-characters`: `a.lstrip("data:")`, which removes any of those characters.
-- `blocking-request`: `requests.get(...)` in an `async` function.
-
 ## Security
 
 xfmt reports these mistakes in Python, TypeScript, JavaScript, Rust, C and C++, where they apply:
@@ -167,6 +142,31 @@ reason = "The examples teach through their comments."
 ```
 
 Paths use `.gitignore` syntax. xfmt already skips ignored files, generated files, `migrations`, `node_modules`, `vendor` and `third_party`.
+
+## Mistakes in Python, TypeScript and JavaScript
+
+Among other things, xfmt reports these, also in the scripts of Svelte and Vue files:
+
+- `same-operands`: `a and a`, or `a.b == a.b`. Tests may do this on purpose, so it skips them.
+- `unused-variable`: a name that nothing reads. It ignores names that start with `_`.
+- `duplicate-case`: a condition or a `case` that an earlier branch already has.
+- `useless-catch`: an `except` or `catch` that only raises the error again.
+- `missing-raise`: `ValueError("...")` or `new Error("...")` on its own, without `raise` or `throw`.
+- `missing-interpolation`: `"no {name}"` in an error or a log line, without the `f` or the backticks.
+- `useless-expression`: a line that does nothing, such as `a == b` or `expect(a).toBeNull;`.
+
+`missing-return` is only for TypeScript and JavaScript: `a.map(...)` or `a.filter(...)` with a callback that never returns anything.
+
+And these are only for Python:
+
+- `constant-condition`: `if False:`, or `if a == "b" or "c":`.
+- `raised-text`: `raise "text"`, which fails with a `TypeError`.
+- `format-arguments`: a text with more or fewer placeholders than values.
+- `loop-mutation`: `a.remove(b)` in a loop over `a`, which makes the loop skip items.
+- `loop-closure`: a `lambda` stored in a loop that will only see the loop's last value.
+- `unclosed-file`: `open(...).read()`, which never closes the file.
+- `strip-characters`: `a.lstrip("data:")`, which removes any of those characters.
+- `blocking-request`: `requests.get(...)` in an `async` function.
 
 ## Mistakes in Rust, C and C++
 

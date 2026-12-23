@@ -1,16 +1,11 @@
-use std::ops::Range;
-
 use crate::{
     Rule,
     code::{Code, word},
-    place::Place,
     placeholder::names,
 };
 
 use super::Analysis;
 
-const SAME: &str = "Both sides are the same, so this checks nothing. Fix or delete one of them.";
-const REPEATED: &str = "An earlier branch has this same condition, so this one never runs. Delete it or fix the condition.";
 const RETHROWN: &str =
     "This only throws the error again. Delete the `catch`, and the `try` if there is no `finally`.";
 const FORGOTTEN: &str = "This creates an error and throws it away. Put `throw` in front.";
@@ -19,8 +14,6 @@ const COMPARISON: &str =
 const UNCALLED: &str = "This matcher never runs, because nothing calls it. Add `()`.";
 const PLAIN: &str =
     "stays as it is written, because only backticks fill in values. Use a template literal.";
-const LONGEST_OPERAND: usize = 24;
-const LONGEST_CHAIN: usize = 32;
 const LOGS: &[&str] = &["log", "error", "warn", "info", "debug"];
 
 impl Analysis<'_> {
@@ -28,9 +21,6 @@ impl Analysis<'_> {
         if code.is_word() {
             let is_keyword = || !self.is_member(index) && !self.is_key(index);
             match code {
-                word::IF if self.previous(index) != word::ELSE && is_keyword() => {
-                    self.check_chain(index);
-                }
                 word::CATCH if is_keyword() => self.check_rethrown(index),
                 word::NEW if self.starts_statement(index) => self.check_forgotten_throw(index),
                 word::EXPECT if self.starts_statement(index) => self.check_matcher(index),
@@ -42,115 +32,12 @@ impl Analysis<'_> {
             Code::STRING if self.previous(index).is(b'(') => self.check_plain_text(index),
             Code::EQUAL | Code::NOT_EQUAL | Code::STRICT_NOT_EQUAL => self.check_idle(index),
             Code::STRICT_EQUAL => {
-                self.check_same_path(index);
+                self.check_same_operands(index, code);
                 self.check_idle(index);
             }
-            _ if code.is_any(b"&|") && self.code(index + 1) == code => {
-                self.check_same_operand(index);
-            }
+            _ if code.is_any(b"&|") => self.check_same_operands(index, code),
             _ => {}
         }
-    }
-
-    fn is_same(&self, left: Range<usize>, right: Range<usize>) -> bool {
-        left.len() == right.len()
-            && left.zip(right).all(|(left, right)| {
-                let (left, right) = (self.tokens[left], self.tokens[right]);
-                left.code() == right.code()
-                    && left.text(self.input.source) == right.text(self.input.source)
-            })
-    }
-
-    /// Checks `a && a`, unless the operand may answer differently the second time.
-    fn check_same_operand(&mut self, index: usize) {
-        let first = index + 2;
-        let mut end = first;
-        let mut outside = first;
-        while end < first + LONGEST_OPERAND {
-            let code = self.code(end);
-            if end >= outside {
-                if is_edge(code) {
-                    break;
-                }
-                outside = self.close_of(end).unwrap_or(end) + 1;
-            }
-            let previous = self.code(end - 1);
-            let is_call = code.is(b'(') && (previous.is_word() || previous.is_any(b")]>"));
-            let is_changed = matches!(code, Code::UPDATE | Code::ARROW | word::AWAIT)
-                || code.is(b'=')
-                || (code.is_any(b"+-") && previous == code);
-            if is_call || is_changed || code == Code::NONE {
-                return;
-            }
-            end += 1;
-        }
-        self.report_same(index, first..end);
-    }
-
-    fn check_same_path(&mut self, index: usize) {
-        let mut end = index + 2;
-        while self.code(end).is(b'.') {
-            end += 2;
-        }
-        let is_path = self.code(index + 1).is_word() && end > index + 2;
-        if is_path && !Place::of(self.input.path).holds_test_code {
-            self.report_same(index, index + 1..end);
-        }
-    }
-
-    fn report_same(&mut self, index: usize, right: Range<usize>) {
-        let Some(start) = index.checked_sub(right.len()) else {
-            return;
-        };
-        let before = self.previous(start);
-        let is_whole = !right.is_empty()
-            && is_edge(self.code(right.end))
-            && (is_edge(before) || before.is_any(b"([{=") || before == word::RETURN);
-        if is_whole && self.is_same(start..index, right) {
-            self.report(Rule::SameOperands, index, SAME);
-        }
-    }
-
-    /// Looks for a condition that comes twice in a chain of `if` and `else if`.
-    fn check_chain(&mut self, first: usize) {
-        let mut seen: Vec<Range<usize>> = Vec::new();
-        let mut at = first;
-        while seen.len() < LONGEST_CHAIN {
-            let Some(close) = self.close_of(at + 1).filter(|_| self.code(at + 1).is(b'(')) else {
-                return;
-            };
-            let condition = at + 2..close;
-            let body = self.close_of(close + 1);
-            let next = body.map(|body| body + 1);
-            let next = next.filter(|&next| {
-                self.code(close + 1).is(b'{')
-                    && self.code(next) == word::ELSE
-                    && self.code(next + 1) == word::IF
-            });
-            if seen.is_empty() && next.is_none() {
-                return;
-            }
-            let is_repeated = seen
-                .iter()
-                .any(|earlier| self.is_same(earlier.clone(), condition.clone()));
-            if is_repeated && !self.changes_something(condition.clone()) {
-                self.report(Rule::DuplicateCase, condition.start, REPEATED);
-            }
-            seen.push(condition);
-            let Some(next) = next else {
-                return;
-            };
-            at = next + 1;
-        }
-    }
-
-    fn changes_something(&self, mut range: Range<usize>) -> bool {
-        range.any(|at| {
-            let code = self.code(at);
-            code.is_any(b"(=")
-                || code == Code::UPDATE
-                || (code.is_any(b"+-") && self.code(at + 1) == code)
-        })
     }
 
     fn check_rethrown(&mut self, index: usize) {
@@ -243,9 +130,4 @@ impl Analysis<'_> {
             self.report(Rule::MissingInterpolation, index, message);
         }
     }
-}
-
-/// Whether a token ends an operand of `&&` or `||`, or comes before one.
-fn is_edge(code: Code) -> bool {
-    code.is_any(b"&|)]},;?:") || code == Code::NONE
 }

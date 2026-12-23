@@ -1,12 +1,12 @@
 mod c;
-mod cases;
 mod callbacks;
+mod cases;
 mod conditions;
 mod directives;
 mod flow;
 mod imports;
-mod loops;
 mod locals;
+mod loops;
 mod mistakes;
 mod order;
 mod repeats;
@@ -225,7 +225,14 @@ impl Analysis<'_> {
                 }
                 continue;
             }
-            if self.language == Language::Rust && !self.can_start_finding(index, code) {
+            let is_idle = match self.language {
+                Language::Rust => !self.can_start_finding(index, code),
+                Language::TypeScript => {
+                    code.is_any(b".,;:<>") || (code.is_word() && !code.is_listed())
+                }
+                Language::C | Language::Cpp => false,
+            };
+            if is_idle {
                 continue;
             }
             if code.is_any(b")]}") {

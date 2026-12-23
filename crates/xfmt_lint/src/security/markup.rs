@@ -1,4 +1,4 @@
-use std::{ops::Range, path::Path};
+use std::{ops::Range, path::Path, sync::LazyLock};
 
 use memchr::memmem;
 
@@ -28,6 +28,7 @@ const TEXT: &[&[u8]] = &[
 /// Properties that hold text or HTML, so that their name alone is only a guess.
 const BODIES: &[&[u8]] = &[b"body", b"content"];
 const RAW_TAG: &[u8] = b"{@html ";
+static RAW_TAGS: LazyLock<memmem::Finder> = LazyLock::new(|| memmem::Finder::new(RAW_TAG));
 const INPUTS: &[&[u8]] = &[b"input", b"target", b"textarea", b"field"];
 
 impl Scan<'_> {
@@ -123,10 +124,7 @@ pub(crate) fn check_raw_tags(
     scripts: &[Range<usize>],
     findings: &mut Vec<Finding>,
 ) {
-    if Place::of(path).holds_test_code {
-        return;
-    }
-    for start in memmem::find_iter(source, RAW_TAG) {
+    for start in RAW_TAGS.find_iter(source) {
         let inner = &source[start + RAW_TAG.len()..];
         let length = inner
             .iter()
@@ -136,7 +134,8 @@ pub(crate) fn check_raw_tags(
             continue;
         };
         let is_script = scripts.iter().any(|script| script.contains(&start));
-        if !is_script && value.contains(&b'.') && is_plain_text(value) {
+        let is_open = !is_script && value.contains(&b'.') && is_plain_text(value);
+        if is_open && !Place::of(path).holds_test_code {
             findings.push(Finding::new(Rule::RawHtml, start, TAG));
         }
     }

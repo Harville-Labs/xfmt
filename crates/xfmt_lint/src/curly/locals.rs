@@ -97,16 +97,21 @@ impl Analysis<'_> {
         }
         if code.is_word() {
             self.usage.locals.next = self.note_local(at, code);
-        } else if code.is_any(b"([{") {
-            self.usage.locals.open.push(position(at));
-        } else if code.is_any(b")]}") {
-            if let Some(block) = self.usage.locals.open.pop() {
-                self.usage.locals.close(block, self.tokens);
+            return;
+        }
+        match u8::try_from(code.0) {
+            Ok(b'(' | b'[' | b'{') => self.usage.locals.open.push(position(at)),
+            Ok(b')' | b']' | b'}') => {
+                if let Some(block) = self.usage.locals.open.pop() {
+                    self.usage.locals.close(block, self.tokens);
+                }
             }
-        } else if code.is_any(b",;<")
-            && let Some(next) = self.continue_list(at, code)
-        {
-            self.usage.locals.next = next;
+            Ok(b',' | b';' | b'<') => {
+                if let Some(next) = self.continue_list(at, code) {
+                    self.usage.locals.next = next;
+                }
+            }
+            _ => {}
         }
     }
 
@@ -147,31 +152,10 @@ impl Analysis<'_> {
         if ends_list {
             self.usage.locals.lists.pop();
         }
-        match code {
-            word::CONST | word::LET | word::VAR
-                if (next.is_word() || next.is_any(b"{["))
-                    && next != word::ENUM
-                    && self.previous(at) != word::AS =>
-            {
-                return self.declare_list(at, code == word::VAR);
-            }
-            word::FUNCTION | word::CLASS | word::ENUM | word::INTERFACE | word::TYPE
-                if next.is_word() =>
-            {
-                return self.declare_entity(at, code);
-            }
-            word::CATCH if next.is(b'(') => return self.declare_caught(at),
-            word::DECLARE if next.is_word() => {
-                let body = (at + 2..at + 8).find(|&body| self.code(body).is(b'{'));
-                let is_scope = matches!(self.text(at + 1), "global" | "module" | "namespace");
-                if let Some(close) = body.and_then(|body| self.close_of(body))
-                    && is_scope
-                {
-                    self.read_all(at..close);
-                    return close + 1;
-                }
-            }
-            _ => {}
+        if code.is_listed()
+            && let Some(next) = self.declare(at, code, next)
+        {
+            return next;
         }
         let is_idle = match next {
             Code::UPDATE => self.starts_statement(at),
@@ -182,6 +166,37 @@ impl Analysis<'_> {
             self.usage.locals.read(code, at);
         }
         at + 1
+    }
+
+    /// Notes what a keyword declares, and returns the token to go on with.
+    fn declare(&mut self, at: usize, code: Code, next: Code) -> Option<usize> {
+        match code {
+            word::CONST | word::LET | word::VAR
+                if (next.is_word() || next.is_any(b"{["))
+                    && next != word::ENUM
+                    && self.previous(at) != word::AS =>
+            {
+                return Some(self.declare_list(at, code == word::VAR));
+            }
+            word::FUNCTION | word::CLASS | word::ENUM | word::INTERFACE | word::TYPE
+                if next.is_word() =>
+            {
+                return Some(self.declare_entity(at, code));
+            }
+            word::CATCH if next.is(b'(') => return Some(self.declare_caught(at)),
+            word::DECLARE if next.is_word() => {
+                let body = (at + 2..at + 8).find(|&body| self.code(body).is(b'{'));
+                let is_scope = matches!(self.text(at + 1), "global" | "module" | "namespace");
+                if let Some(close) = body.and_then(|body| self.close_of(body))
+                    && is_scope
+                {
+                    self.read_all(at..close);
+                    return Some(close + 1);
+                }
+            }
+            _ => {}
+        }
+        None
     }
 
     pub(super) fn starts_statement(&self, index: usize) -> bool {

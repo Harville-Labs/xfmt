@@ -15,7 +15,7 @@ const LONGEST_OPERAND: usize = 32;
 
 impl Analysis<'_> {
     pub(super) fn check_else(&mut self, index: usize) {
-        if self.language == Language::TypeScript || !self.previous(index).is(b'}') {
+        if !self.previous(index).is(b'}') {
             return;
         }
         let Some(first) = self.partner(index - 1) else {
@@ -23,6 +23,9 @@ impl Analysis<'_> {
         };
         if self.code(index + 1) == word::IF {
             self.check_repeated_condition(index, first);
+            return;
+        }
+        if self.language == Language::TypeScript {
             return;
         }
         let Some(close) = self.close_of(index + 1) else {
@@ -149,7 +152,8 @@ impl Analysis<'_> {
         let Some(left) = index.checked_sub(length) else {
             return;
         };
-        let is_nan_test = length == 1 && matches!(code, Code::EQUAL | Code::NOT_EQUAL);
+        let is_nan_test =
+            length == 1 && matches!(code, Code::EQUAL | Code::NOT_EQUAL | Code::STRICT_EQUAL);
         let end = right + length;
         let after = self.code(end);
         let ends = after.is_any(b"),;{}?:")
