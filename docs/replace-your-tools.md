@@ -6,6 +6,7 @@ Use one formatter per language. Two will keep undoing each other's layout, so re
 |---|---|
 | Black, `ruff format`, Prettier, Biome's formatter, rustfmt, clang-format, yamlfmt, Taplo | Yes, for [the languages that xfmt formats](languages.md) |
 | yamllint | Yes |
+| Stylelint with its recommended rules | Mostly. See below. |
 | Flake8, `ruff check` with its default rules | Mostly. See below. |
 | `ruff check` with many more rules, ESLint with plugins, Clippy, clang-tidy | Only if you don't need the rules that xfmt lacks |
 | ty, mypy, Pyright, `tsc`, compilers | No. xfmt knows no types. |
@@ -34,3 +35,7 @@ xfmt fixes most of what yamllint's default rules report, such as indentation, br
 It leaves out three defaults on purpose. A missing `---` and a `True` mean the same everywhere. A line that is still too long after formatting is usually one long string.
 
 xfmt doesn't read `.yamllint`. Copy files that it ignores into [`exclude`](configuration.md#exclude-files).
+
+## Stylelint
+
+xfmt reports duplicate properties, properties that a shorthand overrides, empty rules, and unknown properties, units and hex colors. Stylelint's recommended rules also check selectors, functions, media queries and the grammar of values, and report a selector that is used twice. xfmt leaves that last one out on purpose, because most such pairs are written that way to keep groups of declarations apart.

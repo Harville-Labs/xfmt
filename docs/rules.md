@@ -49,7 +49,7 @@ All of these but `secret` skip tests, examples and benchmarks.
 | `same-operands` | Python, TypeScript, Rust, C, C++ | `a and a`, or `a.b == a.b` |
 | `identical-branches` | Rust, C, C++ | An `if` and its `else` that do the same |
 | `single-iteration` | Rust, C, C++ | A loop that always stops in its first round |
-| `duplicate-key` | Python, YAML, TOML, JSON | A key set twice in one place, or a TOML table defined twice |
+| `duplicate-key` | Python, YAML, TOML, JSON, CSS | A key set twice in one place, a TOML table defined twice, or a CSS property set twice without being a fallback |
 | `useless-expression` | Python, TypeScript | A line that does nothing, such as `a == b` or `expect(a).toBeNull;` |
 | `useless-catch` | Python, TypeScript | An `except` or `catch` that only raises the error again |
 | `missing-raise` | Python, TypeScript | `ValueError("...")` or `new Error("...")` on its own |
@@ -58,7 +58,7 @@ All of these but `secret` skip tests, examples and benchmarks.
 | `blocking-sleep` | Python, Rust | A `sleep` that blocks the thread in `async` code |
 | `needless-bool` | TypeScript, Rust, C, C++ | `true` and `false` chosen by a condition that could be used itself |
 | `collapsible-if` | TypeScript, Rust, C, C++ | An `if` in an `if` or `else` that could be one |
-| `empty-block` | TypeScript, C, C++ | An `if` with nothing in it, or with a `;` right after its condition |
+| `empty-block` | TypeScript, C, C++, CSS | An `if` with nothing in it, or with a `;` right after its condition. In CSS, a rule, `@media`, `@supports` or `@container` with nothing in it |
 | `assignment-in-condition` | TypeScript, C, C++ | `if (a = b)` |
 
 ## Python
@@ -151,3 +151,11 @@ All of these but `secret` skip tests, examples and benchmarks.
 |---|---|
 | `undefined-alias` | An alias with no anchor above it |
 | `ambiguous-boolean` | `yes`, `no`, `on` or `off` as a value, which some parsers read as text |
+
+## CSS
+
+| Rule | What it reports |
+|---|---|
+| `overridden-property` | A property that a shorthand further down in the same rule sets again, such as `padding-left` above `padding` |
+| `unknown-property` | A property that CSS doesn't have, such as `text-size`. Names with a leading `-` are never reported. |
+| `invalid-value` | A color such as `#abcde`, or a unit that CSS doesn't have, such as `10xp` |

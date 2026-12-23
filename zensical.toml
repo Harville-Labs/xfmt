@@ -32,6 +32,7 @@ nav = [
     { "YAML" = "yaml-differences.md" },
     { "TOML" = "toml-differences.md" },
     { "JSON" = "json-differences.md" },
+    { "CSS" = "css-differences.md" },
   ] },
 ]
 

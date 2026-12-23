@@ -5,7 +5,7 @@ xfmt works without any. Every rule is on, and the layout has no options.
 What you can change goes in `xfmt.toml` at the root of the repository. xfmt uses the nearest one above the files, and a mistake in it stops the run before any file changes.
 
 ```toml
-exclude = ["generated/", "*.min.css"]
+exclude = ["generated/", "vendor/**/*.css"]
 line-endings = "lf"
 safety-comments = true
 
