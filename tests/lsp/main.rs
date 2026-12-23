@@ -179,6 +179,20 @@ fn settings_below_the_root_are_shown_in_their_own_file() {
 }
 
 #[test]
+fn another_required_version_is_shown_and_stops_formatting() {
+    let settings = "new-key = 1\nrequired-version = \"99.0.0\"\n";
+    let mut editor = Editor::start(&[("xfmt.toml", settings), ("a.py", MESSY)]);
+    editor.open("a.py", MESSY);
+    assert_eq!(editor.problems("xfmt.toml"), ["1:19 configuration"]);
+    let failure = editor.format("a.py").unwrap_err();
+    assert!(
+        failure.message.contains("needs xfmt 99.0.0"),
+        "{}",
+        failure.message
+    );
+}
+
+#[test]
 fn formatting_does_nothing_where_it_is_off() {
     let settings = "[[override]]\npaths = [\"/web/\"]\nformat = false\n";
     let mut editor = Editor::start(&[("xfmt.toml", settings), ("web/a.py", MESSY)]);

@@ -1,7 +1,7 @@
 use std::{collections::BTreeSet, num::NonZero, ops::RangeInclusive};
 
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
-use serde::Deserialize;
+use serde::{Deserialize, de::IgnoredAny};
 use toml::Spanned;
 use xfmt_format::Style;
 use xfmt_lint::Rule;
@@ -10,12 +10,16 @@ use super::{
     Allowance, Config,
     mistake::Mistake,
     paths::{Changes, Override, PathSettings},
+    version,
 };
 use crate::endings::Ending;
 
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 struct Settings {
+    /// Checked before the rest is read.
+    #[serde(rename = "required-version")]
+    _required_version: Option<IgnoredAny>,
     #[serde(default)]
     safety_comments: bool,
     line_endings: Option<Ending>,
@@ -60,11 +64,8 @@ struct AllowSettings {
 }
 
 pub(crate) fn parse(text: &str) -> Result<Config, Mistake> {
-    let settings: Settings = toml::from_str(text).map_err(|error| Mistake {
-        range: error.span().unwrap_or_default(),
-        message: error.message().to_owned(),
-        excerpt: Some(error.to_string()),
-    })?;
+    version::check(text)?;
+    let settings: Settings = toml::from_str(text).map_err(Mistake::from)?;
     let top = changes(
         settings.indent_width.as_ref(),
         settings.line_width.as_ref(),

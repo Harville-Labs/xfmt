@@ -39,6 +39,16 @@ impl Mistake {
     }
 }
 
+impl From<toml::de::Error> for Mistake {
+    fn from(error: toml::de::Error) -> Self {
+        Self {
+            range: error.span().unwrap_or_default(),
+            message: error.message().to_owned(),
+            excerpt: Some(error.to_string()),
+        }
+    }
+}
+
 impl fmt::Display for Mistake {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.excerpt.as_ref().unwrap_or(&self.message))

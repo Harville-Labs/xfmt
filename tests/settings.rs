@@ -150,3 +150,35 @@ fn files_with_formatting_off_are_linted_and_never_written() {
         assert_eq!(after, contents, "{name}");
     }
 }
+
+#[test]
+fn a_run_needs_the_version_that_the_settings_ask_for() {
+    let own = env!("CARGO_PKG_VERSION");
+    let settings = format!("required-version = \"{own}\"\n");
+    assert_eq!(
+        check(&[("xfmt.toml", &settings)], &["."]),
+        (Some(0), String::new())
+    );
+
+    let newer = "new-key = 1\nrequired-version = \"99.0.0\"\n\n[[new-table]]\nx = 1\n";
+    let (code, output) = check(&[("xfmt.toml", newer), ("a.py", "x = 1  # why\n")], &["."]);
+    assert_eq!(code, Some(2));
+    for part in [
+        &format!("needs xfmt 99.0.0, and this is {own}."),
+        "/releases/tag/v99.0.0.",
+        "`v99.0.0`",
+    ] {
+        assert!(output.contains(part), "{part}: {output}");
+    }
+    assert!(
+        !output.contains("new-key") && !output.contains("a.py"),
+        "{output}"
+    );
+
+    for vague in ["\">=0.2.0\"", "\"0.2\"", "\"v0.2.0\"", "\"\"", "2"] {
+        let settings = format!("required-version = {vague}\n");
+        let (code, output) = check(&[("xfmt.toml", &settings)], &["."]);
+        assert_eq!(code, Some(2));
+        assert!(output.contains("one exact version"), "{vague}: {output}");
+    }
+}

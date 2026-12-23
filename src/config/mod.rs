@@ -1,6 +1,7 @@
 mod mistake;
 mod paths;
 mod settings;
+mod version;
 
 use std::{
     fmt, fs, io,
