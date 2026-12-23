@@ -5,29 +5,28 @@ const SHELLS: &[(&[u8], Dialect)] = &[
     (b"sh", Dialect::Posix),
     (b"dash", Dialect::Posix),
     (b"ash", Dialect::Posix),
-    (b"zsh", Dialect::Other),
-    (b"ksh", Dialect::Other),
-    (b"mksh", Dialect::Other),
-    (b"fish", Dialect::Other),
-    (b"csh", Dialect::Other),
-    (b"tcsh", Dialect::Other),
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Dialect {
     Bash,
     Posix,
-    /// A shell whose syntax xfmt doesn't read, such as zsh or fish.
+    /// A program that xfmt doesn't write scripts for, such as zsh, fish or bats.
     Other,
 }
 
-/// Returns the shell that the `#!` line of a script names.
+/// Returns the program that the `#!` line of a script names.
 pub fn of(source: &[u8]) -> Option<Dialect> {
     let line = source.strip_prefix(b"#!")?;
     let line = &line[..memchr(b'\n', line).unwrap_or(line.len())];
-    line.split(|byte| matches!(byte, b' ' | b'\t' | b'\r' | b'/'))
-        .find_map(|word| {
-            let shell = SHELLS.iter().find(|(name, _)| *name == word)?;
-            Some(shell.1)
-        })
+    let dialect = line
+        .split(|byte| matches!(byte, b' ' | b'\t' | b'\r' | b'/'))
+        .find_map(|word| SHELLS.iter().find(|(name, _)| *name == word))
+        .map_or(Dialect::Other, |shell| shell.1);
+    let hides_a_program = source[line.len() + 2..].starts_with(b"\n'''");
+    Some(if hides_a_program {
+        Dialect::Other
+    } else {
+        dialect
+    })
 }

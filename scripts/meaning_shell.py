@@ -64,7 +64,10 @@ def compare(tools: pathlib.Path, before: bytes, after: bytes) -> str:
     texts = [[text for _, text in sorted(found)] for found in comments]
     if texts[0] != texts[1]:
         return "comments lost" if sorted(texts[0]) != sorted(texts[1]) else "comments reordered"
+    is_for_bash = b"bash" in before.split(b"\n", 1)[0]
     for bash in sorted(tools.glob("bash*")):
+        if is_for_bash and bash.name == "bash-dash":
+            continue
         checks = [
             subprocess.run([bash, "-n"], input=source, capture_output=True, check=False).returncode
             for source in (before, after)

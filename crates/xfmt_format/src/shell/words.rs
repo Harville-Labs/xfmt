@@ -136,7 +136,8 @@ impl Parser<'_> {
     }
 
     fn is_after_pattern_sign(&self) -> bool {
-        matches!(self.source[self.at - 1], b'?' | b'*' | b'+' | b'@' | b'!')
+        let is_function = self.starts_with(b"()");
+        !is_function && matches!(self.source[self.at - 1], b'?' | b'*' | b'+' | b'@' | b'!')
     }
 
     /// Adds the part of a word between an offset and the current position.

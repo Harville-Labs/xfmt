@@ -75,6 +75,13 @@ impl Shell {
         style: Style,
         out: &mut Vec<u8>,
     ) -> Result<(), Unformattable> {
+        let first = source.trim_ascii_start();
+        if first.len() < source.len() && first.starts_with(b"#!") {
+            return Err(Unformattable {
+                offset: source.len() - first.len(),
+                reason: "nothing reads a `#!` that isn't at the very start. Move it there, or delete it",
+            });
+        }
         self.before.read_as(source, style)?;
         write::Writer::new(source, &self.before.tokens, out, style.hug).write();
         if out == source {

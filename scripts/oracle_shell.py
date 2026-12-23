@@ -9,6 +9,7 @@ content, and both of xfmt's outputs: `ours` has shfmt's layout, `hug` is what xf
 """
 
 import argparse
+import difflib
 import hashlib
 import pathlib
 import re
@@ -81,6 +82,19 @@ def meanings(options: argparse.Namespace, files: list[str]) -> dict[str, str]:
     return statuses
 
 
+def keeps_backquotes(work: pathlib.Path, file: str) -> bool:
+    """Whether each run of lines that differs from shfmt's still has a backquote in xfmt's."""
+    expected, ours = (
+        (work / side / file).read_bytes().split(b"\n") for side in ("expected", "ours")
+    )
+    changes = difflib.SequenceMatcher(None, expected, ours, autojunk=False).get_opcodes()
+    return all(
+        any(b"`" in line for line in ours[start:end])
+        for kind, _, _, start, end in changes
+        if kind != "equal"
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("corpus", type=pathlib.Path)
@@ -95,6 +109,9 @@ def main() -> None:
     for name in ("corpus", "work", "tools", "guard"):
         setattr(options, name, getattr(options, name).resolve())
     compare(options, "shfmt", {".sh", ".bash"}, fill_cache, meanings)
+    mismatched = (options.work / "mismatched").read_text().split()
+    count = sum(keeps_backquotes(options.work, file) for file in mismatched)
+    print(f"more files that differ only where xfmt keeps backquotes: {count}")
 
 
 if __name__ == "__main__":

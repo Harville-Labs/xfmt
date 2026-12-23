@@ -263,6 +263,9 @@ impl Parser<'_> {
         if self.peek() == Some(b'(') && self.is_empty_pair() {
             return self.function_body();
         }
+        if self.is_posix && self.peek() == Some(b'\n') {
+            return self.fail("`function` is only a keyword in Bash. Write `name() {` instead");
+        }
         self.body()
     }
 
