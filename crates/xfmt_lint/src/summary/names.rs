@@ -57,10 +57,8 @@ impl Names {
                 for word in names_in(token.text(source)) {
                     self.add(interner.intern(word), word, index);
                 }
-                if memchr2(b'/', b'.', token.text(source)).is_some() {
-                    let stems = file_stems(token.text(source));
-                    self.files.extend(stems.map(name_hash));
-                }
+                let stems = file_stems(token.text(source));
+                self.files.extend(stems.map(name_hash));
             }
         }
     }
@@ -126,11 +124,11 @@ const fn parts() -> [u8; 256] {
     parts
 }
 
-/// The longest runs of bytes that a text has of a kind.
-fn runs(text: &[u8], kind: u8) -> impl Iterator<Item = &[u8]> {
+/// The longest runs of letters, digits, `_` and `$` in a text.
+fn runs(text: &[u8]) -> impl Iterator<Item = &[u8]> {
     let mut at = 0;
     std::iter::from_fn(move || {
-        let is_part = |byte: &u8| PARTS[usize::from(*byte)] & kind != 0;
+        let is_part = |byte: &u8| PARTS[usize::from(*byte)] & NAME != 0;
         let start = at + text.get(at..)?.iter().position(is_part)?;
         let rest = &text[start..];
         let length = rest.iter().position(|byte| !is_part(byte));
@@ -141,12 +139,27 @@ fn runs(text: &[u8], kind: u8) -> impl Iterator<Item = &[u8]> {
 
 /// The words in a text that isn't code.
 pub fn names_in(text: &[u8]) -> impl Iterator<Item = &[u8]> {
-    runs(text, NAME).filter(|word| word.len() > 1 && !word[0].is_ascii_digit())
+    runs(text).filter(|word| word.len() > 1 && !word[0].is_ascii_digit())
+}
+
+/// The longest parts of a text that could be paths, as they have a `/` or a `.`.
+fn paths(text: &[u8]) -> impl Iterator<Item = &[u8]> {
+    let mut from = 0;
+    std::iter::from_fn(move || {
+        let is_end = |byte: &u8| PARTS[usize::from(*byte)] & STEM == 0;
+        let rest = text.get(from..)?;
+        let mark = memchr2(b'/', b'.', rest)?;
+        let start = rest[..mark].iter().rposition(is_end);
+        let length = rest[mark..].iter().position(is_end);
+        let end = length.map_or(rest.len(), |length| mark + length);
+        from += end;
+        rest.get(start.map_or(0, |start| start + 1)..end)
+    })
 }
 
 /// The names, without folders and extensions, of what could be files in a text.
 pub fn file_stems(text: &[u8]) -> impl Iterator<Item = &[u8]> {
-    runs(text, STEM)
+    paths(text)
         .filter(|part| {
             let may_be_script = matches!(part.last(), Some(b's' | b'x' | b'e'));
             memchr(b'/', part).is_some()

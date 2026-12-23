@@ -16,10 +16,13 @@ pub(super) fn read(script: Script, tokens: &[Token], names: &Names, links: &mut 
     let mut depth = 0usize;
     for (index, token) in tokens.iter().enumerate() {
         let code = token.code();
-        if code.opens() {
-            depth += 1;
-        } else if code.closes() {
-            depth = depth.saturating_sub(1);
+        if !code.is_word() {
+            if code.opens() {
+                depth += 1;
+            } else if code.closes() {
+                depth = depth.saturating_sub(1);
+            }
+            continue;
         }
         let kind = match code {
             word::FUNC => Kind::Function,
