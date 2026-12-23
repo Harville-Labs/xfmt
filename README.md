@@ -16,7 +16,15 @@ xfmt formats files in place and prints only the lint findings that are left. No 
 
 `xfmt --check` changes nothing and reports unformatted files as findings. Use it in CI.
 
-In `.svelte` and `.vue` files, xfmt formats and lints the scripts and leaves the markup and styles as they are.
+## Languages
+
+| Languages | What xfmt does |
+|---|---|
+| Python, TypeScript, JavaScript, Rust, C, C++, YAML, TOML | Formats and lints |
+| Svelte, Vue | Formats and lints the scripts, and leaves the markup and styles as they are |
+| Go, Java, Kotlin, Swift, C#, Zig, CSS, SQL, Protobuf, HCL, Terraform | Removes trailing spaces and extra blank lines at the end, and reports comments and long files |
+| Shell, Dockerfile, Lua, HTML, XML | Reports comments and long files |
+| Everything else, such as JSON, Markdown, Ruby and PHP | Nothing yet |
 
 ## What xfmt fixes
 
