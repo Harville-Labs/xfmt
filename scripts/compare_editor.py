@@ -23,7 +23,7 @@ from lsp_client import Editor, Text
 BATCH = 100
 MAX_SIZE = 1_000_000
 EXTENSIONS = set("c cc cpp cxx h hh hpp hxx py pyi rs ts tsx mts cts js jsx mjs cjs".split())
-EXTENSIONS |= set("yaml yml toml svelte vue".split())
+EXTENSIONS |= set("yaml yml toml svelte vue sh bash".split())
 FINDING = re.compile(r"\./(.+?):(\d+):(\d+) ([a-z0-9-]+): (.*)")
 PIECES = (
     "\n|\r\n|\r|\"|'|`|\"\"\"|'''|{|}|(|)|[|]|<|>|/*|*/|//|#|\\|\t|    |:|,|;|😀|é|\ufeff".split(
