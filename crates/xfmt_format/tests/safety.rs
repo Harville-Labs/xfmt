@@ -133,7 +133,7 @@ fn a_refusal_points_at_the_problem() {
 fn only_languages_with_layout_rules_have_a_formatter() {
     let syntax = |file: &str| for_path(Path::new(file)).unwrap().1;
     assert!(Formatter::new(syntax("a.py")).is_some());
-    assert!(Formatter::new(syntax("a.go")).is_none());
+    assert!(Formatter::new(syntax("a.sql")).is_none());
 }
 
 #[test]

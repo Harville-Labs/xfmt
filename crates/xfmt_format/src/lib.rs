@@ -1,6 +1,7 @@
 mod c;
 mod component;
 mod css;
+pub mod go;
 mod json;
 mod mistakes;
 mod python;
@@ -59,6 +60,7 @@ impl std::error::Error for Unformattable {}
 enum Language {
     C(Box<c::Unit>),
     Component(Box<component::Component>),
+    Go(Box<go::Gofmt>),
     Css(Box<css::Document>),
     Json(Box<json::Document>),
     Python(Box<python::Suite>),
@@ -93,6 +95,7 @@ impl Formatter {
             }
             Grammar::Json(notation) => Language::Json(Box::new(json::Document::new(notation))),
             _ if syntax.name == "CSS" => Language::Css(Box::default()),
+            _ if syntax.name == "Go" => Language::Go(Box::default()),
             _ if syntax.name == "Shell" => Language::Shell(Box::default()),
             _ if syntax.name == "TOML" => Language::Toml(Box::default()),
             _ if syntax.name == "YAML" => Language::Yaml(Box::default()),
@@ -148,6 +151,7 @@ impl Formatter {
         match &mut self.language {
             Language::C(unit) => unit.format(source, self.style, out),
             Language::Component(component) => component.format(source, self.style, out),
+            Language::Go(file) => file.format(source, out),
             Language::Css(document) => document.format(source, self.style, out),
             Language::Json(document) => document.format(source, self.style, out),
             Language::Python(suite) => suite.format(&self.scanner, source, spans, self.style, out),
