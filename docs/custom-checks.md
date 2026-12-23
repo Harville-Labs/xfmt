@@ -104,7 +104,7 @@ It works in Python, TypeScript, JavaScript, Svelte, Vue and Go. In other languag
 
 ## Run a command
 
-`run` makes any tool part of xfmt, such as a type checker, another linter or a script of your own:
+`run` makes a command part of xfmt, such as a type checker, Clippy, cargo-deny or a script of your own. Linters and formatters for the languages that xfmt supports don't belong here, because xfmt [replaces them](replace-your-tools.md):
 
 ```toml
 [[check]]
@@ -113,10 +113,10 @@ run = "uv run ty check"
 paths = ["*.py", "/pyproject.toml"]
 
 [[check]]
-name = "clippy"
-run = "cargo clippy --all-targets -- -D warnings"
-directory = "engine"
-timeout = 600
+name = "web-types"
+run = "pnpm exec svelte-check"
+directory = "web"
+timeout = 300
 
 [[check]]
 name = "migrations-are-numbered"
@@ -154,10 +154,10 @@ xfmt finds places in the formats that most tools print:
 
 | Format | For example |
 |---|---|
-| `path:line:column: text`, with or without the column | `grep -n`, SwiftLint, golangci-lint, `shellcheck -f gcc` |
+| `path:line:column: text`, with or without the column | `grep -n`, mypy, SwiftLint, most scripts |
 | `path(line,column): text` | `tsc` |
 | A message, and `--> path:line:column` below it | ty, rustc, Clippy, cargo-deny |
-| A path, and `line:column text` below it | ESLint |
+| A path, and `line:column text` below it | vue-tsc and other tools with one heading per file |
 | A place, and `Error: text` below it | svelte-check |
 
 For example, this script reports every SQL file without a number:
@@ -195,7 +195,7 @@ It runs after xfmt has formatted the files, and before `run` reports what is lef
 
 ### One check at a time
 
-`xfmt --only types` reports only what the check `types` finds, runs no other command, and changes nothing. It also takes the name of a [rule](rules.md), and works more than once: `xfmt --only types --only clippy`.
+`xfmt --only types` reports only what the check `types` finds, runs no other command, and changes nothing. It also takes the name of a [rule](rules.md), and works more than once: `xfmt --only types --only web-types`.
 
 Use it if your CI has a job for each tool. The command stays in `xfmt.toml`, and every job calls it by its name. [Continuous integration](ci.md#jobs-with-their-own-tools) shows how.
 
