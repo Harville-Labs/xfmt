@@ -10,7 +10,7 @@ Every rule is on, and each finding says how to fix the code. To turn a rule off 
 |---|---|---|
 | `comment` | All | A comment that isn't a license, a doc comment, a directive, or a link to an issue or RFC |
 | `suppression` | All | A comment that silences a linter or type checker, such as `# noqa` or `@ts-ignore` |
-| `file-length` | All but YAML, TOML, HTML and XML | A file with more than 500 lines |
+| `file-length` | All but YAML, TOML, JSON, HTML and XML | A file with more than 500 lines |
 | `nesting` | All code languages | More than four levels of nested blocks |
 | `swallowed-error` | Python, TypeScript, C++, Java, Kotlin, C# | An error that is caught and dropped |
 | `broad-catch` | Python | `except:` without the name of an error |
@@ -49,7 +49,7 @@ All of these but `secret` skip tests, examples and benchmarks.
 | `same-operands` | Python, TypeScript, Rust, C, C++ | `a and a`, or `a.b == a.b` |
 | `identical-branches` | Rust, C, C++ | An `if` and its `else` that do the same |
 | `single-iteration` | Rust, C, C++ | A loop that always stops in its first round |
-| `duplicate-key` | Python, YAML, TOML | A key set twice in one place, or a TOML table defined twice |
+| `duplicate-key` | Python, YAML, TOML, JSON | A key set twice in one place, or a TOML table defined twice |
 | `useless-expression` | Python, TypeScript | A line that does nothing, such as `a == b` or `expect(a).toBeNull;` |
 | `useless-catch` | Python, TypeScript | An `except` or `catch` that only raises the error again |
 | `missing-raise` | Python, TypeScript | `ValueError("...")` or `new Error("...")` on its own |

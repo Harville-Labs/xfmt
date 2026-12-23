@@ -2,11 +2,11 @@
 
 | Languages | What xfmt does |
 |---|---|
-| Python, TypeScript, JavaScript, Rust, C, C++, shell, YAML, TOML | Formats and lints |
+| Python, TypeScript, JavaScript, Rust, C, C++, shell, YAML, TOML, JSON | Formats and lints |
 | Svelte, Vue | Formats and lints the scripts, and leaves the markup and styles as they are |
 | Go, Java, Kotlin, Swift, C#, Zig, CSS, SQL, Protobuf, HCL, Terraform | Removes trailing spaces and extra blank lines at the end, and reports comments and long files |
 | Zsh, Dockerfile, Lua, HTML, XML | Reports comments and long files |
-| Everything else, such as JSON, Markdown, Ruby and PHP | Nothing yet |
+| Everything else, such as Markdown, Ruby and PHP | Nothing yet |
 
 Some rules also cover Go, Java, Kotlin, Swift, C# and Zig. [The rules](rules.md) name them.
 
