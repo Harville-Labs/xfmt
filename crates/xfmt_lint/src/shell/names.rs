@@ -26,6 +26,7 @@ struct Name {
     /// Something other than the script's own fixed texts and numbers can set it.
     is_open: bool,
     can_be_empty: bool,
+    is_array: bool,
 }
 
 /// The variables of a script.
@@ -90,6 +91,7 @@ impl<'a> Names<'a> {
             known.writes += 1;
             known.is_local |= is_local;
             known.is_shared |= is_shared;
+            known.is_array |= value.starts_with(b"(");
             if !is_empty {
                 known.first_value.get_or_insert(word.start);
             }
@@ -106,6 +108,11 @@ impl<'a> Names<'a> {
     /// Whether every value of a variable is a fixed text without spaces and patterns, or a number.
     pub(super) fn is_one_word(&self, name: &[u8]) -> bool {
         self.list.get(name).is_some_and(|name| !name.is_open)
+    }
+
+    /// Whether the script fills an array with this name, rather than a text that splits on purpose.
+    pub(super) fn is_array(&self, name: &[u8]) -> bool {
+        self.list.get(name).is_some_and(|name| name.is_array)
     }
 
     pub(super) fn is_never_empty(&self, name: &[u8]) -> bool {

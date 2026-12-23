@@ -14,7 +14,7 @@ fn arguments_that_can_split_are_quoted() {
         rule,
         &[
             "a $@\n",
-            "a ${b[@]}\n",
+            "b=(c d)\na ${b[@]}\n",
             "for a in $*; do b; done\n",
             "a $1\n",
             "a $b/c\n",
@@ -42,6 +42,7 @@ fn arguments_that_can_split_are_quoted() {
             "a=$1\nb=($c)\n",
             "case $1 in b) c ;; esac\n",
             "a >$1\n",
+            "a=$(b)\nfor c in ${a[*]}; do d; done\n",
         ],
     );
 }

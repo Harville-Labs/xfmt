@@ -65,7 +65,7 @@ pub(super) fn check(code: &Code, names: &Names, findings: &mut Vec<Finding>) {
             Form::Simple => simple(code, names, command, findings),
             Form::Loop => {
                 let words = &code.words[command.words.clone()];
-                lists(code, words.iter().skip(1), findings);
+                lists(code, names, words.iter().skip(1), findings);
             }
             _ => {}
         }
@@ -86,7 +86,7 @@ fn simple(code: &Code, names: &Names, command: &Command, findings: &mut Vec<Find
         deletions(code, names, arguments, findings);
     }
     if !PRINTERS.contains(&name) {
-        lists(code, arguments.iter().copied(), findings);
+        lists(code, names, arguments.iter().copied(), findings);
     }
     if TAKES_ANYTHING.contains(&name) {
         return;
@@ -105,10 +105,20 @@ fn simple(code: &Code, names: &Names, command: &Command, findings: &mut Vec<Find
     }
 }
 
-fn lists<'a>(code: &Code, words: impl Iterator<Item = &'a Word>, findings: &mut Vec<Finding>) {
+fn lists<'a>(
+    code: &Code,
+    names: &Names,
+    words: impl Iterator<Item = &'a Word>,
+    findings: &mut Vec<Finding>,
+) {
     for word in words {
         let expansion = expansion(code.text(word));
-        if expansion.is_some_and(|expansion| expansion.is_list && expansion.rest.is_empty()) {
+        let is_split = expansion.is_some_and(|expansion| {
+            let holds_list =
+                matches!(expansion.name, b"@" | b"*") || names.is_array(expansion.name);
+            expansion.is_list && expansion.rest.is_empty() && holds_list
+        });
+        if is_split {
             findings.push(Finding::new(Rule::UnquotedVariable, word.start, LIST));
         }
     }
