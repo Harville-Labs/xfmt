@@ -160,9 +160,12 @@ xfmt already knows [many of these cases](rules.md#across-files), so fix the code
 | Key in `[limits]` | Default | Rule |
 |---|---|---|
 | `file-lines` | 500 | `file-length` |
+| `component-lines` | None | `file-length` |
 | `nesting` | 4 | `nesting` |
 | `function-lines` | 100 | `function-length` |
 | `parameters` | 7 | `parameter-count` |
+
+`file-lines` counts only the scripts of a Svelte or Vue component. Set `component-lines` to limit the whole file, with its markup and styles.
 
 `function-lines` counts the lines that start a statement. Blank lines, comments, the entries of a list, the arguments of a call and markup don't count, and a function with its own name doesn't count towards the one around it.
 
@@ -181,6 +184,16 @@ Set it in a large repository. Otherwise a run on a few files, such as a commit h
 ## Keep safety comments
 
 The `comment` rule reports `// SAFETY:` comments like any other. With `safety-comments = true`, they may stay directly above `unsafe` Rust code. Anywhere else, they are still reported.
+
+## Pin by hash
+
+The `unpinned-version` rule accepts a version, such as `actions/checkout@v7` or `node:24`. Its owner can still move that tag to other code. With `pin-by-hash = true`, GitHub Actions need a full commit hash, and images in workflows and Dockerfiles need a digest:
+
+```yaml
+- uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+```
+
+Renovate and Dependabot can update both.
 
 ## What you can't change
 

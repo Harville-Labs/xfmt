@@ -1,9 +1,6 @@
 use crate::{Finding, Rule};
 
-use super::{
-    image::{MOVING, is_moving},
-    lines::lines,
-};
+use super::{Pins, lines::lines};
 
 const KEPT: &str = "Anyone who can pull the image can read this value. For a build, use `RUN --mount=type=secret`. For a running container, set it when the container starts.";
 const SECRETS: &[&str] = &[
@@ -29,7 +26,7 @@ const SAMPLES: &[&str] = &[
     "unused",
 ];
 
-pub(super) fn check(source: &[u8], findings: &mut Vec<Finding>) {
+pub(super) fn check(source: &[u8], pins: Pins, findings: &mut Vec<Finding>) {
     let mut stages: Vec<&[u8]> = Vec::new();
     let mut continues = false;
     for (start, line) in lines(source) {
@@ -47,11 +44,20 @@ pub(super) fn check(source: &[u8], findings: &mut Vec<Finding>) {
         if instruction.eq_ignore_ascii_case(b"FROM") {
             let mut words = words.skip_while(|word| word.starts_with(b"--"));
             let image = words.next().unwrap_or_default();
-            if is_moving(image) && !stages.iter().any(|stage| stage.eq_ignore_ascii_case(image)) {
+            if !is_stage(&stages, image) {
                 let at = memchr::memmem::rfind(line, image).unwrap_or_default();
-                findings.push(Finding::new(Rule::UnpinnedVersion, start + at, MOVING));
+                pins.check_image(image, start + at, findings);
             }
             stages.extend(words.nth(1));
+        } else if pins.by_hash && instruction.eq_ignore_ascii_case(b"COPY") {
+            let image = words.find_map(|word| word.strip_prefix(b"--from="));
+            let is_number = |image: &[u8]| image.iter().all(u8::is_ascii_digit);
+            if let Some(image) =
+                image.filter(|image| !is_number(image) && !is_stage(&stages, image))
+            {
+                let at = memchr::memmem::find(line, image).unwrap_or_default();
+                pins.check_image(image, start + at, findings);
+            }
         } else if instruction.eq_ignore_ascii_case(b"ENV")
             || instruction.eq_ignore_ascii_case(b"ARG")
         {
@@ -72,6 +78,10 @@ pub(super) fn check(source: &[u8], findings: &mut Vec<Finding>) {
             }
         }
     }
+}
+
+fn is_stage(stages: &[&[u8]], image: &[u8]) -> bool {
+    stages.iter().any(|stage| stage.eq_ignore_ascii_case(image))
 }
 
 fn is_secret(name: &[u8]) -> bool {

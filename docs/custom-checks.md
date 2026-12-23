@@ -98,6 +98,8 @@ bad = "import { db } from '../server/db'"
 good = "import { format } from '../text/format'"
 ```
 
+To forbid a Go package but not the ones below it, such as `net` but not `net/url`, write its import as a pattern: `forbid = '"net"'`.
+
 It works in Python, TypeScript, JavaScript, Svelte, Vue and Go. In other languages, write the import as a `forbid` pattern, such as `use billing::...`. An alias from `tsconfig.json`, such as `$lib/server`, counts as a package name, so list it next to the folder.
 
 ## Run a command

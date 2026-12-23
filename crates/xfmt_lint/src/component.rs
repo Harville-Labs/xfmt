@@ -7,7 +7,7 @@ use std::{
 
 use xfmt_syntax::{ComponentReader, Dialect, Framework, Scanner, Span, Syntax, script};
 
-use crate::{Finding, Linter, security::check_raw_tags};
+use crate::{Finding, Linter, Rule, security::check_raw_tags};
 
 /// Reads the scripts of a component, reusing its buffers between files.
 #[derive(Default)]
@@ -41,6 +41,15 @@ impl Linter {
         source: &[u8],
         findings: &mut Vec<Finding>,
     ) {
+        if let Some(most) = self.limits.component_lines {
+            let lines = memchr::memchr_iter(b'\n', source).count();
+            if lines > most {
+                let message = format!(
+                    "{lines} lines, over the limit of {most} for a component. Move parts of it into components of their own."
+                );
+                findings.push(Finding::new(Rule::FileLength, 0, message));
+            }
+        }
         let scripts = self.each_script(framework, source, |linter, start, script| {
             let first = findings.len();
             let Embedded {

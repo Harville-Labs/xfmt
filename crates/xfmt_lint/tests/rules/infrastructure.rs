@@ -1,4 +1,4 @@
-use crate::support::{assert_fires, assert_silent, lint};
+use crate::support::{assert_fires, assert_silent, findings_of, lint};
 
 const WORKFLOW: &str = ".github/workflows/ci.yml";
 const VERSION: &str = "unpinned-version";
@@ -330,4 +330,47 @@ fn a_workflow_script_is_read_as_shell() {
     }
     let manifest = "data:\n  README.md: |\n    # Title\n    issue #1 # b\n  a: \"b # c\"\n";
     assert_silent("a.yaml", "comment", &[manifest]);
+}
+
+#[test]
+fn a_project_may_ask_for_hashes() {
+    let commit = "0123456789abcdef".repeat(3)[..40].to_owned();
+    let digest = format!("sha256:{}", "0123456789abcdef".repeat(4));
+    let mut linter = xfmt_lint::Linter::default();
+    linter.pins_by_hash = true;
+    let mut count = |path: &str, source: &str| findings_of(&mut linter, path, source).len();
+    for uses in [
+        "a/b@v1",
+        "a/b@main",
+        "a/b@0123456",
+        "a/b/.github/workflows/c.yml@v1",
+        "docker://a/b:1",
+    ] {
+        assert_eq!(
+            count(WORKFLOW, &format!("      - uses: {uses}\n")),
+            1,
+            "{uses}"
+        );
+    }
+    let fine = [
+        format!("a/b@{commit}  # v1"),
+        format!("docker://a/b:1@{digest}"),
+        "./a".to_owned(),
+    ];
+    for uses in fine {
+        assert_eq!(
+            count(WORKFLOW, &format!("      - uses: {uses}\n")),
+            0,
+            "{uses}"
+        );
+    }
+    assert_eq!(count(WORKFLOW, "    container:\n      image: node:24\n"), 1);
+    assert_eq!(
+        count("Dockerfile", "FROM node:24 AS a\nCOPY --from=b:1 /c /c\n"),
+        2
+    );
+    let stages = format!(
+        "FROM node:24@{digest} AS a\nFROM scratch\nCOPY --from=a /c /c\nCOPY --from=0 /d /d\n"
+    );
+    assert_eq!(count("Dockerfile", &stages), 0);
 }

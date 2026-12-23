@@ -145,9 +145,39 @@ static BANS: &[Ban] = &[
         ENVIRONMENT,
     ),
     ban(
+        RUST,
+        Rule::ScatteredEnvironment,
+        &["env", ":", ":", "var_os"],
+        ENVIRONMENT,
+    ),
+    ban(
+        RUST,
+        Rule::ScatteredEnvironment,
+        &["env", ":", ":", "vars"],
+        ENVIRONMENT,
+    ),
+    ban(
         GO,
         Rule::ScatteredEnvironment,
         &["os", ".", "Getenv"],
+        ENVIRONMENT,
+    ),
+    ban(
+        GO,
+        Rule::ScatteredEnvironment,
+        &["os", ".", "LookupEnv"],
+        ENVIRONMENT,
+    ),
+    ban(
+        GO,
+        Rule::ScatteredEnvironment,
+        &["os", ".", "Environ"],
+        ENVIRONMENT,
+    ),
+    ban(
+        GO,
+        Rule::ScatteredEnvironment,
+        &["os", ".", "ExpandEnv"],
         ENVIRONMENT,
     ),
 ];

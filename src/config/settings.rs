@@ -24,6 +24,8 @@ struct Settings {
     _required_version: Option<IgnoredAny>,
     #[serde(default)]
     safety_comments: bool,
+    #[serde(default)]
+    pin_by_hash: bool,
     line_endings: Option<Ending>,
     used_elsewhere: hints::List,
     provided_packages: hints::List,
@@ -45,6 +47,7 @@ struct Settings {
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 struct LimitSettings {
     file_lines: Option<NonZero<usize>>,
+    component_lines: Option<NonZero<usize>>,
     nesting: Option<NonZero<usize>>,
     function_lines: Option<NonZero<usize>>,
     parameters: Option<NonZero<usize>>,
@@ -77,7 +80,10 @@ pub(crate) fn parse(text: &str) -> Result<Config, Mistake> {
         settings.line_width.as_ref(),
         &settings.limits,
     )?;
-    let mut defaults = PathSettings::default();
+    let mut defaults = PathSettings {
+        pins_by_hash: settings.pin_by_hash,
+        ..PathSettings::default()
+    };
     top.apply(&mut defaults);
     let overrides = settings
         .overrides
@@ -154,6 +160,7 @@ fn changes(
             .map(|width| within("line-width", width, &Style::LINE_WIDTHS))
             .transpose()?,
         file_lines: limits.file_lines.map(NonZero::get),
+        component_lines: limits.component_lines.map(NonZero::get),
         nesting: limits.nesting.map(NonZero::get),
         function_lines: limits.function_lines.map(NonZero::get),
         parameters: limits.parameters.map(NonZero::get),

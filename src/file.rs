@@ -345,6 +345,7 @@ impl Worker {
     /// Lints `source`, which the formatter may have read just before.
     fn lint_read(&mut self, job: &Job, formatter: Option<&Formatter>) {
         self.linter.limits = job.settings.limits;
+        self.linter.pins_by_hash = job.settings.pins_by_hash;
         self.linter.lint_read(
             job.place,
             job.syntax,

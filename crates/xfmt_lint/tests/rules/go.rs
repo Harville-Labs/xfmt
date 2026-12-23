@@ -468,3 +468,16 @@ fn a_skipped_test_needs_a_reason() {
     fires("skipped-test", &[], &["t.Skip()", "t.SkipNow()"]);
     silent("skipped-test", &[], &["t.Skip(\"needs a database\")"]);
 }
+
+#[test]
+fn every_way_to_read_the_environment_is_reported() {
+    let reads = [
+        "os.Getenv(\"A\")",
+        "os.LookupEnv(\"A\")",
+        "os.Environ()",
+        "os.ExpandEnv(\"$A\")",
+    ];
+    for read in reads {
+        fires("scattered-environment", &["os"], &[&format!("a({read})\n")]);
+    }
+}

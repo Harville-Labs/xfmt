@@ -1,4 +1,6 @@
-use crate::support::{assert_fires, assert_silent, lint};
+use xfmt_lint::{Limits, Linter};
+
+use crate::support::{assert_fires, assert_silent, findings_of, lint};
 
 const LENGTH: &str = "function-length";
 const COUNT: &str = "parameter-count";
@@ -185,4 +187,18 @@ fn a_signature_that_others_decide_is_not_reported() {
     let declared = format!("impl A for B {{\n    fn f(&self, {parameters}) {{}}\n}}\n");
     let exported = format!("extern \"C\" fn f({parameters}) {{}}\n");
     assert_silent("a.rs", COUNT, &[&declared, &exported]);
+}
+
+#[test]
+fn a_component_may_have_a_limit_for_the_whole_file() {
+    let of = |markup| format!("<script>\nf();\n</script>\n{}", body(markup, "<p>a</p>"));
+    let mut linter = Linter::default();
+    assert_eq!(findings_of(&mut linter, "a.svelte", &of(600)), []);
+    linter.limits = Limits {
+        component_lines: Some(500),
+        ..Limits::default()
+    };
+    assert_eq!(findings_of(&mut linter, "a.svelte", &of(497)), []);
+    let found = findings_of(&mut linter, "a.svelte", &of(498));
+    assert_eq!((found.len(), found[0].rule.name()), (1, "file-length"));
 }

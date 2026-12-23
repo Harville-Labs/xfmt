@@ -86,6 +86,8 @@ impl Finding {
 #[derive(Default)]
 pub struct Linter {
     pub limits: Limits,
+    /// Whether actions and images need a hash, and not only a version.
+    pub pins_by_hash: bool,
     tokens: Tokens,
     python: Python,
     curly: Curly,
@@ -176,7 +178,10 @@ impl Linter {
         };
         shape::check(syntax, source, &self.tokens, findings);
         security::check(path, syntax, source, &self.tokens, findings);
-        infra::check(path, syntax, source, &self.tokens.list, findings);
+        let pins = infra::Pins {
+            by_hash: self.pins_by_hash,
+        };
+        infra::check(path, syntax, source, &self.tokens.list, pins, findings);
         proof::check(path, syntax, source, &self.tokens, findings);
         if syntax.name == "Python" {
             self.python.limits = self.limits;

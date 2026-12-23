@@ -69,7 +69,7 @@ Each of them leaves alone what it can't be sure of.
 | Rule | Files | What it reports |
 |---|---|---|
 | `untrusted-checkout` | GitHub Actions | A workflow on `pull_request_target` that checks out the code of the pull request, unless an `environment` has to approve it |
-| `unpinned-version` | GitHub Actions, Dockerfiles, Kubernetes manifests | An action named by a branch, such as `@main`, or an image with `latest` or no tag |
+| `unpinned-version` | GitHub Actions, Dockerfiles, Kubernetes manifests | An action named by a branch, such as `@main`, or an image with `latest` or no tag. [`pin-by-hash`](configuration.md#pin-by-hash) asks for a hash |
 | `public-access` | Terraform for AWS | A port other than 80 and 443 that is open to the whole internet, or `publicly_accessible = true` |
 
 An image from no known registry may be one you build yourself, so an `image` without a tag is only reported when it is a well-known one such as `python` or `node`.
