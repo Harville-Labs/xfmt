@@ -59,11 +59,11 @@ similar = { version = "3.3.0", default-features = false, features = ["std"] }
 tempfile = "3"
 toml = { version = "1.2.3", default-features = false, features = ["parse", "serde", "std"] }
 unicode-width = "0.2"
-xfmt_format = { path = "crates/xfmt_format", version = "=0.1.1" }
-xfmt_layout = { path = "crates/xfmt_layout", version = "=0.1.1" }
-xfmt_lint = { path = "crates/xfmt_lint", version = "=0.1.1" }
-xfmt_repo = { path = "crates/xfmt_repo", version = "=0.1.1" }
-xfmt_syntax = { path = "crates/xfmt_syntax", version = "=0.1.1" }
+xfmt_format = { path = "crates/xfmt_format", version = "=0.2.0" }
+xfmt_layout = { path = "crates/xfmt_layout", version = "=0.2.0" }
+xfmt_lint = { path = "crates/xfmt_lint", version = "=0.2.0" }
+xfmt_repo = { path = "crates/xfmt_repo", version = "=0.2.0" }
+xfmt_syntax = { path = "crates/xfmt_syntax", version = "=0.2.0" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
