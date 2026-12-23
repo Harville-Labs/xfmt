@@ -1,4 +1,4 @@
-use std::{collections::BTreeSet, num::NonZero, ops::RangeInclusive, path::PathBuf};
+use std::{collections::BTreeSet, num::NonZero, ops::RangeInclusive};
 
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use serde::Deserialize;
@@ -6,7 +6,7 @@ use toml::Spanned;
 use xfmt_format::Style;
 use xfmt_lint::{Limits, Rule};
 
-use super::{Allowance, Config, Target, mistake::Mistake};
+use super::{Allowance, Config, mistake::Mistake};
 use crate::endings::Ending;
 
 #[derive(Deserialize, Default)]
@@ -57,7 +57,7 @@ struct AllowSettings {
     reason: Spanned<String>,
 }
 
-pub(crate) fn parse(text: &str, root: PathBuf, targets: Vec<Target>) -> Result<Config, Mistake> {
+pub(crate) fn parse(text: &str) -> Result<Config, Mistake> {
     let settings: Settings = toml::from_str(text).map_err(|error| Mistake {
         range: error.span().unwrap_or_default(),
         message: error.message().to_owned(),
@@ -94,10 +94,9 @@ pub(crate) fn parse(text: &str, root: PathBuf, targets: Vec<Target>) -> Result<C
             line_width: style.line_width,
             ..settings.limits.limits()
         },
-        root,
-        targets,
         exclude: Some(exclude),
         allowances,
+        ..Config::default()
     })
 }
 

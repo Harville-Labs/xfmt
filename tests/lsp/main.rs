@@ -158,6 +158,27 @@ fn open_settings_are_checked_as_they_are_typed() {
 }
 
 #[test]
+fn settings_below_the_root_are_shown_in_their_own_file() {
+    let files = [
+        (".git/HEAD", ""),
+        ("web/xfmt.toml", ""),
+        ("web/a.py", MESSY),
+    ];
+    let mut editor = Editor::start(&files);
+    editor.open("web/a.py", MESSY);
+    assert_eq!(editor.problems("web/xfmt.toml"), ["0:0 configuration"]);
+    assert!(editor.problems("web/a.py").is_empty());
+    let failure = editor.format("web/a.py").unwrap_err();
+    assert!(
+        failure.message.contains("at its root"),
+        "{}",
+        failure.message
+    );
+    editor.open("web/xfmt.toml", "");
+    assert_eq!(editor.problems("web/xfmt.toml"), ["0:0 configuration"]);
+}
+
+#[test]
 fn each_folder_follows_its_own_settings() {
     let text = "x = 1  # why\n";
     let settings = format!("indent-width = 2\n{ALLOWED}");

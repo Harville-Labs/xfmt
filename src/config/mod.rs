@@ -12,7 +12,7 @@ use xfmt_lint::{Limits, Rule};
 
 pub(crate) use self::mistake::Mistake;
 use self::settings::parse;
-use crate::endings::Ending;
+use crate::{authored, endings::Ending};
 
 pub(crate) const FILE_NAME: &str = "xfmt.toml";
 
@@ -26,14 +26,14 @@ struct Target {
     resolved: PathBuf,
 }
 
-/// The exceptions a repository makes, from the nearest `xfmt.toml`.
+/// The exceptions a project makes, from the `xfmt.toml` at its root.
 #[derive(Default)]
 pub(crate) struct Config {
     pub(crate) keeps_safety_comments: bool,
     pub(crate) line_endings: Option<Ending>,
     pub(crate) style: Style,
     pub(crate) limits: Limits,
-    root: PathBuf,
+    root: Option<PathBuf>,
     targets: Vec<Target>,
     exclude: Option<Gitignore>,
     allowances: Vec<Allowance>,
@@ -55,25 +55,66 @@ impl fmt::Display for ConfigError {
 }
 
 impl Config {
+    /// Reads the settings for some paths, which have to be in the same project.
     pub(crate) fn load(paths: &[PathBuf]) -> Result<Self, ConfigError> {
         let targets = paths
             .iter()
             .map(|given| {
-                let resolved = fs::canonicalize(given)
-                    .map_err(|error| ConfigError::Unreadable(given.clone(), error))?;
                 Ok(Target {
                     given: given.clone(),
-                    resolved,
+                    resolved: resolve(given)?,
                 })
             })
             .collect::<Result<Vec<_>, _>>()?;
-        let Some(file) = targets.first().and_then(|target| find(&target.resolved)) else {
+        let root = targets
+            .first()
+            .and_then(|first| project_root(&first.resolved));
+        let Some(root) = root.map(Path::to_owned) else {
             return Ok(Self::default());
         };
-        let text = fs::read_to_string(&file)
-            .map_err(|error| ConfigError::Unreadable(file.clone(), error))?;
-        let root = file.parent().unwrap_or(Path::new("/")).to_owned();
-        parse(&text, root, targets).map_err(|mistake| ConfigError::Invalid(file, mistake))
+        let file = root.join(FILE_NAME);
+        let mut config = match fs::read_to_string(&file) {
+            Ok(text) => {
+                parse(&text).map_err(|mistake| ConfigError::Invalid(file.clone(), mistake))?
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Self::default(),
+            Err(error) => return Err(ConfigError::Unreadable(file, error)),
+        };
+        config.root = Some(root);
+        config.targets = targets;
+        for target in &config.targets {
+            config.reject_strays_above(&target.resolved)?;
+        }
+        Ok(config)
+    }
+
+    pub(crate) fn has_root(&self) -> bool {
+        self.root.is_some()
+    }
+
+    /// Fails if a resolved path is below an `xfmt.toml` that isn't the project's.
+    pub(crate) fn reject_strays_above(&self, path: &Path) -> Result<(), ConfigError> {
+        let Some(root) = &self.root else {
+            return Ok(());
+        };
+        let mut folders = path.ancestors().take_while(|folder| folder != root);
+        let stray = folders.find(|folder| {
+            let file = folder.join(FILE_NAME);
+            let below = folder.strip_prefix(root).unwrap_or(folder);
+            let is_excluded = || {
+                let exclude = self.exclude.as_ref();
+                exclude.is_some_and(|exclude| covers(exclude, below, true))
+            };
+            file.is_file() && !is_excluded() && !authored::is_inside_skipped_folder(&file)
+        });
+        stray.map_or(Ok(()), |folder| Err(self.stray(folder)))
+    }
+
+    /// Returns what to say about a folder with an `xfmt.toml` that isn't the project's.
+    pub(crate) fn stray(&self, folder: &Path) -> ConfigError {
+        let folder = resolve(folder).unwrap_or_else(|_| folder.to_owned());
+        let root = self.root.as_deref().unwrap_or(Path::new("/"));
+        ConfigError::Invalid(folder.join(FILE_NAME), Mistake::stray(&folder, root))
     }
 
     pub(crate) fn excludes(&self, path: &Path, is_folder: bool) -> bool {
@@ -99,42 +140,38 @@ impl Config {
     }
 
     fn relative(&self, path: &Path) -> Option<PathBuf> {
+        let root = self.root.as_ref()?;
         self.targets.iter().find_map(|target| {
             let below = path.strip_prefix(&target.given).ok()?;
             let resolved = target.resolved.join(below);
-            resolved.strip_prefix(&self.root).ok().map(Path::to_owned)
+            resolved.strip_prefix(root).ok().map(Path::to_owned)
         })
     }
 }
 
-fn find(from: &Path) -> Option<PathBuf> {
-    for folder in from.ancestors() {
-        let file = folder.join(FILE_NAME);
-        if file.is_file() {
-            return Some(file);
-        }
-        if folder.join(".git").exists() {
-            return None;
-        }
-    }
-    None
-}
-
 /// Returns what is wrong with the text of an `xfmt.toml`.
-pub(crate) fn mistake_in(text: &str) -> Option<Mistake> {
-    parse(text, PathBuf::new(), Vec::new()).err()
+pub(crate) fn mistake_in(file: &Path, text: &str) -> Option<Mistake> {
+    let folder = file.parent()?;
+    match project_root(folder) {
+        Some(root) if root != folder => Some(Mistake::stray(folder, root)),
+        _ => parse(text).err(),
+    }
 }
 
-/// Returns the folder whose rules apply to a file: the nearest one with an `xfmt.toml`, or else
-/// the repository.
-pub(crate) fn project_folder(file: &Path) -> Option<&Path> {
-    project_root(file.parent()?)
-}
-
-/// Returns the project that a path is part of, or that it is.
+/// Returns the project that a resolved path is part of, or that it is: the nearest repository, or
+/// without one, the outermost folder with an `xfmt.toml`.
 pub(crate) fn project_root(path: &Path) -> Option<&Path> {
-    path.ancestors()
-        .find(|folder| folder.join(FILE_NAME).is_file() || folder.join(".git").exists())
+    let mut folders = path.ancestors();
+    folders
+        .find(|folder| folder.join(".git").exists())
+        .or_else(|| {
+            let with_settings = |folder: &&Path| folder.join(FILE_NAME).is_file();
+            path.ancestors().filter(with_settings).last()
+        })
+}
+
+pub(crate) fn resolve(path: &Path) -> Result<PathBuf, ConfigError> {
+    fs::canonicalize(path).map_err(|error| ConfigError::Unreadable(path.to_owned(), error))
 }
 
 fn covers(globs: &Gitignore, path: &Path, is_folder: bool) -> bool {

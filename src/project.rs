@@ -34,12 +34,14 @@ pub(crate) fn assign(
     file: &Path,
     workspace: Option<&Path>,
 ) -> Result<Option<Assignment>, ConfigError> {
-    let folder = config::project_folder(file).or(workspace).or(file.parent());
+    let folder = file.parent().and_then(config::project_root);
+    let folder = folder.or(workspace).or(file.parent());
     let Some(folder) = folder.map(Path::to_owned) else {
         return Ok(None);
     };
     let targets = [folder];
     let config = Arc::new(Config::load(&targets)?);
+    config.reject_strays_above(file)?;
     let [folder] = targets;
     let language = if file.exists() {
         find(&folder, file, &config)
@@ -97,7 +99,9 @@ pub(crate) fn resolve(file: &Path) -> PathBuf {
 fn find(folder: &Path, file: &Path, config: &Arc<Config>) -> Option<(usize, &'static Syntax)> {
     let wanted = file.to_owned();
     let paths = [folder.to_owned()];
-    let walker = select::walker(&paths, config, move |path| wanted.starts_with(path))?;
+    let walker = select::walker(&paths, config, &Arc::default(), move |path| {
+        wanted.starts_with(path)
+    })?;
     walker
         .build()
         .flatten()

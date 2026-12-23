@@ -5,6 +5,7 @@ mod file;
 mod lsp;
 mod position;
 mod project;
+mod projects;
 mod protected;
 mod select;
 mod whitespace;
@@ -25,6 +26,7 @@ use crate::{
     config::Config,
     endings::{Ending, Votes},
     file::{Job, Mode, Worker},
+    projects::{Nested, Project, Projects},
 };
 
 const XFMT_LICENSE: &str = include_str!("../LICENSE");
@@ -62,6 +64,13 @@ struct Report {
     waiting: Vec<PathBuf>,
 }
 
+impl Report {
+    fn add(&mut self, other: Self) {
+        self.lines.extend(other.lines);
+        self.errors.extend(other.errors);
+    }
+}
+
 fn main() -> ExitCode {
     let arguments = Arguments::parse();
     if arguments.licenses {
@@ -80,17 +89,30 @@ fn main() -> ExitCode {
     } else {
         Mode::Write
     };
-    let config = match Config::load(&arguments.paths) {
-        Ok(mut config) => {
-            config.keeps_safety_comments |= arguments.safety_comments;
-            Arc::new(config)
-        }
+    let mut projects = match Projects::of(&arguments.paths) {
+        Ok(projects) => projects,
         Err(error) => {
             eprintln!("xfmt: {error}");
             return ExitCode::from(FAILED);
         }
     };
-    let mut report = run(&arguments.paths, mode, &config);
+    let mut report = Report::default();
+    while let Some(Project { paths, mut config }) = projects.next() {
+        config.keeps_safety_comments |= arguments.safety_comments;
+        let config = Arc::new(config);
+        let nested = Arc::new(Nested::default());
+        let mut found = run(&paths, mode, &config, &nested);
+        let strays = nested.take_strays();
+        if !strays.is_empty() {
+            found.lines.clear();
+        }
+        let strays = strays.iter().map(|folder| config.stray(folder));
+        let failed = nested.take_projects().into_iter();
+        let failed = failed.filter_map(|folder| projects.add(folder).err());
+        let errors = strays.chain(failed).map(|error| error.to_string());
+        found.errors.extend(errors);
+        report.add(found);
+    }
     report.lines.sort();
     report.errors.sort();
     let mut stdout = io::BufWriter::new(io::stdout().lock());
@@ -113,19 +135,18 @@ fn main() -> ExitCode {
     })
 }
 
-fn run(paths: &[PathBuf], mode: Mode, config: &Arc<Config>) -> Report {
+fn run(paths: &[PathBuf], mode: Mode, config: &Arc<Config>, nested: &Arc<Nested>) -> Report {
+    let pass = |paths: &[PathBuf], ending, votes| pass(paths, mode, config, nested, ending, votes);
     if let Some(ending) = endings::wanted(paths, config) {
-        return pass(paths, mode, config, ending, None);
+        return pass(paths, ending, None);
     }
     let votes = Votes::default();
-    let mut report = pass(paths, mode, config, Ending::Lf, Some(&votes));
+    let mut report = pass(paths, Ending::Lf, Some(&votes));
     if votes.winner() == Ending::Crlf {
-        return pass(paths, mode, config, Ending::Crlf, None);
+        return pass(paths, Ending::Crlf, None);
     }
     let waiting = std::mem::take(&mut report.waiting);
-    let rest = pass(&waiting, mode, config, Ending::Lf, None);
-    report.lines.extend(rest.lines);
-    report.errors.extend(rest.errors);
+    report.add(pass(&waiting, Ending::Lf, None));
     report
 }
 
@@ -135,12 +156,13 @@ fn pass(
     paths: &[PathBuf],
     mode: Mode,
     config: &Arc<Config>,
+    nested: &Arc<Nested>,
     ending: Ending,
     votes: Option<&Votes>,
 ) -> Report {
     let report = Mutex::new(Report::default());
     let scanners: Vec<Scanner> = LANGUAGES.iter().map(Scanner::new).collect();
-    let Some(mut builder) = select::walker(paths, config, |_| true) else {
+    let Some(mut builder) = select::walker(paths, config, nested, |_| true) else {
         return Report::default();
     };
     builder.threads(std::thread::available_parallelism().map_or(1, usize::from));
@@ -156,6 +178,9 @@ fn pass(
                     return WalkState::Continue;
                 }
             };
+            if nested.has_stray() {
+                return WalkState::Continue;
+            }
             let Some((index, syntax)) = select::language(&entry, config) else {
                 return WalkState::Continue;
             };

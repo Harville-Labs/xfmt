@@ -386,7 +386,7 @@ impl<W: Write> Server<W> {
         if let Origin::File(path) = &open.path
             && path.ends_with(config::FILE_NAME)
         {
-            let mistake = config::mistake_in(document.text());
+            let mistake = config::mistake_in(&project::resolve(path), document.text());
             found.extend(mistake.map(|mistake| diagnostics::from_mistake(document, mistake)));
         }
         if let Some(assignment) = &open.assignment {

@@ -2,7 +2,7 @@
 
 xfmt works without any. Every rule is on, and the layout has two settings: how deep a level is and how wide a line may be.
 
-What you can change goes in `xfmt.toml` at the root of the repository. xfmt uses the nearest one above the files, and a mistake in it stops the run before any file changes.
+What you can change goes in `xfmt.toml` at the root of the repository. A mistake in it stops the run before any file changes.
 
 ```toml
 indent-width = 2
@@ -19,6 +19,15 @@ rule = "comment"
 paths = ["docs/examples/**"]
 reason = "The examples teach through their comments."
 ```
+
+## One file per repository
+
+Every run uses the `xfmt.toml` next to `.git`, in any folder, for any paths, and in the editor. So a file always gets the same settings.
+
+- **An `xfmt.toml` further down** stops the run with exit code 2, and xfmt says where its settings belong. A run on other files doesn't notice it.
+- **A repository inside another**, such as a submodule or a worktree, has its own settings. A run on the outer one also goes through the inner one, unless Git ignores it or `exclude` lists it.
+- **Paths from several repositories** in one run each get the settings of their own.
+- **Without a `.git`**, the root is the outermost folder with an `xfmt.toml`.
 
 ## Indentation and line width
 

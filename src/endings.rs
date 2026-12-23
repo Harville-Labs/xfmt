@@ -176,7 +176,7 @@ pub(crate) fn wanted(paths: &[PathBuf], config: &Config) -> Option<Ending> {
 fn count(root: &Path) -> Option<Ending> {
     let paths = [root.to_owned()];
     let config = Arc::new(Config::load(&paths).ok()?);
-    let mut builder = select::walker(&paths, &config, |_| true)?;
+    let mut builder = select::walker(&paths, &config, &Arc::default(), |_| true)?;
     let votes = Votes::default();
     builder.threads(std::thread::available_parallelism().map_or(1, usize::from));
     builder.build_parallel().run(|| {
