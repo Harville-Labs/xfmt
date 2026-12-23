@@ -70,10 +70,12 @@ def ask(options: argparse.Namespace, files: list[str], indent: int, line: int) -
             for file in batch:
                 run = [*guard, *command(options, indent, line)]
                 text = (folder / file).read_bytes()
-                (folder / file).write_bytes(subprocess.run(run, input=text, capture_output=True).stdout)
+                (folder / file).write_bytes(
+                    subprocess.run(run, input=text, capture_output=True, check=False).stdout
+                )
         else:
             run = [*guard, *command(options, indent, line), *batch]
-            result = subprocess.run(run, cwd=folder, capture_output=True, text=True)
+            result = subprocess.run(run, cwd=folder, capture_output=True, text=True, check=False)
             refused = set(re.findall(r"^\[error\] ([^\s:]+): ", result.stderr, re.MULTILINE))
         for file in batch:
             text = (folder / file).read_bytes()
@@ -123,7 +125,11 @@ def main() -> None:
         texts = {file: (options.work / "theirs" / file).read_bytes() for file in compared}
         for file, text in texts.items():
             (options.work / "theirs" / file).write_bytes(text.replace(b"\r\n", b"\n"))
-        same = [f for f, text in texts.items() if text.replace(b"\r\n", b"\n") == (ours / f).read_bytes()]
+        same = [
+            f
+            for f, text in texts.items()
+            if text.replace(b"\r\n", b"\n") == (ours / f).read_bytes()
+        ]
         lines = sum(text.count(b"\n") for text in texts.values())
         matching = percent(lines - changed_lines(options.work, "ours", "theirs"), lines)
         others = {file for file in compared if statuses[file] != "ok"}
