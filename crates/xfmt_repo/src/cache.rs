@@ -35,8 +35,7 @@ impl<T: Clone> Cache<T> {
         drop(known);
         let answer = answer();
         let mut shard = shard.write().unwrap_or_else(PoisonError::into_inner);
-        shard.insert(key.to_owned(), answer.clone());
-        answer
+        shard.entry(key.to_owned()).or_insert(answer).clone()
     }
 }
 

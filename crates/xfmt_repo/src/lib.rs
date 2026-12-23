@@ -108,8 +108,11 @@ pub fn check(files: &[Known], surroundings: &Surroundings) -> Vec<Problem> {
 fn check_uses(files: &[Known], surroundings: &Surroundings) -> Vec<Problem> {
     let mut problems = Vec::new();
     let tree = Tree::new(files);
-    let manifests = manifests(files, surroundings.view);
-    let imports = Imports::new(&tree, &manifests, surroundings);
+    let (modules, manifests) = beside(
+        || python::Resolver::new(&tree),
+        || manifests(files, surroundings.view),
+    );
+    let imports = Imports::new(&tree, &manifests, modules, surroundings);
     let uses = imports.check(&mut problems);
     if surroundings.view == View::Part {
         return problems;
@@ -128,7 +131,9 @@ fn check_uses(files: &[Known], surroundings: &Surroundings) -> Vec<Problem> {
 /// they are read, it can need others.
 pub fn unread(files: &[Known], surroundings: &Surroundings) -> Vec<usize> {
     let tree = Tree::new(files);
-    Imports::new(&tree, &manifests(files, surroundings.view), surroundings).unread()
+    let manifests = manifests(files, surroundings.view);
+    let modules = python::Resolver::new(&tree);
+    Imports::new(&tree, &manifests, modules, surroundings).unread()
 }
 
 fn manifests(files: &[Known], view: View) -> Manifests {

@@ -79,6 +79,7 @@ impl<'a> Imports<'a> {
     pub(crate) fn new(
         tree: &'a Tree<'a>,
         manifests: &'a Manifests,
+        modules: python::Resolver<'a>,
         surroundings: &'a Surroundings<'a>,
     ) -> Self {
         Self {
@@ -86,7 +87,7 @@ impl<'a> Imports<'a> {
             manifests,
             surroundings,
             scripts: script::Resolver { tree, manifests },
-            modules: python::Resolver::new(tree),
+            modules,
         }
     }
 

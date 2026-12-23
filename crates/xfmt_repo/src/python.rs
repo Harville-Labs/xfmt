@@ -9,6 +9,7 @@ use std::{
 use xfmt_lint::{is_standard_module, name_hash};
 
 use crate::{
+    Known,
     requirements::Requirements,
     tree::{Target, Tree, ancestors, join, name, parent},
 };
@@ -64,9 +65,23 @@ impl<'a> Resolver<'a> {
                 children.insert((parent(folder), name_hash(name(folder).as_bytes())));
             }
         }
+        let has_imports = |file: &&Known| {
+            is_python(&file.path) && !file.summary.links.links.is_empty()
+        };
+        let importing = tree.files.iter().filter(has_imports);
+        let mut folders = HashSet::new();
+        for file in importing {
+            for folder in ancestors(&file.path) {
+                if !folders.insert(folder) {
+                    break;
+                }
+            }
+        }
+        let requirements = Requirements::new(tree, folders);
+        requirements.prepare();
         Self {
             tree,
-            requirements: Requirements::new(tree),
+            requirements,
             homes,
             children,
         }

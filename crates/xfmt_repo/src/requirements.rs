@@ -1,9 +1,14 @@
 //! What a Python project says that it depends on.
 
-use std::{collections::HashSet, fs, sync::Arc};
+use std::{
+    collections::{HashMap, HashSet},
+    fs,
+    sync::{Arc, OnceLock},
+};
 
 use crate::{
     cache::Cache,
+    parallel::{Work, in_parallel},
     tree::{Tree, ancestors},
 };
 
@@ -111,18 +116,29 @@ impl Listing {
 
 pub(crate) struct Requirements<'a> {
     tree: &'a Tree<'a>,
-    listed: Cache<Arc<Listing>>,
+    /// The folders around Python files that import something.
+    folders: HashSet<&'a str>,
+    listings: OnceLock<HashMap<&'a str, Arc<Listing>>>,
+    /// What the folders inside a project say, apart from those that say nothing.
+    inside: Cache<Arc<OnceLock<Vec<Arc<Listing>>>>>,
     /// Whether a project lacks a module, by its folder and the module.
     lacking: Cache<bool>,
 }
 
 impl<'a> Requirements<'a> {
-    pub(crate) fn new(tree: &'a Tree<'a>) -> Self {
+    pub(crate) fn new(tree: &'a Tree<'a>, folders: HashSet<&'a str>) -> Self {
         Self {
             tree,
-            listed: Cache::default(),
+            folders,
+            listings: OnceLock::new(),
+            inside: Cache::default(),
             lacking: Cache::default(),
         }
+    }
+
+    /// Reads what the folders list, before many threads ask for it.
+    pub(crate) fn prepare(&self) {
+        self.listings();
     }
 
     /// Whether a project around the file lists what it depends on, without this module.
@@ -130,41 +146,66 @@ impl<'a> Requirements<'a> {
         if PROVIDED.contains(&module) {
             return false;
         }
-        let listing = ancestors(file).find(|folder| {
-            let has_list = |listing: &Listing| listing.declared.is_some();
-            self.ask(folder, has_list)
-        });
-        let Some(project) = listing else {
+        let has_list = |folder: &&str| {
+            let listing = self.listings().get(folder);
+            listing.is_some_and(|listing| listing.declared.is_some())
+        };
+        let Some(project) = ancestors(file).find(has_list) else {
             return false;
         };
         self.lacking.get(&format!("{project}\n{module}"), || {
-            let inside = format!("{project}/");
-            let mut below = self
-                .tree
-                .folders()
-                .filter(|folder| folder.starts_with(&inside));
-            !self.name(&inside, module) && !below.any(|folder| self.folder_names(folder, module))
+            let inside = self.inside.get(project, Arc::default);
+            let mut below = inside.get_or_init(|| self.below(project)).iter();
+            !self.name(&format!("{project}/"), module)
+                && !below.any(|listing| listing.names(module))
         })
     }
 
     /// Whether a project around the file depends on something that can hold the module.
     pub(crate) fn name(&self, file: &str, module: &str) -> bool {
-        ancestors(file).any(|folder| self.folder_names(folder, module))
+        ancestors(file).any(|folder| {
+            let listing = self.listings().get(folder);
+            listing.is_some_and(|listing| listing.names(module))
+        })
     }
 
-    fn folder_names(&self, folder: &str, module: &str) -> bool {
-        self.ask(folder, |listing| listing.names(module))
+    fn listings(&self) -> &HashMap<&'a str, Arc<Listing>> {
+        self.listings.get_or_init(|| {
+            let folders: Vec<_> = self.folders.iter().copied().collect();
+            let listings = self.read_all(&folders);
+            folders.into_iter().zip(listings).collect()
+        })
     }
 
-    fn ask(&self, folder: &str, question: impl Fn(&Listing) -> bool) -> bool {
-        let read = || Arc::new(self.read(folder));
-        question(&self.listed.get(folder, read))
+    fn below(&self, project: &str) -> Vec<Arc<Listing>> {
+        let inside = format!("{project}/");
+        let folders = self.tree.folders();
+        let (known, others): (Vec<_>, Vec<_>) = folders
+            .filter(|folder| folder.starts_with(&inside))
+            .partition(|folder| self.folders.contains(folder));
+        let listings = self.listings();
+        let known = known.iter().filter_map(|folder| listings.get(folder));
+        let mut all = self.read_all(&others);
+        all.extend(known.cloned());
+        all.retain(|listing| listing.declared.is_some() || !listing.locked.is_empty());
+        all
+    }
+
+    fn read_all(&self, folders: &[&str]) -> Vec<Arc<Listing>> {
+        let listings = in_parallel(folders.len(), Work::Reads, |range| {
+            let read = |folder: &&str| Arc::new(self.read(folder));
+            folders[range].iter().map(read).collect::<Vec<_>>()
+        });
+        listings.concat()
     }
 
     fn read(&self, folder: &str) -> Listing {
         let requirements = format!("{folder}/requirements");
         let mut listing = Listing::default();
-        for (folder, is_inside) in [(folder, false), (&requirements, true)] {
+        let entries = self.tree.entries(folder);
+        let has_folder = entries.iter().any(|name| name == "requirements");
+        let folders = [(folder, false), (&requirements, true)];
+        for (folder, is_inside) in folders.into_iter().take(1 + usize::from(has_folder)) {
             for name in self.tree.entries(folder).iter() {
                 let is_lock = name.ends_with(".lock") || name.starts_with("pylock.");
                 let is_list = (is_inside && name.ends_with(".txt")) || lists_packages(name);

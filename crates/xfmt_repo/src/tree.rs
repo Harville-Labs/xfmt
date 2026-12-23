@@ -90,7 +90,10 @@ impl<'a> Tree<'a> {
 
     /// The names of what is in a folder on the disk.
     pub(crate) fn entries(&self, folder: &str) -> Arc<[String]> {
-        self.listed.get(folder, || list(folder).into())
+        self.listed.get(folder, || {
+            let is_there = self.has_folder(folder) || Path::new(folder).is_dir();
+            if is_there { list(folder) } else { Vec::new() }.into()
+        })
     }
 }
 
