@@ -103,6 +103,9 @@ impl Linter {
         } else {
             self.code(path, syntax, source, spans, None, findings);
         }
+        if syntax.name == "Go" {
+            self.go.check(path, source, findings);
+        }
         self.secrets.check(path, source, findings);
         findings.sort_by_key(|finding| finding.offset);
     }
@@ -146,9 +149,6 @@ impl Linter {
                 surroundings,
             };
             self.curly.check(&input, &mut self.tokens, findings);
-        }
-        if syntax.name == "Go" {
-            self.go.check(path, source, findings);
         }
         data::check(&mut self.mistakes, syntax, source, findings);
         fix::keep_marked_code(&layout, findings);
