@@ -39,6 +39,27 @@ xfmt fixes most of what yamllint's default rules report, such as indentation, br
 
 It leaves out three yamllint defaults on purpose. A missing `---` and a `True` mean the same everywhere. A line that is still too long after formatting is usually one long string.
 
+## Mistakes
+
+Among other things, xfmt reports these in Python, TypeScript, JavaScript, Svelte and Vue:
+
+- `same-operands`: `a and a`, or `a.b == a.b`. Tests may do this on purpose, so it skips them.
+- `constant-condition`: `if False:`, or `if a == "b" or "c":`.
+- `duplicate-case`: a condition or a `case` that an earlier branch already has.
+- `useless-catch`: an `except` or `catch` that only raises the error again.
+- `missing-raise`: `ValueError("...")` on its own, without `raise`.
+- `missing-interpolation`: `"no {name}"` in an error or a log line, without the `f`.
+
+And these in Python only:
+
+- `raised-text`: `raise "text"`, which fails with a `TypeError`.
+- `format-arguments`: a text with more or fewer placeholders than values.
+- `loop-mutation`: `a.remove(b)` in a loop over `a`, which makes the loop skip items.
+- `loop-closure`: a `lambda` stored in a loop that will only see the loop's last value.
+- `unclosed-file`: `open(...).read()`, which never closes the file.
+- `strip-characters`: `a.lstrip("data:")`, which removes any of those characters.
+- `blocking-request`: `requests.get(...)` in an `async` function.
+
 ## Security
 
 xfmt reports these mistakes in Python, TypeScript, JavaScript, Rust, C and C++, where they apply:
