@@ -1,0 +1,36 @@
+# Replace your tools
+
+Use one formatter per language. Two will keep undoing each other's layout, so remove the old one from your editor, hooks and CI when you add xfmt. A linter can stay next to xfmt.
+
+| Tool | Replace it? |
+|---|---|
+| Black, `ruff format`, Prettier, Biome's formatter, rustfmt, clang-format, yamlfmt, Taplo | Yes, for [the languages that xfmt formats](languages.md) |
+| yamllint | Yes |
+| Flake8, `ruff check` with its default rules | Mostly. See below. |
+| `ruff check` with many more rules, ESLint with plugins, Clippy, clang-tidy | Only if you don't need the rules that xfmt lacks |
+| ty, mypy, Pyright, `tsc`, compilers | No. xfmt knows no types. |
+
+## Ruff
+
+xfmt covers most of the mistakes that Ruff reports by default, and some that it doesn't, such as leaked keys and comments that restate the code. It lacks these:
+
+| Ruff's rules | What xfmt doesn't report |
+|---|---|
+| On by default | `type(a) == type(b)` (`E721`), `f = lambda: ...` (`E731`), names like `l` (`E741`), late imports (`E402`) |
+| `B`, likely bugs | A call as a default (`B008`), `raise` without `from` (`B904`), `zip` without `strict` (`B905`), `assert False` (`B011`), unused loop variables (`B007`) |
+| `UP`, newer syntax | Everything, such as `Optional[int]` instead of `int \| None` |
+| `SIM`, simpler code | Nearly everything |
+| `RUF` | Nearly everything, such as a mutable class attribute (`RUF012`) and an implicit `Optional` (`RUF013`) |
+| Naming, docstrings, complexity and framework rules | Everything |
+
+If your project selects those, keep `ruff check` and drop `ruff format`. If it uses Ruff's defaults, xfmt with a type checker is enough for most projects.
+
+A `# noqa` comment is a finding in xfmt, because it silences a tool instead of fixing the code. If you keep Ruff, move its exceptions to `per-file-ignores`.
+
+## yamllint and yamlfmt
+
+xfmt fixes most of what yamllint's default rules report, such as indentation, brackets, blank lines and spaces before comments. It reports duplicate keys, unknown aliases and ambiguous booleans.
+
+It leaves out three defaults on purpose. A missing `---` and a `True` mean the same everywhere. A line that is still too long after formatting is usually one long string.
+
+xfmt doesn't read `.yamllint`. Copy files that it ignores into [`exclude`](configuration.md#exclude-files).

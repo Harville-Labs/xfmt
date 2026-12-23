@@ -1,0 +1,67 @@
+# xfmt
+
+One command that formats and lints a whole repository, built for code written by agents.
+
+```sh
+xfmt ./path
+```
+
+It formats every file it knows in place, fixes what is safe to fix, and prints what is left. No output means the code is clean.
+
+```console
+$ xfmt .
+src/report.py:14:5 swallowed-error: This hides the error. Handle the case you expect, or let the error propagate.
+src/report.py:31:22 comment: Delete this comment. If the code needs it, rename, extract, or add a type or test instead.
+web/src/user.ts:8:21 untyped-escape: Use the real type. For outside data, parse `unknown` with a schema.
+```
+
+- **One tool for the repository.** Python, TypeScript, JavaScript, Rust, C, C++, YAML and TOML get a full formatter and linter. [Other languages](languages.md) get less.
+- **Fast.** It formats and lints 1,500 formatted Python files in 37 ms. [See the benchmark](speed.md).
+- **Strict from the start.** The [rules](rules.md) catch bugs, security mistakes, and the shortcuts agents take: swallowed errors, `any`, skipped tests, leftover debugging, and comments that restate the code.
+- **Safe.** xfmt checks that the result still means the same before it writes a file. If it isn't sure, it leaves the file alone and says so.
+
+## Install
+
+=== "Mac with Apple silicon"
+
+    ```sh
+    mkdir -p ~/.local/bin
+    curl -fsSL https://github.com/Harville-Labs/xfmt/releases/latest/download/xfmt-aarch64-apple-darwin.tar.gz | tar -xz -C ~/.local/bin
+    ```
+
+=== "Mac with an Intel processor"
+
+    ```sh
+    mkdir -p ~/.local/bin
+    curl -fsSL https://github.com/Harville-Labs/xfmt/releases/latest/download/xfmt-x86_64-apple-darwin.tar.gz | tar -xz -C ~/.local/bin
+    ```
+
+=== "Linux on Intel or AMD"
+
+    ```sh
+    mkdir -p ~/.local/bin
+    curl -fsSL https://github.com/Harville-Labs/xfmt/releases/latest/download/xfmt-x86_64-unknown-linux-musl.tar.gz | tar -xz -C ~/.local/bin
+    ```
+
+=== "Linux on Arm"
+
+    ```sh
+    mkdir -p ~/.local/bin
+    curl -fsSL https://github.com/Harville-Labs/xfmt/releases/latest/download/xfmt-aarch64-unknown-linux-musl.tar.gz | tar -xz -C ~/.local/bin
+    ```
+
+=== "From source"
+
+    ```sh
+    cargo install --git https://github.com/Harville-Labs/xfmt xfmt
+    ```
+
+`~/.local/bin` has to be on your `PATH`. The Linux downloads need no libraries, so they also run in Alpine containers. Windows isn't tested yet, so it has no download.
+
+## Use it on an existing repository
+
+1. Commit or stash your work, so that you can undo the run.
+2. Run `xfmt .`, look at the diff, and run your tests.
+3. Commit the formatting on its own. To keep `git blame` useful, add that commit to `.git-blame-ignore-revs`.
+4. Work through the findings. Where a rule doesn't fit, [add an exception](configuration.md) with a reason.
+5. [Add xfmt to CI](ci.md), so that it stays clean. You can start with changed files only.

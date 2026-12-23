@@ -1,4 +1,4 @@
-"""Draws docs/benchmark.json as a light and a dark SVG and writes the table in README.md.
+"""Draws docs/benchmark.json as a light and a dark SVG and writes the table in docs/speed.md.
 
 usage: python3 scripts/benchmark_chart.py
 """
@@ -164,10 +164,10 @@ def main() -> None:
     results = json.loads((ROOT / "docs/benchmark.json").read_text())
     for mode, theme in THEMES.items():
         (ROOT / f"docs/benchmark-{mode}.svg").write_text(chart(results, theme))
-    readme = ROOT / "README.md"
-    before, rest = readme.read_text().split(START)
+    page = ROOT / "docs/speed.md"
+    before, rest = page.read_text().split(START)
     after = rest.split(END)[1]
-    readme.write_text(f"{before}{START}\n{table(results)}\n{END}{after}")
+    page.write_text(f"{before}{START}\n{table(results)}\n{END}{after}")
 
 
 main()
