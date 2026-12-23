@@ -89,6 +89,7 @@ pub struct Summary {
     pub mentions: Vec<u32>,
     /// The files that its strings could mean, as hashes of their names without an extension.
     pub files: Vec<u32>,
+    /// Its functions, unless it is a sample, which can copy others.
     pub functions: Vec<Function>,
     pub links: Links,
     /// Whether a script lists its own packages in a comment at its top.
@@ -162,6 +163,9 @@ impl Summarizer {
         }
         summary.mentions.extend(self.names.mentions());
         summary.files.append(&mut self.names.files);
+        if summary.is_sample {
+            return;
+        }
         self.outline.read(&script, &tokens.list);
         let mut spots = Spots::new(script.source, script.start);
         let bodies = self.outline.bodies.iter();

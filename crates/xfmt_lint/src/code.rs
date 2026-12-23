@@ -69,12 +69,14 @@ impl Code {
         (self >= word::SYSTEM && self <= word::TEMPNAM) || matches!(self, word::EVAL | word::EXEC)
     }
 
+    #[inline]
     pub(crate) fn opens(self) -> bool {
-        self.is_any(b"([{") || self == Self::PLACEHOLDER_OPEN
+        !self.is_word() && (self.is_any(b"([{") || self == Self::PLACEHOLDER_OPEN)
     }
 
+    #[inline]
     pub(crate) fn closes(self) -> bool {
-        self.is_any(b")]}") || self == Self::PLACEHOLDER_CLOSE
+        !self.is_word() && (self.is_any(b")]}") || self == Self::PLACEHOLDER_CLOSE)
     }
 
     pub(crate) fn ends_python_operand(self) -> bool {

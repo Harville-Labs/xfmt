@@ -35,6 +35,11 @@ impl Token {
 
     pub(crate) fn indent(&self, source: &[u8]) -> usize {
         let before = &source[..self.start()];
+        let spaces = before.iter().rev().take_while(|&&byte| byte == b' ');
+        let spaces = spaces.count();
+        if matches!(before.iter().rev().nth(spaces), None | Some(b'\n')) {
+            return spaces;
+        }
         let line = memrchr(b'\n', before).map_or(0, |newline| newline + 1);
         before[line..].iter().fold(0, |column, byte| match byte {
             b'\t' => (column / 8 + 1) * 8,

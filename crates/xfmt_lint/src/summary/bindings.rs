@@ -34,15 +34,15 @@ impl Binder<'_> {
     /// Calls `bind` for each token that names a parameter or a variable.
     pub(super) fn read(&self, body: &Body, mut bind: impl FnMut(Code)) {
         self.parameters(body.parameters.clone(), &mut bind);
+        let find = match self.language {
+            "Python" => Self::python,
+            "TypeScript" => Self::script,
+            "Go" => Self::go,
+            "Rust" | "Swift" | "Kotlin" | "Zig" => Self::keyword,
+            _ => Self::native,
+        };
         for index in body.start..body.end {
-            let code = self.code(index);
-            match self.language {
-                "Python" => self.python(index, code, &mut bind),
-                "TypeScript" => self.script(index, code, &mut bind),
-                "Go" => self.go(index, code, &mut bind),
-                "Rust" | "Swift" | "Kotlin" | "Zig" => self.keyword(index, code, &mut bind),
-                _ => self.native(index, code, &mut bind),
-            }
+            find(self, index, self.code(index), &mut bind);
         }
     }
 
