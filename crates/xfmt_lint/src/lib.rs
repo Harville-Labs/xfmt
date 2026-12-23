@@ -110,7 +110,8 @@ impl Linter {
         findings: &mut Vec<Finding>,
     ) {
         comments_and_length(syntax, source, spans, self.limits.file_lines, findings);
-        if matches!(syntax.grammar, Grammar::Json(_)) && !shape::may_have_conflict(source) {
+        let is_data = matches!(syntax.grammar, Grammar::Json(_)) || syntax.name == "CSS";
+        if is_data && !shape::may_have_conflict(source) {
             data::check(&mut self.mistakes, syntax, source, findings);
             return;
         }

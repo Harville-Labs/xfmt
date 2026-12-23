@@ -309,3 +309,19 @@ fn fixing_a_long_run_of_imports_takes_linear_time() {
         is_fixed_in_time("a.rs", &source);
     }
 }
+
+#[test]
+fn deep_or_repetitive_css_takes_linear_time_and_no_stack() {
+    let many = 100_000;
+    for source in [
+        "a { ".repeat(many),
+        "a {}".repeat(many),
+        format!("a {{ {} }}", "padding-top: 0; padding: 0; ".repeat(many)),
+        format!("a {{ {} }}", "top: 1vh; ".repeat(many)),
+        format!("a {{ color: {}; }}", "#abcde ".repeat(many)),
+        format!("a {{ color: {}; }}", "url(".repeat(many)),
+        format!("a {{ {} }}", "b: ".repeat(many)),
+    ] {
+        finishes("a.css", &source);
+    }
+}

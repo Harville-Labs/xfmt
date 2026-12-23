@@ -46,6 +46,13 @@ pub(super) fn number_end(source: &[u8], start: usize) -> usize {
     number_parts(source, start).1
 }
 
+/// Whether a number has no unit, or one that CSS defines.
+pub(super) fn has_known_unit(text: &[u8]) -> bool {
+    let (_, unit) = split_number(text);
+    let mut units = UNITS.iter().map(|known| known.as_bytes());
+    unit.is_empty() || unit == b"%" || units.any(|known| known.eq_ignore_ascii_case(unit))
+}
+
 /// Splits a number from its unit.
 pub(super) fn split_number(text: &[u8]) -> (&[u8], &[u8]) {
     text.split_at(number_parts(text, 0).0)

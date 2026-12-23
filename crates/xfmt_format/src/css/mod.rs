@@ -1,6 +1,7 @@
 mod atom;
 mod document;
 mod lex;
+mod mistakes;
 mod params;
 mod selector;
 mod statement;
@@ -9,6 +10,7 @@ mod verify;
 mod words;
 
 pub(crate) use document::Document;
+pub(crate) use mistakes::find_mistakes;
 
 const INDENT: usize = 2;
 const WIDTH: usize = 100;
