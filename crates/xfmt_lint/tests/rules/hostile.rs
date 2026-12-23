@@ -78,6 +78,54 @@ fn deep_or_repetitive_brace_languages_take_linear_time_and_no_stack() {
 }
 
 #[test]
+fn repetitive_rust_and_c_mistakes_take_linear_time() {
+    let many = 50_000;
+    for source in [
+        "a().unwrap(); ".repeat(many),
+        "a()".to_owned() + &".unwrap()".repeat(many),
+        "#[test] ".repeat(many),
+        "#[test".repeat(many),
+        "#[cfg(test, ".repeat(many) + &")]".repeat(many),
+        "async { let a = b.lock().unwrap(); ".repeat(many),
+        "async { let a = b.lock().unwrap(); c.await; ".repeat(many) + &"}".repeat(many),
+        "async { thread::sleep(".repeat(many) + &")}".repeat(many),
+        "OpenOptions::write(true).create(true)".repeat(many),
+        "match a { Ok(b) => b, Err(c) => return Err(c), } ".repeat(many),
+        "fn f(a: &String) {} ".repeat(many),
+        "fn f(a: &String, b: &Vec<u8>) { ".repeat(many) + &"}".repeat(many),
+        "fn f(".to_owned() + &"a: &String, ".repeat(many) + ") {}",
+        "static A: ".to_owned() + &"&'static ".repeat(many) + "u8;",
+        "static A: &'static u8 = 1; ".repeat(many),
+        "for a in b { ".repeat(many) + &"break; }".repeat(many),
+        "while (a) ".repeat(many) + "{ break; }",
+        "if a == b { c } else ".repeat(many) + "{ c }",
+        "if (a) { c } else { ".repeat(many) + &"}".repeat(many),
+        "a.b == a.b; ".repeat(many),
+        format!("{}a == a", "a.".repeat(many)),
+        "a && ".repeat(many),
+        "switch (a) { case 1: b(); ".repeat(many) + &"}".repeat(many),
+        format!("switch (a) {{ {} }}", "case 1: b(); ".repeat(many)),
+        format!(
+            "switch (a) {{ {} }}",
+            "case ".repeat(many) + "1: b(); case 2:"
+        ),
+        format!("switch (a) {{ case 1: {} case 2: }}", "b, ".repeat(many)),
+        "a = realloc(a, ".repeat(many) + &")".repeat(many),
+        "scanf(".repeat(many) + &")".repeat(many),
+        "\n#include \"a.h\"".repeat(many),
+        "\n#if A\n#include \"a.h\"".repeat(many),
+        format!("\n#define A(b) {}", "b + ".repeat(many)),
+        format!("\n#define A(b) {}1", "1 + ".repeat(many)),
+        format!("\n#define A({}) b", "b, ".repeat(many)),
+        "\n#define A(b) b + 1".repeat(many),
+    ] {
+        for path in ["a.rs", "a.c", "a.hpp"] {
+            finishes(path, &source);
+        }
+    }
+}
+
+#[test]
 fn every_prefix_of_a_brace_language_file_is_read_without_failing() {
     let source = "import a, { b as c } from 'd';\n#if X\nfn f(a: b) -> c { let x = y ? true : false; if (a = b) { if (c) {} } else { if d {} } return a; }\nswitch (a) { case b::c: break; default: goto e; }\nA { a: a }; memset(a, 1, 0); catch (std::error e) {} a.filter(b).next(); a.nth(0); format!(\"\"); typeof a == 'b'; new Promise(async () => 1); [a, b] = c; var x;\nusing namespace a;\nstruct a { int b; };\n";
     for end in 0..source.len() {

@@ -18,6 +18,13 @@ const MAX_DEPTH: usize = 64;
 
 impl Analysis<'_> {
     pub(super) fn check_rust(&mut self, index: usize, code: Code) {
+        if !self.state.guards.is_empty() {
+            self.release_guard(index, code);
+        }
+        if code.is_word() && !code.is_listed() {
+            self.check_field(index, code);
+            return;
+        }
         if matches!(code, Code::EQUAL | Code::NOT_EQUAL) {
             let after = self.code(index + 1);
             let is_bool = matches!(after, word::LOWER_TRUE | word::LOWER_FALSE);
@@ -46,24 +53,38 @@ impl Analysis<'_> {
             }
             word::FORMAT if self.code(index + 1).is(b'!') => self.check_format(index),
             word::FN if self.code(index + 1).is_word() => self.check_final_return(index),
-            _ if code.is_word() && self.code(index + 1).is(b':') => {
-                let is_field = self.code(index + 2) == code
-                    && self.previous(index).is_any(b"{,")
-                    && self.code(index + 3).is_any(b",}");
-                if is_field && self.is_in_value() && !self.text(index).starts_with('$') {
-                    let range = self.tokens[index].start()..self.tokens[index + 2].start();
-                    let is_safe =
-                        self.is_in_plain_value() && !self.input.layout.has_comment(range.clone());
-                    let edit = Edit::delete(range.start, range.end);
-                    let edits = if is_safe { vec![edit] } else { Vec::new() };
-                    self.report_with(Rule::RepeatedField, index, FIELD, edits);
-                }
-            }
+            word::VEC | word::STRING | word::PATH_BUF => self.check_parameter(index, code),
+            word::UNWRAP => self.check_unwrap(index),
+            word::SLEEP => self.check_sleep(index),
+            word::LOCK | word::READ | word::WRITE => self.note_guard(index),
+            word::AWAIT => self.check_await(index),
+            word::RETURN => self.check_question_mark(index),
+            word::CREATE => self.check_truncate(index),
+            word::CONST | word::STATIC => self.check_static_lifetime(index),
+            _ if code.is(b'#') => self.check_attribute(index),
+            _ if code.is(b'}') && !self.state.guards.is_empty() => self.close_guards(index),
+            _ if code.is_word() => self.check_field(index, code),
             _ => {}
         }
     }
 
-    fn is_method_call(&self, index: usize) -> bool {
+    fn check_field(&mut self, index: usize, code: Code) {
+        if !self.code(index + 1).is(b':') {
+            return;
+        }
+        let is_field = self.code(index + 2) == code
+            && self.previous(index).is_any(b"{,")
+            && self.code(index + 3).is_any(b",}");
+        if is_field && self.is_in_value() && !self.text(index).starts_with('$') {
+            let range = self.tokens[index].start()..self.tokens[index + 2].start();
+            let is_safe = self.is_in_plain_value() && !self.input.layout.has_comment(range.clone());
+            let edit = Edit::delete(range.start, range.end);
+            let edits = if is_safe { vec![edit] } else { Vec::new() };
+            self.report_with(Rule::RepeatedField, index, FIELD, edits);
+        }
+    }
+
+    pub(super) fn is_method_call(&self, index: usize) -> bool {
         self.previous(index).is(b'.') && self.code(index + 1).is(b'(')
     }
 
@@ -158,7 +179,7 @@ impl Analysis<'_> {
     }
 
     /// Whether this may be the text of a macro, which can read tokens in any way it likes.
-    fn is_in_macro(&self) -> bool {
+    pub(super) fn is_in_macro(&self) -> bool {
         let opens_macro = |open: usize| {
             self.previous(open).is(b'!') || (open > 1 && self.previous(open - 1).is(b'!'))
         };

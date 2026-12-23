@@ -12,5 +12,8 @@ memchr.workspace = true
 xfmt_format.workspace = true
 xfmt_syntax.workspace = true
 
+[dev-dependencies]
+tempfile.workspace = true
+
 [lints]
 workspace = true

@@ -1,15 +1,21 @@
 mod c;
+mod cases;
 mod conditions;
+mod directives;
 mod flow;
 mod imports;
+mod loops;
 mod order;
+mod repeats;
 mod rust;
+mod rust_flow;
+mod signatures;
 mod sorting;
 mod typescript;
 mod unused;
 mod usage;
 
-use std::path::Path;
+use std::{cell::OnceCell, path::Path};
 
 use xfmt_syntax::{Kind, Syntax};
 
@@ -20,6 +26,8 @@ use crate::{
     component::Surroundings,
     fix::{Edit, Fix},
     interner::Interner,
+    place::Place,
+    test_module::TestModules,
     text::Text,
     token::{Token, Tokens},
 };
@@ -34,6 +42,7 @@ pub(crate) struct Curly {
     usage: usage::Usage,
     imports: Vec<imports::Import>,
     compilers: Compilers,
+    test_modules: TestModules,
 }
 
 pub(crate) struct Input<'a> {
@@ -67,10 +76,32 @@ struct Analysis<'a> {
     /// The imports at the top level.
     imports: &'a mut Vec<imports::Import>,
     compilers: &'a mut Compilers,
+    test_modules: &'a mut TestModules,
     findings: &'a mut Vec<Finding>,
     language: Language,
     directives: u64,
     open: &'a mut Vec<u32>,
+    state: State,
+}
+
+/// What the rules for Rust, C and C++ remember on their way through a file.
+#[derive(Default)]
+struct State {
+    /// The tokens before this one are in a test.
+    test_end: usize,
+    holds_tests: OnceCell<bool>,
+    /// The braces and the keyword of each open loop.
+    loops: Vec<(usize, usize)>,
+    last_continue: usize,
+    guards: Vec<rust_flow::Guard>,
+    /// The token after the last line that starts with `#`.
+    last_directive: usize,
+    definitions: u64,
+    /// How many functions take an owned type by reference.
+    signatures: usize,
+    sections: usize,
+    open_sections: Vec<usize>,
+    includes: Vec<directives::Include>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,6 +110,17 @@ enum Language {
     Rust,
     C,
     Cpp,
+}
+
+fn holds_tests(path: &Path) -> bool {
+    let stem = path.file_stem().and_then(|stem| stem.to_str());
+    let is_test_folder = |name: &str| name.ends_with("e2e") || name.ends_with("-tests");
+    let mut folders = path.iter().filter_map(|part| part.to_str());
+    Place::of(path).holds_test_code
+        || folders.any(is_test_folder)
+        || stem.is_some_and(|stem| {
+            stem.starts_with("test") || stem.ends_with("_tests") || stem == "build"
+        })
 }
 
 impl Curly {
@@ -107,10 +149,12 @@ impl Curly {
             usage: &mut self.usage,
             imports: &mut self.imports,
             compilers: &mut self.compilers,
+            test_modules: &mut self.test_modules,
             findings,
             language,
             directives: 0,
             open: &mut self.open,
+            state: State::default(),
         };
         if is_paired {
             analysis.open.clear();
@@ -169,6 +213,13 @@ impl Analysis<'_> {
                 self.directives += u64::from(in_directive);
             }
             if in_directive {
+                self.state.last_directive = index + 1;
+                if code.is(b'#') && token.starts_line() {
+                    self.check_directive(index);
+                }
+                continue;
+            }
+            if self.language == Language::Rust && !self.can_start_finding(index, code) {
                 continue;
             }
             if code.is_any(b")]}") {
@@ -186,15 +237,36 @@ impl Analysis<'_> {
         }
     }
 
+    /// Whether a rule could look at this token. None does for most names in a Rust file.
+    fn can_start_finding(&self, index: usize, code: Code) -> bool {
+        if !code.is_word() {
+            return !code.is_any(b".,;:<>");
+        }
+        code.is_listed() || self.code(index + 1).is(b':') || !self.state.guards.is_empty()
+    }
+
     fn check_file(&mut self) {
         match self.language {
             Language::TypeScript => {
                 self.check_names();
                 self.check_import_order();
             }
-            Language::C | Language::Cpp => self.check_header(),
+            Language::C | Language::Cpp => {
+                self.check_header();
+                self.check_includes();
+            }
             Language::Rust => {}
         }
+    }
+
+    /// Whether the token is part of a test, or of a file that only tests use.
+    fn is_test(&self, index: usize) -> bool {
+        let holds_tests = || holds_tests(self.input.path);
+        index < self.state.test_end || *self.state.holds_tests.get_or_init(holds_tests)
+    }
+
+    fn is_c(&self) -> bool {
+        matches!(self.language, Language::C | Language::Cpp)
     }
 
     fn code(&self, index: usize) -> Code {

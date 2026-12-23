@@ -17,8 +17,8 @@ const NEEDLESS: &str =
     "Use the condition itself, or its negation, instead of choosing between `true` and `false`.";
 const TERNARY: &str = "Use the condition itself instead of choosing between `true` and `false`. Write `!!` or `!` in front if it needs converting.";
 
-struct Branch {
-    body: usize,
+pub(super) struct Branch {
+    pub(super) body: usize,
     close: usize,
 }
 
@@ -87,7 +87,7 @@ impl Analysis<'_> {
         at < end
     }
 
-    fn branch(&self, index: usize) -> Option<Branch> {
+    pub(super) fn branch(&self, index: usize) -> Option<Branch> {
         let mut body = index + 1;
         if self.language != Language::Rust {
             if !self.code(body).is(b'(') {
@@ -99,7 +99,14 @@ impl Analysis<'_> {
             let code = self.code(body);
             let opens_other_block = matches!(
                 code,
-                word::LET | word::MATCH | word::UNSAFE | word::IF | word::LOOP | word::ASYNC
+                word::LET
+                    | word::MATCH
+                    | word::UNSAFE
+                    | word::IF
+                    | word::LOOP
+                    | word::ASYNC
+                    | word::WHILE
+                    | word::FOR
             );
             if self.language != Language::Rust || opens_other_block || code == Code::NONE {
                 return None;

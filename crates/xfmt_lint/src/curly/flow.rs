@@ -12,7 +12,7 @@ const LONGEST_CASE: usize = 32;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) struct Case {
-    switch: usize,
+    pub(super) switch: usize,
     hash: u64,
     token: usize,
 }
@@ -21,9 +21,16 @@ impl Analysis<'_> {
     pub(super) fn check_flow(&mut self, index: usize, code: Code) {
         if code.is(b'}') {
             self.close_switch(index);
+            self.close_loop(index);
             return;
         }
-        if !code.is_word() || self.is_member(index) || self.is_key(index) {
+        if !code.is_word() {
+            if self.language != Language::TypeScript {
+                self.check_operator(index, code);
+            }
+            return;
+        }
+        if !code.is_listed() || self.is_member(index) || self.is_key(index) {
             return;
         }
         match code {
@@ -31,18 +38,42 @@ impl Analysis<'_> {
                 self.check_condition(index);
                 self.check_collapsible(index);
             }
-            word::WHILE => self.check_assignment(index),
+            word::WHILE => {
+                self.check_assignment(index);
+                self.note_loop(index);
+            }
+            word::FOR => self.note_loop(index),
             word::ELSE => {
+                self.check_else(index);
                 self.check_empty(index, index + 1);
                 self.check_lonely_if(index);
             }
             word::SWITCH => self.open_switch(index),
+            word::CASE | word::DEFAULT if self.is_c() => {
+                self.check_fallthrough(index);
+                if code == word::CASE {
+                    self.note_case(index);
+                }
+            }
             word::CASE => self.note_case(index),
             word::RETURN | word::THROW | word::BREAK | word::CONTINUE => {
+                if code == word::CONTINUE {
+                    self.state.last_continue = index;
+                }
                 self.check_unreachable(index);
             }
             word::GOTO if self.language != Language::TypeScript => self.check_unreachable(index),
             _ => {}
+        }
+    }
+
+    fn check_operator(&mut self, index: usize, code: Code) {
+        let compares = matches!(
+            code,
+            Code::EQUAL | Code::NOT_EQUAL | Code::AT_MOST | Code::AT_LEAST
+        );
+        if compares || code.is_any(b"&|") {
+            self.check_same_operands(index, code);
         }
     }
 

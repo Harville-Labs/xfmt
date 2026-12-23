@@ -12,6 +12,8 @@ const NAMESPACE: &str =
 const VSPRINTF_ARGUMENTS: usize = 3;
 const MEMSET: &str =
     "The last argument is the length, so this clears nothing. Swap the last two arguments.";
+const REALLOC: &str = "If `realloc` fails, this loses the only pointer to the old memory. Keep the result in a second variable and check it first.";
+const LONGEST_FORMAT: usize = 32;
 const CATCH: &str =
     "Catch by `const &`. Catching by value copies the exception and slices derived types.";
 
@@ -30,6 +32,8 @@ impl Analysis<'_> {
             {
                 self.report(Rule::HeaderNamespace, index, NAMESPACE);
             }
+            word::REALLOC => self.check_realloc(index),
+            word::SCANF | word::SSCANF | word::FSCANF => self.check_scanf(index),
             word::CATCH if self.language == Language::Cpp => self.check_catch(index),
             _ if code.is(b'?') => self.check_ternary(index),
             _ => {}
@@ -60,6 +64,51 @@ impl Analysis<'_> {
         let name = self.text(index);
         let message = format!("`{name}` can write past the end of the buffer. Use {better}.");
         self.report(Rule::UnboundedWrite, index, message);
+    }
+
+    fn check_realloc(&mut self, index: usize) {
+        if !self.code(index + 1).is(b'(') {
+            return;
+        }
+        let Some(length) = self.path_length(index + 2) else {
+            return;
+        };
+        if !self.code(index + 2 + length).is(b',') {
+            return;
+        }
+        let mut at = index;
+        while at > 0 && self.previous(at).is(b')') {
+            let Some(open) = self.partner(at - 1) else {
+                return;
+            };
+            at = open;
+        }
+        let is_kept = self.previous(at).is(b'=')
+            && at > length + 1
+            && self.is_same(at - 1 - length..at - 1, index + 2..index + 2 + length)
+            && self.code(at - 2 - length).is_any(b";{})");
+        if is_kept {
+            self.report(Rule::LostRealloc, index, REALLOC);
+        }
+    }
+
+    fn check_scanf(&mut self, index: usize) {
+        let close = self
+            .close_of(index + 1)
+            .filter(|_| self.is_plain_call(index));
+        let Some(close) = close else {
+            return;
+        };
+        let format = (index + 2..close)
+            .take(LONGEST_FORMAT)
+            .find(|&at| self.code(at) == Code::STRING);
+        if format.is_some_and(|at| self.text(at).contains("%s")) {
+            let name = self.text(index);
+            let message = format!(
+                "`%s` in `{name}` can write past the end of the buffer. Give the width, as in `%63s`."
+            );
+            self.report(Rule::UnboundedWrite, index, message);
+        }
     }
 
     fn count_arguments(&self, open: usize) -> usize {

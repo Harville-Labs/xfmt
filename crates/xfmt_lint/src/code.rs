@@ -44,6 +44,12 @@ impl Code {
         self.0 >= FIRST_WORD
     }
 
+    /// Whether the word is in the list below, and not just a name from the source.
+    #[inline]
+    pub(crate) fn is_listed(self) -> bool {
+        self.is_word() && self.0 < FIRST_WORD + LISTED
+    }
+
     pub(crate) fn is_python_name(self) -> bool {
         self > word::YIELD
     }
@@ -86,6 +92,8 @@ macro_rules! words {
             use super::{Code, FIRST_WORD, Position};
             $(pub(crate) const $name: Code = Code(FIRST_WORD + Position::$name as u32);)*
         }
+
+        const LISTED: u32 = [$(Position::$name),*].len() as u32;
 
         pub(crate) static WORDS: &[(Code, &str)] = &[$((word::$name, $text)),*];
     };
@@ -195,4 +203,8 @@ words! {
     MATH_OBJECT "Math" MKTEMP "mktemp" TMPNAM "tmpnam" TEMPNAM "tempnam"
 
     CERT_NONE "CERT_NONE"
+    UNWRAP "unwrap" LOCK "lock" CREATE "create" STATIC "static" INCLUDE "include" DEFINE "define"
+    UNDEF "undef" ENDIF "endif" REALLOC "realloc" SCANF "scanf" SSCANF "sscanf" FSCANF "fscanf"
+    READ "read" TEST "test" RSTEST "rstest" BENCH "bench" CFG "cfg" IGNORE "ignore"
+    VEC "Vec" STRING "String" PATH_BUF "PathBuf"
 }

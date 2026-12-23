@@ -16,6 +16,7 @@ mod python;
 mod rule;
 mod security;
 mod shape;
+mod test_module;
 mod text;
 mod token;
 

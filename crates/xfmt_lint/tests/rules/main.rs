@@ -1,5 +1,6 @@
 #![allow(clippy::unwrap_used)]
 
+mod c_mistakes;
 mod component;
 mod data;
 mod fixes;
@@ -8,6 +9,7 @@ mod native;
 mod python_imports;
 mod python_names;
 mod python_statements;
+mod rust_mistakes;
 mod secrets;
 mod security;
 mod support;
