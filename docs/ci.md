@@ -57,7 +57,7 @@ repos:
       - id: xfmt
 ```
 
-The hook formats the files that the commit modifies, and fails the commit if it changed anything or found a problem. Stage the changes and commit again. It checks each of these files as a whole, so old findings in them count too. Files that the commit doesn't touch never block it. `xfmt-check` is the same hook without the formatting.
+The hook formats the files that the commit modifies, and fails the commit if it changed anything or found a problem. Stage the changes and commit again. It checks each of these files as a whole, so old findings in them count too. A renamed file counts as modified. Files that the commit doesn't touch never block it. `xfmt-check` is the same hook without the formatting.
 
 The first run on each computer compiles xfmt, which needs Rust and takes about a minute. If xfmt is already installed, this hook skips that:
 
