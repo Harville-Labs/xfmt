@@ -18,6 +18,7 @@ pub(super) struct Names<'a> {
     /// The structs that hold a lock.
     locked: HashSet<&'a str>,
     constants: HashSet<&'a str>,
+    functions: HashSet<&'a str>,
 }
 
 impl<'a> Names<'a> {
@@ -28,6 +29,7 @@ impl<'a> Names<'a> {
             packages: HashMap::new(),
             locked: HashSet::new(),
             constants: HashSet::new(),
+            functions: HashSet::new(),
         };
         let tree = &file.tree;
         for &declaration in tree.items(tree.declarations) {
@@ -36,6 +38,8 @@ impl<'a> Names<'a> {
                 for &spec in tree.items(specs) {
                     names.add(keyword, spec);
                 }
+            } else if let Node::Method { name, .. } = tree.node(declaration) {
+                names.functions.insert(names.text(name));
             }
         }
         names
@@ -113,6 +117,11 @@ impl<'a> Names<'a> {
 
     pub(super) fn package(&self, name: &str) -> Option<&'a str> {
         self.packages.get(name).copied()
+    }
+
+    /// Whether this file has a function or a method with this name.
+    pub(super) fn is_function(&self, name: &str) -> bool {
+        self.functions.contains(name)
     }
 
     pub(super) fn is_constant(&self, name: &str) -> bool {

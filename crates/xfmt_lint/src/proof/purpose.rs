@@ -5,6 +5,12 @@ use super::{Language, Reader};
 /// Words of a name that say a test only has to finish.
 const FINISHES: &[&str] = &[
     "smoke",
+    "race",
+    "races",
+    "concurrent",
+    "concurrently",
+    "concurrency",
+    "nil",
     "smoketest",
     "compile",
     "compiles",
@@ -64,6 +70,10 @@ const TROUBLES: &[&str] = &[
 const REMARKS: &[&str] = &[
     "smoke",
     "smoketest",
+    "non-panic",
+    "data race",
+    "race detector",
+    "deadlock",
     "not raise",
     "not throw",
     "not panic",
@@ -116,21 +126,12 @@ const REMARKS: &[&str] = &[
 
 impl Reader<'_> {
     /// Whether the name of a test, or a remark in it, says that it only has to finish.
-    pub(super) fn only_has_to_finish(&self, name: usize, body: &Range<usize>) -> bool {
-        let text = split_words(&String::from_utf8_lossy(self.text(name)));
-        let words = || text.split_ascii_whitespace();
-        let has_trouble = words().any(|word| TROUBLES.iter().any(|part| word.starts_with(part)));
-        let is_negated = words().any(|word| NEGATIONS.contains(&word));
-        if words().any(|word| FINISHES.contains(&word)) || (has_trouble && is_negated) {
-            return true;
-        }
+    pub(super) fn says_it_only_finishes(&self, name: usize, body: &Range<usize>) -> bool {
         let start = self.tokens[body.start].start();
         let end = self.tokens[body.end - 1].end();
         let line = memchr::memchr(b'\n', &self.source[end..]).unwrap_or(0);
         let from = self.tokens[name].end();
-        let remarks = String::from_utf8_lossy(&self.source[from.min(start)..end + line]);
-        let remarks = remarks.to_ascii_lowercase();
-        REMARKS.iter().any(|remark| remarks.contains(remark))
+        only_has_to_finish(self.text(name), &self.source[from.min(start)..end + line])
     }
 
     /// Whether the compiler is what a test puts to work.
@@ -158,6 +159,18 @@ impl Reader<'_> {
                 .any(|at| self.previous(at).is(b'(') && self.text(at) == b"void"),
         }
     }
+}
+
+/// Whether the name of a test, or a remark in its text, says that it only has to finish.
+pub(crate) fn only_has_to_finish(name: &[u8], text: &[u8]) -> bool {
+    let name = split_words(&String::from_utf8_lossy(name));
+    let words = || name.split_ascii_whitespace();
+    let has_trouble = words().any(|word| TROUBLES.iter().any(|part| word.starts_with(part)));
+    let is_negated = words().any(|word| NEGATIONS.contains(&word));
+    let text = String::from_utf8_lossy(text).to_ascii_lowercase();
+    words().any(|word| FINISHES.contains(&word))
+        || (has_trouble && is_negated)
+        || REMARKS.iter().any(|remark| text.contains(remark))
 }
 
 /// The words of `someName`, `some_name` or `some name`, in lowercase and with spaces between.

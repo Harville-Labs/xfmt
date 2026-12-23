@@ -8,7 +8,7 @@ use crate::{
 use super::{Language, Reader};
 
 const EMPTY: &str = "This test does nothing, so it always passes. Write it, or delete it.";
-const UNCHECKED: &str = "This test runs code and checks nothing about it. Check the result. If it only has to finish, say so in the name, as in `exports_without_error`.";
+pub(crate) const UNCHECKED: &str = "This test runs code and checks nothing about it. Check the result. If it only has to finish, say so in the name, as in `exports_without_error`.";
 const PRINTS: &str =
     "This test prints its result and checks nothing. Compare the result with the value you expect.";
 
@@ -25,7 +25,7 @@ impl Reader<'_> {
         }
         if self.ends_in_print(&body) {
             self.report(Rule::EmptyTest, at, PRINTS);
-        } else if !self.is_for_the_compiler(&body) && !self.only_has_to_finish(name, &body) {
+        } else if !self.is_for_the_compiler(&body) && !self.says_it_only_finishes(name, &body) {
             self.report(Rule::MissingAssertion, at, UNCHECKED);
         }
     }

@@ -105,7 +105,7 @@ impl Linter {
             self.code(path, syntax, source, spans, None, findings);
         }
         if syntax.name == "Go" {
-            self.go.check(path, source, findings);
+            self.go.check(path, source, self.limits, findings);
         }
         self.secrets.check(path, source, findings);
         findings.sort_by_key(|finding| finding.offset);

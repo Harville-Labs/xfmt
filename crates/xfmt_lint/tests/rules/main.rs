@@ -8,6 +8,7 @@ mod data;
 mod fallback;
 mod fixes;
 mod go;
+mod go_functions;
 mod hidden;
 mod hostile;
 mod infrastructure;

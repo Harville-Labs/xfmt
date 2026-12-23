@@ -130,7 +130,8 @@ impl Reader<'_> {
     }
 }
 
-fn names_check(name: &[u8]) -> bool {
+/// Whether the name of a function says that it checks something.
+pub(crate) fn names_check(name: &[u8]) -> bool {
     let name = name.to_ascii_lowercase();
     let name = std::str::from_utf8(&name).unwrap_or_default();
     name != "await" && CHECKS.iter().any(|part| name.contains(part))

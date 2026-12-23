@@ -9,6 +9,8 @@ mod formats;
 mod locks;
 mod names;
 mod security;
+mod sizes;
+mod tests;
 
 use std::{collections::HashMap, path::Path};
 
@@ -16,7 +18,7 @@ use memchr::memmem;
 use xfmt_format::go::{At, File, Id, Kind, List, Node};
 
 use self::names::Names;
-use crate::{Finding, Rule, place::Place};
+use crate::{Finding, Limits, Rule, place::Place};
 
 #[derive(Default)]
 pub(crate) struct Go {
@@ -52,6 +54,7 @@ struct Check<'a> {
     file: &'a File,
     names: Names<'a>,
     place: Place,
+    is_test_file: bool,
     traits: Traits,
     /// The function that holds the current node.
     function: &'a str,
@@ -61,7 +64,13 @@ struct Check<'a> {
 }
 
 impl Go {
-    pub(crate) fn check(&mut self, path: &Path, source: &[u8], findings: &mut Vec<Finding>) {
+    pub(crate) fn check(
+        &mut self,
+        path: &Path,
+        source: &[u8],
+        limits: Limits,
+        findings: &mut Vec<Finding>,
+    ) {
         let Ok(source) = std::str::from_utf8(source) else {
             return;
         };
@@ -77,6 +86,7 @@ impl Go {
             file,
             names: Names::read(source, file),
             place,
+            is_test_file: is_test_file(path),
             traits: Traits {
                 is_for_some_systems: has("//go:build"),
                 is_script: has("//go:build ignore"),
@@ -88,7 +98,7 @@ impl Go {
             findings,
         };
         for &declaration in file.tree.items(file.tree.declarations) {
-            check.enter(declaration);
+            check.enter(declaration, limits);
             self.waiting.push(Step {
                 id: declaration,
                 in_loop: false,
@@ -107,6 +117,12 @@ impl Go {
     }
 }
 
+/// Whether `go test` runs this file, which it doesn't below `testdata`.
+fn is_test_file(path: &Path) -> bool {
+    let is_data = || path.components().any(|part| part.as_os_str() == "testdata");
+    path.to_str().is_some_and(|path| path.ends_with("_test.go")) && !is_data()
+}
+
 /// Whether this is in a package such as `httptest`, which by custom helps other packages' tests.
 fn is_test_helper(path: &Path) -> bool {
     let folder = path.parent().and_then(Path::file_name);
@@ -114,11 +130,24 @@ fn is_test_helper(path: &Path) -> bool {
 }
 
 impl<'a> Check<'a> {
-    fn enter(&mut self, declaration: Id) {
+    fn enter(&mut self, declaration: Id, limits: Limits) {
         self.function = "";
         self.values.clear();
-        if let Node::Method { name, .. } = self.tree().node(declaration) {
-            self.function = self.text(name);
+        let Node::Method {
+            name,
+            receiver,
+            signature,
+            body,
+        } = self.tree().node(declaration)
+        else {
+            return;
+        };
+        self.function = self.text(name);
+        if let Some(body) = body {
+            self.check_size(name, signature, body, limits);
+            if self.is_test_file && receiver.is_none() {
+                self.check_test(name, signature, body);
+            }
         }
     }
 
