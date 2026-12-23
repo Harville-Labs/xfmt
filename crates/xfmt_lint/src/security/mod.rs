@@ -19,7 +19,7 @@ use std::path::Path;
 
 use xfmt_syntax::Syntax;
 
-use crate::{Finding, Rule, code::Code, place::Place, token::{Token, Tokens}};
+use crate::{Finding, Message, Rule, code::Code, place::Place, token::{Token, Tokens}};
 
 pub(crate) use secret::Secrets;
 
@@ -155,7 +155,7 @@ impl<'a> Scan<'a> {
         None
     }
 
-    fn report(&mut self, rule: Rule, index: usize, message: impl Into<String>) {
+    fn report(&mut self, rule: Rule, index: usize, message: impl Into<Message>) {
         let offset = self.tokens.get(index).map_or(0, Token::start);
         let is_known = self
             .findings

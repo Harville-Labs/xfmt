@@ -21,7 +21,7 @@ use std::{
 use xfmt_syntax::Syntax;
 
 use crate::{
-    Finding, Rule,
+    Finding, Message, Rule,
     code::{Code, word},
     place::Place,
     token::{Token, Tokens},
@@ -160,7 +160,7 @@ impl<'a> Reader<'a> {
         parts
     }
 
-    fn report(&mut self, rule: Rule, index: usize, message: impl Into<String>) {
+    fn report(&mut self, rule: Rule, index: usize, message: impl Into<Message>) {
         let offset = self.tokens.get(index).map_or(0, Token::start);
         self.findings.push(Finding::new(rule, offset, message));
     }

@@ -60,7 +60,7 @@ mod tests {
                 column: 3,
             },
             rule: "dead-code",
-            message: "Nothing uses it.".to_owned(),
+            message: "Nothing uses it.".into(),
         };
         let mut text = Vec::new();
         print(&[("a/b.ts".into(), vec![line])], &mut text).unwrap();

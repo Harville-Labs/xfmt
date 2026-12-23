@@ -16,7 +16,7 @@ pub(crate) fn from_note(document: &Document, note: Note) -> Diagnostic {
         severity: Some(severity),
         code: Some(NumberOrString::String(note.rule.to_owned())),
         source: Some(SOURCE.to_owned()),
-        message: note.message,
+        message: note.message.into_owned(),
         ..Diagnostic::default()
     }
 }

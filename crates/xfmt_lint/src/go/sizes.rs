@@ -3,7 +3,7 @@ use xfmt_format::go::{At, Id, List, Node};
 
 use super::Check;
 use crate::{
-    Finding, Limits, Rule,
+    Finding, Limits, Message, Rule,
     functions::{too_long, too_many},
 };
 
@@ -75,7 +75,7 @@ impl Check<'_> {
             && !matches!(self.tree().node(id), Node::Empty { .. })
     }
 
-    pub(super) fn report_at(&mut self, rule: Rule, at: At, message: impl Into<String>) {
+    pub(super) fn report_at(&mut self, rule: Rule, at: At, message: impl Into<Message>) {
         let start = self.file.tokens()[at.index()].start as usize;
         self.findings.push(Finding::new(rule, start, message));
     }

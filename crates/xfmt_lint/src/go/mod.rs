@@ -18,7 +18,7 @@ use memchr::memmem;
 use xfmt_format::go::{At, File, Id, Kind, List, Node};
 
 use self::names::Names;
-use crate::{Finding, Limits, Rule, interner::WordMap, place::Place};
+use crate::{Finding, Limits, Message, Rule, interner::WordMap, place::Place};
 
 #[derive(Default)]
 pub(crate) struct Go {
@@ -319,7 +319,7 @@ impl<'a> Check<'a> {
             .any(|token| matches!(token.kind, Kind::OpenParenthesis | Kind::Arrow))
     }
 
-    fn report(&mut self, rule: Rule, id: Id, message: impl Into<String>) {
+    fn report(&mut self, rule: Rule, id: Id, message: impl Into<Message>) {
         self.findings
             .push(Finding::new(rule, self.start(id), message));
     }

@@ -24,7 +24,7 @@ pub use self::stdlib::is_standard as is_standard_module;
 use std::path::Path;
 
 use crate::{
-    Finding, Limits, Rule,
+    Finding, Limits, Message, Rule,
     code::Code,
     fix::{Edit, Fix},
     interner::Interner,
@@ -207,7 +207,7 @@ impl Analysis<'_> {
         std::str::from_utf8(text).unwrap_or_default()
     }
 
-    fn report(&mut self, rule: Rule, index: usize, message: impl Into<String>) {
+    fn report(&mut self, rule: Rule, index: usize, message: impl Into<Message>) {
         let offset = self.tokens.get(index).map_or(0, Token::start);
         self.findings.push(Finding::new(rule, offset, message));
     }
@@ -217,7 +217,7 @@ impl Analysis<'_> {
         &mut self,
         rule: Rule,
         index: usize,
-        message: impl Into<String>,
+        message: impl Into<Message>,
         edits: Vec<Edit>,
     ) {
         self.report(rule, index, message);

@@ -53,11 +53,11 @@ impl<'a> Analysis<'a> {
         let offset = self.tokens[first.first].start();
         let mut finding = Finding::new(Rule::UnsortedImports, offset, UNSORTED);
         if !stands_alone {
-            SHARED_LINE.clone_into(&mut finding.message);
+            finding.message = SHARED_LINE.into();
         } else {
             match self.sorted_block(block) {
                 Ok(edit) => finding.fix = Fix::new(vec![edit]),
-                Err(message) => finding.message = message,
+                Err(message) => finding.message = message.into(),
             }
         }
         self.findings.push(finding);

@@ -106,6 +106,6 @@ fn throws_not_implemented(source: &[u8], tokens: &[Token]) -> bool {
     })
 }
 
-fn push(findings: &mut Vec<Finding>, rule: Rule, offset: usize, message: &str) {
+fn push(findings: &mut Vec<Finding>, rule: Rule, offset: usize, message: &'static str) {
     findings.push(Finding::new(rule, offset, message));
 }

@@ -154,7 +154,7 @@ fn lines_of(stale: Vec<(Spot, String)>) -> Option<Vec<Line>> {
     let lines = stale.into_iter().map(|(spot, message)| Line {
         spot,
         rule: Rule::StaleSetting.name(),
-        message,
+        message: message.into(),
     });
     let lines: Vec<_> = lines.collect();
     (!lines.is_empty()).then_some(lines)
@@ -173,7 +173,7 @@ fn add(report: &mut Report, config: &Config, known: &[Known], problems: Vec<xfmt
         found.entry(problem.file).or_default().push(Line {
             spot: problem.spot,
             rule: problem.rule.name(),
-            message: problem.message,
+            message: problem.message.into(),
         });
     }
     if found.is_empty() {

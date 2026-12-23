@@ -2,7 +2,7 @@
 
 use crate::interner::stable_hash;
 
-use super::{Spot, names::short};
+use super::{Spot, cut, names::short};
 
 /// An import of another module.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -99,12 +99,12 @@ impl Links {
         self.has_open_exports || self.exports.binary_search(&name).is_ok()
     }
 
-    pub(super) fn shrink_to_fit(&mut self) {
-        self.links.shrink_to_fit();
-        self.unused.shrink_to_fit();
-        self.exports.shrink_to_fit();
-        self.wanted.shrink_to_fit();
-        self.text.shrink_to_fit();
+    pub(super) fn cut(&mut self) {
+        cut(&mut self.links);
+        cut(&mut self.unused);
+        cut(&mut self.exports);
+        cut(&mut self.wanted);
+        self.text = self.text.as_str().to_owned();
     }
 
     pub(super) fn add(

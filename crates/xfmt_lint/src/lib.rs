@@ -41,7 +41,7 @@ pub use summary::{
     file_stems, name_hash, names_in,
 };
 
-use std::path::Path;
+use std::{borrow::Cow, path::Path};
 
 use memchr::memchr_iter;
 use xfmt_format::{MistakeFinder, go::File as GoFile};
@@ -59,16 +59,19 @@ use crate::{
     token::Tokens,
 };
 
+/// What to tell about a mistake. Most rules always say the same.
+pub type Message = Cow<'static, str>;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Finding {
     pub rule: Rule,
     pub offset: usize,
-    pub message: String,
+    pub message: Message,
     pub fix: Option<Fix>,
 }
 
 impl Finding {
-    pub(crate) fn new(rule: Rule, offset: usize, message: impl Into<String>) -> Self {
+    pub(crate) fn new(rule: Rule, offset: usize, message: impl Into<Message>) -> Self {
         Self {
             rule,
             offset,

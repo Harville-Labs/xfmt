@@ -130,7 +130,7 @@ mod tests {
         Finding {
             rule,
             offset: 0,
-            message: String::new(),
+            message: "".into(),
             fix: Fix::new(edits.collect()),
         }
     }

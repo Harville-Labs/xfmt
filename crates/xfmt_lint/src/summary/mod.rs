@@ -99,11 +99,18 @@ pub struct Summary {
 impl Summary {
     /// A run keeps the summaries of all files at once.
     pub(crate) fn without_spare_room(mut self) -> Self {
-        self.mentions.shrink_to_fit();
-        self.files.shrink_to_fit();
-        self.functions.shrink_to_fit();
-        self.links.shrink_to_fit();
+        cut(&mut self.mentions);
+        cut(&mut self.files);
+        cut(&mut self.functions);
+        self.links.cut();
         self
+    }
+}
+
+/// Moves a list to memory of its size. Shrinking can leave it in a place twice as large.
+fn cut<T: Clone>(list: &mut Vec<T>) {
+    if list.capacity() > list.len() {
+        *list = list.as_slice().to_vec();
     }
 }
 

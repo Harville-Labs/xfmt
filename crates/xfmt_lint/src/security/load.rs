@@ -60,7 +60,7 @@ impl Scan<'_> {
         self.code(index + 1).is(b'=') && self.code(index + 2) == value
     }
 
-    fn report_in_call(&mut self, index: usize, modules: &[&[u8]], message: &str) {
+    fn report_in_call(&mut self, index: usize, modules: &[&[u8]], message: &'static str) {
         let Some(open) = self.enclosing(index) else {
             return;
         };

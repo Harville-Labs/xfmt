@@ -23,7 +23,7 @@ use std::{cell::OnceCell, path::Path};
 use xfmt_syntax::{Kind, Syntax};
 
 use crate::{
-    Finding, Rule,
+    Finding, Message, Rule,
     code::{Code, word},
     compiler::Compilers,
     component::Surroundings,
@@ -350,7 +350,7 @@ impl Analysis<'_> {
         next.is_any(b":?") || is_method
     }
 
-    fn report(&mut self, rule: Rule, index: usize, message: impl Into<String>) {
+    fn report(&mut self, rule: Rule, index: usize, message: impl Into<Message>) {
         let offset = self.tokens.get(index).map_or(0, Token::start);
         self.findings.push(Finding::new(rule, offset, message));
     }
@@ -360,7 +360,7 @@ impl Analysis<'_> {
         &mut self,
         rule: Rule,
         index: usize,
-        message: impl Into<String>,
+        message: impl Into<Message>,
         edits: Vec<Edit>,
     ) {
         self.report(rule, index, message);

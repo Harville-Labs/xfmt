@@ -7,7 +7,7 @@ use std::{
 use memchr::memchr;
 use tempfile::NamedTempFile;
 use xfmt_format::{Formatter, Unformattable};
-use xfmt_lint::{Finding, Linter, Rule, Spot, Summary, allow_safety_comments};
+use xfmt_lint::{Finding, Linter, Message, Rule, Spot, Summary, allow_safety_comments};
 use xfmt_syntax::{Scanner, Span, Syntax};
 
 use crate::{
@@ -57,7 +57,7 @@ pub(crate) enum Outcome {
 pub(crate) struct Line {
     pub(crate) spot: Spot,
     pub(crate) rule: &'static str,
-    pub(crate) message: String,
+    pub(crate) message: Message,
 }
 
 /// Something to report about the text in `Worker::source`.
@@ -65,7 +65,7 @@ pub(crate) struct Line {
 pub(crate) struct Note {
     pub(crate) offset: usize,
     pub(crate) rule: &'static str,
-    pub(crate) message: String,
+    pub(crate) message: Message,
 }
 
 #[derive(Default)]
@@ -131,7 +131,7 @@ impl Worker {
                 Mode::Check => lines.push(Line {
                     spot: Spot { line: 1, column: 1 },
                     rule: "format",
-                    message: format!("{problem} Run `xfmt` and commit the result."),
+                    message: format!("{problem} Run `xfmt` and commit the result.").into(),
                 }),
             }
         }
@@ -183,7 +183,7 @@ impl Worker {
                     rule: "format",
                     message: "Left unformatted because its lines end in different ways, and a \
                               string spans some of them."
-                        .to_owned(),
+                        .into(),
                 });
                 self.note_findings();
                 return Outcome::Unchanged;
@@ -233,7 +233,7 @@ impl Worker {
                     self.notes.push(Note {
                         offset: problem.offset,
                         rule: "format",
-                        message: format!("Left unformatted because {problem}."),
+                        message: format!("Left unformatted because {problem}.").into(),
                     });
                 }
                 self.lint(job);
