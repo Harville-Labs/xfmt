@@ -292,6 +292,30 @@ fn a_comment_that_another_tool_reads_is_no_prose() {
 }
 
 #[test]
+fn a_shellcheck_setting_stays_and_a_disabled_check_is_a_suppression() {
+    let settings = [
+        "# shellcheck source=lib/profile.sh\n. /etc/profile.d/a.sh\n",
+        "# shellcheck shell=sh\nf\n",
+    ];
+    assert_silent("a.sh", "comment", &settings);
+    assert_silent("a.sh", "suppression", &settings);
+    let disabled = "# shellcheck shell=sh disable=SC2154 # set by run.sh\nf\n";
+    assert_fires("a.sh", "suppression", &[disabled]);
+    assert_fires("a.sh", "comment", &["# shellcheck is run by CI\nf\n"]);
+}
+
+#[test]
+fn a_conditional_block_for_outlook_is_markup() {
+    let blocks = [
+        "<!--[if mso]>\n<v:rect/>\n<![endif]-->\n",
+        "<!--[if !mso]><!-->\n<a>b</a>\n<!--<![endif]-->\n",
+    ];
+    assert_silent("a.html", "comment", &blocks);
+    assert_fires("a.html", "comment", &["<!-- [mso] button -->\n<a>b</a>\n"]);
+    assert_fires("a.py", "comment", &["f()  # [if mso]\n"]);
+}
+
+#[test]
 fn a_workflow_script_is_read_as_shell() {
     let script = "jobs:\n  a:\n    steps:\n      - run: |\n          LINES\n      - uses: a/b@v1\n";
     let with = |lines: &str| script.replace("LINES", lines);
