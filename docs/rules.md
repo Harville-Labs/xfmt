@@ -1,0 +1,140 @@
+# Rules
+
+Every rule is on, and each finding says how to fix the code. To turn a rule off for some paths, [allow it](configuration.md#allow-a-rule). Rules marked with ✓ have an [automatic fix](fix-differences.md), at least in some cases.
+
+"TypeScript" also means JavaScript, TSX and JSX, and the scripts in Svelte and Vue files. "All" means every language that xfmt [lints](languages.md).
+
+## Agent shortcuts
+
+| Rule | Languages | What it reports |
+|---|---|---|
+| `comment` | All | A comment that isn't a license, a doc comment, a directive, or a link to an issue or RFC |
+| `suppression` | All | A comment that silences a linter or type checker, such as `# noqa` or `@ts-ignore` |
+| `file-length` | All but YAML, TOML, HTML and XML | A file with more than 500 lines |
+| `nesting` | All code languages | More than four levels of nested blocks |
+| `swallowed-error` | Python, TypeScript, C++, Java, Kotlin, C# | An error that is caught and dropped |
+| `broad-catch` | Python | `except:` without the name of an error |
+| `placeholder` | TypeScript, Rust, C++, Java, Kotlin, C# | `todo!()`, or an error that says "not implemented" |
+| `debug` | Python, TypeScript, Rust | `breakpoint()`, `console.log`, `debugger` or `dbg!` |
+| `skipped-test` | Python, TypeScript, Rust, Go | A test that is skipped without a reason, or `it.only` |
+| `untyped-escape` | TypeScript | `any`, or `as unknown as` |
+| `scattered-environment` | Python, TypeScript, Rust, Go | An environment variable that is read outside a config or settings module |
+| `merge-conflict` | All | Markers that a merge left behind |
+
+## Security
+
+| Rule | Languages | What it reports |
+|---|---|---|
+| `shell-injection` | Python, TypeScript, Rust, C, C++ | A shell command built from a value |
+| `sql-injection` | Python, TypeScript, Rust | A value put into the text of a query |
+| `dynamic-code` | Python, TypeScript | `eval`, `exec` or `new Function` on text that isn't fixed |
+| `unsafe-load` | Python | A loader that can run code from the file, such as `yaml.load`, or `torch.load` with `weights_only=False` |
+| `unverified-tls` | Python, TypeScript, Rust, C, C++ | A connection that doesn't check the certificate |
+| `raw-html` | TypeScript, Svelte | A name, a message or other text put into a page as HTML |
+| `predictable-file` | Python, C, C++ | A temporary file with a name that others can guess |
+| `weak-random` | Python, TypeScript | A password or token made with a predictable generator |
+| `secret` | All | A private key, or a key for AWS, GitHub, Anthropic, OpenAI, Slack or Stripe. The message never shows it. |
+
+All of these but `secret` skip tests, examples and benchmarks.
+
+## Mistakes in several languages
+
+| Rule | Languages | What it reports |
+|---|---|---|
+| `unused-import` ✓ | Python, TypeScript | An import that nothing uses |
+| `unsorted-imports` ✓ | Python, TypeScript | Imports out of order |
+| `unused-variable` ✓ | Python, TypeScript | A name that nothing reads, unless it starts with `_` |
+| `unreachable` | Python, TypeScript, C, C++ | Code after a `return`, `raise`, `break` and the like |
+| `duplicate-case` | Python, TypeScript, Rust, C, C++ | A condition or a `case` that an earlier branch already has |
+| `same-operands` | Python, TypeScript, Rust, C, C++ | `a and a`, or `a.b == a.b` |
+| `identical-branches` | Rust, C, C++ | An `if` and its `else` that do the same |
+| `single-iteration` | Rust, C, C++ | A loop that always stops in its first round |
+| `duplicate-key` | Python, YAML, TOML | A key set twice in one place, or a TOML table defined twice |
+| `useless-expression` | Python, TypeScript | A line that does nothing, such as `a == b` or `expect(a).toBeNull;` |
+| `useless-catch` | Python, TypeScript | An `except` or `catch` that only raises the error again |
+| `missing-raise` | Python, TypeScript | `ValueError("...")` or `new Error("...")` on its own |
+| `missing-interpolation` | Python, TypeScript | `"no {name}"` in an error or a log line, without the `f` or the backticks |
+| `nan-comparison` | Python, TypeScript | A comparison with NaN, which is never equal to anything |
+| `blocking-sleep` | Python, Rust | A `sleep` that blocks the thread in `async` code |
+| `needless-bool` | TypeScript, Rust, C, C++ | `true` and `false` chosen by a condition that could be used itself |
+| `collapsible-if` | TypeScript, Rust, C, C++ | An `if` in an `if` or `else` that could be one |
+| `empty-block` | TypeScript, C, C++ | An `if` with nothing in it, or with a `;` right after its condition |
+| `assignment-in-condition` | TypeScript, C, C++ | `if (a = b)` |
+
+## Python
+
+| Rule | What it reports |
+|---|---|
+| `undefined-name` | A name that is never defined |
+| `undefined-export` | A name in `__all__` that doesn't exist |
+| `redefinition` | A function, class or import that is replaced before anything uses it |
+| `star-import` | `from a import *` |
+| `mutable-default` | `def f(a=[])`, where every call shares the list |
+| `singleton-comparison` | `a == None` or `a == True` |
+| `literal-identity` | `a is "text"` |
+| `negated-operator` ✓ | `not a in b` |
+| `empty-f-string` ✓ | An f-string without placeholders |
+| `tuple-condition` | `assert (a, "message")`, which is always true |
+| `constant-condition` | `if False:`, or `if a == "b" or "c":` |
+| `finally-exit` | A `return` in `finally`, which discards the error |
+| `raise-not-implemented` | `raise NotImplemented` |
+| `raised-text` | `raise "text"`, which fails with a `TypeError` |
+| `self-assignment` | `a = a` |
+| `dangling-task` | `asyncio.create_task(...)` whose result nothing keeps |
+| `blocking-request` | `requests.get(...)` in an `async` function |
+| `naive-utc` | `datetime.utcnow()`, which has no timezone |
+| `broad-raises` | `pytest.raises(Exception)`, which passes on a typo |
+| `format-arguments` | A text with more or fewer placeholders than values |
+| `loop-mutation` | `a.remove(b)` in a loop over `a`, which makes the loop skip items |
+| `loop-closure` | A `lambda` stored in a loop that will only see the loop's last value |
+| `unclosed-file` | `open(...).read()`, which never closes the file |
+| `strip-characters` | `a.lstrip("data:")`, which removes any of those characters |
+
+## TypeScript and JavaScript
+
+| Rule | What it reports |
+|---|---|
+| `loose-equality` | `==` instead of `===`, except with `null` |
+| `var` | `var` instead of `const` or `let` |
+| `prefer-const` ✓ | A `let` that never changes |
+| `unknown-type` | A `typeof` compared with a type that doesn't exist |
+| `async-executor` | `new Promise(async ...)`, which loses errors |
+| `missing-return` | `a.map(...)` or `a.filter(...)` with a callback that never returns anything |
+
+## Rust
+
+| Rule | What it reports |
+|---|---|
+| `unwrap` | `unwrap()` outside tests. Locks and fixed text are exempt, and `expect("reason")` is fine. |
+| `question-mark` | A `match` that does what `?` does |
+| `lock-across-await` | A lock from `std` that is still held at an `.await` |
+| `missing-truncate` | A file opened to be written that keeps the end of its old content |
+| `owned-parameter` | `&String`, `&Vec<T>` or `&PathBuf` as a parameter |
+| `static-lifetime` ✓ | `'static` in the type of a constant, where it is implied |
+| `needless-return` ✓ | `return` at the end of a function |
+| `repeated-field` ✓ | `a: a` in a struct |
+| `bool-comparison` | `a == true` |
+| `filter-next` | `.filter(...).next()` instead of `.find(...)` |
+| `nth-zero` | `.nth(0)` instead of `.next()` |
+| `empty-format` | `format!` without placeholders |
+
+## C and C++
+
+| Rule | What it reports |
+|---|---|
+| `fallthrough` | A `case` that runs on into the next one and doesn't say so |
+| `macro-parentheses` | A macro that the operators around it can split |
+| `unbounded-write` | `gets`, `strcpy`, `sprintf`, or `scanf` with a plain `%s` |
+| `lost-realloc` | `a = realloc(a, n)`, which loses the memory when it fails |
+| `memset-length` | `memset` with a length of 0, from swapped arguments |
+| `duplicate-include` | A header that is included twice |
+| `include-guard` | A header without `#pragma once` or a guard |
+| `header-namespace` | `using namespace` in a header |
+| `catch-by-value` | `catch (Error e)` instead of `catch (const Error& e)` |
+
+## YAML
+
+| Rule | What it reports |
+|---|---|
+| `undefined-alias` | An alias with no anchor above it |
+| `ambiguous-boolean` | `yes`, `no`, `on` or `off` as a value, which some parsers read as text |

@@ -1,0 +1,92 @@
+# Continuous integration
+
+Run `xfmt --check`. It changes nothing, prints one line per finding, and exits with 1 if there is any. It needs no network, configuration, cache or language toolchain.
+
+## GitHub Actions
+
+```yaml
+name: xfmt
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  xfmt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Harville-Labs/xfmt@v0.1.1
+```
+
+The action downloads the xfmt release of the same version, compares its checksum, and runs `xfmt --check`. Findings show up on the changed lines of a pull request. GitHub shows at most ten of them per step, and the log has them all.
+
+| Input | Default | Meaning |
+|---|---|---|
+| `paths` | `.` | Files and folders to check, separated by spaces |
+| `args` | | More arguments, such as `--safety-comments` |
+
+It runs on Linux and macOS runners. Later steps of the job can call `xfmt` too. To pin the action, use a commit hash instead of the tag. It then installs the version of that commit.
+
+## GitLab CI
+
+```yaml
+xfmt:
+  image: alpine:3
+  variables:
+    XFMT_VERSION: v0.1.1
+  before_script:
+    - apk add --no-cache curl
+    - curl -fsSL "https://github.com/Harville-Labs/xfmt/releases/download/$XFMT_VERSION/xfmt-x86_64-unknown-linux-musl.tar.gz" | tar -xz -C /usr/local/bin
+  script:
+    - xfmt --check .
+```
+
+The same three commands work in any other system. Name a version instead of `latest`, so that a new rule can't fail a build that you didn't touch.
+
+## Check only what changed
+
+In a repository with many old findings, start with the files that a pull request touches:
+
+```sh
+git diff --name-only -z --diff-filter=d origin/main...HEAD | xargs -0 -r xfmt --check
+```
+
+The checkout needs the history for this, which is `fetch-depth: 0` in `actions/checkout`. Keep the `-r`: without it, an empty list checks the whole repository.
+
+## pre-commit
+
+```yaml
+repos:
+  - repo: https://github.com/Harville-Labs/xfmt
+    rev: v0.1.1
+    hooks:
+      - id: xfmt
+```
+
+The hook formats the staged files and fails the commit if it changed anything or found a problem. Stage the changes and commit again. `xfmt-check` is the same hook without the formatting.
+
+The first run on each computer compiles xfmt, which needs Rust and takes about a minute. If xfmt is already installed, this hook skips that:
+
+```yaml
+repos:
+  - repo: local
+    hooks:
+      - id: xfmt
+        name: xfmt
+        entry: xfmt
+        language: system
+        types: [text]
+        require_serial: true
+```
+
+## Verify a download
+
+Every release has a `SHA256SUMS` file. This proves that a download was built from the repository:
+
+```sh
+gh attestation verify xfmt-x86_64-unknown-linux-musl.tar.gz --repo Harville-Labs/xfmt
+```

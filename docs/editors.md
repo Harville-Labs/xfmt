@@ -15,7 +15,7 @@ code --install-extension xfmt-vscode.vsix
 
 To build it yourself, run `bun install --frozen-lockfile` and `bun run package` in `editors/vscode`.
 
-Use `cursor` instead of `code` for Cursor. The extension's [README](../editors/vscode/README.md) has the settings.
+Use `cursor` instead of `code` for Cursor. The extension's [README](https://github.com/Harville-Labs/xfmt/blob/main/editors/vscode/README.md) has the settings.
 
 ## Neovim
 
