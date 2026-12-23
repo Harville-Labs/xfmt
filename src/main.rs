@@ -6,6 +6,7 @@ mod file;
 mod listing;
 mod lsp;
 mod needles;
+mod places;
 mod position;
 mod print;
 mod project;
@@ -27,6 +28,7 @@ use std::{
 use clap::Parser;
 use ignore::WalkState;
 use xfmt_format::Formatter;
+use xfmt_lint::Rule;
 use xfmt_repo::Known;
 use xfmt_syntax::{LANGUAGES, Scanner};
 
@@ -60,14 +62,17 @@ struct Arguments {
     /// Keep `// SAFETY:` comments above `unsafe` Rust code
     #[arg(long)]
     safety_comments: bool,
-    /// Don't run the scripts that `xfmt.toml` lists as checks, for code you don't trust
+    /// Report only this rule or custom check, and change nothing. Repeat it for more
+    #[arg(long, value_name = "NAME", conflicts_with = "no_scripts")]
+    only: Vec<String>,
+    /// Don't run the commands that `xfmt.toml` lists as checks, for code you don't trust
     #[arg(long)]
     no_scripts: bool,
     /// Print the licenses of xfmt and of the code it builds on
     #[arg(long)]
     licenses: bool,
     /// Serve an editor over stdin and stdout with the Language Server Protocol
-    #[arg(long, conflicts_with_all = ["paths", "check", "safety_comments", "no_scripts"])]
+    #[arg(long, conflicts_with_all = ["paths", "check", "safety_comments", "no_scripts", "only"])]
     lsp: bool,
 }
 
@@ -92,6 +97,15 @@ impl Report {
         self.waiting.append(&mut other.waiting);
         self.known.append(&mut other.known);
         self.skipped.append(&mut other.skipped);
+    }
+}
+
+impl Report {
+    fn keep_only(&mut self, names: &[String]) {
+        for (_, lines) in &mut self.lines {
+            lines.retain(|line| names.iter().any(|name| *name == line.rule));
+        }
+        self.lines.retain(|(_, lines)| !lines.is_empty());
     }
 }
 
@@ -128,7 +142,7 @@ fn main() -> ExitCode {
     if arguments.lsp {
         return lsp::serve();
     }
-    let mode = if arguments.check {
+    let mode = if arguments.check || !arguments.only.is_empty() {
         Mode::Check
     } else {
         Mode::Write
@@ -141,6 +155,8 @@ fn main() -> ExitCode {
         }
     };
     let mut report = Report::default();
+    let mut unknown = arguments.only.clone();
+    unknown.retain(|name| name != file::FORMAT && Rule::from_name(name).is_none());
     while let Some(project) = projects.next() {
         let Project {
             paths,
@@ -148,6 +164,7 @@ fn main() -> ExitCode {
             is_named,
         } = project;
         config.keeps_safety_comments |= arguments.safety_comments;
+        unknown.retain(|name| config.checks().iter().all(|check| check.name != *name));
         let config = Arc::new(config);
         let nested = Arc::new(Nested::default());
         let mut found = run(&paths, mode, &config, &nested);
@@ -155,7 +172,8 @@ fn main() -> ExitCode {
         if strays.is_empty() {
             found.skipped.append(&mut nested.take_skipped());
             repository::check(&mut found, &paths, &config);
-            scripts::check(&mut found, &config, is_named && !arguments.no_scripts);
+            let runs_scripts = is_named && !arguments.no_scripts;
+            scripts::check(&mut found, &config, runs_scripts, &arguments.only);
         } else {
             found.lines.clear();
         }
@@ -166,6 +184,15 @@ fn main() -> ExitCode {
         found.errors.extend(errors);
         report.take_from(&mut found);
     }
+    if !arguments.only.is_empty() {
+        report.keep_only(&arguments.only);
+    }
+    let unknown = unknown.iter().map(|name| {
+        format!(
+            "`{name}` isn't a rule, and `xfmt.toml` has no check with this name. Correct `--only`."
+        )
+    });
+    report.errors.extend(unknown);
     report.lines.sort_by(|left, right| left.0.cmp(&right.0));
     report.errors.sort();
     let mut stdout = io::stdout().lock();

@@ -197,7 +197,7 @@ fn add(report: &mut Report, config: &Config, known: &[Known], problems: Vec<xfmt
         let last = report.lines[..after].last_mut();
         if let Some((_, others)) = last.filter(|(other, _)| other == path) {
             others.append(&mut lines);
-            others.sort_by_key(|line| (line.rule != "format", line.spot));
+            others.sort_by_key(|line| (line.rule != crate::file::FORMAT, line.spot));
         } else {
             lines.sort_by_key(|line| line.spot);
             report.lines.push((path.clone(), lines));

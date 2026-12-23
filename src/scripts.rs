@@ -4,68 +4,72 @@ use std::{
     collections::BTreeMap,
     fs::File,
     io::{self, Read, Seek},
-    path::{Component, Path, PathBuf},
+    path::{Path, PathBuf},
     process::{Command, ExitStatus, Stdio},
     thread,
     time::{Duration, Instant},
 };
 
 use ignore::WalkBuilder;
-use xfmt_lint::{Rule, Spot};
+use xfmt_lint::Rule;
 
 use crate::{
     Report,
-    check::{Check, Kind},
+    check::{Check, Kind, Program},
     config::{self, Config},
-    file::Line,
+    file::{FORMAT, Line},
+    places,
 };
 
-const TIME_LIMIT: Duration = Duration::from_secs(60);
 const LONGEST_OUTPUT: u64 = 1 << 20;
 /// How much to print of an output that names no places.
 const MOST_LINES: usize = 20;
+/// What a shell returns for a program that it can't start.
+const NOT_EXECUTABLE: i32 = 126;
+const NOT_FOUND: i32 = 127;
 
 type Found = BTreeMap<PathBuf, Vec<Line>>;
 
 /// Adds what the project's own checks find outside the files themselves. Without `runs_scripts`
-/// that is only which checks have no file.
-pub(crate) fn check(report: &mut Report, config: &Config, runs_scripts: bool) {
+/// that is only which checks have no file. With `only`, it runs no other scripts.
+pub(crate) fn check(report: &mut Report, config: &Config, runs_scripts: bool, only: &[String]) {
     let mut found = Found::default();
     if config.is_whole() {
         note_stale(&mut found, config);
     }
     if runs_scripts && let Some(root) = config.root() {
-        run(report, &mut found, config, root);
+        run(report, &mut found, config, root, only);
     }
     add(report, found);
 }
 
 /// Runs the scripts of the project at once, after its files are formatted. A run on some files
 /// only starts those whose paths match one of them, and only reports what is wrong in them.
-fn run(report: &mut Report, found: &mut Found, config: &Config, root: &Path) {
+fn run(report: &mut Report, found: &mut Found, config: &Config, root: &Path, only: &[String]) {
     let is_whole = config.is_whole();
     let scripts = config
         .checks()
         .iter()
+        .filter(|check| only.is_empty() || only.contains(&check.name))
         .filter_map(|check| match &check.kind {
-            Kind::Script(words) if is_whole || check.has_file() => Some((&**check, words)),
+            Kind::Script(program) if is_whole || check.has_file() => Some((&**check, program)),
             _ => None,
         });
     let results: Vec<_> = thread::scope(|scope| {
         let threads: Vec<_> = scripts
-            .map(|(check, words)| (check, scope.spawn(move || start(words, root, TIME_LIMIT))))
+            .map(|(check, program)| (check, program, scope.spawn(move || start(program, root))))
             .collect();
-        let results = threads.into_iter().map(|(check, thread)| {
+        let results = threads.into_iter().map(|(check, program, thread)| {
             let result = thread.join();
             let stopped = |_| Err("xfmt stopped while it ran the script.".to_owned());
-            (check, result.unwrap_or_else(stopped))
+            (check, program, result.unwrap_or_else(stopped))
         });
         results.collect()
     });
-    for (check, result) in results {
+    for (check, program, result) in results {
         match result {
             Ok(None) => {}
-            Ok(Some(output)) => read(found, config, root, check, &output),
+            Ok(Some(output)) => read(found, config, root, check, program, &output),
             Err(problem) => {
                 let file = root.join(config::FILE_NAME);
                 let error = format!("{}: `{}`: {problem}", file.display(), check.name);
@@ -83,7 +87,7 @@ fn add(report: &mut Report, mut found: Found) {
     for (path, lines) in &mut report.lines {
         if let Some(mut more) = found.remove(path) {
             lines.append(&mut more);
-            lines.sort_by_key(|line| (line.rule != "format", line.spot));
+            lines.sort_by_key(|line| (line.rule != FORMAT, line.spot));
         }
     }
     report.lines.extend(found);
@@ -130,11 +134,15 @@ fn has_unread_file(check: &Check, config: &Config) -> bool {
     })
 }
 
-fn read(found: &mut Found, config: &Config, root: &Path, check: &Check, output: &str) {
-    let places: Vec<_> = output
-        .lines()
-        .filter_map(|line| read_place(root, line))
-        .collect();
+fn read(
+    found: &mut Found,
+    config: &Config,
+    root: &Path,
+    check: &Check,
+    program: &Program,
+    output: &str,
+) {
+    let places = places::read(output, root, &root.join(&program.folder));
     let line = |spot, message: String| Line {
         spot,
         rule: check.name.clone().into(),
@@ -150,60 +158,41 @@ fn read(found: &mut Found, config: &Config, root: &Path, check: &Check, output: 
             .take(MOST_LINES)
             .map(|line| format!("\n    {}", line.trim_end()))
             .collect();
-        let line = line(check.spot, format!("{}{output}", check.message));
+        let message = if check.message.is_empty() {
+            format!("`{}` failed.", program.name())
+        } else {
+            check.message.clone()
+        };
+        let line = line(check.spot, format!("{message}{output}"));
         found.entry(shown).or_default().push(line);
         return;
     }
-    for (path, spot, message) in places {
-        if check.allows(&path) || config.excludes_below(&path) {
+    for place in places {
+        if check.allows(&place.path) || config.excludes_below(&place.path) {
             continue;
         }
-        let Some(shown) = config.shown(&path) else {
+        let Some(shown) = config.shown(&place.path) else {
             continue;
         };
-        let message = format!("{} {message}", check.message);
-        let line = line(spot, message.trim_end().to_owned());
+        let message = format!("{} {}", check.message, place.message);
+        let line = line(place.spot, message.trim().to_owned());
         found.entry(shown).or_default().push(line);
     }
 }
 
-/// Reads `path:line:column message` or `path:line: message`, if there is such a file.
-fn read_place<'a>(root: &Path, line: &'a str) -> Option<(PathBuf, Spot, &'a str)> {
-    let colons = line.match_indices(':');
-    colons.into_iter().find_map(|(at, _)| {
-        let (number, rest) = read_number(&line[at + 1..])?;
-        let path = Path::new(&line[..at]);
-        let path = path.strip_prefix(root).unwrap_or(path);
-        let parts = path.components().filter(|part| *part != Component::CurDir);
-        let path: PathBuf = parts.collect();
-        let is_below = path
-            .components()
-            .all(|part| matches!(part, Component::Normal(_)));
-        if !is_below || !root.join(&path).is_file() {
-            return None;
-        }
-        let column = rest.strip_prefix(':').and_then(read_number);
-        let (column, message) = column.unwrap_or((1, rest));
-        let spot = Spot {
-            line: number,
-            column,
-        };
-        Some((path, spot, message.trim_start_matches(':').trim()))
-    })
-}
-
-fn read_number(text: &str) -> Option<(u32, &str)> {
-    let end = text.find(|letter: char| !letter.is_ascii_digit());
-    let (number, rest) = text.split_at(end.unwrap_or(text.len()));
-    Some((number.parse().ok()?, rest))
-}
-
-/// Runs a program from the root, and returns what it printed if it reports a problem.
-fn start(words: &[String], root: &Path, limit: Duration) -> Result<Option<String>, String> {
-    let Some((name, arguments)) = words.split_first() else {
+/// Runs a program, and returns what it printed if it reports a problem.
+fn start(program: &Program, root: &Path) -> Result<Option<String>, String> {
+    let Some((name, arguments)) = program.words.split_first() else {
         return Ok(None);
     };
-    let own = root.join(name);
+    let folder = root.join(&program.folder);
+    if !folder.is_dir() {
+        return Err(format!(
+            "There is no folder `{}` in the repository. Correct `directory`.",
+            program.folder.display()
+        ));
+    }
+    let own = folder.join(name);
     let is_own = own.is_file();
     let explain = |error: io::Error| match error.kind() {
         io::ErrorKind::NotFound if is_own => {
@@ -231,13 +220,14 @@ fn start(words: &[String], root: &Path, limit: Duration) -> Result<Option<String
         Path::new(name)
     })
     .args(arguments)
-    .current_dir(root)
+    .current_dir(&folder)
+    .env("NO_COLOR", "1")
     .stdin(Stdio::null())
     .stdout(stream().map_err(|error| error.to_string())?)
     .stderr(stream().map_err(|error| error.to_string())?)
     .spawn()
     .map_err(explain)?;
-    let end = Instant::now() + limit;
+    let end = Instant::now() + program.limit;
     let mut pause = Duration::from_micros(500);
     let status = loop {
         if let Some(status) = child.try_wait().map_err(|error| error.to_string())? {
@@ -248,31 +238,44 @@ fn start(words: &[String], root: &Path, limit: Duration) -> Result<Option<String
                 .kill()
                 .and_then(|()| child.wait())
                 .map_err(|error| error.to_string())?;
-            let limit = limit.as_secs();
             return Err(format!(
-                "`{name}` was stopped after {limit} seconds. Make it faster, or run it on its own \
-                 in CI."
+                "`{}` was stopped after {} seconds. Make it faster, or allow it more with \
+                 `timeout`.",
+                program.name(),
+                program.limit.as_secs()
             ));
         }
         thread::sleep(pause);
         pause = (pause * 2).min(Duration::from_millis(20));
     };
-    judge(name, status, &mut output)
+    judge(program, status, &mut output)
 }
 
-fn judge(name: &str, status: ExitStatus, output: &mut File) -> Result<Option<String>, String> {
+fn judge(
+    program: &Program,
+    status: ExitStatus,
+    output: &mut File,
+) -> Result<Option<String>, String> {
     if status.success() {
         return Ok(None);
     }
-    if status.code().is_none() {
+    let name = program.name();
+    let Some(code) = status.code() else {
         return Err(format!("`{name}` was stopped before it finished."));
-    }
+    };
     let mut bytes = Vec::new();
     output
         .rewind()
         .and_then(|()| output.take(LONGEST_OUTPUT).read_to_end(&mut bytes))
         .map_err(|error| error.to_string())?;
-    Ok(Some(String::from_utf8_lossy(&bytes).into_owned()))
+    let output = String::from_utf8_lossy(&bytes).into_owned();
+    if program.command.is_some() && matches!(code, NOT_EXECUTABLE | NOT_FOUND) {
+        let reason = output.lines().last().unwrap_or("a program is missing");
+        return Err(format!(
+            "`{name}` can't run: {reason}. Install the program, or correct `run`."
+        ));
+    }
+    Ok(Some(output))
 }
 
 #[cfg(test)]
@@ -281,9 +284,14 @@ mod tests {
 
     #[test]
     fn a_script_that_takes_too_long_is_stopped() {
-        let words = ["sleep", "20"].map(str::to_owned);
+        let program = Program {
+            words: ["sleep", "20"].map(str::to_owned).to_vec(),
+            command: None,
+            folder: PathBuf::new(),
+            limit: Duration::from_millis(30),
+        };
         let begin = Instant::now();
-        let result = start(&words, Path::new("."), Duration::from_millis(30));
+        let result = start(&program, Path::new("."));
         assert!(result.is_err_and(|problem| problem.contains("was stopped after")));
         assert!(begin.elapsed() < Duration::from_secs(5));
     }

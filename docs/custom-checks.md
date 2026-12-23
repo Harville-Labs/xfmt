@@ -23,14 +23,14 @@ There are three kinds:
 |---|---|
 | [`forbid`](#forbid-code) | Code that must not appear, such as a call |
 | [`forbid-import`](#forbid-an-import) | A package or folder that some code must not import |
-| [`run`](#run-a-script) | Everything else, with a script of your own |
+| [`run`](#run-a-command) | Everything else, with a tool such as a type checker or a script of your own |
 
 ## Keys of a check
 
 | Key | Needed | Meaning |
 |---|---|---|
 | `name` | Always | Lower-case words with dashes. It can't be the name of another check or of a rule in xfmt. |
-| `message` | Always | What to do instead. An agent acts on this text, so name the replacement. |
+| `message` | For `forbid` and `forbid-import` | What to do instead. An agent acts on this text, so name the replacement. |
 | `paths` | For `forbid` and `forbid-import` | Which files to check, in `.gitignore` syntax from the root of the repository |
 | `bad`, `good` | For `forbid` and `forbid-import` | Code that the check has to report, and code that it must not report. Both are a text or a list of texts. |
 
@@ -100,38 +100,62 @@ good = "import { format } from '../text/format'"
 
 It works in Python, TypeScript, JavaScript, Svelte, Vue and Go. In other languages, write the import as a `forbid` pattern, such as `use billing::...`. An alias from `tsconfig.json`, such as `$lib/server`, counts as a package name, so list it next to the folder.
 
-## Run a script
+## Run a command
 
-If a pattern can't express a rule, a script can. `run` names a program in the repository, or lists a program and its arguments:
+`run` makes any tool part of xfmt, such as a type checker, another linter or a script of your own:
 
 ```toml
+[[check]]
+name = "types"
+run = "uv run ty check"
+paths = ["*.py", "/pyproject.toml"]
+
+[[check]]
+name = "clippy"
+run = "cargo clippy --all-targets -- -D warnings"
+directory = "engine"
+timeout = 600
+
 [[check]]
 name = "migrations-are-numbered"
 message = "Name migrations 0001_name.sql."
 paths = ["/migrations/"]
 run = "scripts/check-migrations.sh"
-
-[[check]]
-name = "schema-is-current"
-message = "Run `uv run scripts/schema.py`, and commit the result."
-run = ["uv", "run", "scripts/schema.py", "--check"]
 ```
+
+```console
+$ xfmt .
+src/report.py:12:9 types: error[invalid-assignment]: Object of type `str` is not assignable to `int`
+```
+
+| Key | Needed | Meaning |
+|---|---|---|
+| `run` | Always | The command. `sh` reads a text with a space in it, so `&&`, pipes and variables work. A text without a space names a program or a script in the repository. A list, such as `["uv", "run", "ty", "check"]`, starts the program without a shell. |
+| `message` | No | What to do instead. Leave it out for a tool that explains itself. |
+| `directory` | No | The folder to run in, from the root of the repository |
+| `timeout` | No | How many seconds it may take. The default is 60. |
 
 !!! warning
 
-    A script is code from the repository, and `xfmt` runs it with your rights. In a repository that you don't trust, use `xfmt --no-scripts`.
+    A command is code from the repository, and `xfmt` runs it with your rights. In a repository that you don't trust, use `xfmt --no-scripts`.
 
-How it runs:
-
-- From the root of the repository, without a shell and without input. All scripts run at the same time, after xfmt has formatted the files.
-- It has 60 seconds.
-- If it is missing, can't start or takes longer, the run ends with exit code 2 and says why.
+All commands run at the same time and without input, after xfmt has formatted the files. If a program is missing, can't start or takes too long, the run ends with exit code 2 and says why.
 
 What its result means:
 
 - **Exit code 0** passes, whatever it prints.
-- **Any other exit code** fails. Lines such as `path:line: text` or `path:line:column: text` become findings in those files, with the `message` in front. That is what `grep -n` prints.
-- **Without such lines,** the check becomes one finding in `xfmt.toml`, followed by up to 20 lines of what the script printed.
+- **Any other exit code** fails. The places that the output names become findings in those files, with the `message` in front.
+- **Without places,** the check becomes one finding in `xfmt.toml`, followed by up to 20 lines of the output.
+
+xfmt finds places in the formats that most tools print:
+
+| Format | For example |
+|---|---|
+| `path:line:column: text`, with or without the column | `grep -n`, SwiftLint, golangci-lint, `shellcheck -f gcc` |
+| `path(line,column): text` | `tsc` |
+| A message, and `--> path:line:column` below it | ty, rustc, Clippy |
+| A path, and `line:column text` below it | ESLint |
+| A place, and `Error: text` below it | svelte-check |
 
 For example, this script reports every SQL file without a number:
 
@@ -150,21 +174,27 @@ done
 exit "$status"
 ```
 
-A script has no `bad` and `good`, so try it on a file that breaks the rule.
+A command has no `bad` and `good`, so try it on a file that breaks the rule.
+
+### One check at a time
+
+`xfmt --only types` reports only what the check `types` finds, runs no other command, and changes nothing. It also takes the name of a [rule](rules.md), and works more than once: `xfmt --only types --only clippy`.
+
+Use it if your CI has a job for each tool. The command stays in `xfmt.toml`, and every job calls it by its name. [Continuous integration](ci.md#jobs-with-their-own-tools) shows how.
 
 ## Where checks run
 
 | Run | `forbid` and `forbid-import` | `run` |
 |---|---|---|
 | The whole repository, such as in CI | Yes | Yes |
-| Some files or folders, such as in the [pre-commit hook](ci.md#pre-commit) | In those files | Only scripts whose `paths` match one of the files. Findings in other files are left out. |
+| Some files or folders, such as in the [pre-commit hook](ci.md#pre-commit) | In those files | Only commands whose `paths` match one of the files. Findings in other files are left out. |
 | An [editor](editors.md) | Yes | No |
 
-A script without `paths` waits for a run on the whole repository. The scripts of a repository inside another, such as a submodule, run only if you name that repository.
+A command without `paths` waits for a run on the whole repository. The commands of a repository inside another, such as a submodule, run only if you name that repository.
 
 The other settings keep their meaning:
 
-- `exclude` also leaves files out of checks, and drops what a script reports in them.
+- `exclude` also leaves files out of checks, and drops what a command reports in them.
 - Patterns don't reach [the files that xfmt always leaves alone](command-line.md#files-xfmt-leaves-alone), such as those in `migrations`. A script can report them.
 - `format = false` turns off formatting, not checks.
 - An exception goes in [`[[allow]]`](configuration.md#allow-a-rule), with the name of the check as its `rule`.

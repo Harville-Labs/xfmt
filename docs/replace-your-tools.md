@@ -1,6 +1,6 @@
 # Replace your tools
 
-Use one formatter per language. Two will keep undoing each other's layout, so remove the old one from your editor, hooks and CI when you add xfmt. A linter can stay next to xfmt.
+Use one formatter per language. Two will keep undoing each other's layout, so remove the old one from your editor, hooks and CI when you add xfmt. A linter can stay. [Write it as a check](custom-checks.md#run-a-command) in `xfmt.toml`, and `xfmt .` runs it too, so there is still one command and one list of findings.
 
 | Tool | Replace it? |
 |---|---|
@@ -11,7 +11,7 @@ Use one formatter per language. Two will keep undoing each other's layout, so re
 | golangci-lint | Mostly. See below. |
 | `ruff check` with many more rules, ESLint with plugins, Clippy, clang-tidy | Only if you don't need the rules that xfmt lacks |
 | Knip, Vulture, deptry, jscpd | Mostly. [Compare what xfmt finds](rules.md#across-files). |
-| ty, mypy, Pyright, `tsc`, compilers | No. xfmt knows no types. |
+| ty, mypy, Pyright, `tsc`, compilers | No. xfmt knows no types, but it can [run them for you](custom-checks.md#run-a-command). |
 
 ## Keep the layout you have
 

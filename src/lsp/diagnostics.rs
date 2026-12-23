@@ -6,7 +6,7 @@ use crate::{config::Mistake, file::Note};
 const SOURCE: &str = "xfmt";
 
 pub(crate) fn from_note(document: &Document, note: Note) -> Diagnostic {
-    let severity = if note.rule == "format" {
+    let severity = if note.rule == crate::file::FORMAT {
         DiagnosticSeverity::ERROR
     } else {
         DiagnosticSeverity::WARNING

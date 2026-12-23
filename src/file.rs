@@ -21,6 +21,9 @@ use crate::{
     protected, whitespace,
 };
 
+/// The rule of a file that isn't formatted.
+pub(crate) const FORMAT: &str = "format";
+
 const BINARY_PROBE: usize = 1024;
 const MAX_FIX_ROUNDS: usize = 8;
 
@@ -135,7 +138,7 @@ impl Worker {
                 Mode::Write => replace(job.path, &self.source)?,
                 Mode::Check => lines.push(Line {
                     spot: Spot { line: 1, column: 1 },
-                    rule: "format".into(),
+                    rule: FORMAT.into(),
                     message: format!("{problem} Run `xfmt` and commit the result.").into(),
                 }),
             }
@@ -185,7 +188,7 @@ impl Worker {
                 self.notes.clear();
                 self.notes.push(Note {
                     offset: 0,
-                    rule: "format".into(),
+                    rule: FORMAT.into(),
                     message: "Left unformatted because its lines end in different ways, and a \
                               string spans some of them."
                         .into(),
@@ -237,7 +240,7 @@ impl Worker {
                 if !problem.is_intended() {
                     self.notes.push(Note {
                         offset: problem.offset,
-                        rule: "format".into(),
+                        rule: FORMAT.into(),
                         message: format!("Left unformatted because {problem}.").into(),
                     });
                 }
