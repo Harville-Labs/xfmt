@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: Harville-Labs/xfmt@v0.2.1
+      - uses: Harville-Labs/xfmt@v0.3.0
 ```
 
 The action downloads the xfmt release of the same version, compares its checksum, and runs `xfmt --check`. Findings show up on the changed lines of a pull request. GitHub shows at most ten of them per step, and the log has them all.
@@ -41,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: Harville-Labs/xfmt@v0.2.1
+      - uses: Harville-Labs/xfmt@v0.3.0
         with:
           args: --no-scripts
 
@@ -50,7 +50,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
-      - uses: Harville-Labs/xfmt@v0.2.1
+      - uses: Harville-Labs/xfmt@v0.3.0
         with:
           args: --only types
 ```
@@ -63,7 +63,7 @@ The first job stays fast because it needs nothing else. On your computer, `xfmt 
 xfmt:
   image: alpine:3
   variables:
-    XFMT_VERSION: v0.2.1
+    XFMT_VERSION: v0.3.0
   before_script:
     - apk add --no-cache curl
     - curl -fsSL "https://github.com/Harville-Labs/xfmt/releases/download/$XFMT_VERSION/xfmt-x86_64-unknown-linux-musl.tar.gz" | tar -xz -C /usr/local/bin
@@ -78,7 +78,7 @@ The same three commands work in any other system. Name a version instead of `lat
 ```yaml
 repos:
   - repo: https://github.com/Harville-Labs/xfmt
-    rev: v0.2.1
+    rev: v0.3.0
     hooks:
       - id: xfmt
 ```
