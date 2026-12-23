@@ -3,7 +3,8 @@
 usage: benchmark.py CORPORA TOOLS WORK [--files N] [--rounds N] [--only LANGUAGE]
 
 CORPORA holds one or two folders of source files per language, such as `yaml` and `yaml-extra`. TOOLS
-holds `node_modules/.bin`, `py/bin`, `go` and `eslint.config.mjs`. Every tool lints and formats a fresh copy of the same files in place, with its
+holds `node_modules/.bin`, `py/bin`, `go`, `eslint.config.mjs`
+and `stylelint.json`. Every tool lints and formats a fresh copy of the same files in place, with its
 default rules and number of threads, and the tools take turns in each round. Ruff prints one line
 per finding, as xfmt does, because its default output takes longer to print than to compute. A formatter that does
 not lint runs together with the linter it is usually paired with. "first" is code as it was
@@ -12,7 +13,9 @@ published. "again" is code the same tool has already formatted.
 Clippy only lints projects that compile, so Rust uses this repository, reformatted to another style
 for "first". Its dependencies are compiled before the clock starts. clang-tidy has the same limit, so C
 uses the library in CORPORA/c-project: aws-lc's `crypto` and `include` folders, without the C files
-that don't compile alone. clang-format, clang-tidy and run-clang-tidy come from PATH.
+that don't compile alone. golangci-lint has it too, so Go uses the project in CORPORA/go-project:
+golangci-lint's own source without its tests, and without indentation for "first". clang-format,
+clang-tidy and run-clang-tidy come from PATH.
 """
 
 import argparse
@@ -41,10 +44,16 @@ SLOW = {
     "Prettier + yamllint": 3,
     "yamlfmt + yamllint": 3,
     "clang-format + clang-tidy": 3,
+    "gofmt + golangci-lint": 3,
+    "Prettier": 3,
+    "Prettier + Stylelint": 3,
+    "oxfmt + Stylelint": 3,
+    "shfmt + ShellCheck": 3,
 }
 UNTOUCHED = (b"DO NOT EDIT", b"@generated", b"ENC[AES256_GCM", b"\nsops:")
 TEMPLATE = b"{{"
 SCHEMA = b"$schema"
+PROGRAMS = {"Clippy": "cargo-clippy", "gofmt": "go"}
 STOPWATCH = """
 import subprocess, sys, time
 quiet = subprocess.DEVNULL
@@ -59,6 +68,10 @@ LANGUAGES = {
     "yaml": ("YAML", (".yaml", ".yml")),
     "toml": ("TOML", (".toml",)),
     "c": ("C", (".c", ".h")),
+    "go": ("Go", (".go",)),
+    "json": ("JSON", (".json",)),
+    "css": ("CSS", (".css",)),
+    "shell": ("Shell", (".sh",)),
 }
 C_FLAGS = ["-Iinclude", "-I.", "-D_DARWIN_C_SOURCE"]
 
@@ -77,6 +90,9 @@ def commands(tools: pathlib.Path) -> dict[str, dict[str, str]]:
         "find . -name '*.[ch]' -size -200k -print0 | xargs -0 -n 10 -P 15 "
         "clang-format -i --style='{ColumnLimit: 100, SortIncludes: Never}'"
     )
+    stylelint = f"{node}/stylelint --fix --config {tools}/stylelint.json '**/*.css'"
+    shellcheck = f"find . -name '*.sh' -print0 | xargs -0 -n 20 -P 15 {python}/shellcheck"
+    golangci = f"GOLANGCI_LINT_CACHE=$(mktemp -d) {tools}/go/golangci-lint run --no-config ./..."
     biome = f"{node}/biome check --write --line-width=100 --indent-style=space ."
     return {
         "python": {
@@ -110,6 +126,23 @@ def commands(tools: pathlib.Path) -> dict[str, dict[str, str]]:
             "clang-format + clang-tidy": f"{clang_format}; "
             "run-clang-tidy -quiet -checks='-*,bugprone-*'",
         },
+        "go": {"xfmt": xfmt, "gofmt + golangci-lint": f"gofmt -w .; {golangci}"},
+        "json": {
+            "xfmt": xfmt,
+            "oxfmt": f"{node}/oxfmt --write .",
+            "Biome": biome,
+            "Prettier": prettier,
+        },
+        "css": {
+            "xfmt": xfmt,
+            "Biome": biome,
+            "oxfmt + Stylelint": f"{node}/oxfmt --write .; {stylelint}",
+            "Prettier + Stylelint": f"{prettier}; {stylelint}",
+        },
+        "shell": {
+            "xfmt": xfmt,
+            "shfmt + ShellCheck": f"{python}/shfmt -i 2 -w .; {shellcheck}",
+        },
     }
 
 
@@ -118,8 +151,9 @@ def versions(tools: pathlib.Path, name: str) -> str:
     path = os.pathsep.join([*map(str, folders), os.environ["PATH"]])
     found = []
     for tool in name.split(" + "):
-        program = shutil.which("cargo-clippy" if tool == "Clippy" else tool.lower(), path=path)
-        text = subprocess.run([program, "--version"], capture_output=True, text=True).stdout
+        program = shutil.which(PROGRAMS.get(tool, tool.lower()), path=path)
+        asked = "version" if program.endswith("/go") else "--version"
+        text = subprocess.run([program, asked], capture_output=True, text=True).stdout
         found.append(f"{tool} {re.search(r'[0-9]+[.][0-9]+[.][0-9]+', text)[0]}")
     return " + ".join(found)
 
@@ -159,7 +193,7 @@ def sample(corpora: list, suffixes: tuple, count: int, folder: pathlib.Path) -> 
 def environment(folder: pathlib.Path) -> dict[str, str]:
     sdk = subprocess.run(["xcrun", "--show-sdk-path"], capture_output=True, text=True).stdout
     target = str(folder.parent / "target")
-    return {**os.environ, "CARGO_TARGET_DIR": target, "SDKROOT": sdk.strip()}
+    return {**os.environ, "CARGO_TARGET_DIR": target, "SDKROOT": sdk.strip(), "GOPROXY": "off"}
 
 
 def library(source: pathlib.Path, folder: pathlib.Path) -> None:
@@ -188,6 +222,17 @@ def project(folder: pathlib.Path) -> None:
     warm = ["cargo", "clippy", "--workspace", "--offline", "-q"]
     for command in (style, warm):
         subprocess.run(command, cwd=folder, env=environment(folder), check=True)
+
+
+def module(source: pathlib.Path, folder: pathlib.Path) -> None:
+    """Copies a Go project without its indentation. Files with raw strings or comments keep it."""
+    left_out = shutil.ignore_patterns("testdata", "test", "*_test.go", ".git*", ".golangci*")
+    shutil.copytree(source, folder, dirs_exist_ok=True, ignore=left_out)
+    for file in folder.rglob("*.go"):
+        text = file.read_text()
+        if "`" not in text and "/*" not in text:
+            file.write_text(re.sub(r"(?m)^\t+", "", text))
+    subprocess.run(["go", "vet", "./..."], cwd=folder, env=environment(folder), capture_output=True)
 
 
 def copy(source: pathlib.Path, target: pathlib.Path) -> None:
@@ -225,6 +270,8 @@ def measure(name: str, options: argparse.Namespace) -> dict:
         project(source)
     elif name == "c":
         library(options.corpora / "c-project", source)
+    elif name == "go":
+        module(options.corpora / "go-project", source)
     else:
         sample(
             [options.corpora / name, options.corpora / f"{name}-extra"],

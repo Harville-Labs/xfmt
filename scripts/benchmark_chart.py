@@ -32,11 +32,12 @@ WIDTH, LEFT, RIGHT = 820, 190, 70
 TOP, HEADING, ROW, BAR, GAP = 118, 32, 46, 14, 14
 NOTES = [
     "Linters check different things. All use their default rules, except the two below that have none.",
-    "ESLint uses its recommended sets, and clang-tidy its bugprone checks.",
-    "Clippy also checks types, which xfmt does not, so that comparison is not like for like.",
-    "yamllint takes most of the time in both YAML comparisons, and checks more YAML rules than xfmt.",
+    "ESLint and Stylelint use their recommended sets, and clang-tidy its bugprone checks.",
+    "Clippy and golangci-lint also check types, which xfmt does not, so those are not like for like.",
+    "yamllint, Stylelint and ShellCheck take most of the time where they run, and check more than xfmt.",
+    "oxfmt and Prettier only format JSON. xfmt and Biome also lint it.",
     "Ruff prints one line per finding, as xfmt does. Its default output is slower.",
-    "1,500 real files per language, but one real project each for Rust (xfmt itself) and C (part of AWS-LC).",
+    "1,500 real files per language, but one project each for Rust (xfmt), C (AWS-LC) and Go (golangci-lint).",
 ]
 START, END = "<!-- benchmark table -->", "<!-- end of benchmark table -->"
 

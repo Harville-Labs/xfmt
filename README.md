@@ -35,14 +35,14 @@ curl -fsSL "https://github.com/Harville-Labs/xfmt/releases/latest/download/xfmt-
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: Harville-Labs/xfmt@v0.1.1
+- uses: Harville-Labs/xfmt@v0.2.0
 ```
 
 ## Speed
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/benchmark-dark.svg">
-  <img alt="Bar chart of how many times faster xfmt is at linting and formatting than Ruff, Black with Flake8, oxfmt with oxlint, Biome, Prettier with ESLint, rustfmt with Clippy, clang-format with clang-tidy, yamlfmt and Prettier with yamllint, Taplo, and Tombi. The numbers are on the speed page of the documentation." src="docs/benchmark-light.svg">
+  <img alt="Bar chart of how many times faster xfmt is at linting and formatting than Ruff, Black with Flake8, oxfmt with oxlint, Biome, Prettier with ESLint, rustfmt with Clippy, clang-format with clang-tidy, yamlfmt and Prettier with yamllint, Taplo, Tombi, gofmt with golangci-lint, Stylelint with oxfmt or Prettier, and shfmt with ShellCheck. The numbers are on the speed page of the documentation." src="docs/benchmark-light.svg">
 </picture>
 
 [The times and how they were measured](https://harville-labs.github.io/xfmt/speed/)

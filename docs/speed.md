@@ -1,7 +1,7 @@
 # Speed
 
-![Bar chart of how many times faster xfmt is at linting and formatting than Ruff, Black with Flake8, oxfmt with oxlint, Biome, Prettier with ESLint, rustfmt with Clippy, clang-format with clang-tidy, yamlfmt and Prettier with yamllint, Taplo, and Tombi. The numbers are in the table below.](benchmark-light.svg#only-light)
-![Bar chart of how many times faster xfmt is at linting and formatting than Ruff, Black with Flake8, oxfmt with oxlint, Biome, Prettier with ESLint, rustfmt with Clippy, clang-format with clang-tidy, yamlfmt and Prettier with yamllint, Taplo, and Tombi. The numbers are in the table below.](benchmark-dark.svg#only-dark)
+![Bar chart of how many times faster xfmt is at linting and formatting than Ruff, Black with Flake8, oxfmt with oxlint, Biome, Prettier with ESLint, rustfmt with Clippy, clang-format with clang-tidy, yamlfmt and Prettier with yamllint, Taplo, Tombi, gofmt with golangci-lint, Stylelint with oxfmt or Prettier, and shfmt with ShellCheck. The numbers are in the table below.](benchmark-light.svg#only-light)
+![Bar chart of how many times faster xfmt is at linting and formatting than Ruff, Black with Flake8, oxfmt with oxlint, Biome, Prettier with ESLint, rustfmt with Clippy, clang-format with clang-tidy, yamlfmt and Prettier with yamllint, Taplo, Tombi, gofmt with golangci-lint, Stylelint with oxfmt or Prettier, and shfmt with ShellCheck. The numbers are in the table below.](benchmark-dark.svg#only-dark)
 
 Every time covers linting and formatting. A formatter that doesn't lint is paired with the linter people usually run beside it. The gap is smaller the first time xfmt formats a project, because saving the files takes most of that time.
 
@@ -32,12 +32,14 @@ Every time covers linting and formatting. A formatter that doesn't lint is paire
 ## Method
 
 
-Times are medians, with the fastest and slowest run in brackets. Each tool uses its default rules and threads and no cache, and the tools take turns. Formatters use a line width of 100. Pairs run one after the other. Pairs with Black, Prettier, yamlfmt or clang-format ran 3 times, and the rest 15 times. Other programs were running on the machine.
+Times are medians, with the fastest and slowest run in brackets. Each tool uses its default rules and threads and no cache, and the tools take turns. Formatters use a line width of 100. Pairs run one after the other. Pairs with Black, Prettier, Stylelint, yamlfmt, clang-format, gofmt or shfmt ran 3 times, and the rest 15 times. Other programs were running on the machine.
 
-Every language uses 1,500 real files, except Rust and C. Clippy and clang-tidy only lint code that compiles, so Rust uses xfmt's own source, with its dependencies already compiled, and C uses 320 source files and their headers from AWS-LC. clang-tidy has no default checks, so it runs its `bugprone` ones.
+Every language uses 1,500 real files, except Rust, C and Go. Their linters only take code that compiles, so Rust uses xfmt's own source, with its dependencies already compiled, and C uses 320 source files and their headers from AWS-LC. Go uses the source of golangci-lint without its tests, with the indentation removed for the first run. ShellCheck runs on 15 files at a time, as it has no threads. clang-tidy has no default checks, so it runs its `bugprone` ones.
 
 xfmt fixes some lint findings as it runs. Ruff, Biome, oxlint and ESLint do the same here.
 
-The linters don't check the same things. Clippy checks types as well, which xfmt doesn't do.
+The linters don't check the same things. Clippy and golangci-lint check types as well, which xfmt doesn't do. oxfmt and Prettier have no linter for JSON.
+
+xfmt also compares the files of a repository with each other, which makes a full run slower. The 1,500 files are picked at random from many projects, so most of their imports lead nowhere, and that makes xfmt slower here than in a real project.
 
 `scripts/benchmark.py` runs the benchmark and `scripts/benchmark_chart.py` redraws the chart and this table. Both are in [the repository](https://github.com/Harville-Labs/xfmt/tree/main/scripts).
