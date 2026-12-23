@@ -1,7 +1,7 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) struct Code(pub(crate) u32);
 
-const FIRST_WORD: u32 = 512;
+pub(crate) const FIRST_WORD: u32 = 512;
 
 impl Code {
     pub(crate) const STRING: Self = Self(256);

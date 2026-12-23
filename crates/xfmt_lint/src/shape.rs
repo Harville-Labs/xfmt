@@ -6,7 +6,7 @@ use crate::{
     code::{Code, word},
     fallback,
     hidden::Handler,
-    token::Token,
+    token::{Token, Tokens},
 };
 
 const SWALLOWED: &str =
@@ -21,7 +21,12 @@ pub(crate) fn may_have_conflict(source: &[u8]) -> bool {
     memmem::find(source, b"<<<<<<< ").is_some()
 }
 
-pub(crate) fn check(syntax: &Syntax, source: &[u8], tokens: &[Token], findings: &mut Vec<Finding>) {
+pub(crate) fn check(syntax: &Syntax, source: &[u8], tokens: &Tokens, findings: &mut Vec<Finding>) {
+    let is_wanted = |word| matches!(word, word::EXCEPT | word::CATCH | word::THROW);
+    if !tokens.interner.has_seen(is_wanted) && !may_have_conflict(source) {
+        return;
+    }
+    let tokens = &tokens.list;
     let is_python = syntax.name == "Python";
     let has_typed_catch = matches!(syntax.name, "Java" | "Kotlin" | "C#");
     let has_catch = has_typed_catch || matches!(syntax.name, "TypeScript" | "C++");

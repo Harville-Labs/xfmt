@@ -159,16 +159,20 @@ pub(crate) fn check(
     tokens: &mut Tokens,
     findings: &mut Vec<Finding>,
 ) {
-    let place = Place::of(path);
-    let bans: Vec<&Ban> = BANS
+    let mut bans: Vec<&Ban> = BANS
         .iter()
         .filter(|ban| ban.languages.contains(&syntax.name))
-        .filter(|ban| match ban.rule {
-            Rule::ScatteredEnvironment => !place.owns_environment,
-            Rule::Debug => !(place.prints_output && ban.tokens[0] == "console"),
-            _ => true,
-        })
+        .filter(|ban| ban.tokens.iter().all(|&text| may_have(tokens, text)))
         .collect();
+    if bans.is_empty() {
+        return;
+    }
+    let place = Place::of(path);
+    bans.retain(|ban| match ban.rule {
+        Rule::ScatteredEnvironment => !place.owns_environment,
+        Rule::Debug => !(place.prints_output && ban.tokens[0] == "console"),
+        _ => true,
+    });
     let mut may_start = [false; START_FILTER];
     for ban in &bans {
         let code = tokens.interner.intern(ban.tokens[0].as_bytes());
@@ -188,6 +192,12 @@ pub(crate) fn check(
             findings.push(Finding::new(ban.rule, token.start(), ban.message));
         }
     }
+}
+
+/// Whether a file can have this token, going by its words.
+fn may_have(tokens: &Tokens, text: &str) -> bool {
+    let is_word = text.starts_with(|first: char| first.is_ascii_alphabetic());
+    !is_word || tokens.interner.knows(text.as_bytes())
 }
 
 fn matches(source: &[u8], tokens: &[Token], wanted: &[&str]) -> bool {

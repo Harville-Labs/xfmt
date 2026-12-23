@@ -169,10 +169,10 @@ impl Linter {
             spans,
             line: &LastLine::default(),
         };
-        shape::check(syntax, source, &self.tokens.list, findings);
-        security::check(path, syntax, source, &self.tokens.list, findings);
+        shape::check(syntax, source, &self.tokens, findings);
+        security::check(path, syntax, source, &self.tokens, findings);
         infra::check(path, syntax, source, &self.tokens.list, findings);
-        proof::check(path, syntax, source, &self.tokens.list, findings);
+        proof::check(path, syntax, source, &self.tokens, findings);
         if syntax.name == "Python" {
             self.python.limits = self.limits;
             self.python.check(path, layout, &mut self.tokens, findings);

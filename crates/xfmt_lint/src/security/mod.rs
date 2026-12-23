@@ -19,7 +19,7 @@ use std::path::Path;
 
 use xfmt_syntax::Syntax;
 
-use crate::{Finding, Rule, code::Code, place::Place, token::Token};
+use crate::{Finding, Rule, code::Code, place::Place, token::{Token, Tokens}};
 
 pub(crate) use secret::Secrets;
 
@@ -46,7 +46,7 @@ pub(crate) fn check(
     path: &Path,
     syntax: &Syntax,
     source: &[u8],
-    tokens: &[Token],
+    tokens: &Tokens,
     findings: &mut Vec<Finding>,
 ) {
     let language = match syntax.name {
@@ -56,6 +56,10 @@ pub(crate) fn check(
         "C" | "C++" => Language::C,
         _ => return,
     };
+    if !tokens.interner.has_seen(Code::is_risky) {
+        return;
+    }
+    let tokens = &tokens.list;
     let already_found = findings.len();
     let mut scan = Scan {
         language,

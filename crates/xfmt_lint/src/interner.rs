@@ -1,6 +1,6 @@
 use std::hash::{BuildHasher, RandomState};
 
-use crate::code::{Code, WORDS};
+use crate::code::{Code, FIRST_WORD, WORDS};
 
 const INITIAL_SLOTS: usize = 4096;
 const STABLE_SEED: u64 = 0x2D35_8DCC_AA6C_78A5;
@@ -21,6 +21,8 @@ pub(crate) struct Interner {
     added: Vec<usize>,
     first_added: u32,
     seed: u64,
+    /// The listed words that were asked for, by their places in the list.
+    seen: Vec<bool>,
 }
 
 impl Default for Interner {
@@ -30,6 +32,7 @@ impl Default for Interner {
             added: Vec::new(),
             first_added: WORDS.last().map_or(0, |(code, _)| code.0 + 1),
             seed: RandomState::new().hash_one(0u8),
+            seen: vec![false; WORDS.len()],
         };
         for (code, text) in WORDS {
             let hash = interner.hash(text.as_bytes());
@@ -45,6 +48,19 @@ impl Interner {
         for slot in self.added.drain(..) {
             self.slots[slot] = EMPTY;
         }
+        self.seen.fill(false);
+    }
+
+    /// Whether any of some listed words was asked for since the last `forget_added`.
+    pub(crate) fn has_seen(&self, is_wanted: impl Fn(Code) -> bool) -> bool {
+        let mut words = WORDS.iter().zip(&self.seen);
+        words.any(|(&(code, _), &is_seen)| is_seen && is_wanted(code))
+    }
+
+    /// Whether a word was asked for since the last `forget_added`.
+    pub(crate) fn knows(&self, word: &[u8]) -> bool {
+        let code = self.slots[self.find(self.hash(word))].code;
+        code != Code::NONE && (!code.is_listed() || self.has_seen(|seen| seen == code))
     }
 
     pub(crate) fn code_count(&self) -> usize {
@@ -57,6 +73,9 @@ impl Interner {
         let slot = self.find(hash);
         let found = self.slots[slot];
         if found.code != Code::NONE {
+            if found.code.is_listed() {
+                self.seen[(found.code.0 - FIRST_WORD) as usize] = true;
+            }
             return found.code;
         }
         self.add(hash, slot)

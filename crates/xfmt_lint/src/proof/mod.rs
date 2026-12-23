@@ -20,7 +20,12 @@ use std::{
 
 use xfmt_syntax::Syntax;
 
-use crate::{Finding, Rule, code::Code, place::Place, token::Token};
+use crate::{
+    Finding, Rule,
+    code::{Code, word},
+    place::Place,
+    token::{Token, Tokens},
+};
 
 const LONGEST_CALL: usize = 4096;
 const LONGEST_TEST: usize = 1 << 20;
@@ -50,7 +55,7 @@ pub(crate) fn check(
     path: &Path,
     syntax: &Syntax,
     source: &[u8],
-    tokens: &[Token],
+    tokens: &Tokens,
     findings: &mut Vec<Finding>,
 ) {
     let language = match syntax.name {
@@ -60,9 +65,12 @@ pub(crate) fn check(
         "C++" => Language::Cpp,
         _ => return,
     };
-    if language != Language::Rust && !Place::of(path).holds_test_code {
+    let is_wanted = |code| matches!(code, word::EXPECT | word::ASSERT | word::TEST | word::IT);
+    let may_test = language != Language::Script || tokens.interner.has_seen(is_wanted);
+    if !may_test || (language != Language::Rust && !Place::of(path).holds_test_code) {
         return;
     }
+    let tokens = &tokens.list;
     let mut reader = Reader {
         language,
         source,
