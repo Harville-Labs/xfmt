@@ -105,11 +105,11 @@ pub(crate) fn check(report: &mut Report, paths: &[PathBuf], config: &Config) {
     if let Some(root) = scope.root.as_ref()
         && scope.view == View::Part
         && has_links
-        && let Some(listing) = listing_of(root, report.listing.take())
+        && let Some(mut listing) = listing_of(root, report.listing.take())
     {
         add_unread(listing.files, &mut known);
         known.sort_unstable_by(|left, right| left.path.cmp(&right.path));
-        skipped.append(listing.skipped);
+        skipped.append(&mut listing.skipped);
     }
     let ignores = Ignores::default();
     let surroundings = Surroundings {

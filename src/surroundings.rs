@@ -114,7 +114,7 @@ impl Skipped {
         list.push(path.to_owned());
     }
 
-    pub(crate) fn append(&mut self, mut other: Self) {
+    pub(crate) fn append(&mut self, other: &mut Self) {
         self.files.append(&mut other.files);
         self.folders.append(&mut other.folders);
     }

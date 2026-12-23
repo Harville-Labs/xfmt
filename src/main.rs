@@ -42,6 +42,8 @@ const XFMT_LICENSE: &str = include_str!("../LICENSE");
 const CLEAN: u8 = 0;
 const FINDINGS: u8 = 1;
 const FAILED: u8 = 2;
+/// How many files a thread keeps to itself, to not wait for the others after each one.
+const SHARE: usize = 32;
 
 /// Format every file in place and print what still breaks the rules.
 #[derive(Parser)]
@@ -79,25 +81,32 @@ struct Report {
 }
 
 impl Report {
-    fn add(&mut self, other: Self) {
-        self.lines.extend(other.lines);
-        self.errors.extend(other.errors);
-        self.waiting.extend(other.waiting);
-        self.known.extend(other.known);
-        self.skipped.append(other.skipped);
+    fn take_from(&mut self, other: &mut Self) {
+        self.lines.append(&mut other.lines);
+        self.errors.append(&mut other.errors);
+        self.waiting.append(&mut other.waiting);
+        self.known.append(&mut other.known);
+        self.skipped.append(&mut other.skipped);
     }
 }
 
-/// What one thread finds. It adds that to the whole when the thread is done.
+/// What one thread found and hasn't added to the whole yet.
 struct Share<'a> {
     report: Report,
     whole: &'a Mutex<Report>,
 }
 
+impl Share<'_> {
+    /// Moves everything to the whole. The room that it took is used again.
+    fn hand_over(&mut self) {
+        let mut whole = self.whole.lock().unwrap_or_else(PoisonError::into_inner);
+        whole.take_from(&mut self.report);
+    }
+}
+
 impl Drop for Share<'_> {
     fn drop(&mut self) {
-        let mut whole = self.whole.lock().unwrap_or_else(PoisonError::into_inner);
-        whole.add(std::mem::take(&mut self.report));
+        self.hand_over();
     }
 }
 
@@ -134,7 +143,7 @@ fn main() -> ExitCode {
         let mut found = run(&paths, mode, &config, &nested);
         let strays = nested.take_strays();
         if strays.is_empty() {
-            found.skipped.append(nested.take_skipped());
+            found.skipped.append(&mut nested.take_skipped());
             repository::check(&mut found, &paths, &config);
         } else {
             found.lines.clear();
@@ -144,7 +153,7 @@ fn main() -> ExitCode {
         let failed = failed.filter_map(|folder| projects.add(folder).err());
         let errors = strays.chain(failed).map(|error| error.to_string());
         found.errors.extend(errors);
-        report.add(found);
+        report.take_from(&mut found);
     }
     report.lines.sort_by(|left, right| left.0.cmp(&right.0));
     report.errors.sort();
@@ -182,7 +191,7 @@ fn run(paths: &[PathBuf], mode: Mode, config: &Arc<Config>, nested: &Arc<Nested>
         return pass(paths, Ending::Crlf, None);
     }
     let waiting = std::mem::take(&mut report.waiting);
-    report.add(pass(&waiting, Ending::Lf, None));
+    report.take_from(&mut pass(&waiting, Ending::Lf, None));
     report
 }
 
@@ -211,6 +220,9 @@ fn pass(
             whole: &report,
         };
         Box::new(move |entry| {
+            if share.report.known.len() == SHARE {
+                share.hand_over();
+            }
             let report = &mut share.report;
             let entry = match entry {
                 Ok(entry) => entry,
