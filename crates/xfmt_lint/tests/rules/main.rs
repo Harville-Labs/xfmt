@@ -4,6 +4,7 @@ mod assertions;
 mod c_mistakes;
 mod component;
 mod css;
+mod custom;
 mod data;
 mod fallback;
 mod fixes;

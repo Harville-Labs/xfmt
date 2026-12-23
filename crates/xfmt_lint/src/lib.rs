@@ -4,6 +4,7 @@ mod comment;
 mod compiler;
 mod component;
 mod curly;
+mod custom;
 mod data;
 mod fallback;
 mod fix;
@@ -31,6 +32,7 @@ mod test_module;
 mod text;
 mod token;
 
+pub use custom::{Forbidden, Place};
 pub use fix::{Edit, Fix, apply};
 pub use limits::Limits;
 pub use python::is_standard_module;

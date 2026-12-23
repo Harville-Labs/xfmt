@@ -26,10 +26,10 @@ pub(crate) struct Surroundings<'a> {
 }
 
 /// A script and what is around it.
-struct Embedded<'a> {
-    syntax: &'static Syntax,
-    code: &'a [u8],
-    spans: &'a [Span],
+pub(crate) struct Embedded<'a> {
+    pub(crate) syntax: &'static Syntax,
+    pub(crate) code: &'a [u8],
+    pub(crate) spans: &'a [Span],
     surroundings: &'a Surroundings<'a>,
 }
 
@@ -74,7 +74,7 @@ impl Linter {
 
     /// Hands over each script with where it starts, and returns where they are, or `None` if the
     /// component can't be read.
-    fn each_script(
+    pub(crate) fn each_script(
         &mut self,
         framework: Framework,
         source: &[u8],
