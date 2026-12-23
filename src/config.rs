@@ -10,6 +10,8 @@ use serde::Deserialize;
 use toml::Spanned;
 use xfmt_lint::Rule;
 
+use crate::endings::Ending;
+
 pub(crate) const FILE_NAME: &str = "xfmt.toml";
 
 #[derive(Deserialize, Default)]
@@ -17,6 +19,7 @@ pub(crate) const FILE_NAME: &str = "xfmt.toml";
 struct Settings {
     #[serde(default)]
     safety_comments: bool,
+    line_endings: Option<Ending>,
     #[serde(default)]
     exclude: Vec<Spanned<String>>,
     #[serde(default)]
@@ -45,6 +48,7 @@ struct Target {
 #[derive(Default)]
 pub(crate) struct Config {
     pub(crate) keeps_safety_comments: bool,
+    pub(crate) line_endings: Option<Ending>,
     root: PathBuf,
     targets: Vec<Target>,
     exclude: Option<Gitignore>,
@@ -165,8 +169,12 @@ pub(crate) fn mistake_in(text: &str) -> Option<Mistake> {
 /// Returns the folder whose rules apply to a file: the nearest one with an `xfmt.toml`, or else
 /// the repository.
 pub(crate) fn project_folder(file: &Path) -> Option<&Path> {
-    file.ancestors()
-        .skip(1)
+    project_root(file.parent()?)
+}
+
+/// Returns the project that a path is part of, or that it is.
+pub(crate) fn project_root(path: &Path) -> Option<&Path> {
+    path.ancestors()
         .find(|folder| folder.join(FILE_NAME).is_file() || folder.join(".git").exists())
 }
 
@@ -200,6 +208,7 @@ fn parse(text: &str, root: PathBuf, targets: Vec<Target>) -> Result<Config, Mist
         .collect::<Result<_, Mistake>>()?;
     Ok(Config {
         keeps_safety_comments: settings.safety_comments,
+        line_endings: settings.line_endings,
         root,
         targets,
         exclude: Some(exclude),

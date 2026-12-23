@@ -10,7 +10,12 @@ use xfmt_format::{Formatter, Unformattable};
 use xfmt_lint::{Finding, Linter, Rule, allow_safety_comments};
 use xfmt_syntax::{Scanner, Span, Syntax};
 
-use crate::{authored, position::Positions, protected, whitespace};
+use crate::{
+    authored,
+    endings::{self, Ending, Places, Votes},
+    position::Positions,
+    protected, whitespace,
+};
 
 const BINARY_PROBE: usize = 1024;
 const MAX_FIX_ROUNDS: usize = 8;
@@ -28,6 +33,19 @@ pub(crate) struct Job<'a> {
     pub(crate) scanner: &'a Scanner,
     pub(crate) allowed: &'a [Rule],
     pub(crate) keeps_safety_comments: bool,
+    /// How lines have to end, or `None` to keep what the file has.
+    pub(crate) ending: Option<Ending>,
+}
+
+/// What a run makes of a file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Outcome {
+    /// xfmt doesn't touch the file, for example because it is generated.
+    LeftAlone,
+    Unchanged,
+    Changed,
+    /// Only the line endings change, to these.
+    Endings(Ending),
 }
 
 /// Something to report about the text in `Worker::source`.
@@ -49,12 +67,15 @@ pub(crate) struct Worker {
 }
 
 impl Worker {
+    /// Returns what to print about a file, or `None` if the file has to wait until `votes` tell
+    /// how the project ends its lines.
     pub(crate) fn process(
         &mut self,
         job: &Job,
         formatter: Option<&mut Formatter>,
         mode: Mode,
-    ) -> io::Result<Vec<String>> {
+        votes: Option<&Votes>,
+    ) -> io::Result<Option<Vec<String>>> {
         self.source.clear();
         File::open(job.path)?.read_to_end(&mut self.source)?;
         if u32::try_from(self.source.len()).is_err() {
@@ -62,19 +83,32 @@ impl Worker {
                 "file is over 4 GiB. Exclude it with .gitignore or .ignore.",
             ));
         }
-        let is_changed = self.examine(job, formatter, mode);
+        if let Some(votes) = votes {
+            votes.add(job.syntax, Ending::of(&self.source));
+            if memchr(b'\r', &self.source).is_some() {
+                return Ok(None);
+            }
+        }
+        let outcome = self.examine(job, formatter, mode);
         let mut lines = Vec::new();
-        if is_changed {
+        let problem = match outcome {
+            Outcome::LeftAlone | Outcome::Unchanged => None,
+            Outcome::Changed => Some("Not formatted.".to_owned()),
+            Outcome::Endings(ending) => {
+                Some(format!("The lines have to end with {}.", ending.name()))
+            }
+        };
+        if let Some(problem) = problem {
             match mode {
                 Mode::Write => replace(job.path, &self.source)?,
                 Mode::Check => lines.push(format!(
-                    "{}:1:1 format: Not formatted. Run `xfmt` and commit the result.",
+                    "{}:1:1 format: {problem} Run `xfmt` and commit the result.",
                     job.path.display()
                 )),
             }
         }
         if self.notes.is_empty() {
-            return Ok(lines);
+            return Ok(Some(lines));
         }
         let path = job.path.display().to_string();
         let mut positions = Positions::new(&self.source);
@@ -82,7 +116,7 @@ impl Worker {
             let (line, column) = positions.locate(note.offset);
             format!("{path}:{line}:{column} {}: {}", note.rule, note.message)
         }));
-        Ok(lines)
+        Ok(Some(lines))
     }
 
     /// Lints `source` and returns whether xfmt changes it. `Mode::Write` formats and fixes it
@@ -90,16 +124,73 @@ impl Worker {
     pub(crate) fn examine(
         &mut self,
         job: &Job,
+        formatter: Option<&mut Formatter>,
+        mode: Mode,
+    ) -> Outcome {
+        let own = Ending::of(&self.source);
+        let mut wanted = match own {
+            _ if endings::is_always_unix(job.syntax) => Ending::Lf,
+            Some(own) => job.ending.unwrap_or(own),
+            None => job.ending.unwrap_or(Ending::Lf),
+        };
+        if wanted == Ending::Lf && memchr(b'\r', &self.source).is_none() {
+            return self.examine_unix(job, formatter, mode);
+        }
+        let original = self.source.clone();
+        if !endings::make_unix(job.syntax, &mut self.source) {
+            return self.examine_unix(job, formatter, mode);
+        }
+        self.scan(job.scanner);
+        if endings::are_part_of_a_string(job.syntax, &self.source, &self.spans) {
+            let own = own.unwrap_or(Ending::Lf);
+            if own.write(&self.source) != original {
+                self.source = original;
+                self.scan(job.scanner);
+                self.lint(job);
+                self.notes.clear();
+                self.notes.push(Note {
+                    offset: 0,
+                    rule: "format",
+                    message: "Left unformatted because its lines end in different ways, and a \
+                              string spans some of them."
+                        .to_owned(),
+                });
+                self.note_findings();
+                return Outcome::Unchanged;
+            }
+            wanted = own;
+        }
+        let outcome = self.examine_unix(job, formatter, mode);
+        let written = wanted.write(&self.source);
+        let is_same = written == original;
+        self.source = if mode == Mode::Check || outcome == Outcome::LeftAlone {
+            original
+        } else {
+            written
+        };
+        let mut places = Places::new(&self.source);
+        for note in &mut self.notes {
+            note.offset = places.find(note.offset);
+        }
+        match outcome {
+            Outcome::Unchanged if !is_same => Outcome::Endings(wanted),
+            outcome => outcome,
+        }
+    }
+
+    fn examine_unix(
+        &mut self,
+        job: &Job,
         mut formatter: Option<&mut Formatter>,
         mode: Mode,
-    ) -> bool {
+    ) -> Outcome {
         self.notes.clear();
         let probe = &self.source[..self.source.len().min(BINARY_PROBE)];
         if memchr(0, probe).is_some()
             || authored::is_generated(probe)
             || protected::is_encrypted(&self.source, job.syntax)
         {
-            return false;
+            return Outcome::LeftAlone;
         }
         self.scan(job.scanner);
         let is_changed = match self.format(job.syntax, formatter.as_deref_mut()) {
@@ -114,13 +205,13 @@ impl Worker {
                 }
                 self.lint(job);
                 self.note_findings();
-                return false;
+                return Outcome::LeftAlone;
             }
         };
         if mode == Mode::Check {
             self.lint(job);
             self.note_findings();
-            return is_changed;
+            return Outcome::from(is_changed);
         }
         if is_changed {
             std::mem::swap(&mut self.source, &mut self.formatted);
@@ -129,7 +220,7 @@ impl Worker {
         self.lint(job);
         let is_fixed = has_fix(&self.findings) && self.fix(job, formatter, is_changed);
         self.note_findings();
-        is_changed || is_fixed
+        Outcome::from(is_changed || is_fixed)
     }
 
     fn note_findings(&mut self) {
@@ -222,6 +313,16 @@ impl Worker {
         let has_changed = cleaned.is_some();
         self.formatted = cleaned.unwrap_or_default();
         Ok(has_changed)
+    }
+}
+
+impl From<bool> for Outcome {
+    fn from(is_changed: bool) -> Self {
+        if is_changed {
+            Self::Changed
+        } else {
+            Self::Unchanged
+        }
     }
 }
 

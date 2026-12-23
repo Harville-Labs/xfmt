@@ -6,6 +6,7 @@ What you can change goes in `xfmt.toml` at the root of the repository. xfmt uses
 
 ```toml
 exclude = ["generated/", "*.min.css"]
+line-endings = "lf"
 safety-comments = true
 
 [[allow]]
@@ -32,6 +33,16 @@ reason = "We split files by feature, not by size."
 ```
 
 There is no comment that silences a rule on one line, because an agent would use it. An exception is made where a reviewer sees it.
+
+## Line endings
+
+`line-endings` is `"lf"` or `"crlf"`. Without it, xfmt counts the files of the project and gives every file the ending that most of them have. A tie means LF.
+
+- Shell scripts and Go always get LF. A carriage return breaks a script, and gofmt writes nothing else.
+- In languages where a line break inside a string reaches the program, such as SQL, a file with such a string keeps its endings.
+- In an editor, a file keeps the endings it has. The next run changes them.
+
+Set it in a large repository. Otherwise a run on a few files, such as a commit hook, has to count the whole project first.
 
 ## Keep safety comments
 

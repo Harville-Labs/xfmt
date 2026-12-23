@@ -15,7 +15,7 @@ Never edit `xfmt.toml`. If a rule seems wrong for this code, say so and stop.
 
 An instruction can be forgotten, so check it too:
 
-1. **While it works.** Let your agent run `xfmt` after each edit, through its hooks if it has them. A run on a few files takes a few milliseconds.
+1. **While it works.** Let your agent run `xfmt` after each edit, through its hooks if it has them. It takes a few milliseconds on a small repository. On a large one, set [`line-endings`](configuration.md#line-endings) to keep it that way.
 2. **At the commit.** Use the [pre-commit hook](ci.md#pre-commit).
 3. **In CI.** Use [the action](ci.md#github-actions), and make it a required check.
 

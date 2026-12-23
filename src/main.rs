@@ -1,5 +1,6 @@
 mod authored;
 mod config;
+mod endings;
 mod file;
 mod lsp;
 mod position;
@@ -22,6 +23,7 @@ use xfmt_syntax::{LANGUAGES, Scanner};
 
 use crate::{
     config::Config,
+    endings::{Ending, Votes},
     file::{Job, Mode, Worker},
 };
 
@@ -51,6 +53,8 @@ struct Arguments {
 struct Report {
     lines: Vec<(PathBuf, Vec<String>)>,
     errors: Vec<String>,
+    /// Files that wait until the project's line endings are known.
+    waiting: Vec<PathBuf>,
 }
 
 fn main() -> ExitCode {
@@ -97,6 +101,30 @@ fn main() -> ExitCode {
 }
 
 fn run(paths: &[PathBuf], mode: Mode, config: &Arc<Config>) -> Report {
+    if let Some(ending) = endings::wanted(paths, config) {
+        return pass(paths, mode, config, ending, None);
+    }
+    let votes = Votes::default();
+    let mut report = pass(paths, mode, config, Ending::Lf, Some(&votes));
+    if votes.winner() == Ending::Crlf {
+        return pass(paths, mode, config, Ending::Crlf, None);
+    }
+    let waiting = std::mem::take(&mut report.waiting);
+    let rest = pass(&waiting, mode, config, Ending::Lf, None);
+    report.lines.extend(rest.lines);
+    report.errors.extend(rest.errors);
+    report
+}
+
+/// Goes through the files once. With `votes`, it counts how lines end, and files that may need
+/// other endings wait.
+fn pass(
+    paths: &[PathBuf],
+    mode: Mode,
+    config: &Arc<Config>,
+    ending: Ending,
+    votes: Option<&Votes>,
+) -> Report {
     let report = Mutex::new(Report::default());
     let scanners: Vec<Scanner> = LANGUAGES.iter().map(Scanner::new).collect();
     let Some(mut builder) = select::walker(paths, config, |_| true) else {
@@ -125,10 +153,12 @@ fn run(paths: &[PathBuf], mode: Mode, config: &Arc<Config>) -> Report {
                 scanner: &scanners[index],
                 allowed: &config.allowed_rules(path),
                 keeps_safety_comments: config.keeps_safety_comments,
+                ending: Some(ending),
             };
-            match worker.process(&job, formatters[index].as_mut(), mode) {
-                Ok(lines) if lines.is_empty() => {}
-                Ok(lines) => lock(report).lines.push((path.to_owned(), lines)),
+            match worker.process(&job, formatters[index].as_mut(), mode, votes) {
+                Ok(None) => lock(report).waiting.push(path.to_owned()),
+                Ok(Some(lines)) if lines.is_empty() => {}
+                Ok(Some(lines)) => lock(report).lines.push((path.to_owned(), lines)),
                 Err(error) => lock(report)
                     .errors
                     .push(format!("{}: {error}", path.display())),
