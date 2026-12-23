@@ -5,6 +5,7 @@ mod compiler;
 mod component;
 mod curly;
 mod data;
+mod fallback;
 mod fix;
 mod fstring;
 mod functions;

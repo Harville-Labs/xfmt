@@ -13,10 +13,10 @@ const PRINTS: &str =
     "This test prints its result and checks nothing. Compare the result with the value you expect.";
 
 impl Reader<'_> {
-    pub(super) fn check_body(&mut self, name: usize, body: Range<usize>) {
+    pub(super) fn check_body(&mut self, at: usize, name: usize, body: Range<usize>) {
         if self.is_empty(&body) {
             if matches!(self.language, Language::Python | Language::Script) {
-                self.report(Rule::EmptyTest, name, EMPTY);
+                self.report(Rule::EmptyTest, at, EMPTY);
             }
             return;
         }
@@ -24,9 +24,9 @@ impl Reader<'_> {
             return;
         }
         if self.ends_in_print(&body) {
-            self.report(Rule::EmptyTest, name, PRINTS);
+            self.report(Rule::EmptyTest, at, PRINTS);
         } else if !self.is_for_the_compiler(&body) && !self.only_has_to_finish(name, &body) {
-            self.report(Rule::MissingAssertion, name, UNCHECKED);
+            self.report(Rule::MissingAssertion, at, UNCHECKED);
         }
     }
 

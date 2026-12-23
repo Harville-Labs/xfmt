@@ -15,6 +15,7 @@ Every rule is on, and each finding says how to fix the code. To turn a rule off 
 | `function-length` | All code languages but shell, Go and Lua | A function with more than 100 lines of code. Tests, and the parts of a list, a call or markup, don't count. |
 | `parameter-count` | All code languages but shell, Go and Lua | A function with more than seven parameters |
 | `swallowed-error` | Python, TypeScript, C++, Go, Java, Kotlin, C# | An error that is caught and dropped. In Python, Java, Kotlin and C#, also any error in a longer `try` that is replaced by an empty value such as `None` or `[]`, with no log and no comment |
+| `hidden-failure` | Python, TypeScript, Java, Kotlin, C# | Any error that is logged as an error and then replaced by an empty value such as `[]`, so that the caller takes a failure for an answer. `None` or `null` counts when the function also returns it for another reason. A comment that explains it, or a name such as `safe_load`, keeps it silent |
 | `broad-catch` | Python | `except:` without the name of an error |
 | `placeholder` | TypeScript, Rust, C++, Go, Java, Kotlin, C# | `todo!()`, or an error that says "not implemented" |
 | `debug` | Python, TypeScript, Rust, Go | `breakpoint()`, `console.log`, `debugger`, `dbg!` or `println(...)` in Go |

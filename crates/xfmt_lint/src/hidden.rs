@@ -17,10 +17,10 @@ const LONGEST_TRY: usize = 512;
 const FEWEST_STATEMENTS: usize = 4;
 
 pub(crate) struct Handler<'a> {
-    source: &'a [u8],
-    tokens: &'a [Token],
-    is_python: bool,
-    at: usize,
+    pub(crate) source: &'a [u8],
+    pub(crate) tokens: &'a [Token],
+    pub(crate) is_python: bool,
+    pub(crate) at: usize,
 }
 
 impl<'a> Handler<'a> {
@@ -50,11 +50,11 @@ impl<'a> Handler<'a> {
         !self.is_explained(&body) && ((skips && self.is_python) || self.guards_much())
     }
 
-    fn code(&self, index: usize) -> Code {
+    pub(crate) fn code(&self, index: usize) -> Code {
         self.tokens.get(index).map_or(Code::NONE, Token::code)
     }
 
-    fn starts_line(&self, index: usize) -> bool {
+    pub(crate) fn starts_line(&self, index: usize) -> bool {
         self.tokens.get(index).is_none_or(Token::starts_line)
     }
 
@@ -90,7 +90,7 @@ impl<'a> Handler<'a> {
         Some(start..end)
     }
 
-    fn catches_all(&self, body: usize) -> bool {
+    pub(crate) fn catches_all(&self, body: usize) -> bool {
         let types = self.at + 1..body - 1;
         if types.is_empty() {
             return true;
@@ -137,7 +137,7 @@ impl<'a> Handler<'a> {
     }
 
     /// Whether a comment says why the error doesn't matter.
-    fn is_explained(&self, body: &Range<usize>) -> bool {
+    pub(crate) fn is_explained(&self, body: &Range<usize>) -> bool {
         let start = self.tokens[self.at].start();
         let end = self.tokens[body.end - 1].end();
         let line = memchr::memchr(b'\n', &self.source[end..]).unwrap_or(0);

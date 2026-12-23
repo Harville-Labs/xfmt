@@ -5,6 +5,7 @@ mod c_mistakes;
 mod component;
 mod css;
 mod data;
+mod fallback;
 mod fixes;
 mod go;
 mod hidden;

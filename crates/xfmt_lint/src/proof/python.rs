@@ -94,7 +94,7 @@ impl Reader<'_> {
                         && !matches!(name, b"pytest" | b"unittest"))
             });
             if !is_exempt && !self.leaves_check(name, &body) {
-                self.check_body(name, body);
+                self.check_body(name, name, body);
             }
         }
     }

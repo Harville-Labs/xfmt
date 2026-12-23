@@ -30,7 +30,7 @@ impl Reader<'_> {
                 .flatten()
             {
                 test_end = body.end;
-                self.check_body(name, body);
+                self.check_body(name, name, body);
             }
         }
     }

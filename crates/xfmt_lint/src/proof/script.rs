@@ -73,7 +73,7 @@ impl Reader<'_> {
         if self.checks_only_in_catch(body.clone()) {
             self.report(Rule::EmptyTest, at, ONLY_CATCH);
         } else {
-            self.check_body(title, body);
+            self.check_body(at, title, body);
         }
     }
 

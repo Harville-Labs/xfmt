@@ -135,4 +135,5 @@ rules! {
     LateWaitGroup "late-wait-group"
     BareDuration "bare-duration"
     MissingAssertion "missing-assertion"
+    HiddenFailure "hidden-failure"
 }
