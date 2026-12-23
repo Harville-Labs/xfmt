@@ -1,6 +1,6 @@
 # xfmt
 
-One command that formats and lints every language in a repository, built for code written by agents.
+One command that formats and lints a whole repository, built for code written by agents.
 
 ```sh
 xfmt ./path
