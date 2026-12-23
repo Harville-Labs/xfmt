@@ -216,3 +216,61 @@ fn broken_infrastructure_files_are_read_to_the_end() {
         }
     }
 }
+
+#[test]
+fn a_statement_that_changes_every_row_is_reported() {
+    let rule = "missing-where";
+    assert_fires(
+        "queries/users.sql",
+        rule,
+        &[
+            "DELETE FROM users;\n",
+            "delete from users",
+            "UPDATE app.users AS u SET active = false;\n",
+            "UPDATE users SET plan = (SELECT id FROM plans WHERE name = 'a');\n",
+            "SELECT 1;\nUPDATE users SET active = false, plan = 1;\nSELECT 2 WHERE true;\n",
+            "WITH a AS (DELETE FROM users RETURNING id) SELECT * FROM a WHERE id > 1;\n",
+            "CREATE FUNCTION f() RETURNS void AS $$\nBEGIN\n  DELETE FROM users;\nEND;\n$$ LANGUAGE plpgsql;\n",
+        ],
+    );
+    assert_silent(
+        "queries/users.sql",
+        rule,
+        &[
+            "DELETE FROM users WHERE id = 1;\n",
+            "UPDATE users SET active = false WHERE true;\n",
+            "UPDATE users SET active = false\nFROM plans\nWHERE plans.id = users.plan;\n",
+            "DELETE FROM users ORDER BY id LIMIT 10;\n",
+            "SELECT 1 FROM users FOR UPDATE;\n",
+            "INSERT INTO a VALUES (1) ON CONFLICT (id) DO UPDATE SET b = 1;\n",
+            "CREATE TRIGGER a BEFORE UPDATE ON users FOR EACH ROW EXECUTE FUNCTION f();\n",
+            "CREATE TABLE a (b int REFERENCES c ON DELETE CASCADE ON UPDATE SET NULL);\n",
+            "GRANT UPDATE, DELETE ON users TO app;\n",
+            "SELECT 'DELETE FROM users;';\n-- DELETE FROM users;\n",
+            "DELETE FROM temp_users;\n",
+        ],
+    );
+    for path in [
+        "migrations/a.sql",
+        "tests/a.sql",
+        "db/seed.sql",
+        "db/0012_users.sql",
+        "db/V3__users.sql",
+    ] {
+        assert_silent(path, rule, &["DELETE FROM users;\n"]);
+    }
+}
+
+#[test]
+fn repeated_sql_statements_take_linear_time() {
+    let started = std::time::Instant::now();
+    for part in [
+        "DELETE FROM a ",
+        "(DELETE FROM a ",
+        "UPDATE a SET ",
+        "UPDATE ",
+    ] {
+        crate::support::findings("a.sql", &part.repeat(50_000));
+    }
+    assert!(started.elapsed() < std::time::Duration::from_secs(20));
+}

@@ -80,6 +80,7 @@ An image from no known registry may be one you build yourself, so an `image` wit
 | `strip-characters` | Python, Go | `a.lstrip("data:")` or `strings.TrimLeft(a, "data:")`, which removes any of those characters |
 | `empty-format` | Rust, Go | `format!` or `fmt.Sprintf` without placeholders |
 | `missing-timeout` | Python, Go | `requests.get(...)` without a `timeout`, `http.Get(...)`, or an `http.Client` without a `Timeout`, which wait forever when the server doesn't answer |
+| `missing-where` | SQL | An `UPDATE` or `DELETE` that changes every row, outside migrations, tests and seeds. `WHERE true` says that it is meant |
 | `assignment-in-condition` | TypeScript, C, C++ | `if (a = b)` |
 
 ## Python

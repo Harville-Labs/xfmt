@@ -3,6 +3,7 @@
 mod dockerfile;
 mod image;
 mod lines;
+mod sql;
 mod terraform;
 mod workflow;
 
@@ -23,6 +24,7 @@ pub(crate) fn check(
         "YAML" if workflow::is_workflow(path) => workflow::check(source, findings),
         "YAML" => image::check_manifest(path, source, findings),
         "Dockerfile" => dockerfile::check(source, findings),
+        "SQL" => sql::check(path, source, tokens, findings),
         "Terraform" => terraform::check(source, tokens, findings),
         _ => {}
     }

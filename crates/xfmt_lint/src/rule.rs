@@ -136,4 +136,5 @@ rules! {
     BareDuration "bare-duration"
     MissingAssertion "missing-assertion"
     HiddenFailure "hidden-failure"
+    MissingWhere "missing-where"
 }
