@@ -55,7 +55,7 @@ pub(crate) struct Python {
     keys: Vec<Key>,
     parameter_tokens: Vec<usize>,
     imports: Vec<ImportStatement>,
-    project: Project,
+    pub(crate) project: Project,
     conditions: Vec<Condition>,
     splices: Vec<Splice>,
 }

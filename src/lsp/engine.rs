@@ -40,6 +40,7 @@ impl Engine {
         self.worker.source.extend_from_slice(text.as_bytes());
         let job = Job {
             path: &file.path,
+            place: &file.path,
             syntax: file.syntax,
             scanner: &self.scanners[file.language],
             allowed: &file.allowed,

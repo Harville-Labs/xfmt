@@ -10,6 +10,8 @@ const PROJECT_MARKERS: &[&str] = &["pyproject.toml", ".git"];
 /// the same folders and modules again and again.
 #[derive(Default)]
 pub(crate) struct Project {
+    /// The folder that paths start from.
+    pub(crate) base: PathBuf,
     folder: Folder,
     current: PathBuf,
     folders: HashMap<PathBuf, Folder>,
@@ -78,7 +80,8 @@ impl Project {
         }
         folder.clone_into(&mut self.current);
         if !self.folders.contains_key(folder) {
-            self.folders.insert(folder.to_owned(), read(folder));
+            self.folders
+                .insert(folder.to_owned(), read(&self.base.join(folder)));
         }
         self.folder = self.folders.get(folder).cloned().unwrap_or_default();
     }

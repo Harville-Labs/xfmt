@@ -10,12 +10,14 @@ const LONGEST_MODULE: u64 = 1_000_000;
 /// Which Rust files are only compiled for tests, because the module that names them says so.
 #[derive(Default)]
 pub(crate) struct TestModules {
+    /// The folder that paths start from.
+    pub(crate) base: PathBuf,
     files: HashMap<PathBuf, bool>,
 }
 
 impl TestModules {
     pub(crate) fn contain(&mut self, file: &Path) -> bool {
-        self.is_for_tests(file, 0)
+        self.is_for_tests(&self.base.join(file), 0)
     }
 
     fn is_for_tests(&mut self, file: &Path, level: usize) -> bool {

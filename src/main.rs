@@ -195,7 +195,7 @@ fn pass(
     };
     builder.threads(std::thread::available_parallelism().map_or(1, usize::from));
     builder.build_parallel().run(|| {
-        let mut worker = Worker::default();
+        let mut worker = Worker::of_project(config.root());
         let mut formatters: Vec<_> = LANGUAGES.iter().map(Formatter::new).collect();
         let (report, scanners) = (&report, &scanners);
         Box::new(move |entry| {
@@ -216,8 +216,10 @@ fn pass(
                 }
                 return WalkState::Continue;
             };
+            let place = config.relative(path);
             let job = Job {
                 path,
+                place: place.as_deref().unwrap_or(path),
                 syntax,
                 scanner: &scanners[index],
                 allowed: &config.allowed_rules(path),

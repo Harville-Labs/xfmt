@@ -89,8 +89,8 @@ impl Config {
         Ok(config)
     }
 
-    pub(crate) fn has_root(&self) -> bool {
-        self.root.is_some()
+    pub(crate) fn root(&self) -> Option<&Path> {
+        self.root.as_deref()
     }
 
     /// Fails if a resolved path is below an `xfmt.toml` that isn't the project's.
@@ -156,7 +156,8 @@ impl Config {
         settings
     }
 
-    fn relative(&self, path: &Path) -> Option<PathBuf> {
+    /// Returns the path from the root of the project.
+    pub(crate) fn relative(&self, path: &Path) -> Option<PathBuf> {
         let root = self.root.as_ref()?;
         self.targets.iter().find_map(|target| {
             let below = path.strip_prefix(&target.given).ok()?;

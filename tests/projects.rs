@@ -170,3 +170,40 @@ fn a_mistake_in_one_repository_stops_the_run_before_any_other_changes() {
     assert!(stderr.contains("unknown field `indent`"), "{stderr}");
     assert_eq!(read(&folder, "one/a.py"), "a  = 1\n");
 }
+
+#[test]
+fn rules_go_by_the_folders_from_the_root_wherever_xfmt_runs() {
+    let print = "for (const a of [1]) {\n  console.log(a);\n}\n";
+    let imports = "import own\nimport requests\n\nown.a(requests)\n";
+    let folder = folder(&[
+        (".git/HEAD", ""),
+        ("scripts/tools/a.ts", print),
+        ("app/a.ts", print),
+        ("own.py", ""),
+        ("app/a.py", imports),
+        ("app/lib.rs", "#[cfg(test)]\nmod checks;\n"),
+        (
+            "app/checks.rs",
+            "fn first(all: &[u8]) -> u8 {\n    *all.first().unwrap()\n}\n",
+        ),
+    ]);
+    let run = |from: &str, path: &str| {
+        let (_, stdout, _) = xfmt(&folder.path().join(from), &["--check", path]);
+        let lines = stdout
+            .lines()
+            .map(|line| line.trim_start_matches("./").to_owned());
+        lines.collect::<Vec<_>>()
+    };
+    assert_eq!(run("scripts/tools", "."), Vec::<String>::new());
+    assert_eq!(run("scripts/tools", "a.ts"), Vec::<String>::new());
+    let found = run("app", ".");
+    let from_root = run("", ".");
+    assert_eq!(found.len(), 2, "{found:?}");
+    assert_eq!(
+        found
+            .iter()
+            .map(|line| format!("app/{line}"))
+            .collect::<Vec<_>>(),
+        from_root
+    );
+}

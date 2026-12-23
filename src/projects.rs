@@ -72,7 +72,7 @@ impl Nested {
             &self.projects
         } else if !has_settings() {
             return false;
-        } else if config.has_root() {
+        } else if config.root().is_some() {
             &self.strays
         } else {
             &self.projects

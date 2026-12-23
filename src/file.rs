@@ -30,6 +30,8 @@ pub(crate) enum Mode {
 /// A file and how to read it.
 pub(crate) struct Job<'a> {
     pub(crate) path: &'a Path,
+    /// The path from the root of the repository, because rules go by the folders that a file is in.
+    pub(crate) place: &'a Path,
     pub(crate) syntax: &'a Syntax,
     pub(crate) scanner: &'a Scanner,
     pub(crate) allowed: &'a [Rule],
@@ -79,6 +81,14 @@ pub(crate) struct Worker {
 }
 
 impl Worker {
+    /// Makes a worker for the project in a folder.
+    pub(crate) fn of_project(root: Option<&Path>) -> Self {
+        Self {
+            linter: root.map(Linter::of_folder).unwrap_or_default(),
+            ..Self::default()
+        }
+    }
+
     /// Returns what to print about a file, or `None` if the file has to wait until `votes` tell
     /// how the project ends its lines.
     pub(crate) fn process(
@@ -261,6 +271,7 @@ impl Worker {
     pub(crate) fn sum_up(
         &mut self,
         path: &Path,
+        place: &Path,
         syntax: &Syntax,
         scanner: &Scanner,
     ) -> Option<Summary> {
@@ -272,7 +283,7 @@ impl Worker {
             return None;
         }
         self.scan(scanner);
-        self.linter.read(path, syntax, &self.source, &self.spans);
+        self.linter.read(place, syntax, &self.source, &self.spans);
         self.linter.take_summary()
     }
 
@@ -288,7 +299,7 @@ impl Worker {
     fn lint(&mut self, job: &Job) {
         self.linter.limits = job.settings.limits;
         self.linter.lint(
-            job.path,
+            job.place,
             job.syntax,
             &self.source,
             &self.spans,

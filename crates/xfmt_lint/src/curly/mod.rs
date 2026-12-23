@@ -44,7 +44,7 @@ pub(crate) struct Curly {
     cases: Vec<flow::Case>,
     usage: usage::Usage,
     imports: Vec<imports::Import>,
-    compilers: Compilers,
+    pub(crate) compilers: Compilers,
     pub(crate) test_modules: TestModules,
 }
 

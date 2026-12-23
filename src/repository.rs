@@ -93,8 +93,10 @@ pub(crate) fn check(
         narrow: &|search| narrow(&skipped, search),
         view: scope.view,
     };
-    if scope.view == View::Part {
-        read_imported(&mut known, &surroundings);
+    if let Some(root) = scope.root.as_ref()
+        && scope.view == View::Part
+    {
+        read_imported(root, &mut known, &surroundings);
     }
     let problems = xfmt_repo::check(&known, &surroundings);
     add(report, config, &known, problems);

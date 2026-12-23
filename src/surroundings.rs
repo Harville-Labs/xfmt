@@ -68,7 +68,7 @@ pub(crate) fn add_unread(files: Vec<(PathBuf, usize)>, known: &mut Vec<Known>) {
 }
 
 /// Reads the files that the imports of a run on a part of a repository lead to.
-pub(crate) fn read_imported(known: &mut Vec<Known>, surroundings: &Surroundings) {
+pub(crate) fn read_imported(root: &Path, known: &mut Vec<Known>, surroundings: &Surroundings) {
     loop {
         let missing = xfmt_repo::unread(known, surroundings);
         if missing.is_empty() {
@@ -80,8 +80,9 @@ pub(crate) fn read_imported(known: &mut Vec<Known>, surroundings: &Surroundings)
                 let Known { path, summary, .. } = &known[file];
                 let mut languages = LANGUAGES.iter();
                 let syntax = languages.find(|syntax| syntax.name == summary.language)?;
-                let summary = worker.sum_up(Path::new(path), syntax, &Scanner::new(syntax))?;
-                Some(summary)
+                let path = Path::new(path);
+                let place = path.strip_prefix(root).unwrap_or(path);
+                worker.sum_up(path, place, syntax, &Scanner::new(syntax))
             };
             missing[range].iter().map(sum_up).collect::<Vec<_>>()
         });

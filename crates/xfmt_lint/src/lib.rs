@@ -94,6 +94,15 @@ pub struct Linter {
 }
 
 impl Linter {
+    /// Makes a linter for the files in a folder. The rules go by the path of a file from there.
+    pub fn of_folder(root: &Path) -> Self {
+        let mut linter = Self::default();
+        root.clone_into(&mut linter.python.project.base);
+        root.clone_into(&mut linter.curly.compilers.base);
+        root.clone_into(&mut linter.curly.test_modules.base);
+        linter
+    }
+
     pub fn lint(
         &mut self,
         path: &Path,
