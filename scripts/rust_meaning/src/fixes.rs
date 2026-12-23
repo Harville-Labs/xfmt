@@ -1,9 +1,11 @@
 use syn::{
-    Block, Expr, FieldValue, ImplItemFn, ItemFn, Member, Stmt, TraitItemFn,
+    Block, Expr, FieldValue, ImplItemFn, ItemConst, ItemFn, ItemStatic, Member, Stmt, TraitItemFn,
+    Type,
     visit_mut::{self, VisitMut},
 };
 
-/// Writes a last `return a;` of a function as `a`, and the field `a: a` as `a`.
+/// Writes a last `return a;` of a function as `a`, the field `a: a` as `a`, and the type
+/// `&'static A` of a constant as `&A`.
 pub struct Shortened;
 
 fn shorten(body: &mut Block) {
@@ -16,7 +18,32 @@ fn shorten(body: &mut Block) {
     }
 }
 
+fn drop_static(mut kind: &mut Type) {
+    loop {
+        kind = match kind {
+            Type::Reference(reference) => {
+                let lifetime = reference.lifetime.take();
+                reference.lifetime = lifetime.filter(|lifetime| lifetime.ident != "static");
+                &mut reference.elem
+            }
+            Type::Array(array) => &mut array.elem,
+            Type::Slice(slice) => &mut slice.elem,
+            _ => return,
+        };
+    }
+}
+
 impl VisitMut for Shortened {
+    fn visit_item_const_mut(&mut self, constant: &mut ItemConst) {
+        visit_mut::visit_item_const_mut(self, constant);
+        drop_static(&mut constant.ty);
+    }
+
+    fn visit_item_static_mut(&mut self, constant: &mut ItemStatic) {
+        visit_mut::visit_item_static_mut(self, constant);
+        drop_static(&mut constant.ty);
+    }
+
     fn visit_item_fn_mut(&mut self, function: &mut ItemFn) {
         visit_mut::visit_item_fn_mut(self, function);
         shorten(&mut function.block);

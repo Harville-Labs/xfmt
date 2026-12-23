@@ -14,6 +14,7 @@ xfmt can't format, get no fixes. A second run never changes anything.
 | `negated-operator` | Python | `not a in b` becomes `a not in b` |
 | `needless-return` | Rust | Drops a last `return` of a plain value |
 | `repeated-field` | Rust | `a: a` becomes `a` |
+| `static-lifetime` | Rust | `const A: &'static str` becomes `const A: &str` |
 
 Like Ruff and Biome, xfmt assumes that modules can load in any order, unless an import is there only
 to run code, as in `import "./setup"`. Nothing is ever sorted past such an import.

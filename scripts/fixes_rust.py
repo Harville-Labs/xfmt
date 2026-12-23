@@ -4,8 +4,8 @@ Usage: fixes_rust.py CORPUS --plain PATH --xfmt PATH --work FOLDER
 
 `--plain` is an xfmt without fixes, so that only the fixes differ between the two copies of the
 corpus. `rust_meaning` parses both versions of each file with syn. They must be equal apart from a
-last `return` and a field that is named twice, and every comment must still be there. A second run
-must change nothing.
+last `return`, a field that is named twice and `'static` in the type of a constant, and every
+comment must still be there. A second run must change nothing.
 """
 
 import argparse

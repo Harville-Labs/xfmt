@@ -1,6 +1,6 @@
 //! Checks that formatted Rust files mean what they meant before, without using any xfmt code.
 //! Reads file names on standard input and compares `BEFORE/name` with `AFTER/name`.
-//! With `--fixes`, a last `return` and a field named twice may also be shortened.
+//! With `--fixes`, a last `return`, a field named twice and `&'static` may also be shortened.
 
 mod canonical;
 mod comments;
