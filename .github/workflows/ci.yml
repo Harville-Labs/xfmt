@@ -28,6 +28,15 @@ jobs:
         with:
           bun-version: 1.4.4
       - run: scripts/check.sh
+      - run: |
+          mkdir -p ../../dist
+          bun run package --out ../../dist/xfmt-vscode.vsix
+        working-directory: editors/vscode
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: xfmt-vscode
+          path: dist/*
+          if-no-files-found: error
 
   build:
     strategy:
@@ -74,11 +83,13 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - run: sha256sum -- *.tar.gz > SHA256SUMS
+      - run: sha256sum -- * > SHA256SUMS
         working-directory: dist
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
         with:
-          subject-path: dist/*.tar.gz
+          subject-path: |
+            dist/*.tar.gz
+            dist/*.vsix
       - run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

@@ -9,11 +9,11 @@ A mistake in `xfmt.toml` is shown in that file, and nothing in its project is li
 ## VS Code and Cursor
 
 ```sh
-cd editors/vscode
-bun install --frozen-lockfile
-bun run package
-code --install-extension xfmt-0.1.0.vsix
+curl -fsSLO https://github.com/Harville-Labs/xfmt/releases/latest/download/xfmt-vscode.vsix
+code --install-extension xfmt-vscode.vsix
 ```
+
+To build it yourself, run `bun install --frozen-lockfile` and `bun run package` in `editors/vscode`.
 
 Use `cursor` instead of `code` for Cursor. The extension's [README](../editors/vscode/README.md) has the settings.
 
