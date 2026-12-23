@@ -51,10 +51,10 @@ web/src/user.ts:8:21 untyped-escape: Use the real type. For outside data, parse 
     curl -fsSL https://github.com/Harville-Labs/xfmt/releases/latest/download/xfmt-aarch64-unknown-linux-musl.tar.gz | tar -xz -C ~/.local/bin
     ```
 
-=== "From source"
+=== "With Cargo"
 
     ```sh
-    cargo install --git https://github.com/Harville-Labs/xfmt xfmt
+    cargo install xfmt --locked
     ```
 
 `~/.local/bin` has to be on your `PATH`. The Linux downloads need no libraries, so they also run in Alpine containers. Windows isn't tested yet, so it has no download.

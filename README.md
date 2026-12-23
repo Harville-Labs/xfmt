@@ -31,6 +31,12 @@ curl -fsSL "https://github.com/Harville-Labs/xfmt/releases/latest/download/xfmt-
 | Linux on Arm | `aarch64-unknown-linux-musl` |
 | Linux on Intel or AMD | `x86_64-unknown-linux-musl` |
 
+Or build it with Rust:
+
+```sh
+cargo install xfmt --locked
+```
+
 ## GitHub Actions
 
 ```yaml
