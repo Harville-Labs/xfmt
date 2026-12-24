@@ -14,6 +14,7 @@ xfmt can't format, get no fixes. A second run never changes anything.
 | `unused-variable` | TypeScript, JavaScript, Svelte, Vue | `catch (e)` becomes `catch` when nothing reads `e` |
 | `empty-f-string` | Python | Drops the `f` |
 | `negated-operator` | Python | `not a in b` becomes `a not in b` |
+| `old-union` | Python | `Optional[A]` becomes `A \| None`, and `Union[A, B]` becomes `A \| B`. An import of `typing` that nothing uses any more goes too |
 | `needless-return` | Rust | Drops a last `return` of a plain value |
 | `repeated-field` | Rust | `a: a` becomes `a` |
 | `static-lifetime` | Rust | `const A: &'static str` becomes `const A: &str` |
@@ -51,6 +52,8 @@ expression because more than a name follows `not`.
   - It is inside `try` or `with`, or in `conftest.py`.
   - The file uses `eval`, `exec`, `globals` or `locals`, or builds `__all__` from parts.
   - A doctest, a type comment or a parameter has the same name. Pytest fixtures work that way.
+- **Only annotations get `A | B`.** Elsewhere, such as in `cast(Optional[A], b)` or `Name = Optional[A]`,
+  the type is a value that the program may look at. A type with a comment in it is reported and stays.
 - **Blank lines after the imports stay as they are.** Ruff's `I` rule adds them.
 
 In a block with nothing else in it, `pass` takes the place of the imports.
