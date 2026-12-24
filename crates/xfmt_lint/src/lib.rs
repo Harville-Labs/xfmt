@@ -98,6 +98,8 @@ pub struct Linter {
     pub limits: Limits,
     /// Whether actions and images need a hash, and not only a version.
     pub pins_by_hash: bool,
+    /// Whether every function needs types for its parameters and what it returns.
+    pub requires_types: bool,
     tokens: Tokens,
     python: Python,
     curly: Curly,
@@ -229,6 +231,7 @@ impl Linter {
         workaround::check(path, syntax, source, &self.tokens, project, findings);
         if syntax.name == "Python" {
             self.python.limits = self.limits;
+            self.python.requires_types = self.requires_types;
             self.python.check(path, layout, &mut self.tokens, findings);
         } else {
             self.sizes(path, syntax, source, findings);

@@ -58,10 +58,56 @@ fn deep_or_repetitive_python_takes_linear_time_and_no_stack() {
 }
 
 #[test]
+fn repetitive_python_takes_linear_time_in_strict_rules() {
+    let many = 30_000;
+    let few = 5000;
+    for source in [
+        format!("x = {}1{}\n", "zip(a, ".repeat(many), ")".repeat(many)),
+        format!("x = {}1{}\n", "zip(".repeat(many), ", a)".repeat(many)),
+        "subprocess.run(a)\n".repeat(many),
+        "a = subprocess.run(b)\n".repeat(many),
+        "a.stdout = subprocess.run(b)\n".repeat(few),
+        "subprocess.run(a, shell=True)\n".repeat(few),
+        format!(
+            "subprocess.run({}, shell=True)\n",
+            "[".repeat(few) + &"]".repeat(few)
+        ),
+        "import tarfile\n".to_owned() + &"tar.extract(a)\n".repeat(many),
+        "a = md5(password)\n".repeat(many),
+        "a = hashlib.md5(password)\n".repeat(few),
+        "a = pickle.load(b)\n".repeat(few),
+        "a = random.choice(b)\n".repeat(few),
+        format!("x = {}\n", "a.b(".repeat(many) + &")".repeat(many)),
+        format!(
+            "from __future__ import annotations\nfrom typing import Optional\na: {}int{}\n",
+            "Optional[".repeat(many),
+            "]".repeat(many)
+        ),
+        format!(
+            "from __future__ import annotations\nfrom typing import Union\na: Union[{}]\n",
+            "int, ".repeat(many)
+        ),
+        format!(
+            "try:\n  a\nexcept Exception:\n{}",
+            "  raise A(b)\n".repeat(many)
+        ),
+        format!(
+            "try:\n  a\nexcept Exception: {}\n",
+            "if a: ".repeat(few) + &"raise A(b); ".repeat(few)
+        ),
+        "assert a\n".repeat(many),
+        format!("assert {}\n", "a and ".repeat(many)),
+    ] {
+        finishes("a.py", &source);
+    }
+}
+
+#[test]
 fn every_prefix_of_a_file_is_read_without_failing() {
     let source = "@a\nasync def f[T: int](x: 'A' = {1: 2}, *y, **z) -> B:\n    try:\n        return f\"{x!r:>{y}} {{\" is not None\n    except (A, B) as e:\n        match e:\n            case {'a': [b, *c]} if d: pass\n    finally:\n        from a.b import (c as d, e)\nimport g.h, i as j; del j\n__all__ += ['x']\n";
     let mistakes = "for a in b.keys():\n    if a and a or 'c':\n        del b[a]\n    elif a.b == a.b: c.append(lambda x: a)\nasync def f(a):\n    try: requests.get(a)\n    except (A, B) as e: raise e\n    print('{a}'); ValueError('b'); raise 'c'\n    logger.info('a %s', b, c)\n    json.dump(a, open(b).read().lstrip('data:'))\n    return '%s %s' % (a,) + '{0} {b}'.format(a, c=1)\n";
-    for source in [source, mistakes] {
+    let strict = "from __future__ import annotations\nfrom typing import Optional, Union\nimport typing as t\nimport functools, tarfile\na: Optional[t.Union[int, str,]] = zip(b, b[1:])\nclass A:\n    @functools.cache\n    def f(self, *a: Union[A.B | None, int]):\n        with tarfile.open(a) as b: b.extractall(c)\n        try: d = subprocess.run(a, shell=True)\n        except (Exception, E) as e: raise F(e, exc_info=1)\n        assert a.b is not None, d.stdout\n        assert isinstance(a, B)\n        token = random.choice('abc'); hashlib.new('md5', password); pickle.load(shelve.open(a, 'r'))\n";
+    for source in [source, mistakes, strict] {
         for end in 0..source.len() {
             lint("a.py", &source[..end]);
             lint("a.py", &source[end..]);

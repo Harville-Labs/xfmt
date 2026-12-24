@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use crate::code::word;
 
 use super::{
@@ -30,14 +32,21 @@ impl Analysis<'_> {
         let first_parameter = self.parameter_tokens.len();
         self.parameters(open + 1, close);
         self.walk(close + 1, outline.end, Mode::Annotation);
+        self.check_unions(close + 1, outline.end);
+        self.check_cached_method(outer, open);
         let enclosing = std::mem::replace(&mut self.names.current, outer);
         self.define(name, is_overload);
         self.names.current = enclosing;
+        let is_test = self.text(name).starts_with("test_");
+        let is_method = self.names.scopes[outer as usize].kind == ScopeKind::Class;
+        let untyped = self.read_signature(name, open..close, outline.end, is_method);
         self.open_block(BlockKind::Function, at);
         self.names.open(ScopeKind::Function);
         if let Some(block) = self.blocks.last_mut() {
             block.outer_scope = outer;
             block.is_async = keyword > at;
+            block.around.is_test |= is_test;
+            block.untyped = untyped;
             block.size = Some(Size {
                 name,
                 lines_before: self.lines,
@@ -91,6 +100,7 @@ impl Analysis<'_> {
             if self.code(at).is(b':') {
                 let end = self.end_of_part(at + 1, close, b",=");
                 self.walk(at + 1, end, Mode::Annotation);
+                self.check_unions(at + 1, end);
                 at = end;
             }
             if self.code(at).is(b'=') {
@@ -102,6 +112,21 @@ impl Analysis<'_> {
                 at = end;
             }
         }
+    }
+
+    /// The arguments of the call that opens here.
+    pub(super) fn parts_of_call(&self, open: usize) -> Vec<Range<usize>> {
+        let close = self.brackets.close_of(open);
+        let mut arguments = Vec::new();
+        let mut at = open + 1;
+        while at < close {
+            let end = self.end_of_part(at, close, b",");
+            if end > at {
+                arguments.push(at..end);
+            }
+            at = end + 1;
+        }
+        arguments
     }
 
     pub(super) fn end_of_part(&self, from: usize, end: usize, stops: &[u8]) -> usize {
@@ -126,6 +151,11 @@ impl Analysis<'_> {
     pub(super) fn class(&mut self, at: usize, outline: &Outline) {
         let name = at + 1;
         self.is_registered = false;
+        self.cache = None;
+        let is_enum = (name + 1..outline.end).any(|index| {
+            let base = self.text(index);
+            base.ends_with("Enum") || base.ends_with("Flag")
+        });
         let outer = self.names.current;
         let mut bases = name + 1;
         if self.code(bases).is(b'[') {
@@ -138,6 +168,7 @@ impl Analysis<'_> {
         self.open_block(BlockKind::Class, at);
         self.names.open(ScopeKind::Class);
         if let Some(block) = self.blocks.last_mut() {
+            block.is_enum = is_enum;
             block.outer_scope = outer;
         }
     }

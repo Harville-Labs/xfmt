@@ -221,4 +221,5 @@ words! {
     CONSOLE "console" IMPLEMENTS "implements" EXPECT "expect" SOME "some" EVERY "every" FIND "find" FIND_INDEX "findIndex"
     FUN "fun" FUNC "func" IMPL "impl" IT "it" LOG "log" NULLPTR "nullptr" REQUESTS "requests" TIMEOUT "timeout"
     ALLOW "allow"
+    SUBPROCESS "subprocess" EXTRACT "extract" EXTRACTALL "extractall"
 }

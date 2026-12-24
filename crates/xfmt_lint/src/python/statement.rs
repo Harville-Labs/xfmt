@@ -8,6 +8,7 @@ use super::{
     Analysis,
     blocks::{BlockKind, Ending, Guarded, Handler},
     expression::Mode,
+    handlers::Caught,
     names::{BindingKind, Use},
     outline::Outline,
 };
@@ -55,6 +56,7 @@ impl Analysis<'_> {
             word::RETURN | word::RAISE | word::BREAK | word::CONTINUE => self.leave(at, code, end),
             word::ASSERT => {
                 self.check_tuple_condition(at, end);
+                self.check_assert(at, end);
                 self.walk(at + 1, end, Mode::Load);
             }
             word::DEL => {
@@ -64,6 +66,7 @@ impl Analysis<'_> {
             _ if code.is(b'@') => {
                 self.is_overload =
                     was_overload || (at..end).any(|index| self.text(index).ends_with("overload"));
+                self.note_cache(at, end);
                 self.is_registered |= (at..end).any(|index| self.code(index).is_any(b".("));
                 self.walk(at + 1, end, Mode::Load);
             }
@@ -104,6 +107,12 @@ impl Analysis<'_> {
             }
             if let Some(size) = block.size {
                 self.check_length(size);
+            }
+            if let Some(untyped) = &block.untyped {
+                self.check_signature(untyped);
+            }
+            if let Some(except) = block.except {
+                self.check_broad_catch(except, &block.caught);
             }
             if let Some(handler) = block.handler {
                 self.close_handler(handler);
@@ -172,6 +181,9 @@ impl Analysis<'_> {
     fn branch(&mut self, kind: BlockKind, at: usize, outline: &Outline) {
         let end = outline.end;
         self.open_block(kind, at);
+        if kind == BlockKind::Loop && self.is_endless_loop(at, end) {
+            self.serve();
+        }
         self.count_nesting(at);
         self.check_tuple_condition(at, end);
         self.check_condition(at, outline);
@@ -240,8 +252,13 @@ impl Analysis<'_> {
             self.names
                 .bind(code, alias + 1, BindingKind::Other, self.block_id());
         }
+        let caught = Caught {
+            is_broad: self.is_broad(at, types_end),
+            ..Caught::default()
+        };
         if let Some(block) = self.blocks.last_mut() {
             (block.guarded, block.handler) = (guarded, handler);
+            (block.except, block.caught) = (Some(at), caught);
         }
     }
 
@@ -281,6 +298,10 @@ impl Analysis<'_> {
         }
         if code == word::RAISE {
             self.check_raised_text(at, end);
+            self.check_cause(at, end);
+            self.pass_error_on();
+        } else if self.returns_value(at, end) {
+            self.note_returned_value();
         }
         self.walk(at + 1, end, Mode::Load);
         if let Some(block) = self.blocks.last_mut()
@@ -354,6 +375,7 @@ impl Analysis<'_> {
         };
         self.walk(at, colon, Mode::Store(kind));
         self.walk(colon + 1, value, Mode::Annotation);
+        self.check_unions(colon + 1, value);
         if value < outline.end {
             let is_alias = (colon..value).any(|index| self.code(index) == word::TYPE_ALIAS);
             let mode = if is_alias {

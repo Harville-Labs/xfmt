@@ -212,7 +212,10 @@ impl Analysis<'_> {
                     scope: self.names.current,
                 };
             }
-            word::YIELD => self.yields += 1,
+            word::YIELD => {
+                self.yields += 1;
+                self.note_returned_value();
+            }
             word::IS => self.check_identity(index, from),
             word::NOT => self.check_negation(index),
             word::AND | word::OR => self.check_same_operand(index, from, to),

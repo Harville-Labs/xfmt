@@ -1,5 +1,7 @@
 use std::ops::Range;
 
+use super::{handlers::Caught, signatures::Untyped};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum BlockKind {
     Module,
@@ -39,6 +41,23 @@ pub(super) struct Block {
     pub(super) mutation: Option<usize>,
     /// Where a function starts, for its length.
     pub(super) size: Option<Size>,
+    pub(super) around: Around,
+    /// The `except` that opens the block.
+    pub(super) except: Option<usize>,
+    pub(super) caught: Caught,
+    pub(super) is_enum: bool,
+    pub(super) untyped: Option<Box<Untyped>>,
+}
+
+/// What the lines of a block are inside of, by the place in the list of blocks. A function starts
+/// anew, but stays in its test.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct Around {
+    pub(super) function: Option<usize>,
+    pub(super) handler: Option<usize>,
+    pub(super) is_test: bool,
+    /// Whether a loop around the block runs for as long as the program does.
+    pub(super) is_served: bool,
 }
 
 /// The tokens of the innermost loop around a block. Empty ranges mean that there is none.
@@ -89,11 +108,36 @@ impl Block {
             looping: Looping::default(),
             mutation: None,
             size: None,
+            around: Around::default(),
+            except: None,
+            caught: Caught::default(),
+            is_enum: false,
+            untyped: None,
         }
     }
 
-    pub(super) fn child(&self, kind: BlockKind, header_indent: usize, id: u32) -> Self {
+    /// A block inside this one, which will be at `index` in the list of blocks.
+    pub(super) fn child(
+        &self,
+        kind: BlockKind,
+        header_indent: usize,
+        id: u32,
+        index: usize,
+    ) -> Self {
         let starts_function = matches!(kind, BlockKind::Function | BlockKind::Class);
+        let mut around = Around {
+            is_test: self.around.is_test,
+            ..if starts_function {
+                Around::default()
+            } else {
+                self.around
+            }
+        };
+        match kind {
+            BlockKind::Function => around.function = Some(index),
+            BlockKind::Except => around.handler = Some(index),
+            _ => {}
+        }
         Self {
             kind,
             header_indent,
@@ -110,6 +154,7 @@ impl Block {
             } else {
                 self.looping.clone()
             },
+            around,
             ..Self::module()
         }
     }

@@ -4,6 +4,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use memchr::memmem;
+
+const SCRIPT_KEY: &[u8] = b"\n# requires-python";
 const PROJECT_MARKERS: &[&str] = &["pyproject.toml", ".git"];
 
 /// What the folders around a file say about its imports. Answers are kept, since a run asks about
@@ -16,6 +19,8 @@ pub(crate) struct Project {
     current: PathBuf,
     folders: HashMap<PathBuf, Folder>,
     roots: HashMap<PathBuf, Root>,
+    /// The oldest Python that each project runs on.
+    versions: HashMap<PathBuf, Option<u32>>,
 }
 
 /// The modules that a project's root and `src` folders hold.
@@ -74,6 +79,24 @@ impl Project {
         is_owned
     }
 
+    /// The oldest minor version of Python 3 that the project of a file runs on, if it says so.
+    pub(crate) fn oldest_python(&mut self, file: &Path) -> Option<u32> {
+        self.enter(file.parent().unwrap_or(Path::new("")));
+        let root = &self.folder.root;
+        if let Some(&known) = self.versions.get(root) {
+            return known;
+        }
+        let settings = fs::read_to_string(root.join("pyproject.toml")).unwrap_or_default();
+        let oldest = settings.lines().find_map(|line| {
+            let (key, value) = line.split_once('=')?;
+            matches!(key.trim(), "requires-python" | "python")
+                .then(|| oldest_allowed(value))
+                .flatten()
+        });
+        self.versions.insert(root.clone(), oldest);
+        oldest
+    }
+
     /// Whether the folder of a file is a Python package.
     pub(crate) fn has_package(&mut self, file: &Path) -> bool {
         self.enter(file.parent().unwrap_or(Path::new("")));
@@ -91,6 +114,28 @@ impl Project {
         }
         self.folder = self.folders.get(folder).cloned().unwrap_or_default();
     }
+}
+
+/// The oldest Python that a script names in its own metadata.
+pub(crate) fn oldest_for_script(source: &[u8]) -> Option<u32> {
+    let at = memmem::find(source, SCRIPT_KEY)? + SCRIPT_KEY.len();
+    let line = source[at..].split(|&byte| byte == b'\n').next()?;
+    let (_, value) = std::str::from_utf8(line).ok()?.split_once('=')?;
+    oldest_allowed(value)
+}
+
+/// The minor version in a text such as `">=3.10,<4"`.
+fn oldest_allowed(versions: &str) -> Option<u32> {
+    versions.split(',').find_map(|part| {
+        let part =
+            part.trim_matches(|letter: char| letter.is_whitespace() || "\"'".contains(letter));
+        let version = part.trim_start_matches(['>', '=', '~', '^']);
+        let minor = version.trim_start().strip_prefix("3.")?;
+        let digits = minor
+            .split(|letter: char| !letter.is_ascii_digit())
+            .next()?;
+        digits.parse().ok()
+    })
 }
 
 fn read(folder: &Path) -> Folder {

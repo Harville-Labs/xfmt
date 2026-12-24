@@ -25,6 +25,8 @@ mod python_imports;
 mod python_mistakes;
 mod python_names;
 mod python_statements;
+mod python_strict;
+mod python_unions;
 mod rust_mistakes;
 mod secrets;
 mod security;
