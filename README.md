@@ -41,7 +41,7 @@ cargo install xfmt --locked
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: Harville-Labs/xfmt@v0.4.0
+- uses: Harville-Labs/xfmt@v0.5.0
 ```
 
 ## Speed
