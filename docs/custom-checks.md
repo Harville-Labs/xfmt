@@ -179,6 +179,12 @@ exit "$status"
 
 A command has no `bad` and `good`, so try it on a file that breaks the rule.
 
+### What belongs in a check
+
+A check reads code. A type checker, a dependency audit or a script that compares files all fit.
+
+Don't run your tests as a check. They run your code, take longer, and would then run at every commit and again in CI. Give them their own command and their own CI job. [xpt](https://harville-labs.github.io/xpt/) runs the tests of a repository in Python, TypeScript, Go and Rust with one command, `xpt test`.
+
 ### Repair files
 
 `fix` lets a formatter for a language that xfmt doesn't format, such as Swift, run as part of `xfmt .`:
