@@ -1,5 +1,6 @@
 mod banned;
 mod cases;
+mod causes;
 mod code;
 mod comment;
 mod compiler;
@@ -186,6 +187,7 @@ impl Linter {
                 summary.results.dropped = dropped;
             }
         }
+        security::allow_breach_checks(source, findings);
         self.secrets.check(path, source, findings);
         findings.sort_by_key(|finding| finding.offset);
     }
@@ -212,7 +214,7 @@ impl Linter {
             spans,
             line: &LastLine::default(),
         };
-        shape::check(syntax, source, &self.tokens, findings);
+        shape::check(path, syntax, source, &self.tokens, findings);
         security::check(path, syntax, source, &self.tokens, findings);
         let pins = infra::Pins {
             by_hash: self.pins_by_hash,

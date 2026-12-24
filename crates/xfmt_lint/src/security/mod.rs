@@ -3,7 +3,9 @@ mod evaluate;
 mod hash;
 mod load;
 mod markup;
+mod native;
 mod pieces;
+mod python_hash;
 mod random;
 mod secret;
 mod shell;
@@ -11,8 +13,9 @@ mod sql;
 mod tls;
 mod value;
 
+pub(crate) use hash::{WEAK_HASH, allow_breach_checks};
 pub(crate) use markup::check_raw_tags;
-pub(crate) use random::names_secret;
+pub(crate) use random::names_credential;
 pub(crate) use sql::{follows_comparison, is_query, names_sql};
 
 use std::ops::Range;
@@ -99,7 +102,9 @@ impl<'a> Scan<'a> {
         self.check_tls(index, code);
         self.check_markup(index, code);
         self.check_random(index, code);
+        self.check_native_random(index, code);
         self.check_hash(index, code);
+        self.check_python_hash(index, code);
     }
 
     fn code(&self, index: usize) -> Code {

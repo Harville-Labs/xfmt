@@ -2,16 +2,21 @@
 
 mod built;
 mod calls;
+mod causes;
 mod conditions;
 mod dropped;
 mod errors;
+mod extract;
 mod flow;
 mod formats;
 mod graph;
+mod hashes;
 mod locks;
 mod names;
 mod needs;
 mod paths;
+mod processes;
+mod random;
 mod scopes;
 mod security;
 mod sizes;
@@ -85,6 +90,8 @@ struct Check<'a> {
     /// What each name in the current function was last set to.
     values: WordMap<'a, Id>,
     needs: Needs,
+    checks_entries: OnceCell<bool>,
+    kills: OnceCell<bool>,
     findings: &'a mut Vec<Finding>,
 }
 
@@ -123,6 +130,8 @@ impl Go {
             function_source: "",
             values: WordMap::default(),
             needs: Needs::default(),
+            checks_entries: OnceCell::new(),
+            kills: OnceCell::new(),
             findings,
         };
         for &declaration in file.tree.items(file.tree.declarations) {
@@ -176,6 +185,8 @@ impl<'a> Check<'a> {
         self.function_source = "";
         self.values.clear();
         self.needs.clear();
+        self.checks_entries.take();
+        self.kills.take();
         let Node::Method {
             name,
             receiver,
@@ -223,14 +234,19 @@ impl<'a> Check<'a> {
                     self.check_test_branch(id, &call);
                     self.check_printing(id, &call);
                     self.check_commands(&call);
+                    self.check_hashed_secret(id, &call);
+                    self.check_entry_path(id, &call);
+                    self.check_wrapped_error(id, &call);
                     self.check_panic(step, &call);
                 }
             }
             Node::Assign { left, right, .. } => {
                 self.check_self_assignment(id, left, right);
                 self.check_tls_field(id, left, right);
+                self.check_random_value(left, right);
                 self.note_values(left, right);
             }
+            Node::Expression(value) => self.check_process(value),
             Node::Go(call) => self.check_wait_group(call),
             Node::Binary {
                 left,

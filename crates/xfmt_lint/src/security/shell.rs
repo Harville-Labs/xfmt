@@ -16,7 +16,6 @@ use super::{
 const PYTHON: &str = "This builds a shell command from a value, so the value can run any command. Pass a list and drop `shell=True`: `subprocess.run([\"git\", \"clone\", url])`.";
 const NODE: &str = "This builds a shell command from a value, so the value can run any command. Use `execFile(\"git\", [\"clone\", url])`, which starts no shell.";
 const RUST: &str = "This builds a shell command from a value, so the value can run any command. Start the program itself: `Command::new(\"git\").arg(\"clone\").arg(url)`.";
-const C: &str = "This builds a shell command from a value, so the value can run any command. Use `posix_spawn` or `execvp` with a list of arguments.";
 const SHELLS: &[&[u8]] = &[
     b"sh",
     b"bash",
@@ -27,7 +26,6 @@ const SHELLS: &[&[u8]] = &[
     b"cmd",
     b"cmd.exe",
 ];
-const FARTHEST_WRITE: usize = 512;
 
 impl Scan<'_> {
     pub(super) fn check_shell(&mut self, index: usize, code: Code) {
@@ -220,40 +218,10 @@ impl Scan<'_> {
                 .literal(program.start)
                 .is_some_and(|text| SHELLS.contains(&text))
     }
-
-    /// Finds `system(buffer)` after `snprintf(buffer, ...)` put a string into the buffer.
-    fn check_c_command(&mut self, index: usize, code: Code) {
-        if !matches!(code, word::SYSTEM | word::POPEN) || self.previous(index).is(b'.') {
-            return;
-        }
-        let Some(command) = self.first_argument(index + 1) else {
-            return;
-        };
-        if command.len() != 1 || !self.code(command.start).is_word() {
-            return;
-        }
-        let buffer = self.text(command.start);
-        let write = (index.saturating_sub(FARTHEST_WRITE)..index)
-            .rev()
-            .take_while(|&at| !(self.code(at).is(b'}') && self.tokens[at].indent(self.source) == 0))
-            .find(|&at| self.text(at) == buffer && self.previous(at).is(b'('));
-        let Some(write) = write else {
-            return;
-        };
-        let is_print = write > 1 && matches!(self.code(write - 2), word::SPRINTF | word::SNPRINTF);
-        let splices_text = is_print
-            && self.arguments(write - 1).iter().any(|argument| {
-                self.literal(argument.value.start)
-                    .is_some_and(|format| memmem::find(format, b"%s").is_some())
-            });
-        if splices_text {
-            self.report(Rule::ShellInjection, command.start, C);
-        }
-    }
 }
 
 /// Whether a value is a whole command by its name, which a helper is meant to run.
-fn is_command(name: &[u8]) -> bool {
+pub(super) fn is_command(name: &[u8]) -> bool {
     let name = name.to_ascii_lowercase();
     [&b"cmd"[..], b"command", b"commandstring"]
         .iter()

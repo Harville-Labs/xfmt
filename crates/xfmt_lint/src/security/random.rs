@@ -5,7 +5,7 @@ use crate::{
     code::{Code, word},
 };
 
-use super::{Language, Scan, hash::simplified};
+use super::{Language, Scan, python_hash::simplified};
 
 const PYTHON: &str = "`random` is predictable, so an attacker can guess this secret. Use `secrets.token_urlsafe()` or `secrets.choice(...)`.";
 const NODE: &str = "`Math.random` is predictable, so an attacker can guess this secret. Use `crypto.randomUUID()` or `crypto.getRandomValues(...)`.";
@@ -180,6 +180,17 @@ impl Scan<'_> {
         }
         false
     }
+}
+
+/// Whether a name is that of something that lets a person in. A `token` may also be a word that a
+/// parser reads, so this only suits a name that holds a random number or a hash.
+pub(crate) fn names_credential(name: &[u8]) -> bool {
+    let is_end = |end: &str| {
+        let start = name.len().saturating_sub(end.len());
+        name[start..].eq_ignore_ascii_case(end.as_bytes())
+    };
+    let ends = ["token", "sessionid", "session_id", "passphrase"];
+    ends.into_iter().any(is_end) || names_secret(name)
 }
 
 pub(crate) fn names_secret(name: &[u8]) -> bool {

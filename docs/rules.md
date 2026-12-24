@@ -17,10 +17,10 @@ Every rule is on unless its line names a setting, and each finding says how to f
 | `swallowed-error` | Python, TypeScript, C++, Go, Java, Kotlin, C#, Swift | An error that is caught and dropped. In Python, Java, Kotlin and C#, also any error in a longer `try` that is replaced by an empty value such as `None` or `[]`, with no log and no comment. In Swift, also `try? save()` on a line of its own, unless it cleans up, and a `Task` whose error nobody can see |
 | `hidden-failure` | Python, TypeScript, Java, Kotlin, C#, Swift | Any error that is logged as an error and then replaced by an empty value such as `[]`, so that the caller takes a failure for an answer. `None` or `null` counts when the function also returns it for another reason. A comment that explains it, or a name such as `safe_load`, keeps it silent |
 | `broad-catch` | Python | `except:` without the name of an error, and `except Exception` or `except BaseException` [that goes on as if it had expected the error](#broad-handlers) |
-| `lost-cause` | Python | A new error raised in an `except` without `from error` or `from None`. An error that ends the program, such as `SystemExit` or `typer.Exit`, is fine |
-| `unchecked-process` | Python | `subprocess.run(...)` without `check=` when nothing looks at its `returncode`, also if only its output is read, and `subprocess.call(...)` on a line of its own. `check=False` says that a failure is fine |
-| `unsafe-assert` | Python | `assert` outside tests, because `python -O` removes it. This includes an `assert` that only tells a type checker what a value is, since an `if` with a `raise` does that too |
+| `unsafe-assert` | Python, C, C++ | In Python, `assert` outside tests, because `python -O` removes it. This includes one that only tells a type checker what a value is, since an `if` with a `raise` does that too. In C and C++, only an `assert` that changes something, such as `assert(n++ < 4)`, which a release build with `NDEBUG` leaves out |
 | `ignored-failure` | Shell, GitHub Actions, Dockerfiles, `package.json` | A test, linter, build or install [whose failure is dropped](#ignored-failures), as in `npm test \|\| true` |
+| `lost-cause` | Python, Rust, C++, Go, Java, Kotlin, C#, Swift | An error that takes the place of another one and [says nothing about it](#lost-causes). In Python, a new error raised in an `except` without `from error` or `from None`, unless it ends the program, such as `SystemExit` or `typer.Exit` |
+| `unchecked-process` | Python, Rust, Go, Swift | A command whose exit status nobody reads: `subprocess.run(...)` without `check=` when nothing looks at its `returncode`, `Command::new("git").status()?;`, `cmd.Run()` on a line of its own, or `waitUntilExit()` without `terminationStatus`. In Rust, also `output.stdout` without a look at `output.status` |
 | `placeholder` | TypeScript, Rust, C++, Go, Java, Kotlin, C#, Swift | `todo!()`, or an error that says "not implemented" |
 | `debug` | Python, TypeScript, Rust, Go, Swift | `breakpoint()`, `console.log`, `debugger`, `dbg!`, `println(...)` in Go, or `debugPrint(...)` and `dump(...)` in Swift |
 | `skipped-test` | Python, TypeScript, Rust, Go, Swift | A test that is always skipped, `t.Skip()` without a reason in Go, `.disabled()` or `throw XCTSkip()` without one in Swift, or `it.only` |
@@ -65,6 +65,15 @@ Lints about style, tests, macros, bindings to other languages, and files that sa
 
 It also reports `git commit --no-verify`, `npm install --force` and `--legacy-peer-deps`, `pip install --break-system-packages` outside a Dockerfile, `--exit-zero`, and `--passWithNoTests`. Commands that may well fail, such as `grep`, `rm` and `docker rm`, are left alone.
 
+### Lost causes
+
+`lost-cause` reports:
+
+- In Go, `fmt.Errorf("read: %v", err)`, which copies the text of an error but not the error. Write `%w`, or `err.Error()` if callers must not depend on it. Also `if err != nil { return errors.New("read failed") }` after a call to a file, a server, a program or a JSON decoder.
+- In Rust, `.map_err(|_| ...)` on the error of a file, a socket, a command, or a parser such as `serde_json`. Errors that only say yes or no, such as those of `parse`, `try_into` and cryptography, are left out.
+- In Swift, a `catch` for every error that throws its own and never mentions `error`, unless it only opens or signs something.
+- In Java, Kotlin, C# and C++, a `catch` that throws a new exception without the caught one. In C++, `e.what()` in the message is enough.
+
 ## Security
 
 | Rule | Languages | What it reports |
@@ -77,9 +86,9 @@ It also reports `git commit --no-verify`, `npm install --force` and `--legacy-pe
 | `raw-html` | TypeScript, Svelte | A name, a message or other text put into a page as HTML |
 | `secret` | All | A private key, or a key for AWS, GitHub, Anthropic, OpenAI, Slack or Stripe. In a Dockerfile, also a password, token or key in `ENV` or `ARG`, which stays in the image. In Terraform, also one written into a setting or the default of a variable. The message never shows it. |
 | `predictable-file` | Python, C, C++, Go | A temporary file with a name that others can guess |
-| `weak-random` | Python, TypeScript, Go | A password or token made with a predictable generator. In Python, also one that a function such as `make_password` returns |
-| `weak-hash` | Python | MD5 or SHA-1 of a password, token or other secret, or as a signature. It goes by the names. A checksum, a cache key and `usedforsecurity=False` are fine |
-| `unsafe-extract` | Python | `extractall` or `extract` on a tar file without `filter=`, unless the project needs [Python 3.14](#the-version-of-python) or newer |
+| `weak-random` | Python, TypeScript, Go, Rust, C, C++ | A password or token made with a predictable generator, such as `math/rand`, `fastrand`, `rand()` or `std::mt19937`. In Python, also one that a function such as `make_password` returns |
+| `weak-hash` | Python, Go, Rust, C, C++, Swift | MD5 or SHA-1 of a password, a token or another secret, or as a signature. It goes by the names. A checksum, a cache key, an HMAC, `usedforsecurity=False` and a question to Have I Been Pwned are fine |
+| `unsafe-extract` | Python, Go | In Python, `extractall` or `extract` on a tar file without `filter=`, unless the project needs [Python 3.14](#the-version-of-python) or newer. In Go, the name of an entry in a tar or zip archive that becomes a path without a check such as `filepath.IsLocal`, or `os.Root` |
 
 All of these but `secret` skip tests, examples and benchmarks.
 

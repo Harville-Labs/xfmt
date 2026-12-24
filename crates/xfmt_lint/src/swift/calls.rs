@@ -16,6 +16,8 @@ const ENVIRONMENT: &str = "Read environment variables in one place, such as `Con
 impl Check<'_> {
     pub(super) fn check_call(&mut self, id: Id) {
         self.check_assertion(id);
+        self.check_process(id);
+        self.check_hashed_secret(id);
         let Some(callee) = self.tree.nodes(id).next() else {
             return;
         };

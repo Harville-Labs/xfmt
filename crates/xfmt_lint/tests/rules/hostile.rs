@@ -7,7 +7,7 @@ use crate::{
 
 const LIMIT: Duration = Duration::from_secs(5);
 
-fn finishes(path: &str, source: &str) {
+pub fn finishes(path: &str, source: &str) {
     let start = Instant::now();
     findings(path, source);
     let taken = start.elapsed();
