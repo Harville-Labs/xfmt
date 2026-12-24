@@ -1,4 +1,5 @@
 mod authored;
+mod causes;
 mod check;
 mod config;
 mod design;
@@ -73,11 +74,14 @@ struct Arguments {
     /// Don't run the commands that `xfmt.toml` lists as checks, for code you don't trust
     #[arg(long)]
     no_scripts: bool,
+    /// Print each error of a type checker, even if many have one cause
+    #[arg(long)]
+    no_groups: bool,
     /// Print the licenses of xfmt and of the code it builds on
     #[arg(long)]
     licenses: bool,
     /// Serve an editor over stdin and stdout with the Language Server Protocol
-    #[arg(long, conflicts_with_all = ["paths", "check", "safety_comments", "no_scripts", "only", "skip"])]
+    #[arg(long, conflicts_with_all = ["paths", "check", "safety_comments", "no_scripts", "no_groups", "only", "skip"])]
     lsp: bool,
 }
 
@@ -190,7 +194,13 @@ fn main() -> ExitCode {
             if runs_scripts && mode == Mode::Write {
                 scripts::fix(&mut found, &config, &is_wanted);
             }
-            scripts::check(&mut found, &config, runs_scripts, &is_wanted);
+            scripts::check(
+                &mut found,
+                &config,
+                runs_scripts,
+                !arguments.no_groups,
+                &is_wanted,
+            );
         } else {
             found.lines.clear();
         }

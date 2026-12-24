@@ -11,19 +11,22 @@ use std::{
 };
 
 use ignore::WalkBuilder;
-use xfmt_lint::Rule;
+use xfmt_lint::{Rule, Spot};
 
 use crate::{
     Report,
+    causes::{self, Group},
     check::{Check, Kind, Program},
     config::{self, Config},
     file::{FORMAT, Line},
-    places,
+    places::{self, Place},
 };
 
 const LONGEST_OUTPUT: u64 = 1 << 20;
 /// How much to print of an output that names no places.
 const MOST_LINES: usize = 20;
+/// How many places to name of errors with one cause.
+const MOST_PLACES: usize = 3;
 /// What a shell returns for a program that it can't start.
 const NOT_EXECUTABLE: i32 = 126;
 const NOT_FOUND: i32 = 127;
@@ -36,6 +39,7 @@ pub(crate) fn check(
     report: &mut Report,
     config: &Config,
     runs_scripts: bool,
+    groups: bool,
     is_wanted: &dyn Fn(&str) -> bool,
 ) {
     let mut found = Found::default();
@@ -43,7 +47,7 @@ pub(crate) fn check(
         note_stale(&mut found, config);
     }
     if runs_scripts && let Some(root) = config.root() {
-        run(report, &mut found, config, root, is_wanted);
+        run(report, &mut found, config, root, groups, is_wanted);
     }
     add(report, found);
 }
@@ -91,6 +95,7 @@ fn run(
     found: &mut Found,
     config: &Config,
     root: &Path,
+    groups: bool,
     is_wanted: &dyn Fn(&str) -> bool,
 ) {
     let scripts = started(config, is_wanted).map(|(check, program, _)| (check, program));
@@ -108,7 +113,14 @@ fn run(
     for (check, program, result) in results {
         match result {
             Ok(None) => {}
-            Ok(Some(output)) => read(found, config, root, check, program, &output),
+            Ok(Some(output)) => {
+                let places = places::read(&output, root, &root.join(&program.folder));
+                if places.is_empty() {
+                    note_output(found, config, check, program, &output);
+                } else {
+                    note_places(found, config, root, check, places, groups);
+                }
+            }
             Err(problem) => fail(report, root, check, &problem),
         }
     }
@@ -169,49 +181,111 @@ fn has_unread_file(check: &Check, config: &Config) -> bool {
     })
 }
 
-fn read(
+/// Reports a check that failed without naming a place.
+fn note_output(found: &mut Found, config: &Config, check: &Check, program: &Program, output: &str) {
+    let settings = Path::new(config::FILE_NAME);
+    let shown = config.shown(settings);
+    let shown = shown.unwrap_or_else(|| settings.to_owned());
+    let output: String = output
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .take(MOST_LINES)
+        .map(|line| format!("\n    {}", line.trim_end()))
+        .collect();
+    let message = if check.message.is_empty() {
+        format!("`{}` failed.", program.name())
+    } else {
+        check.message.clone()
+    };
+    let line = line(check, check.spot, format!("{message}{output}"));
+    found.entry(shown).or_default().push(line);
+}
+
+fn note_places(
     found: &mut Found,
     config: &Config,
     root: &Path,
     check: &Check,
-    program: &Program,
-    output: &str,
+    mut places: Vec<Place>,
+    groups: bool,
 ) {
-    let places = places::read(output, root, &root.join(&program.folder));
-    let line = |spot, message: String| Line {
+    places.retain(|place| !check.allows(&place.path) && config.shown(&place.path).is_some());
+    let mut add = |path: &Path, spot, message: &str| {
+        let message = format!("{} {message}", check.message);
+        let line = line(check, spot, message.trim().to_owned());
+        let shown = config.shown(path).unwrap_or_default();
+        found.entry(shown).or_default().push(line);
+    };
+    let (groups, places) = if groups {
+        causes::group(places, root)
+    } else {
+        (Vec::new(), places)
+    };
+    for place in places {
+        add(&place.path, place.spot, &place.message);
+    }
+    for group in &groups {
+        let first = &group.errors[0];
+        let declared = group.declared.as_ref();
+        let cause = declared.filter(|(path, _)| {
+            group.is_callee && !check.allows(path) && config.shown(path).is_some()
+        });
+        let (path, spot) = cause.map_or((&first.path, first.spot), |(path, spot)| (path, *spot));
+        add(path, spot, &explain(group, cause.is_some(), config, check));
+    }
+    if !groups.is_empty() {
+        for lines in found.values_mut() {
+            lines.sort_by_key(|line| line.spot);
+        }
+    }
+}
+
+/// Says how many errors a group stands for, where they are, and what the first one is.
+fn explain(group: &Group, is_at_cause: bool, config: &Config, check: &Check) -> String {
+    let shown = |path: &Path, spot: Spot| {
+        let path = config.shown(path).unwrap_or_else(|| path.to_owned());
+        format!("{}:{}:{}", path.display(), spot.line, spot.column)
+    };
+    let (count, name) = (group.errors.len(), &group.name);
+    let first = &group.errors[0];
+    let mut others = group.errors.iter();
+    let start = match &group.declared {
+        _ if is_at_cause => format!("{count} errors with {name}, which is declared here, at "),
+        Some((path, spot)) => {
+            others.next();
+            format!(
+                "{count} errors with {name}, declared at {}. Also at ",
+                shown(path, *spot)
+            )
+        }
+        None => {
+            others.next();
+            format!("{count} errors with {name}. Also at ")
+        }
+    };
+    let left = others.len().saturating_sub(MOST_PLACES);
+    let places: Vec<_> = others
+        .take(MOST_PLACES)
+        .map(|place| shown(&place.path, place.spot))
+        .collect();
+    let more = if left > 0 {
+        format!(" and {left} more")
+    } else {
+        String::new()
+    };
+    format!(
+        "{start}{}{more} (`xfmt --only {} --no-groups` lists all): {}",
+        places.join(", "),
+        check.name,
+        first.text()
+    )
+}
+
+fn line(check: &Check, spot: Spot, message: String) -> Line {
+    Line {
         spot,
         rule: check.name.clone().into(),
         message: message.into(),
-    };
-    if places.is_empty() {
-        let settings = Path::new(config::FILE_NAME);
-        let shown = config.shown(settings);
-        let shown = shown.unwrap_or_else(|| settings.to_owned());
-        let output: String = output
-            .lines()
-            .filter(|line| !line.trim().is_empty())
-            .take(MOST_LINES)
-            .map(|line| format!("\n    {}", line.trim_end()))
-            .collect();
-        let message = if check.message.is_empty() {
-            format!("`{}` failed.", program.name())
-        } else {
-            check.message.clone()
-        };
-        let line = line(check.spot, format!("{message}{output}"));
-        found.entry(shown).or_default().push(line);
-        return;
-    }
-    for place in places {
-        if check.allows(&place.path) {
-            continue;
-        }
-        let Some(shown) = config.shown(&place.path) else {
-            continue;
-        };
-        let message = format!("{} {}", check.message, place.message);
-        let line = line(place.spot, message.trim().to_owned());
-        found.entry(shown).or_default().push(line);
     }
 }
 
