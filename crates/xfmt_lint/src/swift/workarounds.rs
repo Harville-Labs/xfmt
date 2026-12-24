@@ -85,7 +85,11 @@ impl Check<'_> {
                     Node::ForStmt | Node::WhileStmt | Node::RepeatStmt
                 )
             });
-        if !in_loop && !is_about_time("", self.source_of(function)) {
+        let source = self.source_of(function);
+        let name = source
+            .split_once("func ")
+            .and_then(|(_, rest)| rest.split('(').next());
+        if !in_loop && !is_about_time(name.unwrap_or_default(), source) {
             self.report(Rule::FixedWait, item, FIXED_WAIT);
         }
     }

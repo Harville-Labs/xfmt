@@ -7,7 +7,7 @@ use crate::{
     code::{Code, word},
 };
 
-use super::{FIXED_WAIT, Language, Reader};
+use super::{FIXED_WAIT, Language, Reader, native_wait::is_about_absence};
 
 /// The longest wait that only lets other tasks run, in seconds.
 const TURN: f64 = 0.005;
@@ -16,22 +16,6 @@ pub(super) const WAITS: &[&[u8]] = &[b"delay", b"setTimeout", b"sleep", b"waitFo
 /// Starts of names that wait for something to be over.
 const ENDS: &[&str] = &[
     "assert", "done", "end", "expect", "finish", "next", "settle", "until", "wait", "when",
-];
-/// Starts of words in the title of a test that something stays as it is.
-const ABSENCES: &[&str] = &[
-    "ignor",
-    "keep",
-    "never",
-    "once",
-    "only",
-    "prevent",
-    "refus",
-    "remain",
-    "skip",
-    "stay",
-    "still",
-    "unchanged",
-    "without",
 ];
 /// Parts of names in a test that is about time.
 const CLOCKS: &[&str] = &[
@@ -58,7 +42,7 @@ const CLOCKS: &[&str] = &[
 impl Reader<'_> {
     /// Checks for a wait of a fixed length that a check follows.
     pub(super) fn check_wait(&mut self, title: usize, body: Range<usize>) {
-        if !self.may_wait || self.is_about_absence(title) {
+        if !self.may_wait || is_about_absence(&String::from_utf8_lossy(self.text(title))) {
             return;
         }
         let mut is_about_time = None;
@@ -269,16 +253,6 @@ impl Reader<'_> {
         self.code(name + 1).is(b'=')
             && (wait..body.end.min(wait + LONGEST_PROMISE * 2))
                 .any(|at| self.code(at) == self.code(name) && !self.code(at + 1).is(b'.'))
-    }
-
-    /// Whether the title says that something doesn't happen, which only a wait can show.
-    fn is_about_absence(&self, title: usize) -> bool {
-        let title = String::from_utf8_lossy(self.text(title)).to_ascii_lowercase();
-        let mut words = title.split(|letter: char| !letter.is_ascii_alphanumeric());
-        title.contains("n't")
-            || words.any(|word| {
-                matches!(word, "no" | "not") || ABSENCES.iter().any(|start| word.starts_with(start))
-            })
     }
 
     /// Whether the title or the rest of the body says that the test is about time.

@@ -79,14 +79,51 @@ const TIMED_CODE: &[&str] = &[
     "ttl",
 ];
 
-/// Whether time is what a test is about, so that it has to pass.
+/// Starts of words in the title of a test that something stays as it is.
+const ABSENCES: &[&str] = &[
+    "ignor",
+    "keep",
+    "leave",
+    "neither",
+    "never",
+    "nothing",
+    "once",
+    "only",
+    "prevent",
+    "refus",
+    "remain",
+    "skip",
+    "stay",
+    "stop",
+    "still",
+    "unchanged",
+    "without",
+];
+
+/// Whether a title says that something doesn't happen, which only a wait can show.
+pub(super) fn is_about_absence(title: &str) -> bool {
+    let mut words = String::with_capacity(title.len() + 8);
+    for letter in title.chars() {
+        if letter.is_ascii_uppercase() {
+            words.push(' ');
+        }
+        words.push(letter.to_ascii_lowercase());
+    }
+    let mut parts = words.split(|letter: char| !letter.is_ascii_alphanumeric());
+    words.contains("n't")
+        || parts.any(|word| {
+            matches!(word, "no" | "not") || ABSENCES.iter().any(|start| word.starts_with(start))
+        })
+}
+
+/// Whether time has to pass, because a test is about time or about something that never happens.
 pub(crate) fn is_about_time(name: &str, body: &str) -> bool {
     let names = |text: &str, parts: &[&str]| {
         let text = text.to_ascii_lowercase();
         let has = |part: &&str| memmem::find(text.as_bytes(), part.as_bytes()).is_some();
         parts.iter().any(has)
     };
-    names(name, TIMES) || names(body, TIMED_CODE)
+    names(name, TIMES) || is_about_absence(name) || names(body, TIMED_CODE)
 }
 
 /// Whether a folder or file has a name about tests, such as `testenv` or `tests_and_kats`.

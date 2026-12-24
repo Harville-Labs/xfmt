@@ -152,6 +152,10 @@ fn a_rust_test_that_sleeps_before_it_checks() {
             format!("    cancel();\n{sleep}    assert_eq!(saved(), 1);\n"),
         ),
         (
+            "a_reader_that_stops_is_no_longer_served",
+            format!("{sleep}    assert_eq!(saved(), 1);\n"),
+        ),
+        (
             "saves",
             "    thread::sleep(Duration::from_millis(2));\n    assert_eq!(saved(), 1);\n"
                 .to_owned(),
@@ -182,7 +186,9 @@ fn a_go_test_that_sleeps_before_it_checks() {
     for body in [too_much, absence, received] {
         assert_silent("a_test.go", rule, &[&test("TestSaves", body)]);
     }
-    assert_silent("a_test.go", rule, &[&test("TestExpires", check)]);
+    for name in ["TestExpires", "TestDoesNotSaveTwice", "TestLeavesTheRest"] {
+        assert_silent("a_test.go", rule, &[&test(name, check)]);
+    }
 }
 
 #[test]
@@ -205,4 +211,6 @@ fn a_swift_test_that_sleeps_before_it_checks() {
     ] {
         assert_silent("Tests/A.swift", rule, &[&test(body)]);
     }
+    let once = test("    XCTAssertEqual(saved, 1)\n").replace("testSaves", "testSavesOnce");
+    assert_silent("Tests/A.swift", rule, &[&once]);
 }
