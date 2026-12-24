@@ -3,6 +3,7 @@
 mod bindings;
 mod fingerprint;
 mod go;
+mod imports;
 mod links;
 mod names;
 mod outline;
@@ -21,7 +22,8 @@ use crate::{
     token::{Token, Tokens},
 };
 
-pub use self::links::{Definition, Kind, Link, LinkKind, Links, Wanted};
+pub(crate) use self::go::each_import;
+pub use self::links::{Definition, Kind, Link, LinkKind, Links, Moment, Wanted};
 pub use self::names::{file_stems, name_hash, names_in};
 pub use self::results::{Callable, Dropped, Holder, Results};
 pub use self::terraform::{Address, Terraform};
@@ -96,6 +98,8 @@ pub struct Summary {
     /// Its functions, unless it is a sample, which can copy others.
     pub functions: Vec<Function>,
     pub links: Links,
+    /// What a Go or Rust file imports, if the linter was asked for it.
+    pub imports: Links,
     pub results: Results,
     pub terraform: Terraform,
     /// Whether a script lists its own packages in a comment at its top.
@@ -109,6 +113,7 @@ impl Summary {
         cut(&mut self.files);
         cut(&mut self.functions);
         self.links.cut();
+        self.imports.cut();
         self.results.cut();
         self.terraform.cut();
         self
@@ -128,6 +133,8 @@ pub(crate) struct Summarizer {
     names: Names,
     outline: Outline,
     fingerprints: Fingerprints,
+    /// Whether to note what Go and Rust files import.
+    pub(crate) reads_imports: bool,
 }
 
 /// One text and its tokens.
@@ -176,6 +183,9 @@ impl Summarizer {
             "Terraform" => terraform::read(script, &mut summary.terraform),
             "Go" => go::read(script, &tokens.list, &self.names, summary),
             _ => {}
+        }
+        if self.reads_imports {
+            summary.imports = imports::read(script, &tokens.list);
         }
         summary.mentions.extend(self.names.mentions());
         summary.files.append(&mut self.names.files);

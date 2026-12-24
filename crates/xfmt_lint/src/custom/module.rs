@@ -5,8 +5,7 @@ use std::path::{Component, Path};
 use memchr::memmem::Finder;
 
 use crate::{
-    code::word,
-    summary::{LinkKind, Links, Spot, name_hash},
+    summary::{LinkKind, Links, Spot, each_import, name_hash},
     token::Token,
 };
 
@@ -163,24 +162,12 @@ pub(super) fn find_in_go(
     tokens: &[Token],
     mut found: impl FnMut(usize),
 ) {
-    let mut is_import = false;
-    for token in tokens {
-        let code = token.code();
-        if token.starts_line() && code == word::IMPORT {
-            is_import = true;
-        } else if matches!(code, word::FUNC | word::TYPE | word::VAR | word::CONST) {
-            return;
-        } else if is_import && code.is_string() {
-            let text = String::from_utf8_lossy(token.text(source));
-            let from = text.trim_matches(['"', '`']);
-            if modules
-                .iter()
-                .any(|module| module.covers(split(from, false)))
-            {
-                found(token.start());
-            }
+    each_import(source, tokens, |start, from| {
+        let mut modules = modules.iter();
+        if modules.any(|module| module.covers(split(from, false))) {
+            found(start);
         }
-    }
+    });
 }
 
 /// Turns places back into offsets. It is quick if they are in order.

@@ -5,7 +5,7 @@ use crate::{
 
 use super::{
     Script, Spots, code_at,
-    links::{Kind, LinkKind, Links},
+    links::{Kind, LinkKind, Links, Moment},
     names::{Names, name_hash, short},
 };
 
@@ -69,6 +69,8 @@ struct Block {
     /// It is the body of a class that nothing else can have made plans for.
     is_plain_class: bool,
     is_optional: bool,
+    /// When the code in it runs, if that isn't when the code around it does.
+    moment: Option<Moment>,
     definition: Option<(usize, Kind)>,
 }
 
@@ -203,6 +205,7 @@ impl<'a> Reader<'a> {
             is_scope: false,
             is_plain_class: false,
             is_optional: false,
+            moment: None,
             definition: None,
         };
         match code {
@@ -212,6 +215,7 @@ impl<'a> Reader<'a> {
                     return;
                 }
                 block.is_scope = true;
+                block.moment = (code != word::CLASS).then_some(Moment::Later);
                 if !self.is_in_scope() {
                     self.links.exports.push(self.hash(keyword + 1));
                 }
@@ -232,6 +236,7 @@ impl<'a> Reader<'a> {
             word::IF | word::ELIF | word::WITH => {
                 block.is_optional =
                     self.closed_optional && code == word::ELIF || self.chooses(index);
+                block.moment = self.is_for_type_checkers(index).then_some(Moment::Never);
             }
             word::ELSE => block.is_optional = self.closed_optional,
             word::GLOBAL => {
@@ -306,6 +311,21 @@ impl<'a> Reader<'a> {
         true
     }
 
+    /// Whether a line is `if TYPE_CHECKING:`, perhaps with the module in front.
+    fn is_for_type_checkers(&self, index: usize) -> bool {
+        let last = index + if self.code(index + 2).is(b'.') { 3 } else { 1 };
+        self.text(last) == b"TYPE_CHECKING" && self.code(last + 1).is(b':')
+    }
+
+    fn moment(&self) -> Moment {
+        let moments = || self.blocks.iter().filter_map(|block| block.moment);
+        if moments().any(|moment| moment == Moment::Never) {
+            Moment::Never
+        } else {
+            moments().next().unwrap_or(Moment::Start)
+        }
+    }
+
     /// Whether a condition asks which modules there are.
     fn chooses(&self, index: usize) -> bool {
         let line = (index + 1..self.tokens.len()).take_while(|&at| !self.tokens[at].starts_line());
@@ -331,6 +351,7 @@ impl<'a> Reader<'a> {
 
     fn import(&mut self, index: usize) {
         let is_optional = self.blocks.iter().any(|block| block.is_optional);
+        let moment = self.moment();
         let mut at = index + 1;
         let is_from = self.code(index) == word::FROM;
         loop {
@@ -357,13 +378,14 @@ impl<'a> Reader<'a> {
                 } else {
                     LinkKind::Names
                 };
-                self.links.add(spot, kind, module, is_optional);
+                self.links.add(spot, kind, module, is_optional, moment);
                 if self.code(at) == word::IMPORT && !is_everything {
                     self.imported_names(at + 1);
                 }
                 return;
             }
-            self.links.add(spot, LinkKind::Module, module, is_optional);
+            self.links
+                .add(spot, LinkKind::Module, module, is_optional, moment);
             if self.code(at) == word::AS {
                 at += 2;
             }

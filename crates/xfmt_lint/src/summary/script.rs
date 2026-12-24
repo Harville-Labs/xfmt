@@ -6,7 +6,7 @@ use crate::{
 
 use super::{
     Script, Spots, code_at,
-    links::{Kind, LinkKind, Links},
+    links::{Kind, LinkKind, Links, Moment},
     names::{Names, short},
 };
 
@@ -128,11 +128,12 @@ impl<'a> Reader<'a> {
         self.links.exports.push(self.hash(index));
     }
 
-    fn add(&mut self, index: usize, kind: LinkKind, from: &[u8]) {
+    fn add(&mut self, index: usize, kind: LinkKind, from: &[u8], moment: Moment) {
         let spot = self.spots.locate(self.tokens[index].start());
         let text = String::from_utf8_lossy(from);
         let is_optional = !self.guarded.is_empty();
-        self.links.add(spot, kind, text.chars(), is_optional);
+        self.links
+            .add(spot, kind, text.chars(), is_optional, moment);
     }
 
     /// The text of a string without placeholders, by its token.
@@ -164,12 +165,12 @@ impl<'a> Reader<'a> {
         if before.is(b'(') && function == b"require" {
             let is_whole = self.code(index + 1).is(b')');
             if is_whole && !self.code(index.saturating_sub(3)).is(b'.') {
-                self.add(index, LinkKind::Module, from);
+                self.add(index, LinkKind::Module, from, self.moment());
             }
         } else if from.starts_with(b".") || from.starts_with(b"/") || from.contains(&b'/') {
             let is_path = from.len() < 200 && !from.contains(&b' ') && !from.contains(&b'\n');
             if is_path && (MENTIONING.contains(&function) || from.starts_with(b".")) {
-                self.add(index, LinkKind::Mention, from);
+                self.add(index, LinkKind::Mention, from, Moment::Later);
             }
         }
     }
@@ -182,14 +183,14 @@ impl<'a> Reader<'a> {
         if next.is(b'(') {
             if let Some(from) = self.plain(index + 2) {
                 if self.code(index + 3).is_any(b"),") {
-                    self.add(index + 2, LinkKind::Module, from);
+                    self.add(index + 2, LinkKind::Module, from, Moment::Later);
                 }
             } else {
                 let text = self.text(index + 2);
                 let end = memchr::memmem::find(text, b"${").unwrap_or(0);
                 if let Some(start) = text.get(1..end) {
                     let pattern = [start, b"*"].concat();
-                    self.add(index + 2, LinkKind::Mention, &pattern);
+                    self.add(index + 2, LinkKind::Mention, &pattern, Moment::Later);
                 }
             }
             return;
@@ -207,12 +208,17 @@ impl<'a> Reader<'a> {
         if default.is_some() {
             at += 1 + usize::from(self.code(at + 1).is(b','));
         }
-        self.names_from(at, default);
+        self.names_from(at, default, is_type);
     }
 
     /// Reads `{ a, b as c } from "d"`, `* as a from "b"` or `from "a"`, which ends an import or
     /// an export. Returns the end of the names in braces.
-    fn names_from(&mut self, start: usize, default: Option<usize>) -> Option<(usize, usize)> {
+    fn names_from(
+        &mut self,
+        start: usize,
+        default: Option<usize>,
+        is_type: bool,
+    ) -> Option<(usize, usize)> {
         let mut at = start;
         let mut braces = None;
         let mut kind = LinkKind::Module;
@@ -239,7 +245,18 @@ impl<'a> Reader<'a> {
         if default.is_some() || braces.is_some() {
             kind = LinkKind::Names;
         }
-        self.add(at, kind, from);
+        let has_only_types = || {
+            braces.is_some_and(|(open, close)| {
+                let mut starts = (open..close).filter(|&at| self.starts_part(open, at));
+                open < close && starts.all(|at| self.skip_type(at, close) > at)
+            })
+        };
+        let moment = if is_type || (default.is_none() && has_only_types()) {
+            Moment::Never
+        } else {
+            Moment::Start
+        };
+        self.add(at, kind, from, moment);
         if let Some(default) = default {
             let spot = self.spots.locate(self.tokens[default].start());
             let name = short(stable_hash(b"default"));
@@ -258,15 +275,30 @@ impl<'a> Reader<'a> {
 
     /// The first token of each name between braces, after its `type`.
     fn parts(&self, open: usize, close: usize) -> Vec<usize> {
-        let starts = (open..close).filter(|&at| at == open || self.before(at).is(b','));
-        let skip_type = |at: usize| {
-            let next = self.code(at + 1);
-            let is_modifier = self.code(at) == word::TYPE
-                && next.is_word()
-                && !(next == word::AS && !self.code(at + 3).is_word());
-            at + usize::from(is_modifier && at + 1 < close)
-        };
-        starts.map(skip_type).collect()
+        let starts = (open..close).filter(|&at| self.starts_part(open, at));
+        starts.map(|at| self.skip_type(at, close)).collect()
+    }
+
+    fn starts_part(&self, open: usize, at: usize) -> bool {
+        at == open || self.before(at).is(b',')
+    }
+
+    /// The token after the `type` in front of a name, or the same one without it.
+    fn skip_type(&self, at: usize, close: usize) -> usize {
+        let next = self.code(at + 1);
+        let is_modifier = self.code(at) == word::TYPE
+            && next.is_word()
+            && !(next == word::AS && !self.code(at + 3).is_word());
+        at + usize::from(is_modifier && at + 1 < close)
+    }
+
+    /// When a call runs whose brackets are open.
+    fn moment(&self) -> Moment {
+        if self.depth > 1 {
+            Moment::Later
+        } else {
+            Moment::Start
+        }
     }
 
     fn export(&mut self, index: usize) {
@@ -275,17 +307,18 @@ impl<'a> Reader<'a> {
         if next == word::DEFAULT {
             self.offer(at);
         } else if next.is(b'{') || (next == word::TYPE && self.code(at + 1).is_any(b"{*")) {
-            at += usize::from(next == word::TYPE);
+            let is_type = next == word::TYPE;
+            at += usize::from(is_type);
             if self.code(at).is(b'*') {
-                self.export_everything(at);
-            } else if let Some((open, close)) = self.names_from(at, None) {
+                self.export_everything(at, is_type);
+            } else if let Some((open, close)) = self.names_from(at, None, is_type) {
                 for part in self.parts(open, close) {
                     let is_renamed = self.code(part + 1) == word::AS;
                     self.offer(if is_renamed { part + 2 } else { part });
                 }
             }
         } else if next.is(b'*') {
-            self.export_everything(at);
+            self.export_everything(at, false);
         } else if next.is(b'=') || next == word::AS || next == word::IMPORT {
             self.links.has_open_exports = true;
         } else {
@@ -293,11 +326,11 @@ impl<'a> Reader<'a> {
         }
     }
 
-    fn export_everything(&mut self, star: usize) {
+    fn export_everything(&mut self, star: usize, is_type: bool) {
         if self.code(star + 1) == word::AS {
             self.offer(star + 2);
         }
-        self.names_from(star, None);
+        self.names_from(star, None, is_type);
     }
 
     fn export_declaration(&mut self, from: usize) {
