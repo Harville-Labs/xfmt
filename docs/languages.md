@@ -3,7 +3,7 @@
 | Languages | What xfmt does |
 |---|---|
 | Python, TypeScript, JavaScript, Rust, C, C++, Go, shell, YAML, TOML, JSON, CSS, Dockerfile, Terraform, HCL | Formats and lints |
-| Svelte, Vue | Formats and lints the scripts, and leaves the markup and styles as they are |
+| Svelte, Vue | Formats the scripts, [markup and styles](component-differences.md), and lints the scripts and the classes |
 | Java, Kotlin, Swift, C#, Zig, SQL, Protobuf | Removes trailing spaces and extra blank lines at the end, and reports comments, long files and long functions |
 | Zsh, Lua, HTML, XML | Reports comments and long files |
 | Everything else, such as Markdown, Ruby and PHP | Nothing yet |
