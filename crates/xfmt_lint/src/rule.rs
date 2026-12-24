@@ -157,4 +157,5 @@ rules! {
     UnverifiedDownload "unverified-download"
     InteractiveInstall "interactive-install"
     StalePackageList "stale-package-list"
+    RetainCycle "retain-cycle"
 }

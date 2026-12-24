@@ -29,6 +29,7 @@ mod security;
 mod shell;
 mod support;
 mod terraform;
+mod swift;
 mod typescript;
 mod typescript_imports;
 mod typescript_mistakes;

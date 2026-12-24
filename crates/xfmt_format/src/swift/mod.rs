@@ -80,6 +80,11 @@ fn layout(
 }
 
 impl Formatter {
+    /// The source of the last file that was formatted.
+    pub(crate) fn source(&self) -> &File {
+        &self.before
+    }
+
     pub(crate) fn format(
         &mut self,
         source: &[u8],

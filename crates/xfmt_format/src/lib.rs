@@ -112,6 +112,29 @@ enum Language {
     Yaml(Box<yaml::Stream>),
 }
 
+/// The syntax of a file that was read to format it.
+#[derive(Clone, Copy)]
+pub enum Parsed<'a> {
+    Go(&'a go::File),
+    Swift(&'a swift::File),
+}
+
+impl<'a> Parsed<'a> {
+    pub fn go(self) -> Option<&'a go::File> {
+        match self {
+            Self::Go(file) => Some(file),
+            Self::Swift(_) => None,
+        }
+    }
+
+    pub fn swift(self) -> Option<&'a swift::File> {
+        match self {
+            Self::Swift(file) => Some(file),
+            Self::Go(_) => None,
+        }
+    }
+}
+
 /// Formats files in one language, reusing its buffers between them.
 pub struct Formatter {
     pub style: Style,
@@ -154,11 +177,15 @@ impl Formatter {
         })
     }
 
-    /// What the last file that was formatted says, if it was Go and the formatter had nothing to
-    /// sort in it. It belongs to the source, not to what was written.
-    pub fn go_file(&self) -> Option<&go::File> {
+    /// What the last file that was formatted says, if a linter can use it as well. It belongs to
+    /// the source, not to what was written.
+    pub fn parsed(&self) -> Option<Parsed<'_>> {
+        if !self.unix_source.is_empty() {
+            return None;
+        }
         match &self.language {
-            Language::Go(file) => file.source(),
+            Language::Go(file) => file.source().map(Parsed::Go),
+            Language::Swift(file) => Some(Parsed::Swift(file.source())),
             _ => None,
         }
     }
@@ -171,6 +198,7 @@ impl Formatter {
         out: &mut Vec<u8>,
     ) -> Result<(), Unformattable> {
         out.clear();
+        self.unix_source.clear();
         if source.len() > u32::MAX as usize / 2 {
             return Err(Unformattable {
                 offset: 0,

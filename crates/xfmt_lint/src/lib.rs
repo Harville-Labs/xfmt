@@ -32,6 +32,7 @@ mod shape;
 mod shell;
 mod spelling;
 mod summary;
+mod swift;
 mod test_module;
 mod text;
 mod token;
@@ -52,7 +53,7 @@ pub use summary::{
 use std::{borrow::Cow, path::Path};
 
 use memchr::memchr_iter;
-use xfmt_format::{MistakeFinder, go::File as GoFile};
+use xfmt_format::{MistakeFinder, Parsed};
 use xfmt_syntax::{Grammar, Kind, Span, Syntax};
 
 use crate::{
@@ -63,6 +64,7 @@ use crate::{
     security::Secrets,
     shell::Shell,
     summary::Summarizer,
+    swift::Swift,
     text::{LastLine, Text},
     token::Tokens,
 };
@@ -103,6 +105,7 @@ pub struct Linter {
     secrets: Secrets,
     shell: Shell,
     summarizer: Summarizer,
+    swift: Swift,
     summary: Option<Summary>,
 }
 
@@ -132,14 +135,14 @@ impl Linter {
         self.summarizer.reads_imports = is_wanted;
     }
 
-    /// Lints a source that a formatter may have read as Go already.
+    /// Lints a source that a formatter may have read already.
     pub fn lint_read(
         &mut self,
         path: &Path,
         syntax: &Syntax,
         source: &[u8],
         spans: &[Span],
-        go_file: Option<&GoFile>,
+        parsed: Option<Parsed>,
         findings: &mut Vec<Finding>,
     ) {
         findings.clear();
@@ -158,8 +161,19 @@ impl Linter {
         } else {
             self.code(path, syntax, source, spans, None, findings);
         }
+        if syntax.name == "Swift" {
+            let text = Text {
+                source,
+                spans,
+                line: &LastLine::default(),
+            };
+            let file = parsed.and_then(Parsed::swift);
+            self.swift.check(path, text, file, findings);
+            fix::keep_marked_code(&text, findings);
+        }
         if syntax.name == "Go" {
-            let dropped = self.go.check(path, source, go_file, self.limits, findings);
+            let file = parsed.and_then(Parsed::go);
+            let dropped = self.go.check(path, source, file, self.limits, findings);
             if let Some(summary) = &mut self.summary {
                 summary.results.dropped = dropped;
             }
