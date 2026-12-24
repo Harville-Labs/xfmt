@@ -126,10 +126,10 @@ pub(crate) struct Doc {
     pub(super) elements: Vec<Element>,
     pub(super) scratch: Vec<u8>,
     pub(super) words: Vec<&'static str>,
-    open: Vec<u32>,
-    choices: Vec<(u32, u32)>,
-    width: u32,
-    has_suffix: bool,
+    pub(super) open: Vec<u32>,
+    pub(super) choices: Vec<(u32, u32)>,
+    pub(super) width: u32,
+    pub(super) has_suffix: bool,
     /// Whether every byte of the source is one column wide.
     is_ascii: bool,
 }

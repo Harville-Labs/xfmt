@@ -35,6 +35,7 @@ use super::{
     Setting,
     layout::{Doc, Group, Id, When},
     node::{Kind, NONE, Node, Tree},
+    parse::Form,
     token::{Comment, Kind as Token},
 };
 use crate::{Style, Widths};
@@ -77,6 +78,8 @@ pub(crate) struct Writer<'a> {
     /// Whether the file is JavaScript, not TypeScript.
     is_script: bool,
     has_jsx: bool,
+    /// The quote that strings get when they hold none.
+    pub(crate) quote: u8,
     /// Whether a comment already moved the type being written to its own line.
     was_commented: bool,
 }
@@ -89,8 +92,19 @@ impl<'a> Writer<'a> {
         doc: &'a mut Doc,
         setting: Setting,
     ) -> Self {
-        let dialect = setting.dialect;
         doc.start_file(source);
+        Self::embedded(source, tree, comments, doc, setting)
+    }
+
+    /// Returns a writer for a piece of a file, whose document has started already.
+    pub(crate) fn embedded(
+        source: &'a [u8],
+        tree: &'a Tree,
+        comments: &'a [Comment],
+        doc: &'a mut Doc,
+        setting: Setting,
+    ) -> Self {
+        let dialect = setting.dialect;
         Self {
             source,
             tree,
@@ -111,8 +125,22 @@ impl<'a> Writer<'a> {
             is_test_argument: false,
             is_script: dialect == Dialect::JavaScript,
             has_jsx: dialect == Dialect::Tsx,
+            quote: b'"',
             was_commented: false,
         }
+    }
+
+    /// Writes code that is not a statement.
+    pub(crate) fn fragment(&mut self, id: u32, form: Form) {
+        let needs_parentheses = match self.kind(id) {
+            Some(Kind::Sequence) => form != Form::Expressions,
+            Some(Kind::Assignment) => form == Form::Expression,
+            _ => false,
+        };
+        if needs_parentheses {
+            self.wrapped_head = id;
+        }
+        self.node(id);
     }
 
     #[inline]

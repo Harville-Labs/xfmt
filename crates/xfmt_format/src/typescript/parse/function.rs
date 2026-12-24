@@ -375,7 +375,7 @@ impl Parser<'_, '_> {
         self.tree.add(node)
     }
 
-    fn parameter(&mut self) -> u32 {
+    pub(super) fn parameter(&mut self) -> u32 {
         let start = self.start();
         let decorators = if self.is(Kind::At) {
             self.decorators()
