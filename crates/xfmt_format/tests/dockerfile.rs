@@ -44,14 +44,18 @@ fn a_list_takes_one_form_and_a_broken_one_stays() {
 }
 
 #[test]
-fn continued_lines_are_one_level_deep_and_keep_what_is_deeper() {
+fn continued_lines_are_one_level_deep_and_deeper_ones_go_in_by_whole_levels() {
+    formats(
+        "RUN a \\\n && b \\\n      c \\\n         d \\\n && e\n",
+        "RUN a \\\n    && b \\\n        c \\\n            d \\\n    && e\n",
+    );
     formats(
         "RUN a \\\n  && b\\\n\t--c   \\\n  && d\n",
-        "RUN a \\\n    && b \\\n      --c \\\n    && d\n",
+        "RUN a \\\n    && b \\\n        --c \\\n    && d\n",
     );
     formats(
         "RUN a \\\n&& b \\\n  c\n",
-        "RUN a \\\n    && b \\\n      c\n",
+        "RUN a \\\n    && b \\\n        c\n",
     );
     formats(
         "RUN a; \\\n\t\\\n\tif b; then \\\n\t\tc; \\\n\tfi\n",

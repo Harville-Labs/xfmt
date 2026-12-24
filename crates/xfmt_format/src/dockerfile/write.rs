@@ -139,16 +139,18 @@ impl Writer<'_, '_> {
             .sum()
         };
         let is_empty = |line: &Line| form.text[line.start..line.end].trim_ascii().is_empty();
-        let least = lines
+        let mut depths: Vec<_> = lines
             .iter()
             .filter(|line| line.indent.is_some() && !is_empty(line))
             .map(width)
-            .min();
-        let least = least.unwrap_or(0);
+            .collect();
+        depths.sort_unstable();
+        depths.dedup();
         for line in &mut lines {
             let own = width(line);
             if let Some(indent) = &mut line.indent {
-                *indent = self.indent + own.saturating_sub(least);
+                let level = depths.partition_point(|&depth| depth <= own).max(1);
+                *indent = level * self.indent;
             }
         }
         lines

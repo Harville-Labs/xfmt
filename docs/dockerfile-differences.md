@@ -31,7 +31,7 @@ CMD ["app", "--port", "80"]
   and `VOLUME` have one space between them.
 - A list such as `CMD ["a", "b"]` has a space after each comma.
 - Continued lines are indented by four spaces, or by `indent-width`. Lines that were deeper than the
-  others stay deeper.
+  others go one more level in, for each depth that the instruction has.
 - One space comes before the `\` at the end of a line. Blank lines inside an instruction go.
 - A comment inside an instruction has the indentation of the line below it.
 - At most two blank lines stay between instructions.
