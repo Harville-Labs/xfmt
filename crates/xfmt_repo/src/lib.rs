@@ -1,11 +1,13 @@
 //! Finds the mistakes that only show when a repository's files are compared with each other.
 
 mod cache;
+mod cargo;
 mod conventions;
 mod copies;
 mod dead;
 mod design;
 mod dropped;
+mod fields;
 mod hashing;
 mod imports;
 mod layers;
@@ -152,6 +154,7 @@ fn check_uses(files: &[Known], surroundings: &Surroundings) -> Found {
             surroundings,
         };
         repository.check(&mut problems);
+        fields::check(&tree, surroundings.narrow, &mut problems);
     };
     let (mut dropped, ()) = beside(|| dropped::check(&tree), compare);
     problems.append(&mut dropped);
@@ -190,7 +193,10 @@ pub fn unread(files: &[Known], surroundings: &Surroundings) -> Vec<usize> {
 }
 
 fn manifests(files: &[Known], view: View) -> Manifests {
-    let scripts = || files.iter().filter(|file| !python::is_python(&file.path));
+    let scripts = || {
+        let others = files.iter().filter(|file| file.summary.language != "Rust");
+        others.filter(|file| !python::is_python(&file.path))
+    };
     let has_imports = scripts().any(|file| !file.summary.links.links.is_empty());
     let linked = scripts().filter(|file| {
         let links = &file.summary.links;

@@ -77,7 +77,7 @@ xfmt reports many of the mistakes that golangci-lint finds by default, and some 
 |---|---|
 | `errcheck` | Ignored errors of other modules, apart from [the ones that lose data or crash](rules.md#go), and of methods whose receiver has no clear type |
 | `govet` | What needs types, such as a wrong type for `%d` or a lock copied from another file. `go test` runs the most important of these checks. |
-| `unused` | Struct fields that nothing reads, and functions that nothing calls outside `main` and `internal` packages |
+| `unused` | Struct fields that nothing reads if [xfmt can't be sure](rules.md#across-files), and functions that nothing calls outside `main` and `internal` packages |
 | `staticcheck` | What needs types, such as a function that is deprecated |
 
 `go vet` covers some of these. Run it as [a check](custom-checks.md).

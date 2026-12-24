@@ -45,9 +45,9 @@ pub use python::is_standard_module;
 pub use rule::Rule;
 pub use safety::allow_safety_comments;
 pub use summary::{
-    Address, Callable, Definition, Dropped, Function, Holder, Kind as DefinitionKind, Link,
-    LinkKind, Links, Moment, Results, Spot, Summary, Terraform, Wanted, file_stems, name_hash,
-    names_in,
+    Address, Callable, Definition, Dropped, Field, Fields, Function, Holder,
+    Kind as DefinitionKind, Link, LinkKind, Links, Moment, Results, Spot, Summary, Terraform,
+    Wanted, file_stems, name_hash, names_in,
 };
 
 use std::{borrow::Cow, path::Path};

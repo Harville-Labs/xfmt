@@ -412,3 +412,74 @@ fn many_imports_names_and_chains_take_linear_time() {
     assert_eq!(count(" undeclared-package: "), many);
     assert_eq!(count(" dead-code: Nothing uses the constant"), many);
 }
+
+#[test]
+fn public_rust_items_are_dead_only_in_a_crate_that_nobody_can_install() {
+    let code = "pub struct Used;\nimpl Used {\n    pub fn idle(&self) {}\n    pub fn busy(&self) {}\n    fn own(&self) {}\n}\nimpl Clone for Used {\n    fn clone(&self) -> Self {\n        Self\n    }\n}\n#[tool]\npub fn exported() {}\n#[derive(Debug)]\npub enum Unused {\n    One,\n}\npub(crate) fn seen_by_the_compiler() {}\npub const LEFT: [u8; 1] = [1];\n";
+    let main = "fn main() {\n    a::Used.busy();\n}\n";
+    let with = |package: &str, workspace: &str| {
+        places_in_repository(&[
+            ("Cargo.toml", workspace),
+            ("a/Cargo.toml", package),
+            ("a/src/error.rs", code),
+            ("b/src/main.rs", main),
+        ])
+    };
+    let dead = [
+        "a/src/error.rs:3:12 dead-code",
+        "a/src/error.rs:15:10 dead-code",
+        "a/src/error.rs:19:11 dead-code",
+    ];
+    let shared = "[package]\nname = \"a\"\npublish.workspace = true\n";
+    let root = "[workspace.package]\npublish = false\n";
+    assert_eq!(with("[package]\nname = \"a\"\npublish = false\n", ""), dead);
+    assert_eq!(with(shared, root), dead);
+    assert!(with(shared, "[workspace]\n").is_empty());
+    assert!(with("[package]\nname = \"a\"\n", root).is_empty());
+}
+
+#[test]
+fn a_go_field_that_its_package_never_reads_is_dead() {
+    let code = "package a\n\ntype Box struct {\n\tidle int\n\tset int\n\tread int\n\ttagged int `json:\"t\"`\n\tShared int\n\t_ int\n}\n\nfunc New() *Box {\n\tb := &Box{set: 1, read: 2}\n\tb.set = 3\n\treturn b\n}\n";
+    let other = "package a\n\nfunc Read(b *Box) int {\n\treturn b.read\n}\n";
+    let with = |other: &str| places(&[("a/a.go", code), ("a/b.go", other)]);
+    let both = ["a/a.go:4:2 dead-code", "a/a.go:5:2 dead-code"];
+    assert_eq!(with(other), both);
+    let used = [
+        ("var a, b Box\n", &both[..1]),
+        (
+            "func Same(a, b *Box) bool {\n\treturn *a == *b\n}\n",
+            &both[..1],
+        ),
+        (
+            "func Show(b *Box) string {\n\treturn fmt.Sprintf(\"%+v\", b)\n}\n",
+            &both[..1],
+        ),
+        ("type Other Box\n", &[]),
+        ("func To(o Other) Box {\n\treturn Box(o)\n}\n", &[]),
+        ("var c = &Box{1, 2, 3, 4, 5, 6}\n", &[]),
+        ("var c = map[string]*Box{one: {1, 2, 3, 4, 5, 6}}\n", &[]),
+        ("import \"C\"\n", &[]),
+        ("import \"unsafe\"\n", &[]),
+    ];
+    for (more, expected) in used {
+        assert_eq!(with(&format!("{other}\n{more}")), expected, "{more}");
+    }
+    let folder = folder(&[("a/a.go", code), ("a/b.go", other)]);
+    assert!(check(folder.path(), &["a/a.go"]).is_empty());
+}
+
+#[test]
+fn broken_go_and_rust_items_take_linear_time() {
+    let many = |item: &str| item.repeat(60_000);
+    let started = Instant::now();
+    places_in_repository(&[
+        ("a/a.go", &many("type A struct {\n\ta struct {\n")),
+        ("b/b.go", &many("type A [\n")),
+        ("c/c.go", &many("type A struct {\n\ta int\n}\n")),
+        ("a.rs", &many("impl A ]\n")),
+        ("b.rs", &many("pub fn a\n")),
+        ("c.rs", &many("pub fn a() {}\n")),
+    ]);
+    assert!(started.elapsed() < LIMIT);
+}

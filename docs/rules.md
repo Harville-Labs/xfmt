@@ -53,7 +53,7 @@ These rules compare the files of a repository with each other.
 | `missing-module` | Python, TypeScript | An import of a file in the project that isn't there | Yes |
 | `missing-export` | Python, TypeScript | An import of a name that the other file doesn't have | Yes |
 | `undeclared-package` | Python, TypeScript | An import of a package that isn't in `package.json`, or in `pyproject.toml` or `requirements.txt` | Yes |
-| `dead-code` | Python, TypeScript, Go | A function, class, type or constant that nothing in the repository uses | No |
+| `dead-code` | Python, TypeScript, Go, Rust | A function, class, type or constant that nothing in the repository uses, and a field of a Go struct that nothing in its package reads | No |
 | `unused-file` | TypeScript, Svelte, Vue | A module or component that nothing imports | No |
 | `stale-setting` | `xfmt.toml` | An entry in [`used-elsewhere` or `provided-packages`](configuration.md#what-xfmt-cant-see) that matches nothing any more, a folder in a [layer](configuration.md#keep-layers-apart) that isn't there, or a [custom check](custom-checks.md) whose `paths` match no file | No |
 | `import-cycle` | Python, TypeScript, Svelte, Vue | Files that import each other in a circle, if [`no-import-cycles`](configuration.md#import-cycles) is set | Yes, among the named files and those that they import |
@@ -64,7 +64,7 @@ Each of them leaves alone what it can't be sure of.
 - **`copied-code`** needs at least three statements or 40 words and symbols, and 60 for a method. It skips tests, constructors, generated code, and folders such as `examples` and `testdata`. It doesn't find a copy with a changed line, or copied code that isn't a whole function.
 - **`missing-module` and `missing-export`** skip files that Git ignores or that have a generated name, because a build may make them. In Python, they also skip an import inside `try`.
 - **`undeclared-package`** knows workspaces, path aliases, `@types`, the packages that a lock file of Python lists, and import names that differ from the package, such as `yaml`. It reads only what is in the repository, so it can't tell a real package from an invented one with the same declaration.
-- **`dead-code`** counts a name as used if any other code, template or configuration mentions it. Mentions in Markdown, CSS and SQL don't count. It skips the public names of a library, entry points such as `[project.scripts]`, and what a framework calls by its name or decorator. In Go, it covers only `main` and `internal` packages. A folder without `.git` or `xfmt.toml` may be part of something larger, so only private names count there.
+- **`dead-code`** counts a name as used if any other code, template or configuration mentions it. Mentions in Markdown, CSS and SQL don't count. It skips the public names of a library, entry points such as `[project.scripts]`, and what a framework calls by its name or decorator. In Go, it covers only `main` and `internal` packages, and fields in lower case. It skips a field with a tag, and a struct that is converted, filled by the order of its fields, or in a package with cgo, `unsafe` or assembly. A field that only gets values counts if the struct is always behind a pointer and nothing compares or prints it whole. In Rust, it covers the `pub` items that the compiler can't judge, in crates with `publish = false`. A folder without `.git` or `xfmt.toml` may be part of something larger, so only private names count there.
 
 ## Files that build and deploy
 
