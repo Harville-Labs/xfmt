@@ -10,7 +10,7 @@ It formats files in place, fixes what is safe to fix, and prints only the findin
 
 **[Read the documentation](https://harville-labs.github.io/xfmt/)**
 
-- **Formats and lints** Python, TypeScript, JavaScript, Rust, C, C++, Go, shell, YAML, TOML, JSON and CSS, and the scripts in Svelte and Vue files. [Other languages](https://harville-labs.github.io/xfmt/languages/) get less.
+- **Formats and lints** Python, TypeScript, JavaScript, Rust, C, C++, Go, shell, YAML, TOML, JSON, CSS, Svelte and Vue. [Other languages](https://harville-labs.github.io/xfmt/languages/) get less.
 - **Catches** bugs, security mistakes, and the shortcuts agents take, such as swallowed errors, `any`, skipped tests and needless comments. [See the rules](https://harville-labs.github.io/xfmt/rules/).
 - **Runs** [in CI](https://harville-labs.github.io/xfmt/ci/), as a pre-commit hook, and [in editors](https://harville-labs.github.io/xfmt/editors/).
 

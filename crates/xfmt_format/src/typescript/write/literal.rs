@@ -13,11 +13,15 @@ impl Writer<'_> {
         let raw = self.slice(start, end);
         let quote = raw[0];
         let content = &raw[1..raw.len() - 1];
-        if quote == b'"' && memchr(b'"', content).is_none() {
+        if quote == self.quote && memchr(quote, content).is_none() {
             return self.doc.long_text(self.source, start, end);
         }
         let (double, single) = count_quotes(content);
-        let preferred = if double > single { b'\'' } else { b'"' };
+        let preferred = match self.quote {
+            b'"' if double > single => b'\'',
+            b'\'' if single > double => b'"',
+            usual => usual,
+        };
         if preferred == quote {
             return self.doc.long_text(self.source, start, end);
         }

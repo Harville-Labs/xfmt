@@ -24,6 +24,8 @@ use crate::{
 
 const LANGUAGES: &[&str] = &["TypeScript", "Svelte", "Vue"];
 const PARTS_LIST: &str = "components.json";
+/// How many files a class is followed through.
+const MOST_WRAPPERS: usize = 20;
 
 /// What a repository says about its classes, and the style sheets in it.
 #[derive(Debug, Default)]
@@ -53,6 +55,8 @@ struct Project {
     folders: Vec<String>,
     /// What imports of the design system start with.
     modules: Vec<String>,
+    /// The start of an alias that only a bundler knows, and the folder that it means.
+    alias: Option<(String, String)>,
 }
 
 pub(crate) struct Design<'a> {
@@ -171,6 +175,7 @@ impl Design<'_> {
         let is_there = |path: &String| self.tree.has_folder(path);
         let known = paths.into_iter().find(is_there);
         let found = known.or_else(|| self.folder_like(folder, &alias));
+        project.alias = found.as_ref().map(|folder| start_of_alias(&alias, folder));
         project.folders.extend(found);
         project.modules.push(alias);
         project
@@ -225,6 +230,10 @@ impl Design<'_> {
         let Ok(source) = fs::read_to_string(path) else {
             return;
         };
+        let is_wrapper = |name: &str, from: &str| {
+            let mut wrappers = ClassLinter::default();
+            self.is_wrapper(path, project, (name, from), &mut wrappers, &mut Vec::new())
+        };
         let is_part = project.folders.iter().any(|folder| is_in(path, folder));
         let vocabularies: Vec<_> = project.vocabularies.iter().collect();
         let styled = Styled {
@@ -233,6 +242,7 @@ impl Design<'_> {
             vocabularies: &vocabularies,
             extra: &self.styles.settings.classes,
             is_design: &|from| !is_part && self.is_design(path, project, from),
+            is_wrapper: &|name, from| !is_part && is_wrapper(name, from),
         };
         let misuses = linter.check(&styled).into_iter();
         found.extend(misuses.map(|misuse| {
@@ -259,6 +269,51 @@ impl Design<'_> {
                 folders.any(|folder| is_in(&self.tree.files[target].path, folder))
             }
             _ => folders.any(|folder| ends_in(folder, from)),
+        }
+    }
+
+    /// Whether a component hands its classes on to one of the design system.
+    fn is_wrapper(
+        &self,
+        file: &str,
+        project: &Project,
+        (name, from): (&str, &str),
+        linter: &mut ClassLinter,
+        seen: &mut Vec<(usize, String)>,
+    ) -> bool {
+        let Some(target) = self.target_of(file, project, from) else {
+            return false;
+        };
+        let step = (target, name.to_owned());
+        if seen.len() == MOST_WRAPPERS || seen.contains(&step) {
+            return false;
+        }
+        seen.push(step);
+        let path = &self.tree.files[target].path;
+        let Some((_, syntax)) = for_path(Path::new(path)) else {
+            return false;
+        };
+        let source = fs::read_to_string(path).unwrap_or_default();
+        let places = linter.follow_classes(syntax, &source, name);
+        places.iter().any(|(name, from)| {
+            self.is_design(path, project, from)
+                || self.is_wrapper(path, project, (name, from), linter, seen)
+        })
+    }
+
+    fn target_of(&self, file: &str, project: &Project, from: &str) -> Option<usize> {
+        let resolver = Resolver {
+            tree: self.tree,
+            manifests: self.manifests,
+        };
+        if let Destination::File(target) = resolver.follow(file, from) {
+            return Some(target);
+        }
+        let (alias, folder) = project.alias.as_ref()?;
+        let rest = from.strip_prefix(alias.as_str())?.strip_prefix('/')?;
+        match resolver.path(&join(folder, rest)) {
+            Destination::File(target) => Some(target),
+            _ => None,
         }
     }
 
@@ -333,6 +388,18 @@ impl Wanted<'_> {
 fn is_component(path: &str) -> bool {
     let syntax = for_path(Path::new(path)).map(|(_, syntax)| syntax);
     syntax.is_some_and(|syntax| LANGUAGES.contains(&syntax.name))
+}
+
+/// Takes the folders off an alias that it shares with the folder it means, such as `/ui`.
+fn start_of_alias(alias: &str, folder: &str) -> (String, String) {
+    let (mut alias, mut folder) = (alias, folder);
+    while let (Some((alias_start, alias_end)), Some((folder_start, folder_end))) =
+        (alias.rsplit_once('/'), folder.rsplit_once('/'))
+        && alias_end == folder_end
+    {
+        (alias, folder) = (alias_start, folder_start);
+    }
+    (alias.to_owned(), folder.to_owned())
 }
 
 /// The alias of the folder with the components, from shadcn's settings.

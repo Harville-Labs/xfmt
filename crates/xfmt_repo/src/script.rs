@@ -183,7 +183,7 @@ impl Resolver<'_> {
         })
     }
 
-    fn path(&self, path: &str) -> Destination {
+    pub(crate) fn path(&self, path: &str) -> Destination {
         for (compiled, sources) in COMPILED {
             if let Some(stem) = path.strip_suffix(compiled)
                 && let Target::File(file) = self.tree.find(stem, sources)

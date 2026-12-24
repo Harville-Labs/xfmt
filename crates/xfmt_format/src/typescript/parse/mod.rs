@@ -1,5 +1,6 @@
 mod class;
 mod expression;
+mod fragment;
 mod function;
 mod jsx;
 mod literal;
@@ -9,6 +10,8 @@ mod statement;
 mod types;
 
 use xfmt_syntax::Dialect;
+
+pub(crate) use self::fragment::{Form, parse_fragment};
 
 use super::{
     lexer::{Lexer, Place},
@@ -60,22 +63,13 @@ pub(crate) fn parse(
     tree.nodes.clear();
     comments.clear();
     pieces.clear();
-    let mut parser = Parser {
-        lexer: Lexer::new(
-            source,
-            std::mem::take(comments),
-            std::mem::take(pieces),
-            start,
-        ),
-        tree,
-        has_types: dialect != Dialect::JavaScript,
-        has_jsx: dialect != Dialect::TypeScript,
-        depth: 0,
-        no_in: false,
-        in_consequent: false,
-        no_conditional_type: false,
-        covers: Vec::new(),
-    };
+    let lexer = Lexer::new(
+        source,
+        std::mem::take(comments),
+        std::mem::take(pieces),
+        start,
+    );
+    let mut parser = Parser::new(lexer, tree, dialect);
     parser.bump();
     let first = parser.statements(allows_directives);
     if parser.kind() != Kind::End {
@@ -86,6 +80,22 @@ pub(crate) fn parse(
     match parser.lexer.error {
         Some(error) => Err(error),
         None => Ok(first),
+    }
+}
+
+impl<'a, 't> Parser<'a, 't> {
+    fn new(lexer: Lexer<'a>, tree: &'t mut Tree, dialect: Dialect) -> Self {
+        Self {
+            lexer,
+            tree,
+            has_types: dialect != Dialect::JavaScript,
+            has_jsx: dialect != Dialect::TypeScript,
+            depth: 0,
+            no_in: false,
+            in_consequent: false,
+            no_conditional_type: false,
+            covers: Vec::new(),
+        }
     }
 }
 

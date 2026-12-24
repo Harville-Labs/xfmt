@@ -414,7 +414,7 @@ impl Parser<'_, '_> {
         self.tree.add(node)
     }
 
-    fn type_parameter(&mut self) -> u32 {
+    pub(super) fn type_parameter(&mut self) -> u32 {
         let start = self.start();
         let mut flags = 0;
         while let modifier @ (Word::Const | Word::In | Word::Out) = self.word() {

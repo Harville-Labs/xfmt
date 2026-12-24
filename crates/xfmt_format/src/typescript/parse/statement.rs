@@ -336,7 +336,7 @@ impl Parser<'_, '_> {
         id
     }
 
-    fn variables(&mut self) -> u32 {
+    pub(super) fn variables(&mut self) -> u32 {
         let start = self.start();
         let mut flags = 0;
         if self.eat_word(Word::Await) {
@@ -357,7 +357,7 @@ impl Parser<'_, '_> {
         self.tree.add(node)
     }
 
-    fn declarator(&mut self) -> u32 {
+    pub(super) fn declarator(&mut self) -> u32 {
         let start = self.start();
         let binding = self.binding();
         let is_definite = self.has_types && self.eat(Kind::Not);

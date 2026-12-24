@@ -1,10 +1,10 @@
 mod c;
-mod component;
 pub mod css;
 pub mod dockerfile;
 pub mod go;
 pub mod hcl;
 mod json;
+mod markup;
 mod mistakes;
 mod python;
 mod rows;
@@ -93,7 +93,7 @@ impl std::error::Error for Unformattable {}
 
 enum Language {
     C(Box<c::Unit>),
-    Component(Box<component::Component>),
+    Component(Box<markup::Component>),
     Go(Box<go::Gofmt>),
     Css(Box<css::Document>),
     Dockerfile(Box<dockerfile::Dockerfile>),
@@ -122,7 +122,7 @@ impl Formatter {
         let language = match syntax.grammar {
             Grammar::C => Language::C(Box::new(c::Unit::new(syntax.name != "C"))),
             Grammar::Component(framework) => {
-                Language::Component(Box::new(component::Component::new(framework)))
+                Language::Component(Box::new(markup::Component::new(framework)))
             }
             Grammar::Python => Language::Python(Box::default()),
             Grammar::Rust => Language::Rust(Box::default()),
@@ -171,8 +171,7 @@ impl Formatter {
                 reason: "the file is larger than 2 GB",
             });
         }
-        let keeps_line_endings =
-            matches!(self.language, Language::Component(_) | Language::Shell(_));
+        let keeps_line_endings = matches!(self.language, Language::Shell(_));
         if keeps_line_endings || memchr(b'\r', source).is_none() {
             return self.format_unix(source, spans, out);
         }

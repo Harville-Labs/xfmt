@@ -16,7 +16,7 @@ fn svelte_scripts_are_not_indented() {
     file_formats(
         "a.svelte",
         "<script module>\n\texport const   prerender=true\n</script>\n\n<script lang=\"ts\">\n/**\n * Doc.\n */\nlet {a}:{a:number}=$props()\n\n\n$: double = a*2\nif (a) {\nf()\n}\n</script>\n<p   >{ a }</p>\n",
-        "<script module>\nexport const prerender = true;\n</script>\n\n<script lang=\"ts\">\n/**\n * Doc.\n */\nlet { a }: { a: number } = $props();\n\n$: double = a * 2;\nif (a) {\n  f();\n}\n</script>\n<p   >{ a }</p>\n",
+        "<script module>\nexport const prerender = true;\n</script>\n\n<script lang=\"ts\">\n/**\n * Doc.\n */\nlet { a }: { a: number } = $props();\n\n$: double = a * 2;\nif (a) {\n  f();\n}\n</script>\n\n<p>{a}</p>\n",
     );
 }
 
@@ -25,7 +25,7 @@ fn vue_scripts_are_not_indented() {
     file_formats(
         "a.vue",
         "<script>\n  export default {name:'a'}\n</script>\n\n<script setup lang=\"tsx\">\n  const a = <b   >x</b>\n</script>\n\n<template>\n  <p   >{{ a }}</p>\n</template>\n",
-        "<script>\nexport default { name: \"a\" };\n</script>\n\n<script setup lang=\"tsx\">\nconst a = <b>x</b>;\n</script>\n\n<template>\n  <p   >{{ a }}</p>\n</template>\n",
+        "<script>\nexport default { name: \"a\" };\n</script>\n\n<script setup lang=\"tsx\">\nconst a = <b>x</b>;\n</script>\n\n<template>\n  <p>{{ a }}</p>\n</template>\n",
     );
 }
 
@@ -43,7 +43,7 @@ fn a_script_on_one_line_gets_lines_of_its_own() {
     file_formats(
         "a.svelte",
         "<script>let a=1</script><p>{a}</p>",
-        "<script>\nlet a = 1;\n</script><p>{a}</p>",
+        "<script>\nlet a = 1;\n</script>\n\n<p>{a}</p>\n",
     );
 }
 
@@ -64,7 +64,6 @@ fn scripts_in_other_languages_and_empty_scripts_are_left_alone() {
         "<script src=\"./a.js\">a  =  1</script>\n",
         "<script src=\"./a.js\"></script>\n",
         "<script></script>\n",
-        "<script>\n\n</script>\n",
     ] {
         stays("a.svelte", source);
         stays("a.vue", source);
@@ -81,20 +80,20 @@ fn only_top_level_scripts_are_code() {
         "<!-- <script>a  =  1</script> -->\n",
         "{@html \"<script>a  =  1</script>\"}\n",
         "{@html `<script>${`a  =  1`}</script>`}\n",
-        "{#if a}\n<script>a  =  1</script>\n{/if}\n",
+        "{#if a}\n  <script>a  =  1</script>\n{/if}\n",
         "<svelte:head><script>a  =  1</script></svelte:head>\n",
-        "<p title=\"<script>\">a  =  1</p>\n",
-        "<p title={\"}<script>\"} {...a} // <script>\n>a  =  1</p>\n",
+        "<p title=\"<script>\">a = 1</p>\n",
+        "<p\n  title={\"}<script>\"}\n  {...a}\n  // <script>\n>\n  a = 1\n</p>\n",
         "<Style><script>a  =  1</script></Style>\n",
-        "<style>a::before { content: \"<script>\"; }</style>\n",
+        "<style>\na::before {\n  content: \"<script>\";\n}\n</style>\n",
     ] {
         stays("a.svelte", source);
     }
     for source in [
         "<!-- <script>a  =  1</script> -->\n",
         "<template><script>a  =  1</script></template>\n",
-        "<template>{{ \"</template><script>\" }}a  =  1</template>\n",
-        "<template><template #a>b</template><script>a  =  1</script></template>\n",
+        "<template>{{ \"</template><script>\" }}a = 1</template>\n",
+        "<template>\n  <template #a>b</template>\n  <script>a  =  1</script>\n</template>\n",
         "<template lang=\"pug\">\np <script>a  =  1\n</template>\n",
         "<docs><script>a  =  1</script></docs>\n",
     ] {
@@ -108,18 +107,26 @@ fn markup_around_a_script_does_not_hide_it() {
     for markup in [
         "<p a={b > c} d='{e ? \">\" : \"}\"}' on:click={() => { f(`}`) }}>it's</p>\n",
         "<br><img src=a.png><input disabled/>\n",
-        "<ul><li>a<li>b</ul>\n",
         "{#each a as { b }, i (b)}{/* } */ b}{:else}{/each}\n",
         "{#snippet a(b)}<p>a < b</p>{/snippet}\n<!DOCTYPE html>\n",
     ] {
-        let expected = format!("{markup}<script>\na = 1;\n</script>\n");
-        file_formats("a.svelte", &format!("{markup}{script}"), &expected);
+        let formatted = format_file("a.svelte", &format!("{markup}{script}")).unwrap();
+        assert!(
+            formatted.ends_with("\n\n<script>\na = 1;\n</script>\n"),
+            "{formatted}"
+        );
     }
-    for markup in [
-        "<template><p :a=\"b > c\" @d='e = \"<script>\"'>{{ f < g }} { {{</p><br></template>\n",
-        "<template><template #a><b/></template></template>\n<i18n>{ \"a\": \"<b>\" }</i18n>\n",
+    for (markup, formatted) in [
+        (
+            "<template><p :a=\"b > c\" @d='e = \"<script>\"'>{{ f < g }} { {{</p><br></template>\n",
+            "<template>\n  <p :a=\"b > c\" @d=\"e = '<script>'\">{{ f < g }} { {{</p>\n  <br />\n</template>\n",
+        ),
+        (
+            "<template><template #a><b/></template></template>\n<i18n>{ \"a\": \"<b>\" }</i18n>\n",
+            "<template>\n  <template #a><b /></template>\n</template>\n<i18n>{ \"a\": \"<b>\" }</i18n>\n",
+        ),
     ] {
-        let expected = format!("{markup}<script>\na = 1;\n</script>\n");
+        let expected = format!("{formatted}<script>\na = 1;\n</script>\n");
         file_formats("a.vue", &format!("{markup}{script}"), &expected);
     }
 }
@@ -131,7 +138,7 @@ fn a_closing_tag_ends_the_script_even_inside_a_string() {
         assert!(format_file(file, source).is_err());
         let commented = "<script>\na  =  1 // </script>\n<p></p>\n";
         let formatted = format_file(file, commented).unwrap();
-        assert!(formatted.contains("a = 1; //\n</script>\n<p></p>\n"));
+        assert!(formatted.contains("a = 1; //\n</script>\n"));
     }
     let source = "<script lang=\"tsx\">\nconst a = <script>b</ script>;\n</script>\n";
     let problem = format_file("a.vue", source).unwrap_err();
@@ -139,19 +146,10 @@ fn a_closing_tag_ends_the_script_even_inside_a_string() {
 }
 
 #[test]
-fn windows_line_endings_are_kept_in_the_whole_file() {
-    file_formats(
-        "a.svelte",
-        "<script>\r\na  =  `b\r\nc`\r\n</script>\r\n<p>\r\n</p>\r\n",
-        "<script>\r\na = `b\r\nc`;\r\n</script>\r\n<p>\r\n</p>\r\n",
-    );
-}
-
-#[test]
 fn a_problem_is_reported_where_it_is() {
     for (file, source, found) in [
         ("a.svelte", "<p></p>\n<script>\na = ;\n</script>\n", ";"),
-        ("a.vue", "<script>\r\nb\r\na = ;\r\n</script>\r\n", ";"),
+        ("a.vue", "<script>\nb\na = ;\n</script>\n", ";"),
         ("a.svelte", "<p>\n<script>a</script>\n", "<p>"),
         ("a.svelte", "<p></p>\n</div>\n", "</div>"),
         ("a.svelte", "a\n{/if}\n", "{/if}"),

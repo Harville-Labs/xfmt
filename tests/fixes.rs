@@ -48,7 +48,7 @@ fn one_run_fixes_what_it_can_and_a_second_run_changes_nothing() {
         ),
         (
             "c.svelte",
-            "<script>\nimport { a } from \"a\";\nimport B from \"./b\";\n</script>\n<B>{a}</B>\n",
+            "<script>\nimport { a } from \"a\";\nimport B from \"./b\";\n</script>\n\n<B>{a}</B>\n",
         ),
         ("d.rs", "fn f() -> u8 {\n    1\n}\n"),
     ];

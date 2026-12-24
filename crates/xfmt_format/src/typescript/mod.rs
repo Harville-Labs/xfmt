@@ -1,3 +1,4 @@
+mod embed;
 mod follow;
 mod layout;
 mod lexer;
@@ -10,10 +11,16 @@ mod write;
 
 use xfmt_syntax::Dialect;
 
+pub(crate) use self::{
+    embed::{Fragments, Manner},
+    layout::{BROKEN, Doc, FLAT, Group, HUG, Id, Printer, When},
+    node::Kind,
+    parse::Form,
+};
+
 use self::{
     follow::follows,
-    layout::{Doc, Printer},
-    node::{Kind, NONE, Tree},
+    node::{NONE, Tree},
     pieces::Pieces,
     token::Comment,
     verify::{Parsed, Work, verify},
