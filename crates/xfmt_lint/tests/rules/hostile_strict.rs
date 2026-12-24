@@ -1,4 +1,4 @@
-use crate::{hostile::finishes, support::lint};
+use crate::{support::lint, timing::finishes};
 
 const MANY: usize = 15_000;
 

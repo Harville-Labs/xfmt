@@ -40,6 +40,7 @@ mod shell;
 mod support;
 mod swift;
 mod terraform;
+mod timing;
 mod typescript;
 mod typescript_imports;
 mod typescript_mistakes;
