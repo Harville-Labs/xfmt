@@ -114,7 +114,7 @@ impl<'a> Check<'a> {
     }
 
     /// Whether this is `err != nil`.
-    fn is_error_check(&self, condition: Id) -> bool {
+    pub(super) fn is_error_check(&self, condition: Id) -> bool {
         let Node::Binary {
             left,
             operator,

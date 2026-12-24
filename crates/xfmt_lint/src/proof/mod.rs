@@ -8,11 +8,13 @@ mod native;
 mod purpose;
 mod python;
 mod script;
+mod wait;
 
 pub(crate) use self::{
     body::{EMPTY, UNCHECKED},
     checks::names_check,
     purpose::only_has_to_finish,
+    wait::{FIXED_WAIT, STEPS_TO_CHECK, ends_something, is_about_time, names_tests, only_reads},
 };
 
 use std::{
@@ -31,6 +33,8 @@ use crate::{
     token::{Token, Tokens, close_within},
 };
 
+pub(crate) const SWITCHED_OFF: &str = "This code never runs. Delete it. Git keeps the old version.";
+pub(crate) const TEST_ONLY: &str = "Tests take this branch, so they don't check what users get. Pass in what has to differ, such as a client or a clock.";
 const LONGEST_CALL: usize = 4096;
 const LONGEST_TEST: usize = 1 << 20;
 

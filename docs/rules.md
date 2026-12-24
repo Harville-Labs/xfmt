@@ -9,7 +9,7 @@ Every rule is on, and each finding says how to fix the code. To turn a rule off 
 | Rule | Languages | What it reports |
 |---|---|---|
 | `comment` | All | A comment that isn't a license, a doc comment, a link to an issue or RFC, or written for another tool, such as `# renovate:`, the `# v4.2.0` after a pinned action, or the `<!--[if mso]>` blocks that Outlook reads |
-| `suppression` | All | A comment that silences a linter or type checker, such as `# noqa` or `@ts-ignore` |
+| `suppression` | All | A comment that silences a linter or type checker, such as `# noqa` or `@ts-ignore`. In Rust, also `#[allow(dead_code)]` and the like [without a reason](#suppression-in-rust). In C and C++, also `#pragma GCC diagnostic ignored` without a `push` before it |
 | `file-length` | All but YAML, TOML, JSON, HTML and XML | A file with more than 500 lines |
 | `nesting` | All code languages | More than four levels of nested blocks |
 | `function-length` | All code languages but shell and Lua | A function with more than 100 lines of code. Tests, and the parts of a list, a call or markup, don't count. |
@@ -17,15 +17,34 @@ Every rule is on, and each finding says how to fix the code. To turn a rule off 
 | `swallowed-error` | Python, TypeScript, C++, Go, Java, Kotlin, C#, Swift | An error that is caught and dropped. In Python, Java, Kotlin and C#, also any error in a longer `try` that is replaced by an empty value such as `None` or `[]`, with no log and no comment. In Swift, also `try? save()` on a line of its own, unless it cleans up, and a `Task` whose error nobody can see |
 | `hidden-failure` | Python, TypeScript, Java, Kotlin, C#, Swift | Any error that is logged as an error and then replaced by an empty value such as `[]`, so that the caller takes a failure for an answer. `None` or `null` counts when the function also returns it for another reason. A comment that explains it, or a name such as `safe_load`, keeps it silent |
 | `broad-catch` | Python | `except:` without the name of an error |
+| `ignored-failure` | Shell, GitHub Actions, Dockerfiles, `package.json` | A test, linter, build or install [whose failure is dropped](#ignored-failures), as in `npm test \|\| true` |
 | `placeholder` | TypeScript, Rust, C++, Go, Java, Kotlin, C#, Swift | `todo!()`, or an error that says "not implemented" |
 | `debug` | Python, TypeScript, Rust, Go, Swift | `breakpoint()`, `console.log`, `debugger`, `dbg!`, `println(...)` in Go, or `debugPrint(...)` and `dump(...)` in Swift |
 | `skipped-test` | Python, TypeScript, Rust, Go, Swift | A test that is always skipped, `t.Skip()` without a reason in Go, `.disabled()` or `throw XCTSkip()` without one in Swift, or `it.only` |
 | `empty-test` | Python, TypeScript, Swift | A test that can't fail: it does nothing, only prints its result, only checks in a `catch` that may never run, or doesn't await its `expect(...).rejects` |
 | `missing-assertion` | Python, TypeScript, Rust, Go, Swift | A test that runs code and checks nothing about it. A test that calls a helper which may check is left alone, and so is one whose name or comment says that it only has to finish, such as `exports_without_error` |
+| `fixed-wait` | Rust, Go, Swift | A test that sleeps and then checks a result, instead of waiting for it. A test about time itself, such as one of a timeout, and a check that nothing happened are left alone |
+| `test-only-branch` | Rust, Go, Swift | Code outside tests that asks whether a test runs it, with `cfg!(test)`, `testing.Testing()` or `XCTestConfigurationFilePath` |
 | `constant-assertion` | Python, TypeScript, Rust, C++, Swift | An assertion that is always true, such as `assert True`, `expect(1).toBe(1)` or `len(a) >= 0` |
 | `untyped-escape` | TypeScript | `any`, or `as unknown as` |
 | `scattered-environment` | Python, TypeScript, Rust, Go, Swift | An environment variable that is read outside a config or settings module |
 | `merge-conflict` | All | Markers that a merge left behind |
+
+### Suppression in Rust
+
+`suppression` reports `#[allow(...)]` and `#[expect(...)]` for lints about mistakes, such as `unused_must_use`, `static_mut_refs` and `warnings`, and about code that nothing uses, such as `dead_code` and `unused_imports`. With a reason it stays silent: `#[allow(dead_code, reason = "only Windows uses it")]`.
+
+Lints about style, tests, macros, and bindings to other languages are left alone. So is code that nothing uses if another build may use it, because the crate has `[features]` or the file has a `cfg`.
+
+### Ignored failures
+
+`ignored-failure` reports, for a command that tests, lints, builds or installs:
+
+- `|| true`, `|| :` or `|| exit 0` after it, unless something else reads its output
+- `set +e` before it, if nothing reads `$?`
+- `continue-on-error: true` on its step, if nothing reads the step's `outcome`
+
+It also reports `git commit --no-verify`, `npm install --force` and `--legacy-peer-deps`, `pip install --break-system-packages` outside a Dockerfile, `--exit-zero`, and `--passWithNoTests`. Commands that may well fail, such as `grep`, `rm` and `docker rm`, are left alone.
 
 ## Security
 
@@ -104,6 +123,7 @@ Terraform reads all `.tf` files of a folder together, so xfmt does too, even if 
 | `unused-variable` ✓ | Python, TypeScript, shell | A name that nothing reads, unless it starts with `_` |
 | `unreachable` | Python, TypeScript, C, C++, Go, shell | Code after a `return`, `raise`, `break` and the like |
 | `duplicate-case` | Python, TypeScript, Rust, C, C++, Go, shell, Swift | A condition or a `case` that an earlier branch already has |
+| `constant-condition` | Python, Rust, C, C++, Go, Swift | Code that is switched off, as in `if false {`, `if (0)` or `#if 0`. In Python, also `if a == "b" or "c":` |
 | `same-operands` | Python, TypeScript, Rust, C, C++, Go, Swift | `a and a`, or `a.b == a.b` |
 | `identical-branches` | Rust, C, C++, Go, Swift | An `if` and its `else` that do the same |
 | `single-iteration` | Rust, C, C++, Go | A loop that always stops in its first round |
@@ -141,7 +161,6 @@ Terraform reads all `.tf` files of a folder together, so xfmt does too, even if 
 | `negated-operator` ✓ | `not a in b` |
 | `empty-f-string` ✓ | An f-string without placeholders |
 | `tuple-condition` | `assert (a, "message")`, which is always true |
-| `constant-condition` | `if False:`, or `if a == "b" or "c":` |
 | `finally-exit` | A `return` in `finally`, which discards the error |
 | `raise-not-implemented` | `raise NotImplemented` |
 | `raised-text` | `raise "text"`, which fails with a `TypeError` |

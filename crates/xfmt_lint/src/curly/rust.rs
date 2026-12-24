@@ -57,6 +57,8 @@ impl Analysis<'_> {
             word::UNWRAP => self.check_unwrap(index),
             word::SLEEP => self.check_sleep(index),
             word::LOCK | word::READ | word::WRITE => self.note_guard(index),
+            word::IF => self.check_switched_off(index),
+            word::CFG => self.check_test_branch(index),
             word::AWAIT => self.check_await(index),
             word::RETURN => self.check_question_mark(index),
             word::CREATE => self.check_truncate(index),

@@ -2,17 +2,21 @@
 
 mod command;
 mod dialect;
+mod ignored;
 mod names;
 mod quoting;
 mod status;
 mod structure;
+mod tools;
 mod values;
 
 use xfmt_format::shell::{Kind as TokenKind, Script};
 use xfmt_syntax::{Kind, Span};
 
+pub(crate) use ignored::Failures;
+
 use crate::{
-    Finding,
+    Finding, Rule,
     shell::{
         command::{Command, Commands, Form, Link, Place, Word},
         names::Names,
@@ -67,6 +71,19 @@ impl Shell {
         Some(steps.collect())
     }
 
+    /// Tells how the script that `read` or `split` has read treats failures. A container image has
+    /// no system packages to protect.
+    pub(crate) fn failures(&mut self, source: &[u8], in_image: bool) -> Failures {
+        self.commands.read(&self.script);
+        let code = Code {
+            source,
+            commands: &self.commands.list,
+            words: &self.commands.words,
+            ends: &self.commands.ends,
+        };
+        ignored::read(&code, in_image)
+    }
+
     /// Checks the script that `read` has read.
     pub(crate) fn check(&mut self, source: &[u8], findings: &mut Vec<Finding>) {
         self.commands.read(&self.script);
@@ -83,6 +100,10 @@ impl Shell {
         values::check(&code, &names, findings);
         structure::check(&code, findings);
         dialect::check(&code, &self.script, findings);
+        let ignored = ignored::read(&code, false).ignored.into_iter();
+        findings.extend(
+            ignored.map(|found| Finding::new(Rule::IgnoredFailure, found.offset, found.message)),
+        );
     }
 }
 

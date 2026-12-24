@@ -158,4 +158,7 @@ rules! {
     InteractiveInstall "interactive-install"
     StalePackageList "stale-package-list"
     RetainCycle "retain-cycle"
+    IgnoredFailure "ignored-failure"
+    FixedWait "fixed-wait"
+    TestOnlyBranch "test-only-branch"
 }

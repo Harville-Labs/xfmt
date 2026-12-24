@@ -8,6 +8,7 @@ mod place;
 mod references;
 mod tests;
 mod unwraps;
+mod workarounds;
 
 use std::path::Path;
 
@@ -69,7 +70,12 @@ impl<'a> Check<'a> {
             Node::IfExpr => self.check_if(id),
             Node::Ternary => self.check_ternary(id),
             Node::SwitchExpr => self.check_switch(id),
-            Node::CodeBlockItem => self.check_item(id),
+            Node::CodeBlockItem => {
+                self.check_item(id);
+                self.check_fixed_wait(id);
+            }
+            Node::IfConfigClause => self.check_disabled_section(id),
+            Node::StringLiteral => self.check_text(id),
             Node::CodeBlockItemList => self.check_needless_bool(id),
             Node::CatchClause => self.check_catch(id),
             Node::ForceUnwrap => self.check_force_unwrap(id),
