@@ -24,9 +24,9 @@ use crate::{
     token::{Token, Tokens},
 };
 
+pub use self::fields::{Field, Fields};
 pub(crate) use self::go::each_import;
 pub use self::links::{Definition, Kind, Link, LinkKind, Links, Moment, Wanted};
-pub use self::fields::{Field, Fields};
 pub use self::names::{file_stems, name_hash, names_in};
 pub use self::results::{Callable, Dropped, Holder, Results};
 pub use self::terraform::{Address, Terraform};
