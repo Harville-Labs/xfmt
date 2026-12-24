@@ -5,6 +5,7 @@ mod read;
 mod words;
 mod write;
 
+pub use form::is_list;
 pub use read::{File, Instruction, Part, Range, Row};
 pub use words::words;
 
@@ -49,7 +50,11 @@ impl Dockerfile {
         let is_same = self.after.read(out).is_ok()
             && self.before.escape == self.after.escape
             && says(&self.before, source, &forms)
-                == says(&self.after, out, &self::forms(&self.after, out, &mut self.script));
+                == says(
+                    &self.after,
+                    out,
+                    &self::forms(&self.after, out, &mut self.script),
+                );
         if is_same {
             Ok(())
         } else {
@@ -70,13 +75,7 @@ fn forms(file: &File, source: &[u8], script: &mut shell::Script) -> Vec<Form> {
             b"SHELL" => is_posix = names_posix_shell(&instruction.joined(source)),
             _ => {}
         }
-        forms.push(Form::of(
-            instruction,
-            source,
-            file.escape,
-            is_posix,
-            script,
-        ));
+        forms.push(Form::of(instruction, source, file.escape, is_posix, script));
     }
     forms
 }

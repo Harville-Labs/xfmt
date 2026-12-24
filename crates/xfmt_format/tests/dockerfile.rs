@@ -49,7 +49,10 @@ fn continued_lines_are_one_level_deep_and_keep_what_is_deeper() {
         "RUN a \\\n  && b\\\n\t--c   \\\n  && d\n",
         "RUN a \\\n    && b \\\n      --c \\\n    && d\n",
     );
-    formats("RUN a \\\n&& b \\\n  c\n", "RUN a \\\n    && b \\\n      c\n");
+    formats(
+        "RUN a \\\n&& b \\\n  c\n",
+        "RUN a \\\n    && b \\\n      c\n",
+    );
     formats(
         "RUN a; \\\n\t\\\n\tif b; then \\\n\t\tc; \\\n\tfi\n",
         "RUN a; \\\n    \\\n    if b; then \\\n        c; \\\n    fi\n",
@@ -112,7 +115,14 @@ fn a_comment_never_becomes_a_setting_of_the_build() {
 
 #[test]
 fn a_file_that_is_not_understood_is_refused() {
-    for source in ["FROMM a\n", "RUN\\\na\n", "...\n", "RUN <<EOF\na\n", "é\n", "\\\n"] {
+    for source in [
+        "FROMM a\n",
+        "RUN\\\na\n",
+        "...\n",
+        "RUN <<EOF\na\n",
+        "é\n",
+        "\\\n",
+    ] {
         assert!(format_file("Dockerfile", source).is_err(), "{source:?}");
     }
     let problem = format_file("Dockerfile", "{{ if a }}\nFROM b\n").unwrap_err();

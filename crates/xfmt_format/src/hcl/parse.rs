@@ -269,10 +269,7 @@ impl Parser<'_> {
     fn path(&mut self) -> Parsed {
         loop {
             if self.eat(Kind::Dot) {
-                if !matches!(
-                    self.peek(),
-                    Some(Kind::Name | Kind::Number | Kind::Star)
-                ) {
+                if !matches!(self.peek(), Some(Kind::Name | Kind::Number | Kind::Star)) {
                     return self.fail(NO_VALUE);
                 }
                 self.at += 1;

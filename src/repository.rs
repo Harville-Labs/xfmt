@@ -108,6 +108,7 @@ pub(crate) fn check(report: &mut Report, paths: &[PathBuf], config: &Config) {
         let summary = &file.summary;
         !summary.links.links.is_empty()
             || !summary.results.dropped.is_empty()
+            || !summary.terraform.is_empty()
             || design::has_markup(&file.shown)
     });
     if let Some(root) = scope.root.as_ref()

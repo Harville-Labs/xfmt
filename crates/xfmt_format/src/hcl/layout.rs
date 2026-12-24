@@ -36,7 +36,11 @@ pub(super) fn write(pieces: &[Piece], out: &mut Vec<u8>, trims_comments: bool) {
 fn write_comment(text: &[u8], out: &mut Vec<u8>) {
     let Some(line) = text.strip_suffix(b"\n") else {
         let is_block = text.starts_with(b"/*");
-        out.extend_from_slice(if is_block { text } else { text.trim_ascii_end() });
+        out.extend_from_slice(if is_block {
+            text
+        } else {
+            text.trim_ascii_end()
+        });
         return;
     };
     out.extend_from_slice(line.trim_ascii_end());
@@ -68,8 +72,14 @@ fn lines(pieces: &[Piece]) -> Vec<Line> {
 
 fn equal(pieces: &[Piece], start: usize, end: usize) -> Option<usize> {
     let after_first = pieces.get(start + 1..end)?;
-    let at = start + 1 + after_first.iter().position(|piece| piece.kind == Kind::Equal)?;
-    let changes = pieces[at..end].iter().map(|piece| piece.kind.bracket_change());
+    let at = start
+        + 1
+        + after_first
+            .iter()
+            .position(|piece| piece.kind == Kind::Equal)?;
+    let changes = pieces[at..end]
+        .iter()
+        .map(|piece| piece.kind.bracket_change());
     (changes.sum::<i32>() == 0).then_some(at)
 }
 

@@ -44,6 +44,29 @@ impl Shell {
         true
     }
 
+    /// Splits a script into its commands, or returns nothing if xfmt can't read it.
+    pub(crate) fn split<'a>(&mut self, source: &'a [u8]) -> Option<Vec<Step<'a>>> {
+        self.script.read(source).ok()?;
+        self.commands.read(&self.script);
+        let code = Code {
+            source,
+            commands: &self.commands.list,
+            words: &self.commands.words,
+            ends: &self.commands.ends,
+        };
+        let steps = code.commands.iter().map(|command| {
+            let words = &code.words[command.words.clone()];
+            let arguments = code.arguments(command).into_iter();
+            Step {
+                is_simple: command.form == Form::Simple && !words.iter().any(|word| word.is_target),
+                words: arguments
+                    .map(|word| &source[word.start..word.end])
+                    .collect(),
+            }
+        });
+        Some(steps.collect())
+    }
+
     /// Checks the script that `read` has read.
     pub(crate) fn check(&mut self, source: &[u8], findings: &mut Vec<Finding>) {
         self.commands.read(&self.script);
@@ -61,6 +84,14 @@ impl Shell {
         structure::check(&code, findings);
         dialect::check(&code, &self.script, findings);
     }
+}
+
+/// One command of a script, for the checks of a file that holds scripts.
+pub(crate) struct Step<'a> {
+    /// The name and what it gets.
+    pub(crate) words: Vec<&'a [u8]>,
+    /// Whether it is a plain command without redirections.
+    pub(crate) is_simple: bool,
 }
 
 /// A script and its commands, in the order of the source.

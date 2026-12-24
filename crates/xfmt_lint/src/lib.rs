@@ -12,6 +12,7 @@ mod fix;
 mod fstring;
 mod functions;
 mod go;
+mod hcl;
 mod hidden;
 mod infra;
 mod interner;
@@ -28,6 +29,7 @@ mod safety;
 mod security;
 mod shape;
 mod shell;
+mod spelling;
 mod summary;
 mod test_module;
 mod text;
@@ -40,8 +42,8 @@ pub use python::is_standard_module;
 pub use rule::Rule;
 pub use safety::allow_safety_comments;
 pub use summary::{
-    Callable, Definition, Dropped, Function, Holder, Kind as DefinitionKind, Link, LinkKind, Links,
-    Results, Spot, Summary, Wanted, file_stems, name_hash, names_in,
+    Address, Callable, Definition, Dropped, Function, Holder, Kind as DefinitionKind, Link,
+    LinkKind, Links, Results, Spot, Summary, Terraform, Wanted, file_stems, name_hash, names_in,
 };
 
 use std::{borrow::Cow, path::Path};
@@ -185,7 +187,15 @@ impl Linter {
         let pins = infra::Pins {
             by_hash: self.pins_by_hash,
         };
-        infra::check(path, syntax, source, &self.tokens.list, pins, findings);
+        infra::check(
+            path,
+            syntax,
+            source,
+            &self.tokens.list,
+            &mut self.shell,
+            pins,
+            findings,
+        );
         proof::check(path, syntax, source, &self.tokens, findings);
         if syntax.name == "Python" {
             self.python.limits = self.limits;

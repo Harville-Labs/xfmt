@@ -109,7 +109,11 @@ impl Writer<'_, '_> {
         let rows = instruction.rows.iter().filter(|row| !row.is_comment);
         let mut lines = Vec::with_capacity(instruction.rows.len());
         let mut start = 0;
-        let is_space = |at: usize| form.text.get(at).is_some_and(|byte| matches!(byte, b' ' | b'\t'));
+        let is_space = |at: usize| {
+            form.text
+                .get(at)
+                .is_some_and(|byte| matches!(byte, b' ' | b'\t'))
+        };
         let can_change = |at: usize| {
             let separators = form.separators.as_ref();
             let is_free = separators.is_some_and(|free| free.get(at).copied().unwrap_or(true));
@@ -186,7 +190,10 @@ impl Writer<'_, '_> {
         for at in start..list.unwrap_or(end) {
             let byte = form.text[at];
             let is_space = at < form.plain_until && matches!(byte, b' ' | b'\t');
-            let is_keyword = form.keywords.iter().any(|&(from, to)| (from..to).contains(&at));
+            let is_keyword = form
+                .keywords
+                .iter()
+                .any(|&(from, to)| (from..to).contains(&at));
             if !is_space {
                 let upper = byte.to_ascii_uppercase();
                 self.out.push(if is_keyword { upper } else { byte });

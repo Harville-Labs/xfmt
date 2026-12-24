@@ -202,7 +202,7 @@ The `comment` rule reports `// SAFETY:` comments like any other. With `safety-co
 
 ## Pin by hash
 
-The `unpinned-version` rule accepts a version, such as `actions/checkout@v7` or `node:24`. Its owner can still move that tag to other code. With `pin-by-hash = true`, GitHub Actions need a full commit hash, and images in workflows and Dockerfiles need a digest:
+The `unpinned-version` rule accepts a version, such as `actions/checkout@v7` or `node:24`. Its owner can still move that tag to other code. With `pin-by-hash = true`, GitHub Actions need a full commit hash, and images in workflows and Dockerfiles, those in `COPY --from` and `RUN --mount` too, need a digest:
 
 ```yaml
 - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1

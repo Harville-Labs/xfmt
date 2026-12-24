@@ -149,7 +149,11 @@ impl File {
                 .any(|open| memmem::find(source, open).is_some());
             return Err(Unformattable {
                 offset: start,
-                reason: if is_template { TEMPLATE } else { NO_INSTRUCTION },
+                reason: if is_template {
+                    TEMPLATE
+                } else {
+                    NO_INSTRUCTION
+                },
             });
         };
         let mut instruction = Instruction {
@@ -243,7 +247,9 @@ pub(super) fn directive(line: &[u8]) -> Option<(&[u8], &[u8])> {
     let text = line.strip_prefix(b"#")?.trim_ascii();
     let equal = memchr(b'=', text)?;
     let name = text[..equal].trim_ascii();
-    let is_known = DIRECTIVES.iter().any(|known| name.eq_ignore_ascii_case(known));
+    let is_known = DIRECTIVES
+        .iter()
+        .any(|known| name.eq_ignore_ascii_case(known));
     is_known.then(|| (name, text[equal + 1..].trim_ascii()))
 }
 

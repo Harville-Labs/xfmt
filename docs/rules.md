@@ -37,7 +37,7 @@ Every rule is on, and each finding says how to fix the code. To turn a rule off 
 | `unsafe-load` | Python | A loader that can run code from the file, such as `yaml.load`, or `torch.load` with `weights_only=False` |
 | `unverified-tls` | Python, TypeScript, Rust, C, C++, Go | A connection that doesn't check the certificate |
 | `raw-html` | TypeScript, Svelte | A name, a message or other text put into a page as HTML |
-| `secret` | All | A private key, or a key for AWS, GitHub, Anthropic, OpenAI, Slack or Stripe. In a Dockerfile, also a password, token or key in `ENV` or `ARG`, which stays in the image. The message never shows it. |
+| `secret` | All | A private key, or a key for AWS, GitHub, Anthropic, OpenAI, Slack or Stripe. In a Dockerfile, also a password, token or key in `ENV` or `ARG`, which stays in the image. In Terraform, also one written into a setting or the default of a variable. The message never shows it. |
 | `predictable-file` | Python, C, C++, Go | A temporary file with a name that others can guess |
 | `weak-random` | Python, TypeScript, Go | A password or token made with a predictable generator |
 
@@ -69,10 +69,29 @@ Each of them leaves alone what it can't be sure of.
 | Rule | Files | What it reports |
 |---|---|---|
 | `untrusted-checkout` | GitHub Actions | A workflow on `pull_request_target` that checks out the code of the pull request, unless an `environment` has to approve it |
-| `unpinned-version` | GitHub Actions, Dockerfiles, Kubernetes manifests | An action named by a branch, such as `@main`, or an image with `latest` or no tag. [`pin-by-hash`](configuration.md#pin-by-hash) asks for a hash |
+| `unpinned-version` | GitHub Actions, Dockerfiles, Kubernetes manifests, Terraform | An action named by a branch, such as `@main`, an image with `latest` or no tag, or a Terraform module without a version or a `?ref=`. [`pin-by-hash`](configuration.md#pin-by-hash) asks for a hash |
 | `public-access` | Terraform for AWS | A port other than 80 and 443 that is open to the whole internet, or `publicly_accessible = true` |
+| `unverified-download` | Dockerfiles | `ADD` of an address without a `--checksum` |
+| `interactive-install` | Dockerfiles | `apt-get`, `yum` or `dnf` that would ask whether to go on, because it has no `-y` |
+| `stale-package-list` | Dockerfiles | `apt-get update` in a `RUN` of its own, before an install. The build keeps the old list |
+| `shell-entrypoint` | Dockerfiles | An `ENTRYPOINT` that a shell runs without need, so `CMD` is dropped and signals may not arrive |
 
 An image from no known registry may be one you build yourself, so an `image` without a tag is only reported when it is a well-known one such as `python` or `node`.
+
+Rules from the sections below cover these files too. In a Dockerfile:
+
+- `undefined-name` reports a stage that `--from` can only have meant, but that comes later, has another number, or is one letter away. It also reports an `ARG` from above the first `FROM` that a stage reads without its own `ARG` line, and a variable in `FROM` that nothing sets.
+- `redefinition` reports a second `CMD` or `ENTRYPOINT`, or a stage with the name of an earlier one.
+- `useless-expression` reports a `RUN` that only changes its own shell, such as `RUN cd /app` or `RUN export A=1`.
+- `invalid-value` reports a `CMD` or `ENTRYPOINT` that looks like a list but isn't valid JSON, such as `['a']`.
+
+In Terraform:
+
+- `undefined-name` reports a variable, local, module, resource or data source that no file in the folder sets.
+- `redefinition` reports one that the folder sets twice.
+- `unused-variable` reports a variable or local that nothing in the folder reads.
+
+Terraform reads all `.tf` files of a folder together, so xfmt does too, even if you only check one. It leaves a folder alone if it has `.tf.json` or `.tofu` files, or a file that xfmt can't read.
 
 ## Mistakes in several languages
 

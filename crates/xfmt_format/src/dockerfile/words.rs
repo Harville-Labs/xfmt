@@ -52,7 +52,10 @@ pub(super) fn separates(text: &[u8], quoting: Quoting) -> Option<Vec<bool>> {
     let mut is_escaped = false;
     for (at, &byte) in text.iter().enumerate() {
         let inside = around.last().copied();
-        let is_text = matches!(inside, Some(Inside::Single | Inside::Double | Inside::Braces));
+        let is_text = matches!(
+            inside,
+            Some(Inside::Single | Inside::Double | Inside::Braces)
+        );
         result.push(!is_text && !is_escaped);
         if std::mem::take(&mut is_escaped) || quoting == Quoting::Never {
             continue;

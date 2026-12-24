@@ -35,6 +35,8 @@ nav = [
     { "TOML" = "toml-differences.md" },
     { "JSON" = "json-differences.md" },
     { "CSS" = "css-differences.md" },
+    { "Terraform and HCL" = "hcl-differences.md" },
+    { "Dockerfile" = "dockerfile-differences.md" },
   ] },
 ]
 

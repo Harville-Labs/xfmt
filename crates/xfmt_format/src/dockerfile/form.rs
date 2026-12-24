@@ -66,7 +66,9 @@ impl Form {
             b"FROM" | b"COPY" | b"ADD" | b"EXPOSE" | b"VOLUME" => Some(Quoting::Never),
             b"ARG" => Some(Quoting::Pairs(escape)),
             b"ENV" | b"LABEL" => {
-                let has_pair = words(command).next().is_some_and(|word| word.contains(&b'='));
+                let has_pair = words(command)
+                    .next()
+                    .is_some_and(|word| word.contains(&b'='));
                 has_pair.then_some(Quoting::Pairs(escape))
             }
             b"RUN" | b"CMD" | b"ENTRYPOINT" | b"HEALTHCHECK" => {
@@ -75,7 +77,9 @@ impl Form {
             }
             _ => None,
         };
-        let has_quotes = text[flags..].iter().any(|byte| matches!(byte, b'"' | b'\''));
+        let has_quotes = text[flags..]
+            .iter()
+            .any(|byte| matches!(byte, b'"' | b'\''));
         let separators = quoting.and_then(|quoting| {
             let mut result = separates(&text[..at], Quoting::Pairs(escape))?;
             result.truncate(at);
@@ -155,7 +159,7 @@ fn inner_keyword(word: &[u8]) -> &'static [u8] {
 }
 
 /// Whether a text is a JSON list of strings, which the build reads as such.
-fn is_list(text: &[u8]) -> bool {
+pub fn is_list(text: &[u8]) -> bool {
     let Some(mut rest) = text.trim_ascii().strip_prefix(b"[") else {
         return false;
     };

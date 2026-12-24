@@ -9,6 +9,7 @@ mod outline;
 mod python;
 mod results;
 mod script;
+mod terraform;
 
 use std::{ops::Range, path::Path};
 
@@ -23,6 +24,7 @@ use crate::{
 pub use self::links::{Definition, Kind, Link, LinkKind, Links, Wanted};
 pub use self::names::{file_stems, name_hash, names_in};
 pub use self::results::{Callable, Dropped, Holder, Results};
+pub use self::terraform::{Address, Terraform};
 use self::{
     fingerprint::Fingerprints,
     names::Names,
@@ -95,6 +97,7 @@ pub struct Summary {
     pub functions: Vec<Function>,
     pub links: Links,
     pub results: Results,
+    pub terraform: Terraform,
     /// Whether a script lists its own packages in a comment at its top.
     pub has_own_packages: bool,
 }
@@ -107,6 +110,7 @@ impl Summary {
         cut(&mut self.functions);
         self.links.cut();
         self.results.cut();
+        self.terraform.cut();
         self
     }
 }
@@ -169,6 +173,7 @@ impl Summarizer {
                 summary.has_own_packages = memmem::find(script.source, b"# /// script").is_some();
                 python::Reader::new(script, &tokens.list, &self.names, links).read();
             }
+            "Terraform" => terraform::read(script, &mut summary.terraform),
             "Go" => go::read(script, &tokens.list, &self.names, summary),
             _ => {}
         }

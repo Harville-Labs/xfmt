@@ -104,9 +104,9 @@ fn push_value<'a>(value: &[Piece<'a>], pieces: &mut Vec<Piece<'a>>) {
         inside = without_line_breaks(next);
     }
     let is_changed = inside.len() < value.len();
-    let has_line_break = inside
-        .iter()
-        .any(|piece| piece.kind == Kind::Newline || piece.text.ends_with(b"\n") && piece.kind == Kind::Comment);
+    let has_line_break = inside.iter().any(|piece| {
+        piece.kind == Kind::Newline || piece.text.ends_with(b"\n") && piece.kind == Kind::Comment
+    });
     if is_changed && has_line_break && !is_in_parens(inside) {
         pieces.push(OPEN);
         pieces.extend_from_slice(inside);

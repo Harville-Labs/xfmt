@@ -13,6 +13,7 @@ mod parallel;
 mod python;
 mod requirements;
 mod script;
+mod terraform;
 mod tree;
 mod uses;
 
@@ -142,6 +143,7 @@ fn check_uses(files: &[Known], surroundings: &Surroundings) -> Vec<Problem> {
     };
     let (mut dropped, ()) = beside(|| dropped::check(&tree), compare);
     problems.append(&mut dropped);
+    problems.append(&mut terraform::check(&tree));
     problems
 }
 
@@ -153,6 +155,7 @@ pub fn unread(files: &[Known], surroundings: &Surroundings) -> Vec<usize> {
     let modules = python::Resolver::new(&tree);
     let mut unread = Imports::new(&tree, &manifests, modules, surroundings).unread();
     unread.extend(dropped::unread(&tree));
+    unread.extend(terraform::unread(&tree));
     unread.sort_unstable();
     unread.dedup();
     unread

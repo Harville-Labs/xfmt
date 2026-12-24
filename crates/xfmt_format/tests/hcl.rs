@@ -38,19 +38,13 @@ fn operators_brackets_and_calls_take_one_form() {
         ("f (1 ,b ...)", "f(1, b...)"),
         ("a [0] . b[ * ].*.c", "a[0].b[*].*.c"),
         ("[for x in [1]:x if x!=1]", "[for x in [1] : x if x != 1]"),
-        (
-            "{for k,v in a:k=>v...}",
-            "{ for k, v in a : k => v... }",
-        ),
+        ("{for k,v in a:k=>v...}", "{ for k, v in a : k => v... }"),
         ("provider :: a::b( 1 )", "provider::a::b(1)"),
         (
             "\"é${ a+1 }%{ if b }c%{ endif }\"",
             "\"é${a + 1}%{if b}c%{endif}\"",
         ),
-        (
-            "\"$${ a+1 } %%{ x \\\" }\"",
-            "\"$${ a+1 } %%{ x \\\" }\"",
-        ),
+        ("\"$${ a+1 } %%{ x \\\" }\"", "\"$${ a+1 } %%{ x \\\" }\""),
         ("1.5e+3*2", "1.5e+3 * 2"),
     ] {
         formats(&format!("x = {source}\n"), &format!("x = {expected}\n"));

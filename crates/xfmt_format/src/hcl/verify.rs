@@ -14,13 +14,9 @@ pub(super) fn same_meaning(
     (source, before): (&[u8], &File),
     (out, after): (&[u8], &File),
 ) -> Result<(), Unformattable> {
-    let is_same = before.items.len() == after.items.len()
-        && plain(source, before) == plain(out, after);
-    if is_same {
-        Ok(())
-    } else {
-        Err(changed())
-    }
+    let is_same =
+        before.items.len() == after.items.len() && plain(source, before) == plain(out, after);
+    if is_same { Ok(()) } else { Err(changed()) }
 }
 
 pub(super) fn changed() -> Unformattable {
@@ -100,7 +96,7 @@ fn word<'a>(piece: &Piece<'a>) -> (Kind, &'a [u8]) {
     (piece.kind, text)
 }
 
-fn without_outer_blanks<'a>(mut words: Vec<(Kind, &'a [u8])>) -> Vec<(Kind, &'a [u8])> {
+fn without_outer_blanks(mut words: Vec<(Kind, &[u8])>) -> Vec<(Kind, &[u8])> {
     let is_blank = |word: &(Kind, &[u8])| word.0 == Kind::Newline;
     while words.last().is_some_and(is_blank) {
         words.pop();
