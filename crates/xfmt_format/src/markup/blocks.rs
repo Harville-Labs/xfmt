@@ -4,10 +4,11 @@ use xfmt_syntax::{Framework, Markup, NodeKind, Script};
 
 use super::{
     Tools, closes,
-    layout::{Layout, Space},
+    layout::{Layout, Space, switches_off},
     parts::{Part, svelte_parts},
-    space::keeping_names,
-    text::is_blank,
+    space::{inline_names, keeping_names},
+    text::{is_blank, newlines},
+    vue::{Names, Page, facts},
 };
 use crate::{Style, Unformattable, typescript::Setting};
 
@@ -31,7 +32,7 @@ impl Blocks<'_, '_> {
     ) -> Result<(), Unformattable> {
         match framework {
             Framework::Svelte => self.svelte(markup),
-            Framework::Vue => self.vue(&markup),
+            Framework::Vue => self.vue(markup),
         }
     }
 
@@ -86,23 +87,58 @@ impl Blocks<'_, '_> {
         Ok(())
     }
 
-    /// Writes scripts and styles, and copies the rest.
-    fn vue(&mut self, markup: &Markup) -> Result<(), Unformattable> {
-        let mut copied = 0;
-        for id in markup.children(0) {
-            let node = &markup.nodes[id as usize];
-            let name = &self.source[node.name.clone()];
-            let has_code = node.kind == NodeKind::Element && !node.is_closed;
-            if !has_code || !matches!(name, b"script" | b"style") {
+    fn vue(&mut self, mut markup: Markup) -> Result<(), Unformattable> {
+        let keeping = keeping_names(self.source, &markup);
+        let inline = inline_names(self.source, &markup);
+        let names = Names {
+            keeping: &keeping,
+            inline: &inline,
+        };
+        let nodes = markup.nodes.clone();
+        let blocks: Vec<u32> = markup.children(0).collect();
+        let facts = facts(self.source, &mut markup, &names);
+        let mut end = None;
+        let mut is_off = false;
+        for id in blocks {
+            let node = &nodes[id as usize];
+            let text = &self.source[node.start..node.end];
+            if is_blank(text) {
                 continue;
             }
-            self.out
-                .extend_from_slice(&self.source[copied..node.inner.start]);
-            let language = language_of(self.source, markup, id);
-            self.code(name, language, node.inner.clone())?;
-            copied = node.inner.end;
+            if let Some(end) = end {
+                let is_apart = newlines(&self.source[end..node.start]) > 1;
+                self.out
+                    .extend_from_slice(if is_apart { b"\n\n" } else { b"\n" });
+            }
+            end = Some(node.end);
+            if std::mem::take(&mut is_off) || node.kind != NodeKind::Element {
+                is_off = node.kind == NodeKind::Comment && switches_off(text);
+                self.out.extend_from_slice(text.trim_ascii());
+                continue;
+            }
+            let name = &self.source[node.name.clone()];
+            if !node.is_raw || node.is_closed {
+                markup = self.laid_out(markup, &keeping, |layout| {
+                    Page::new(layout, &facts).element(id)
+                })?;
+                continue;
+            }
+            markup = self.laid_out(markup, &keeping, |layout| {
+                Page::new(layout, &facts).opening_tag(id);
+            })?;
+            if matches!(name, b"script" | b"style") {
+                let language = language_of(self.source, &markup, id);
+                self.code(name, language, node.inner.clone())?;
+            } else {
+                self.out.extend_from_slice(&self.source[node.inner.clone()]);
+            }
+            self.out.extend_from_slice(b"</");
+            self.out.extend_from_slice(name);
+            self.out.push(b'>');
         }
-        self.out.extend_from_slice(&self.source[copied..]);
+        if !self.out.is_empty() {
+            self.out.push(b'\n');
+        }
         Ok(())
     }
 
@@ -120,6 +156,7 @@ impl Blocks<'_, '_> {
             markup,
             doc: &mut tools.doc,
             fragments: &mut tools.fragments,
+            sheet: &mut tools.sheet,
             style: self.style,
             space: Space::Joined,
             keeping_names,

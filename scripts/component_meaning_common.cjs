@@ -24,11 +24,43 @@ function code(node) {
   if (node.type === "ParenthesizedExpression") {
     return code(node.expression);
   }
-  if (node.type === "JSXText") {
-    return { type: node.type, value: node.value.replace(SPACE, " ").trim() };
+  if (node.type === "TSParenthesizedType") {
+    return code(node.typeAnnotation);
   }
   const kept = Object.entries(node).filter(([key]) => !PLACES.has(key));
-  return Object.fromEntries(kept.map(([key, value]) => [key, code(value)]));
+  const tidy = Object.fromEntries(kept.map(([key, value]) => [key, code(value)]));
+  if (/^JSX(Element|Fragment)$/.test(node.type)) {
+    tidy.children = jsxChildren(node.children);
+  }
+  const isPlainKey = node.key?.type === "StringLiteral" && !node.computed;
+  if (isPlainKey && /^[A-Za-z_$][\w$]*$/.test(node.key.value)) {
+    tidy.key = { type: "Identifier", name: node.key.value };
+  }
+  return tidy;
+}
+
+/** What React makes of the text and code in an element. */
+function jsxChildren(children) {
+  const found = [];
+  for (const child of children) {
+    const string = child.type === "JSXExpressionContainer" && child.expression.type;
+    let item = code(child);
+    if (child.type === "JSXText") {
+      const lines = child.value.split("\n").map((line, index, all) => {
+        const start = index > 0 ? line.trimStart() : line;
+        return index < all.length - 1 ? start.trimEnd() : start;
+      });
+      item = lines.filter(Boolean).join(" ");
+    } else if (string === "StringLiteral") {
+      item = child.expression.value;
+    }
+    if (typeof item === "string" && typeof found.at(-1) === "string") {
+      found.push(found.pop() + item);
+    } else if (item !== "") {
+      found.push(item);
+    }
+  }
+  return found;
 }
 
 /** What a comment says, whatever its lines are indented by. */

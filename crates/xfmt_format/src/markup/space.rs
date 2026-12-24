@@ -77,6 +77,55 @@ fn style_keeps_space(style: &[u8]) -> bool {
 /// The classes and elements that the styles of the file itself make keep their space, with a `.`
 /// before the classes.
 pub(super) fn keeping_names(source: &[u8], markup: &Markup) -> Vec<Vec<u8>> {
+    names_with(source, markup, b"white-space", style_keeps_space)
+}
+
+/// The classes and elements that the styles of the file itself put in a line of text.
+pub(super) fn inline_names(source: &[u8], markup: &Markup) -> Vec<Vec<u8>> {
+    names_with(source, markup, b"display", style_is_inline)
+}
+
+fn style_is_inline(style: &[u8]) -> bool {
+    memmem::find_iter(style, b"display").any(|at| {
+        let value = style[at + b"display".len()..].trim_ascii_start();
+        value
+            .strip_prefix(b":")
+            .is_some_and(|value| is_inline_value(value.trim_ascii_start()))
+    })
+}
+
+fn is_inline_value(value: &[u8]) -> bool {
+    value.starts_with(b"inline") || value.starts_with(b"contents")
+}
+
+/// Whether a class or style of an element, or the styles of its file, put it in a line of text.
+pub(super) fn is_inline(source: &[u8], markup: &Markup, names: &[Vec<u8>], id: u32) -> bool {
+    let node = &markup.nodes[id as usize];
+    let name = &source[node.name.clone()];
+    names.iter().any(|inline| inline == name)
+        || markup.attributes_of(node).iter().any(|attribute| {
+            let value = &source[attribute.value.clone().unwrap_or(0..0)];
+            match &source[attribute.name.clone()] {
+                b"class" | b":class" => value.split(|&byte| !is_class_byte(byte)).any(|class| {
+                    let start = class.iter().rposition(|&byte| byte == b':');
+                    let utility = &class[start.map_or(0, |at| at + 1)..];
+                    let utility = utility.strip_prefix(b"!").unwrap_or(utility);
+                    let has_name = |name: &Vec<u8>| name.strip_prefix(b".") == Some(class);
+                    is_inline_value(utility) || names.iter().any(has_name)
+                }),
+                b"style" | b":style" => style_is_inline(value),
+                _ => false,
+            }
+        })
+}
+
+/// The names in the selectors whose declarations have a property with some value.
+fn names_with(
+    source: &[u8],
+    markup: &Markup,
+    property: &[u8],
+    is_wanted: fn(&[u8]) -> bool,
+) -> Vec<Vec<u8>> {
     let mut names = Vec::new();
     for id in markup.children(0) {
         let node = &markup.nodes[id as usize];
@@ -84,8 +133,10 @@ pub(super) fn keeping_names(source: &[u8], markup: &Markup) -> Vec<Vec<u8>> {
             continue;
         }
         let style = &source[node.inner.clone()];
-        for at in memmem::find_iter(style, b"white-space") {
-            if !style_keeps_space(&style[at..]) {
+        for at in memmem::find_iter(style, property) {
+            let rest = &style[at..];
+            let end = rest.iter().position(|byte| matches!(byte, b';' | b'}'));
+            if !is_wanted(&rest[..end.unwrap_or(rest.len())]) {
                 continue;
             }
             let Some(open) = style[..at].iter().rposition(|&byte| byte == b'{') else {

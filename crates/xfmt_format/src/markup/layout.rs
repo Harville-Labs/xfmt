@@ -5,7 +5,7 @@ use xfmt_syntax::{Attribute, Markup, Node, NodeKind};
 
 use super::text::{is_blank, is_space, newlines, space_after, space_before, trimmed};
 use crate::{
-    Style, Unformattable,
+    Style, Unformattable, css,
     typescript::{Doc, Form, Fragments, Group, Kind, Manner, When},
 };
 
@@ -33,6 +33,7 @@ pub(super) struct Layout<'a> {
     pub(super) markup: Markup,
     pub(super) doc: &'a mut Doc,
     pub(super) fragments: &'a mut Fragments,
+    pub(super) sheet: &'a mut css::Document,
     pub(super) style: Style,
     pub(super) space: Space,
     /// The elements, and the classes after a `.`, that keep their space because of the styles.
@@ -141,15 +142,26 @@ impl<'a> Layout<'a> {
 
     /// Writes something that can hold itself again, unless it does so too often.
     pub(super) fn nested(&mut self, start: usize, contents: impl FnOnce(&mut Self)) {
+        if self.enter(start) {
+            contents(self);
+            self.leave();
+        }
+    }
+
+    /// Starts something that can hold itself again. Returns whether it may go that deep.
+    pub(super) fn enter(&mut self, start: usize) -> bool {
         if self.depth == MAX_DEPTH {
             self.fault.get_or_insert(Unformattable {
                 offset: start,
                 reason: "this markup is nested too deeply",
             });
-            return;
+            return false;
         }
         self.depth += 1;
-        contents(self);
+        true
+    }
+
+    pub(super) fn leave(&mut self) {
         self.depth -= 1;
     }
 
@@ -179,9 +191,7 @@ impl<'a> Layout<'a> {
 
     fn code_in_manner(&mut self, range: Range<usize>, manner: Manner) -> Option<Kind> {
         let code = trimmed(self.source, range.clone());
-        let kind = self
-            .fragments
-            .write(self.source, code.clone(), manner, self.style, self.doc);
+        let kind = self.known_code(code.clone(), manner);
         if kind.is_none() {
             let last_line = self.slice(&code).rsplit(|&byte| byte == b'\n').next();
             let may_end_in_comment =
@@ -194,6 +204,12 @@ impl<'a> Layout<'a> {
             self.copy(code.start..end);
         }
         kind
+    }
+
+    /// Writes a piece of code only if it is understood.
+    pub(super) fn known_code(&mut self, code: Range<usize>, manner: Manner) -> Option<Kind> {
+        self.fragments
+            .write(self.source, code, manner, self.style, self.doc)
     }
 
     /// Whether the node after this comment keeps its layout.

@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use xfmt_syntax::{Attribute, AttributeKind, Framework, Markup, Node, NodeKind};
+use xfmt_syntax::{Attribute, AttributeKind, Markup, Node, NodeKind};
 
 use super::{
     elements::{is_block, is_html},
@@ -33,12 +33,8 @@ struct Item {
 pub(super) fn same_meaning(
     before: File,
     after: File,
-    framework: Framework,
     fragments: &mut Fragments,
 ) -> Result<(), Unformattable> {
-    if framework == Framework::Vue {
-        return Ok(());
-    }
     let mut check = Check {
         before,
         after,

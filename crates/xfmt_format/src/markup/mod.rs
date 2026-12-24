@@ -7,6 +7,7 @@ mod space;
 mod svelte;
 mod text;
 mod verify;
+mod vue;
 
 use memchr::memmem;
 use xfmt_syntax::{ComponentReader, Dialect, Framework, Malformed};
@@ -79,7 +80,7 @@ impl Component {
         if out == source {
             return Ok(());
         }
-        self.verify(source, out)?;
+        self.verify(source, out, style)?;
         let mut next = Vec::with_capacity(out.len());
         for _ in 0..MOST_PASSES {
             next.clear();
@@ -91,7 +92,7 @@ impl Component {
             if next == *out {
                 return Ok(());
             }
-            self.verify(source, &next)?;
+            self.verify(source, &next, style)?;
             std::mem::swap(out, &mut next);
         }
         Err(Unformattable {
@@ -118,14 +119,20 @@ impl Component {
         .write(self.framework, markup)
     }
 
-    fn verify(&mut self, source: &[u8], out: &[u8]) -> Result<(), Unformattable> {
+    fn verify(&mut self, source: &[u8], out: &[u8], style: Style) -> Result<(), Unformattable> {
         let (_, before) = self.reader.read_markup(source).map_err(malformed)?;
         let (_, after) = self.reader.read_markup(out).map_err(|_| Unformattable {
             offset: 0,
             reason: "formatting would break this file",
         })?;
         let fragments = &mut self.tools.fragments;
-        verify::same_meaning((source, &before), (out, &after), self.framework, fragments)
+        let (before, after) = ((source, &before), (out, &after));
+        match self.framework {
+            Framework::Svelte => verify::same_meaning(before, after, fragments),
+            Framework::Vue => {
+                vue::same_meaning(before, after, fragments, &mut self.tools.sheet, style)
+            }
+        }
     }
 }
 

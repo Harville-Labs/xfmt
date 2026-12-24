@@ -25,7 +25,7 @@ fn vue_scripts_are_not_indented() {
     file_formats(
         "a.vue",
         "<script>\n  export default {name:'a'}\n</script>\n\n<script setup lang=\"tsx\">\n  const a = <b   >x</b>\n</script>\n\n<template>\n  <p   >{{ a }}</p>\n</template>\n",
-        "<script>\nexport default { name: \"a\" };\n</script>\n\n<script setup lang=\"tsx\">\nconst a = <b>x</b>;\n</script>\n\n<template>\n  <p   >{{ a }}</p>\n</template>\n",
+        "<script>\nexport default { name: \"a\" };\n</script>\n\n<script setup lang=\"tsx\">\nconst a = <b>x</b>;\n</script>\n\n<template>\n  <p>{{ a }}</p>\n</template>\n",
     );
 }
 
@@ -92,8 +92,8 @@ fn only_top_level_scripts_are_code() {
     for source in [
         "<!-- <script>a  =  1</script> -->\n",
         "<template><script>a  =  1</script></template>\n",
-        "<template>{{ \"</template><script>\" }}a  =  1</template>\n",
-        "<template><template #a>b</template><script>a  =  1</script></template>\n",
+        "<template>{{ \"</template><script>\" }}a = 1</template>\n",
+        "<template>\n  <template #a>b</template>\n  <script>a  =  1</script>\n</template>\n",
         "<template lang=\"pug\">\np <script>a  =  1\n</template>\n",
         "<docs><script>a  =  1</script></docs>\n",
     ] {
@@ -116,11 +116,17 @@ fn markup_around_a_script_does_not_hide_it() {
             "{formatted}"
         );
     }
-    for markup in [
-        "<template><p :a=\"b > c\" @d='e = \"<script>\"'>{{ f < g }} { {{</p><br></template>\n",
-        "<template><template #a><b/></template></template>\n<i18n>{ \"a\": \"<b>\" }</i18n>\n",
+    for (markup, formatted) in [
+        (
+            "<template><p :a=\"b > c\" @d='e = \"<script>\"'>{{ f < g }} { {{</p><br></template>\n",
+            "<template>\n  <p :a=\"b > c\" @d=\"e = '<script>'\">{{ f < g }} { {{</p>\n  <br />\n</template>\n",
+        ),
+        (
+            "<template><template #a><b/></template></template>\n<i18n>{ \"a\": \"<b>\" }</i18n>\n",
+            "<template>\n  <template #a><b /></template>\n</template>\n<i18n>{ \"a\": \"<b>\" }</i18n>\n",
+        ),
     ] {
-        let expected = format!("{markup}<script>\na = 1;\n</script>\n");
+        let expected = format!("{formatted}<script>\na = 1;\n</script>\n");
         file_formats("a.vue", &format!("{markup}{script}"), &expected);
     }
 }
