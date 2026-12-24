@@ -18,7 +18,7 @@ Every rule is on, and each finding says how to fix the code. To turn a rule off 
 | `hidden-failure` | Python, TypeScript, Java, Kotlin, C#, Swift | Any error that is logged as an error and then replaced by an empty value such as `[]`, so that the caller takes a failure for an answer. `None` or `null` counts when the function also returns it for another reason. A comment that explains it, or a name such as `safe_load`, keeps it silent |
 | `broad-catch` | Python | `except:` without the name of an error |
 | `placeholder` | TypeScript, Rust, C++, Go, Java, Kotlin, C#, Swift | `todo!()`, or an error that says "not implemented" |
-| `debug` | Python, TypeScript, Rust, Go, Swift | `breakpoint()`, `console.log`, `debugger`, `dbg!` `println(...)` in Go, or `debugPrint(...)` and `dump(...)` in Swift |
+| `debug` | Python, TypeScript, Rust, Go, Swift | `breakpoint()`, `console.log`, `debugger`, `dbg!`, `println(...)` in Go, or `debugPrint(...)` and `dump(...)` in Swift |
 | `skipped-test` | Python, TypeScript, Rust, Go, Swift | A test that is always skipped, `t.Skip()` without a reason in Go, `.disabled()` or `throw XCTSkip()` without one in Swift, or `it.only` |
 | `empty-test` | Python, TypeScript, Swift | A test that can't fail: it does nothing, only prints its result, only checks in a `catch` that may never run, or doesn't await its `expect(...).rejects` |
 | `missing-assertion` | Python, TypeScript, Rust, Go, Swift | A test that runs code and checks nothing about it. A test that calls a helper which may check is left alone, and so is one whose name or comment says that it only has to finish, such as `exports_without_error` |
