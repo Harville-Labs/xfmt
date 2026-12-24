@@ -6,6 +6,7 @@ use crate::Rule;
 const EMPTY_CATCH: &str = "This drops the error, so nobody learns that it failed. Handle it, throw it, or catch only the error you expect.";
 const DROPPED: &str = "`try?` on its own drops the error, so nobody learns that it failed. Use `do` and `catch`, or write `_ = try?` if the error really doesn't matter.";
 const TASK: &str = "An error in this `Task` disappears, because nothing waits for its result. Catch it inside the `Task`.";
+const LOST: &str = "This throws a new error and drops the one it caught, which says what went wrong. Pass it on, as in `throw LoadError.unreadable(error)`, or log it first.";
 const HIDDEN: &str = "This turns every error into an empty value, so the caller can't tell a failure from a real answer. Throw the error, or catch only the one you expect.";
 
 /// Parts of names of calls that clean up, wait or stop, where a failure changes nothing.
@@ -23,6 +24,14 @@ const HARMLESS: &[&str] = &[
     "cleanup",
     "disconnect",
     "log",
+];
+/// Parts of calls that open, seal, sign or verify something.
+const CRYPTOGRAPHY: &[&str] = &[
+    "AES.",
+    "ChaChaPoly.",
+    "SecretBox.",
+    ".sign(",
+    ".signature(for:",
 ];
 /// Calls in a `Task` that only throw when the task is cancelled.
 const CANCELLED: &[&str] = &["sleep", "checkCancellation"];
@@ -50,6 +59,44 @@ impl Check<'_> {
         if catches_all && self.ends_in_nothing_after_log(&statements) {
             self.report(Rule::HiddenFailure, id, HIDDEN);
         }
+        if catches_all && self.replaces_error(id, body) {
+            self.report(Rule::LostCause, id, LOST);
+        }
+    }
+
+    /// Whether a handler throws an error of its own without a word about the one it caught.
+    fn replaces_error(&self, clause: Id, body: Id) -> bool {
+        let item = self
+            .tree
+            .nodes(clause)
+            .find(|&id| self.tree.is(id, Node::CatchItem));
+        let name = item.map_or("error", |item| self.word(self.tree.last(item)));
+        let throws = self.statements(body).into_iter().any(|item| {
+            self.inner(item)
+                .is_some_and(|inner| self.tree.is(inner, Node::ThrowStmt))
+        });
+        throws
+            && !self.guards_cryptography(clause)
+            && !self.tokens(body).any(|token| self.mentions(token, name))
+    }
+
+    /// Whether the `do` only opens or signs something. Those errors say nothing, so that nobody can
+    /// learn from them.
+    fn guards_cryptography(&self, clause: Id) -> bool {
+        let body = self
+            .tree
+            .parent(clause)
+            .and_then(|statement| self.tree.child(statement, Node::CodeBlock));
+        let text = body.map_or("", |body| self.source_of(body));
+        CRYPTOGRAPHY.iter().any(|part| text.contains(part))
+    }
+
+    /// Whether a token is this name, or a text with it inside.
+    fn mentions(&self, token: u32, name: &str) -> bool {
+        let word = self.word(token);
+        let is_name = |part: &str| part == name;
+        word.split(|letter: char| !letter.is_alphanumeric() && letter != '_')
+            .any(is_name)
     }
 
     /// Whether a handler only logs the error and then returns `[]` or the like.
