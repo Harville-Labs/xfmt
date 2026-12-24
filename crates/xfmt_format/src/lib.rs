@@ -10,6 +10,7 @@ mod python;
 mod rows;
 mod rust;
 pub mod shell;
+pub mod swift;
 mod toml;
 mod typescript;
 mod yaml;
@@ -23,6 +24,9 @@ use xfmt_syntax::{Grammar, Scanner, Span, Syntax};
 
 /// The license of gofmt, whose algorithm the Go formatter follows.
 pub const GO_LICENSE: &str = include_str!("go/LICENSE");
+
+/// The license of swift-format, whose layout the Swift formatter follows.
+pub const SWIFT_LICENSE: &str = include_str!("swift/LICENSE");
 
 /// Layout choices that a project, or a comparison with another formatter, makes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -102,6 +106,7 @@ enum Language {
     Python(Box<python::Suite>),
     Rust(Box<rust::File>),
     Shell(Box<shell::Shell>),
+    Swift(Box<swift::Formatter>),
     Toml(Box<toml::Document>),
     TypeScript(Box<typescript::Script>),
     Yaml(Box<yaml::Stream>),
@@ -135,6 +140,7 @@ impl Formatter {
             _ if syntax.name == "Dockerfile" => Language::Dockerfile(Box::default()),
             _ if syntax.name == "Go" => Language::Go(Box::default()),
             _ if syntax.name == "Shell" => Language::Shell(Box::default()),
+            _ if syntax.name == "Swift" => Language::Swift(Box::default()),
             _ if syntax.name == "TOML" => Language::Toml(Box::default()),
             _ if syntax.name == "YAML" => Language::Yaml(Box::default()),
             _ => return None,
@@ -205,6 +211,7 @@ impl Formatter {
             Language::Python(suite) => suite.format(&self.scanner, source, spans, self.style, out),
             Language::Rust(file) => file.format(source, self.style, out),
             Language::Shell(shell) => shell.format(source, self.style, out),
+            Language::Swift(file) => file.format(source, self.style, out),
             Language::Toml(document) => document.format(source, self.style, out),
             Language::TypeScript(script) => script.format(source, self.style, out),
             Language::Yaml(stream) => stream.format(source, self.style, out),
