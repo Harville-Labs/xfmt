@@ -25,6 +25,9 @@ pub(crate) fn read(output: &str, root: &Path, folder: &Path) -> Vec<Place> {
     let mut lines = output.lines().peekable();
     while let Some(line) = lines.next() {
         let text = line.trim();
+        if title.is_none() && text.starts_with("::: ") {
+            continue;
+        }
         let place = if let Some(place) = ["--> ", "┌─ "]
             .iter()
             .find_map(|arrow| text.strip_prefix(arrow))
@@ -34,6 +37,7 @@ pub(crate) fn read(output: &str, root: &Path, folder: &Path) -> Vec<Place> {
             .colons(line)
             .or_else(|| files.colons(line.split_once(": ")?.1))
             .or_else(|| files.brackets(line))
+            .or_else(|| files.dashes(text))
             .or_else(|| files.quotes(text))
         {
             if place.message.is_empty()
@@ -124,6 +128,17 @@ impl<'a> Files<'a> {
             };
             place(self.find(&line[..at])?, spot, message)
         })
+    }
+
+    /// Reads `path:line:column - message`, which Pyright prints below the name of the file.
+    fn dashes(&self, text: &str) -> Option<Place> {
+        let (place, message) = text.split_once(" - ")?;
+        let is_problem = ["error: ", "warning: "]
+            .iter()
+            .any(|word| message.starts_with(word));
+        let mut place = self.colons(place).filter(|_| is_problem)?;
+        message.clone_into(&mut place.message);
+        Some(place)
     }
 
     /// Reads `ERROR "path" line:column "message"`, which svelte-check prints for agents.
@@ -270,6 +285,18 @@ mod tests {
             places(agents),
             ["web/src/a.ts:29:27 Empty block https://svelte.dev"]
         );
+    }
+
+    #[test]
+    fn pyright_indents_places_and_ty_adds_a_second_one_to_some() {
+        let output = "ROOT/b.py\n  ROOT/b.py:3:5 - error: \"a\" is not defined (reportX)\n    more\n  \
+                      ROOT/b.py:4:5 - note this\n";
+        assert_eq!(
+            places(output),
+            ["b.py:3:5 error: \"a\" is not defined (reportX)"]
+        );
+        let output = "error[a]: Bad\n  --> ../b.py:3:5\n  |\n  ::: ../b.py:1:2\n";
+        assert_eq!(places(output), ["b.py:3:5 error[a]: Bad"]);
     }
 
     #[test]

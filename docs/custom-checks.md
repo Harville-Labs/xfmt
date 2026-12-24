@@ -159,6 +159,7 @@ xfmt finds places in the formats that most tools print:
 | A message, and `--> path:line:column` below it | ty, rustc, Clippy, cargo-deny |
 | A path, and `line:column text` below it | vue-tsc and other tools with one heading per file |
 | A place, and `Error: text` below it | svelte-check |
+| An indented `path:line:column - error: text` | Pyright |
 
 For example, this script reports every SQL file without a number:
 
