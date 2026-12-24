@@ -9,7 +9,6 @@ import (
 	"github.com/hashicorp/hcl/v2/hclsyntax"
 )
 
-// damageHCL spreads random spaces between the tokens of a file, where they mean nothing.
 func damageHCL(path string) error {
 	source, err := os.ReadFile(path)
 	if err != nil {

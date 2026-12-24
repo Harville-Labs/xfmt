@@ -70,7 +70,6 @@ func compareNodes(old, changed *parser.Node) string {
 	return "same"
 }
 
-// upperWords writes the `as` of `FROM a as b` and the `cmd` of HEALTHCHECK in uppercase.
 func upperWords(node *parser.Node) {
 	if strings.EqualFold(node.Value, "from") && node.Next != nil && node.Next.Next != nil {
 		node.Next.Next.Value = strings.ToUpper(node.Next.Next.Value)
@@ -99,7 +98,6 @@ func dumpNode(node *parser.Node) string {
 	return out.String()
 }
 
-// shellOf returns the command that a shell runs, laid out by shfmt, or nothing if it can't be read.
 func shellOf(node *parser.Node) string {
 	if node.Next == nil {
 		return ""

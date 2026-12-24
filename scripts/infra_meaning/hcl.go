@@ -104,7 +104,6 @@ func dumpType(expression hclsyntax.Expression) string {
 	return out.String()
 }
 
-// dump writes every part of an expression but where it is in the file.
 func dump(out *strings.Builder, value reflect.Value) {
 	if !value.IsValid() {
 		out.WriteString("nil")

@@ -85,11 +85,17 @@ def check_dockerfiles(options: argparse.Namespace, sources: dict[str, bytes]) ->
     files = [*sources]
     states = run_xfmt(options, files, "hug", "hug")
     found = meanings(options, files)
-    changed = sum((options.work / "hug" / file).read_bytes() != text for file, text in sources.items())
+    changed = sum(
+        (options.work / "hug" / file).read_bytes() != text for file, text in sources.items()
+    )
     print(f"files: {len(files)}, changed: {changed}")
     for title, statuses in (("xfmt", states), ("meaning", found)):
-        print(f"{title}: {dict(Counter(re.sub(r':\d+:', '', state) for state in statuses.values()))}")
-        bad = [f"  {state}: {file}" for file, state in statuses.items() if state not in ("ok", "same")]
+        print(
+            f"{title}: {dict(Counter(re.sub(r':\d+:', '', state) for state in statuses.values()))}"
+        )
+        bad = [
+            f"  {state}: {file}" for file, state in statuses.items() if state not in ("ok", "same")
+        ]
         print("\n".join(bad[: options.show]))
 
 
