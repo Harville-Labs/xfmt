@@ -31,7 +31,18 @@ A rule in `AGENTS.md` can be forgotten too. Ask your agent to turn the ones that
 
 ## What it can't promise
 
-xfmt knows no types. It compares the [files of a repository](rules.md#across-files) with each other, so it finds a helper that was written twice, an import of something that doesn't exist, and code that nothing uses any more, but only what it can be sure of. A clean run means that the code is formatted and free of the mistakes in [the rules](rules.md). It doesn't mean that the code is correct. Keep these next to it:
+xfmt knows no types. It compares the [files of a repository](rules.md#across-files) with each other, so it finds a helper that was written twice, an import of something that doesn't exist, and code that nothing uses any more, but only what it can be sure of. A clean run means that the code is formatted and free of the mistakes in [the rules](rules.md). It doesn't mean that the code is correct. Add these:
 
-- **A type checker**, such as ty, mypy or Pyright for Python, and `tsc` for TypeScript.
-- **Tests** for what the code should do.
+- **A type checker**, such as ty, mypy or Pyright for Python, and `tsc` for TypeScript. Make it a [check](custom-checks.md#run-a-command), so that `xfmt .` runs it.
+- **Tests** for what the code should do. They run on their own, not as a check.
+
+## Together with xpt
+
+[xpt](https://harville-labs.github.io/xpt/) is our tool for tests. xfmt reads your code, and xpt runs it:
+
+| Question | Command |
+|---|---|
+| Is the code well formed? | `xfmt .` |
+| Does it work? | `xpt test` |
+
+xfmt counts an `expect` of xpt as an assertion, so it doesn't report such a test as `missing-assertion`.
