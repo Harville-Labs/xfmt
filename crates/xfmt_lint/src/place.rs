@@ -47,7 +47,7 @@ impl Place {
             || name.contains(".config.")
             || is_within(&["config", "env"]);
         Self {
-            owns_environment: is_settings || is_script || is_test,
+            owns_environment: is_settings || is_script || is_test || name == "build.rs",
             prints_output: is_script,
             holds_test_code: is_test || is_within(TEST_SUPPORT),
         }
