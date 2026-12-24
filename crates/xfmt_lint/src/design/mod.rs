@@ -9,6 +9,7 @@ mod suggest;
 mod table;
 mod value;
 mod vocabulary;
+mod wrapper;
 
 use std::{
     collections::{HashMap, HashSet},
@@ -19,7 +20,7 @@ use xfmt_syntax::Syntax;
 
 use self::{
     look::Look,
-    markup::{Parts as FileParts, Site, Value, constants, imports},
+    markup::{Import, Parts as FileParts, Site, Value, constants, imports},
     pieces::Lexer,
     value::{Mode, Name, Reader},
     vocabulary::Parts,
@@ -61,6 +62,8 @@ pub struct Styled<'a> {
     pub extra: &'a [String],
     /// Whether an import leads to the design system.
     pub is_design: &'a dyn Fn(&str) -> bool,
+    /// Whether a name of a module is a component that hands its classes on to the design system.
+    pub is_wrapper: &'a dyn Fn(&str, &str) -> bool,
 }
 
 /// Something wrong with a class.
@@ -104,7 +107,8 @@ impl ClassLinter {
         }
         for site in &parts.sites {
             read_site(&mut reader, site);
-            let component = design_component(site, &imports, file.is_design);
+            let restyles = || reader.names.iter().any(|name| check.changes_look(name));
+            let component = design_component(site, &imports, file, restyles);
             for name in reader.names.drain(..) {
                 check.name(&name, component);
             }
@@ -135,21 +139,37 @@ fn read_site(reader: &mut Reader, site: &Site) {
     }
 }
 
-/// Returns the name of an element if it is a component of the design system.
+/// A component that decides about its own look.
+#[derive(Debug, Clone, Copy)]
+struct Component<'a> {
+    element: &'a str,
+    /// Whether it only hands its classes on to one of the design system.
+    is_wrapper: bool,
+}
+
+/// Finds what an element of the design system is called there, or what hands its classes on to one.
 fn design_component<'a>(
     site: &Site<'a>,
-    imports: &[(&str, &str)],
-    is_design: &dyn Fn(&str) -> bool,
-) -> Option<&'a str> {
+    imports: &[Import],
+    file: &Styled,
+    restyles: impl FnOnce() -> bool,
+) -> Option<Component<'a>> {
     let element = site.element;
-    let name = element.split('.').next().unwrap_or(element);
-    let is_same = |local: &str| {
-        let plain = |text: &str| text.replace('-', "").to_lowercase();
-        local == name || (name.contains('-') && plain(local) == plain(name))
+    let found = |is_wrapper| {
+        Some(Component {
+            element,
+            is_wrapper,
+        })
     };
-    let mut imports = imports.iter();
-    let is_found = imports.any(|(local, from)| is_same(local) && is_design(from));
-    is_found.then_some(element)
+    let mut imports = imports.iter().filter(|import| import.is_for(element));
+    if imports.clone().any(|import| (file.is_design)(import.from)) {
+        return found(false);
+    }
+    let first = imports.next()?;
+    let is_wrapper = matches!(site.attribute, "class" | "className")
+        && restyles()
+        && (file.is_wrapper)(first.name_in(element), first.from);
+    is_wrapper.then(|| found(true)).flatten()
 }
 
 struct Check<'a> {
@@ -161,7 +181,7 @@ struct Check<'a> {
 }
 
 impl Check<'_> {
-    fn name(&mut self, name: &Name, component: Option<&str>) {
+    fn name(&mut self, name: &Name, component: Option<Component>) {
         let class = &self.file.source[name.range.clone()];
         if name.is_cut {
             self.cut(&name.range, class, component);
@@ -176,13 +196,25 @@ impl Check<'_> {
             self.unknown(&name.range, class, base);
         }
         if let (Some(Some(look)), Some(component)) = (known, component) {
+            let owner = if component.is_wrapper {
+                "which hands its classes on to the design system"
+            } else {
+                "which the design system decides"
+            };
             let message = format!(
-                "`{class}` changes the {} of `<{component}>`, which the design system decides. \
-                 Use one of its variants, or add one there.",
-                look.name()
+                "`{class}` changes the {} of `<{}>`, {owner}. Use one of its variants, or add one \
+                 there.",
+                look.name(),
+                component.element
             );
             self.report(Rule::RestyledComponent, &name.range, base, message);
         }
+    }
+
+    fn changes_look(&self, name: &Name) -> bool {
+        let class = &self.file.source[name.range.clone()];
+        let base = Parts::of(class).base;
+        !name.is_cut && !self.is_extra(base) && matches!(self.known(class, base), Some(Some(_)))
     }
 
     fn is_extra(&self, base: &str) -> bool {
@@ -222,12 +254,13 @@ impl Check<'_> {
         self.report(Rule::UnknownClass, range, base, message);
     }
 
-    fn cut(&mut self, range: &Range<usize>, class: &str, component: Option<&str>) {
+    fn cut(&mut self, range: &Range<usize>, class: &str, component: Option<Component>) {
         let base = Parts::of(class).base;
         let root = base.trim_end_matches(['-', '[', '(', '/']);
         let vocabularies = self.file.vocabularies.iter();
         let is_class = |vocabulary: &&Vocabulary| vocabulary.starts_class(class);
-        let is_ambiguous = component.is_none() && COMMON_WORDS.contains(&root);
+        let is_part = component.is_some_and(|component| !component.is_wrapper);
+        let is_ambiguous = !is_part && COMMON_WORDS.contains(&root);
         if is_ambiguous || self.is_extra(base) || !vocabularies.clone().all(is_class) {
             return;
         }

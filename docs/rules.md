@@ -252,7 +252,7 @@ These rules look at the classes in Svelte, Vue, JSX and TSX, and in calls such a
 
 | Rule | What it reports |
 |---|---|
-| `restyled-component` | A class that changes the color, type, inner spacing, shape, effects or motion of a component from the design system, such as `<Button class="bg-red-500">`. Classes for layout, such as `mt-2` or `w-full`, are fine. |
+| `restyled-component` | A class that changes the color, type, inner spacing, shape, effects or motion of a component from the design system, such as `<Button class="bg-red-500">`. Classes for layout, such as `mt-2` or `w-full`, are fine. A component of your own that hands its classes on to one of the design system counts too. |
 | `unknown-class` | A class that Tailwind makes no CSS for, such as `itmes-center`, `hvoer:p-2` or a color that the theme doesn't have |
 | `dynamic-class` | A class that code puts together, such as `` `bg-${color}` ``, which Tailwind never sees. A choice between whole names is fine. |
 

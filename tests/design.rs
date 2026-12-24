@@ -254,3 +254,44 @@ fn a_rule_for_one_class_of_tailwind_does_not_allow_others_built_at_runtime() {
     ];
     assert_eq!(check(&files, "."), ["dynamic-class bg-"]);
 }
+
+#[test]
+fn a_component_that_hands_on_its_classes_keeps_the_look_too() {
+    let wrapper = "<script>\n\timport Button from \"$components/ui/button.svelte\";\n\tlet { class: className, ...rest } = $props();\n</script>\n\n<Button class={className} {...rest} />\n";
+    let page = "<script>\n\timport { Save } from \"$components/save\";\n\timport Plain from \"./Plain.svelte\";\n</script>\n\n<Save class=\"mt-2 p-3\">a</Save>\n<Plain class=\"p-3\" />\n";
+    let files = [
+        PACKAGE,
+        STYLES,
+        DESIGN,
+        BUTTON,
+        (
+            "src/components/save/index.ts",
+            "export { default as Save } from \"./Save.svelte\";\n",
+        ),
+        ("src/components/save/Save.svelte", wrapper),
+        (
+            "src/Plain.svelte",
+            "<script>\n\tlet { class: className } = $props();\n</script>\n\n<p class={className}>a</p>\n",
+        ),
+        ("src/Page.svelte", page),
+    ];
+    assert_eq!(check(&files, "."), ["restyled-component p-3"]);
+}
+
+#[test]
+fn components_that_hand_classes_to_each_other_are_followed_once() {
+    let part = |other: &str| {
+        format!(
+            "<script>\n\timport Other from \"./{other}.svelte\";\n\tlet props = $props();\n</script>\n\n<Other {{...props}} class=\"p-2 {{props.class}}\" />\n"
+        )
+    };
+    let files = [
+        PACKAGE,
+        STYLES,
+        DESIGN,
+        BUTTON,
+        ("src/A.svelte", &*part("B")),
+        ("src/B.svelte", &*part("A")),
+    ];
+    assert!(check(&files, ".").is_empty());
+}

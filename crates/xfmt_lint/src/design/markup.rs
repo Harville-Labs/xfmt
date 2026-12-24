@@ -101,7 +101,7 @@ struct Tag<'a> {
     depth: usize,
 }
 
-fn jsx_sites<'a>(source: &'a str, code: &[Piece]) -> Vec<Site<'a>> {
+pub(super) fn jsx_sites<'a>(source: &'a str, code: &[Piece]) -> Vec<Site<'a>> {
     let mut sites = Vec::new();
     let mut tags: Vec<Tag> = Vec::new();
     let mut depth = 0usize;
@@ -175,8 +175,32 @@ fn element_name(source: &str, start: usize) -> &str {
     &rest[..end.unwrap_or(rest.len())]
 }
 
+/// A name that a script imports.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Import<'a> {
+    pub(super) local: &'a str,
+    /// What the module calls it, or `*` for everything in it.
+    name: &'a str,
+    pub(super) from: &'a str,
+}
+
+impl<'a> Import<'a> {
+    /// Whether an element is this, or a part of it. Vue allows `my-button` for `MyButton`.
+    pub(super) fn is_for(&self, element: &str) -> bool {
+        let name = element.split('.').next().unwrap_or(element);
+        let plain = |text: &str| text.replace('-', "").to_lowercase();
+        self.local == name || (name.contains('-') && plain(self.local) == plain(name))
+    }
+
+    /// What the module calls an element.
+    pub(super) fn name_in(&self, element: &'a str) -> &'a str {
+        let part = element.split('.').nth(1).filter(|_| self.name == "*");
+        part.unwrap_or(self.name)
+    }
+}
+
 /// Finds the names that a script imports, and what from.
-pub(super) fn imports<'a>(source: &'a str, code: &[Piece]) -> Vec<(&'a str, &'a str)> {
+pub(super) fn imports<'a>(source: &'a str, code: &[Piece]) -> Vec<Import<'a>> {
     let text = |piece: &Piece| &source[piece.start..piece.end];
     let mut found = Vec::new();
     for at in 0..code.len() {
@@ -191,12 +215,23 @@ pub(super) fn imports<'a>(source: &'a str, code: &[Piece]) -> Vec<(&'a str, &'a 
         let Some((end, module)) = from.filter(|(_, module)| module.code.is_string()) else {
             continue;
         };
-        let module = text(module).trim_matches(['"', '\'']);
+        let from = text(module).trim_matches(['"', '\'']);
+        let mut is_listed = false;
         for piece in at + 1..end {
+            is_listed |= code[piece].code.is(b'{');
             let ends_name = code[piece + 1].code.is_any(b",}") || piece + 1 == end;
-            if code[piece].code.is_word() && ends_name {
-                found.push((text(&code[piece]), module));
+            if !code[piece].code.is_word() || !ends_name {
+                continue;
             }
+            let local = text(&code[piece]);
+            let is_renamed = text(&code[piece - 1]) == "as";
+            let name = match (is_listed, is_renamed) {
+                (true, true) => text(&code[piece - 2]),
+                (true, false) => local,
+                (false, true) => "*",
+                (false, false) => "default",
+            };
+            found.push(Import { local, name, from });
         }
     }
     found
