@@ -1,13 +1,14 @@
 //! What a Go file says about the fields that only its package can use.
 
-use std::collections::HashMap;
-
 use crate::{
     code::{Code, word},
     token::Token,
 };
 
-use super::{Script, Spot, Spots, code_at, cut, names::Names};
+use super::{
+    Script, Spot, Spots, code_at, cut,
+    names::{Names, short},
+};
 
 /// Functions that look at every field of a value.
 const COMPARE: &[&[u8]] = &[
@@ -78,14 +79,27 @@ impl Fields {
     }
 }
 
+/// What a file does with one word, as bits, and how often the word stands for a pointer.
+#[derive(Clone, Copy, Default)]
+struct Mark {
+    uses: u8,
+    pointed: u32,
+}
+
+const READ: u8 = 1;
+const SET: u8 = 2;
+const REBUILT: u8 = 4;
+const TYPE: u8 = 8;
+const COPIED: u8 = 16;
+
 pub(super) struct Reader<'a> {
     script: Script<'a>,
     tokens: &'a [Token],
     names: &'a Names,
     fields: &'a mut Fields,
     spots: Spots<'a>,
-    /// How often each word stands for a pointer.
-    pointed: HashMap<Code, u32>,
+    /// What the file does with each word, by its code.
+    marks: Vec<Mark>,
     /// Where the last struct ends, as another type inside it isn't read.
     end: usize,
 }
@@ -103,7 +117,7 @@ impl<'a> Reader<'a> {
             names,
             fields,
             spots: Spots::new(script.source, script.start),
-            pointed: HashMap::new(),
+            marks: Vec::new(),
             end: 0,
         }
     }
@@ -117,14 +131,27 @@ impl<'a> Reader<'a> {
                 self.string(index);
             }
         }
-        for (code, count) in std::mem::take(&mut self.pointed) {
-            let name = self.names.of(code);
-            if name.count == count {
-                self.fields.pointed.push(self.hash(code));
+        for (code, mark) in (0..).zip(std::mem::take(&mut self.marks)) {
+            if mark.uses == 0 && mark.pointed == 0 {
+                continue;
+            }
+            let name = self.names.of(Code(code));
+            let hash = short(name.hash);
+            let lists = [
+                (READ, &mut self.fields.read),
+                (SET, &mut self.fields.set),
+                (REBUILT, &mut self.fields.rebuilt),
+                (TYPE, &mut self.fields.types),
+                (COPIED, &mut self.fields.copied),
+            ];
+            for (_, list) in lists.into_iter().filter(|(bit, _)| mark.uses & bit != 0) {
+                list.push(hash);
+            }
+            if name.count == mark.pointed {
+                self.fields.pointed.push(hash);
             }
         }
         self.fields.read.sort_unstable();
-        self.fields.read.dedup();
         let read = &self.fields.read;
         self.fields
             .declared
@@ -145,44 +172,55 @@ impl<'a> Reader<'a> {
     }
 
     fn hash(&self, code: Code) -> u32 {
-        super::names::short(self.names.of(code).hash)
+        short(self.names.of(code).hash)
+    }
+
+    fn is_lower(&self, index: usize) -> bool {
+        let first = self.text(index).first();
+        first.is_some_and(|first| !first.is_ascii_uppercase())
+    }
+
+    fn marked(&mut self, code: Code) -> &mut Mark {
+        let index = code.0 as usize;
+        if index >= self.marks.len() {
+            self.marks.resize(index + 1, Mark::default());
+        }
+        &mut self.marks[index]
+    }
+
+    fn mark(&mut self, code: Code, uses: u8) {
+        self.marked(code).uses |= uses;
     }
 
     fn word(&mut self, index: usize, code: Code) {
         let (before, after) = (self.before(index), self.code(index + 1));
-        let is_lower = self
-            .text(index)
-            .first()
-            .is_some_and(|first| !first.is_ascii_uppercase());
         if before.is(b'.') {
-            if is_lower {
-                let list = if after.is(b'=') {
-                    &mut self.fields.set
-                } else {
-                    &mut self.fields.read
-                };
-                list.push(super::names::short(self.names.of(code).hash));
+            if self.is_lower(index) {
+                self.mark(code, if after.is(b'=') { SET } else { READ });
             } else {
                 self.fields.compares |= COMPARE.contains(&self.text(index));
             }
         }
-        if after.is(b':') && is_lower && (before.is_any(b"{,") || self.starts_line(index)) {
-            self.fields.set.push(self.hash(code));
+        if after.is(b':')
+            && (before.is_any(b"{,") || self.starts_line(index))
+            && self.is_lower(index)
+        {
+            self.mark(code, SET);
         }
         if after.is(b'(') && before != word::FUNC && !before.is(b'.') {
-            self.fields.rebuilt.push(self.hash(code));
+            self.mark(code, REBUILT);
         }
         if before.is(b'*') {
             self.star(index, code);
         }
         if self.fills_by_order(index) {
-            self.fields.rebuilt.push(self.hash(code));
+            self.mark(code, REBUILT);
         }
         if after.is(b'{') && before.is(b'&') {
-            *self.pointed.entry(code).or_default() += 1;
+            self.marked(code).pointed += 1;
         }
         if before.is(b'(') && index >= 2 && self.code(index - 2) == word::NEW && after.is(b')') {
-            *self.pointed.entry(code).or_default() += 1;
+            self.marked(code).pointed += 1;
         }
         if index >= self.end
             && (before == word::TYPE || (self.starts_line(index) && after == word::STRUCT))
@@ -217,16 +255,15 @@ impl<'a> Reader<'a> {
     fn string(&mut self, index: usize) {
         let text = self.text(index);
         self.fields.is_unsafe |= matches!(text, b"\"C\"" | b"\"unsafe\"");
-        self.fields.compares |= [&b"%+v"[..], b"%#v"]
-            .iter()
-            .any(|verb| memchr::memmem::find(text, verb).is_some());
+        self.fields.compares |= memchr::memchr_iter(b'%', text)
+            .any(|at| matches!(text.get(at + 1..at + 3), Some(b"+v" | b"#v")));
     }
 
     /// Reads `*name`, which is a type or the value behind a pointer.
     fn star(&mut self, index: usize, code: Code) {
-        *self.pointed.entry(code).or_default() += 1;
+        self.marked(code).pointed += 1;
         if self.code(index + 1).is(b')') && self.code(index + 2).is(b'(') {
-            self.fields.rebuilt.push(self.hash(code));
+            self.mark(code, REBUILT);
         }
         let before = index.checked_sub(2).map_or(Code::NONE, |at| self.code(at));
         let is_value = before.is_any(b"=(,:{")
@@ -241,13 +278,13 @@ impl<'a> Reader<'a> {
                 .first()
                 .is_some_and(u8::is_ascii_uppercase);
             if !(is_dotted && of_package) {
-                self.fields.copied.push(self.hash(code));
+                self.mark(code, COPIED);
             }
         }
     }
 
     fn declaration(&mut self, name: usize, code: Code) {
-        self.fields.types.push(self.hash(code));
+        self.mark(code, TYPE);
         let mut at = name + 1;
         if self.code(at).is(b'[') {
             at = self.close_of(at) + 1;
@@ -255,11 +292,11 @@ impl<'a> Reader<'a> {
         }
         if self.code(at) != word::STRUCT {
             if self.code(at).is_word() {
-                self.fields.rebuilt.push(self.hash(self.code(at)));
+                self.mark(self.code(at), REBUILT);
             }
             return;
         }
-        *self.pointed.entry(code).or_default() += 1;
+        self.marked(code).pointed += 1;
         if self.code(at + 1).is(b'{') {
             self.members(at + 1, self.hash(code));
         }
