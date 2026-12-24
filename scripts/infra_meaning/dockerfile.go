@@ -50,6 +50,12 @@ func dockerComments(source []byte) []string {
 }
 
 func compareNodes(old, changed *parser.Node) string {
+	upperWords(old)
+	upperWords(changed)
+	isTrigger := strings.EqualFold(old.Value, "onbuild") && strings.EqualFold(changed.Value, "onbuild")
+	if isTrigger && old.Next != nil && changed.Next != nil {
+		return compareNodes(old.Next.Children[0], changed.Next.Children[0])
+	}
 	before, after := dumpNode(old), dumpNode(changed)
 	if before == after {
 		return "same"
@@ -62,6 +68,16 @@ func compareNodes(old, changed *parser.Node) string {
 		return "command differs"
 	}
 	return "same"
+}
+
+// upperWords writes the `as` of `FROM a as b` and the `cmd` of HEALTHCHECK in uppercase.
+func upperWords(node *parser.Node) {
+	if strings.EqualFold(node.Value, "from") && node.Next != nil && node.Next.Next != nil {
+		node.Next.Next.Value = strings.ToUpper(node.Next.Next.Value)
+	}
+	if strings.EqualFold(node.Value, "healthcheck") && node.Next != nil {
+		node.Next.Value = strings.ToUpper(node.Next.Value)
+	}
 }
 
 func dumpHead(node *parser.Node) string {
@@ -88,7 +104,11 @@ func shellOf(node *parser.Node) string {
 	if node.Next == nil {
 		return ""
 	}
-	text := node.Next.Value
+	command := node.Next
+	if command.Value == "CMD" && command.Next != nil {
+		command = command.Next
+	}
+	text := command.Value
 	file, err := syntax.NewParser().Parse(strings.NewReader(text), "")
 	if err != nil {
 		return ""

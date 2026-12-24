@@ -48,6 +48,14 @@ const EVERY: &[(&str, &str)] = &[
         "a.sh",
         "if alpha; then\n  case $beta in\n    a) gather ;;\n  esac\nfi\n",
     ),
+    (
+        "a.tf",
+        "alpha \"beta\" {\n  gather {\n    delta = 1\n  }\n}\n",
+    ),
+    (
+        "Dockerfile",
+        "FROM alpha\nRUN gather \\\n    beta \\\n    delta\n",
+    ),
 ];
 
 fn style(indent_width: usize, line_width: usize) -> Style {
@@ -78,7 +86,8 @@ fn every_language_indents_by_the_setting_with_spaces_only() {
 
 #[test]
 fn every_language_breaks_lines_at_the_setting() {
-    for &(file, source) in EVERY.iter().filter(|(file, _)| *file != "a.sh") {
+    let wraps = |file: &str| !["a.sh", "a.tf", "Dockerfile"].contains(&file);
+    for &(file, source) in EVERY.iter().filter(|(file, _)| wraps(file)) {
         let wide = format_styled(file, source, style(2, 100)).unwrap();
         let narrow = format_styled(file, source, style(2, 40)).unwrap();
         let widest = |text: &str| text.lines().map(str::len).max().unwrap();
@@ -107,7 +116,7 @@ fn a_second_run_changes_nothing_and_the_usual_settings_bring_the_usual_layout_ba
 #[test]
 fn a_depth_that_is_not_set_is_the_usual_one_of_the_language() {
     for &(file, source) in EVERY {
-        let is_deep = ["a.py", "a.rs", "a.c"].contains(&file);
+        let is_deep = ["a.py", "a.rs", "a.c", "Dockerfile"].contains(&file);
         let usual = style(if is_deep { 4 } else { 2 }, 100);
         let expected = format_styled(file, source, usual).unwrap();
         assert_eq!(format_file(file, source).unwrap(), expected, "{file}");

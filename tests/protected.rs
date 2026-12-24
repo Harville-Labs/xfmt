@@ -86,6 +86,7 @@ fn lockfiles_are_neither_formatted_nor_linted() {
     ] {
         is_left_alone(name, "{\"a\":1}");
     }
+    is_left_alone(".terraform.lock.hcl", "a   = 1 # why\n");
 }
 
 #[test]

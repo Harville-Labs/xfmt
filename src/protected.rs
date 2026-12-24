@@ -11,6 +11,8 @@ const OWNED_NAMES: &[&str] = &[
     ".cargo-checksum.json",
     ".cargo_vcs_info.json",
 ];
+/// The file in which Terraform keeps the checksums of its providers.
+const TERRAFORM_LOCK: &str = ".terraform.lock";
 /// Files that hold either JSON or YAML.
 const JSON_OR_YAML: &[&str] = &[".eslintrc", ".prettierrc", ".stylelintrc"];
 const MAX_JSON_SIZE: u64 = 1_000_000;
@@ -23,6 +25,9 @@ pub(crate) fn is_lockfile(path: &Path, syntax: &Syntax) -> bool {
     let Some(stem) = path.file_stem().and_then(|stem| stem.to_str()) else {
         return false;
     };
+    if syntax.name == "HCL" {
+        return stem == TERRAFORM_LOCK;
+    }
     let is_owned = |name| OWNED_NAMES.contains(&name);
     is_configuration(syntax)
         && (path
