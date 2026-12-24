@@ -74,6 +74,8 @@ Patterns work in every language that [xfmt reads](languages.md), and in the scri
 
 ## Forbid an import
 
+To keep folders of the repository apart, or a package in one folder, use a [layer](configuration.md#keep-layers-apart). It needs no examples, works in Rust too, and sees an import that hides behind another file. `forbid-import` is for the rest, such as a package that nobody should use. Editors show it while you type.
+
 A pattern for `import billing` misses `from billing import pay`. `forbid-import` finds every way to import a module or anything below it:
 
 ```toml
@@ -256,11 +258,49 @@ xfmt reads words, not types:
 - It finds what is there, not what is missing. "Every route has a test" needs a script.
 - Comments and file names need a script as well.
 
+## Turn import checks into layers
+
+A `forbid-import` that is about folders gets shorter as a [layer](configuration.md#keep-layers-apart):
+
+```toml
+[[check]]
+name = "tools-stand-alone"
+message = "The tools ship on their own. Move what both need into them."
+paths = ["/tools/**/*.go"]
+forbid-import = ["example.com/app/internal", "example.com/app/api", "example.com/app/cmd"]
+bad = [
+  'import "example.com/app/internal/login"',
+  'import "example.com/app/api/v1"',
+  'import "example.com/app/cmd/server"',
+]
+good = 'import "example.com/app/tools/task"'
+```
+
+```toml
+[[layer]]
+name = "tools-stand-alone"
+message = "The tools ship on their own. Move what both need into them."
+paths = ["/tools/"]
+may-import = []
+```
+
+The layer also covers the next folder that somebody adds. The others change like this:
+
+| Written as a check | As a layer |
+|---|---|
+| `paths` with a line for each language | The folder, such as `paths = ["/internal/pricing/", "!*_test.go"]` |
+| One check that forbids `os` and `net/http`, and a second with `forbid = '"net"'` that spares `net/url` | One layer with `never-import = ["os", "net", "!net/url"]` |
+| "Only this folder may use the database client", as a list of all the other folders | `paths` with this folder, and `owns` with the client |
+| "Test helpers don't ship", with a `!` for each helper | `paths = ["*_test.go"]`, and `owns` with the folders of the helpers |
+| "Prototypes stay apart", with a line for each kind of file | A folder that owns itself |
+
+`never-import` can report more than the check did, because it follows chains. If the way through one folder is meant, such as an interface in front of a client, that folder `owns` the client.
+
 ## Turn written rules into checks
 
 Files such as `AGENTS.md` hold rules that an agent can forget. xfmt doesn't read them, but an agent can turn the ones that fit into checks. If you are that agent:
 
-1. **Sort the rules.** One that names code that must not appear becomes `forbid`. One about who may import what becomes `forbid-import`. One that a short script can decide becomes `run`. Leave out what [a rule in xfmt](rules.md) already covers.
+1. **Sort the rules.** One that names code that must not appear becomes `forbid`. One about who may import what becomes a [`[[layer]]`](configuration.md#keep-layers-apart). A package that nobody may use becomes `forbid-import`. One that a short script can decide becomes `run`. Leave out what [a rule in xfmt](rules.md) already covers.
 2. **Leave out the rest.** A rule that needs judgment, such as "keep functions simple", stays in the text. A check that only guesses teaches people to work around it.
 3. **Write the check.** Take `bad` from a real mistake, if the history has one, and `good` from the code that does it right. Add a `good` for code that looks similar and is allowed.
 4. **Run `xfmt --check .` on the whole repository,** and read every finding. If one is allowed by the written rule, make the pattern or `paths` narrower. If it breaks the rule, report it. Don't hide it with an `[[allow]]`.

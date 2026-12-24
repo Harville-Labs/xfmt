@@ -141,6 +141,67 @@ good = "log.info(user)"
 
 [Custom checks](custom-checks.md) explains all of it.
 
+## Keep layers apart
+
+A `[[layer]]` says what some files may import. xfmt follows the imports from file to file, so a helper in between doesn't hide anything:
+
+```toml
+[[layer]]
+name = "core"
+message = "Pass the data in, and do the I/O in the caller."
+paths = ["/src/core/"]
+may-import = ["/src/shared/"]
+never-import = ["/src/web/", "requests"]
+
+[[layer]]
+name = "payments"
+message = "Call the functions in src/billing instead."
+paths = ["/src/billing/", "/tests/"]
+owns = ["stripe"]
+```
+
+```console
+$ xfmt .
+src/core/total.py:3:6 core: This leads to `requests` through `src/shared/rates.py`, then `src/shared/http.py`. Pass the data in, and do the I/O in the caller.
+src/web/cart.py:1:8 payments: This imports `stripe`. Call the functions in src/billing instead.
+```
+
+Every layer needs a `name`, a `message` that says what to do instead, and `paths` in `.gitignore` syntax. An entry with `!` leaves files out, such as `"!*_test.go"`. Then choose at least one of these:
+
+| Key | Use it for | Looks at |
+|---|---|---|
+| `may-import` | "`core` uses only `shared`": the folders of the repository that these files may import, besides their own. `[]` means none. Packages from outside stay allowed. | Their own imports |
+| `never-import` | "`core` never touches the network": folders and packages that these files must not reach | Their own imports, and those of every file that they lead to |
+| `owns` | "Only `billing` talks to Stripe": folders and packages that no other file may import. Others may import the layer itself. | The imports of all other files |
+
+**A folder or file** starts with `/`, which is the root of the repository. **A package** is written as the code imports it, such as `requests`, `@acme/ui`, `k8s.io/client-go`, `net/http` or `std::fs`, and covers everything below it. Put `!` in front of an exception, after the entry that it narrows: `["net", "!net/url"]`.
+
+To keep a folder private, let it own itself. No file outside `prototypes` may import this one:
+
+```toml
+[[layer]]
+name = "prototypes"
+message = "Copy what you need out of the prototype."
+paths = ["/src/prototypes/"]
+owns = ["/src/prototypes/"]
+```
+
+Layers work in Python, TypeScript, JavaScript, Svelte, Vue, Go and Rust. What counts as an import:
+
+- **An import inside a function** counts, because it runs. An import of types doesn't, such as `import type` or one below `if TYPE_CHECKING:`.
+- **A file that passes a name on**, such as `index.ts` or `__init__.py`, leads only to where that name comes from.
+- **In Go**, an import leads to all files of the package but its tests.
+- **In Rust**, paths such as `crate::web::page()` count as well as `use`. Code below `#[cfg(test)]` doesn't, and neither does the `mod` that declares a module. The names of other crates come from the `Cargo.toml` files in the repository.
+- **Outside packages** are not read, so a chain ends at the first one.
+
+The name works like the one of a [custom check](custom-checks.md): in `[[allow]]`, `--only` and `--skip`. A run on some files checks those files, [chains included](ci.md#what-the-hook-leaves-to-ci). A folder that isn't there any more is a `stale-setting`.
+
+### Import cycles
+
+`no-import-cycles = true` reports files that import each other in a circle, in Python, TypeScript, JavaScript, Svelte and Vue. The finding names every file on the way. Only imports that run while the files start count, so an import of types or inside a function breaks the circle.
+
+It is off by default, because most circles do no harm. Libraries such as Flask, Zod and Hono have some, and so do the components of shadcn, which import their own `index.ts`.
+
 ## What xfmt can't see
 
 `dead-code` and `undeclared-package` know only the repository. If something outside it matters, say so:

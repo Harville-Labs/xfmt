@@ -108,6 +108,7 @@ The full run in CI compares all files [with each other](rules.md#across-files). 
 - **`dead-code` and `unused-file`.** Whether anything uses a function takes all files to tell.
 - **Copies of code in files that the commit doesn't touch.** The hook compares only the files of the commit.
 - **Commands of [custom checks](custom-checks.md#where-checks-run) without `paths`.** The hook runs only those whose `paths` match a file of the commit.
+- **Layers of files that the commit doesn't touch.** The hook checks the [layers](configuration.md#keep-layers-apart) of the files in the commit, and reads what they import to follow the chains. If you add a forbidden import to a helper, the hook passes unless the helper is in the layer itself, and CI reports the files that reach it.
 - **What a commit breaks elsewhere.** If you delete a function that an untouched file imports, the hook passes, and CI reports `missing-export` in the file that imports it.
 
 Give `xfmt --check` the root of the repository in CI, not a list of changed files.
