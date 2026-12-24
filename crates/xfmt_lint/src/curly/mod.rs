@@ -2,6 +2,8 @@ mod branches;
 mod c;
 mod callbacks;
 mod cases;
+mod caught;
+mod children;
 mod conditions;
 mod directives;
 mod flow;
@@ -11,6 +13,7 @@ mod loops;
 mod mistakes;
 mod order;
 mod repeats;
+mod responses;
 mod rust;
 mod rust_flow;
 mod signatures;
@@ -100,6 +103,8 @@ struct State {
     /// The tokens before this one are in a test.
     test_end: usize,
     holds_tests: OnceCell<bool>,
+    /// Whether the file imports what starts programs in Node.js, and in Bun.
+    starts_programs: OnceCell<(bool, bool)>,
     /// The braces and the keyword of each open loop.
     loops: Vec<(usize, usize)>,
     last_continue: usize,
@@ -255,6 +260,8 @@ impl Analysis<'_> {
                     self.check_typescript(index, code);
                     self.check_mistakes(index, code);
                     self.check_callbacks(index, code);
+                    self.check_response(index, code);
+                    self.check_child(index, code);
                 }
                 Language::Rust => self.check_rust(index, code),
                 Language::C | Language::Cpp => self.check_c(index, code),

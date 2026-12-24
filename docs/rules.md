@@ -18,6 +18,9 @@ Every rule is on, and each finding says how to fix the code. To turn a rule off 
 | `hidden-failure` | Python, TypeScript, Java, Kotlin, C#, Swift | Any error that is logged as an error and then replaced by an empty value such as `[]`, so that the caller takes a failure for an answer. `None` or `null` counts when the function also returns it for another reason. A comment that explains it, or a name such as `safe_load`, keeps it silent |
 | `broad-catch` | Python | `except:` without the name of an error |
 | `ignored-failure` | Shell, GitHub Actions, Dockerfiles, `package.json` | A test, linter, build or install [whose failure is dropped](#ignored-failures), as in `npm test \|\| true` |
+| `lost-cause` | TypeScript | A new error in a `catch` that doesn't carry the old one: `throw new Error("bad")` without `{ cause: error }`. [Some need none](#errors-without-a-cause) |
+| `unchecked-process` | TypeScript | A program started with `spawn` or `spawnSync` from Node.js or Bun when nothing looks at how it ended, such as `spawnSync("git", ["fetch"]);`. A program that is `detached`, stopped later with `kill()`, or handed on is fine |
+| `unchecked-response` | TypeScript | `await (await fetch(url)).json()`, or another response that is read before anything looks at `ok` or `status`, so the page of an error is taken for the data. A response that is handed on is fine |
 | `placeholder` | TypeScript, Rust, C++, Go, Java, Kotlin, C#, Swift | `todo!()`, or an error that says "not implemented" |
 | `debug` | Python, TypeScript, Rust, Go, Swift | `breakpoint()`, `console.log`, `debugger`, `dbg!`, `println(...)` in Go, or `debugPrint(...)` and `dump(...)` in Swift |
 | `skipped-test` | Python, TypeScript, Rust, Go, Swift | A test that is always skipped, `t.Skip()` without a reason in Go, `.disabled()` or `throw XCTSkip()` without one in Swift, or `it.only` |
@@ -51,19 +54,29 @@ Lints about style, tests, macros, bindings to other languages, and files that sa
 
 It also reports `git commit --no-verify`, `npm install --force` and `--legacy-peer-deps`, `pip install --break-system-packages` outside a Dockerfile, `--exit-zero`, and `--passWithNoTests`. Commands that may well fail, such as `grep`, `rm` and `docker rm`, are left alone.
 
+### Errors without a cause
+
+`lost-cause` leaves these alone, because nothing is lost:
+
+- an error that gets the whole old one, as in `new LoginError(error)`, or its `stack`
+- a `catch` that asks which error it has, as in `if (error instanceof NotFound)`, or that logs or reports it
+- a `try` that only reads a text, such as `JSON.parse(text)` or `new URL(text)`, where the new error says all there is
+- tests
+
 ## Security
 
 | Rule | Languages | What it reports |
 |---|---|---|
-| `shell-injection` | Python, TypeScript, Rust, C, C++, Go, GitHub Actions | A shell command built from a value. In a workflow, `${{ github.event.issue.title }}` or other text that anyone can write, inside `run` or `script` |
+| `shell-injection` | Python, TypeScript, Rust, C, C++, Go, GitHub Actions | A shell command built from a value. In TypeScript, also a value among the arguments of a call with `shell: true`. In a workflow, `${{ github.event.issue.title }}` or other text that anyone can write, inside `run` or `script` |
 | `sql-injection` | Python, TypeScript, Rust, Go | A value put into the text of a query |
 | `dynamic-code` | Python, TypeScript, shell | `eval`, `exec` or `new Function` on text that isn't fixed. In shell, `eval "$command"`, unless the script wrote the text itself, or a program such as `ssh-agent` did |
 | `unsafe-load` | Python | A loader that can run code from the file, such as `yaml.load`, or `torch.load` with `weights_only=False` |
 | `unverified-tls` | Python, TypeScript, Rust, C, C++, Go | A connection that doesn't check the certificate |
-| `raw-html` | TypeScript, Svelte | A name, a message or other text put into a page as HTML |
+| `raw-html` | TypeScript, Svelte, Vue | A name, a message or other text put into a page as HTML, with `innerHTML`, `{@html ...}` or `v-html`. A value that is called `html`, `svg` or the like, or that was cleaned, is fine |
 | `secret` | All | A private key, or a key for AWS, GitHub, Anthropic, OpenAI, Slack or Stripe. In a Dockerfile, also a password, token or key in `ENV` or `ARG`, which stays in the image. In Terraform, also one written into a setting or the default of a variable. The message never shows it. |
 | `predictable-file` | Python, C, C++, Go | A temporary file with a name that others can guess |
-| `weak-random` | Python, TypeScript, Go | A password or token made with a predictable generator |
+| `weak-random` | Python, TypeScript, Go | A password or token made with a predictable generator. In TypeScript, also in a function that is called `generateToken` or the like |
+| `weak-hash` | TypeScript | MD5 or SHA-1 of a password, token or other secret, or in a signature. It goes by the names. A checksum, a cache key and an HMAC are fine |
 
 All of these but `secret` skip tests, examples and benchmarks.
 

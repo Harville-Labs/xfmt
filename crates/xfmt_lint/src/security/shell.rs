@@ -14,7 +14,7 @@ use super::{
 };
 
 const PYTHON: &str = "This builds a shell command from a value, so the value can run any command. Pass a list and drop `shell=True`: `subprocess.run([\"git\", \"clone\", url])`.";
-const NODE: &str = "This builds a shell command from a value, so the value can run any command. Use `execFile(\"git\", [\"clone\", url])`, which starts no shell.";
+pub(super) const NODE: &str = "This builds a shell command from a value, so the value can run any command. Use `execFile(\"git\", [\"clone\", url])`, which starts no shell.";
 const RUST: &str = "This builds a shell command from a value, so the value can run any command. Start the program itself: `Command::new(\"git\").arg(\"clone\").arg(url)`.";
 const C: &str = "This builds a shell command from a value, so the value can run any command. Use `posix_spawn` or `execvp` with a list of arguments.";
 const SHELLS: &[&[u8]] = &[
@@ -31,6 +31,9 @@ const FARTHEST_WRITE: usize = 512;
 
 impl Scan<'_> {
     pub(super) fn check_shell(&mut self, index: usize, code: Code) {
+        if self.language == Language::TypeScript && code == word::SHELL {
+            return self.check_shell_option(index);
+        }
         let command = match self.language {
             Language::Python => self.python_command(index, code),
             Language::TypeScript => self.node_command(index, code),
@@ -56,7 +59,7 @@ impl Scan<'_> {
 
     /// Whether a command holds a value that could be anything. A helper that is given a whole
     /// command and adds to it runs what its caller chose.
-    fn runs_open_value(&self, command: &Built) -> bool {
+    pub(super) fn runs_open_value(&self, command: &Built) -> bool {
         let values: Vec<_> = command
             .pieces
             .iter()
@@ -113,12 +116,6 @@ impl Scan<'_> {
                 (is_child_process && is_imported)
                     .then(|| self.first_argument(index + 1))
                     .flatten()
-            }
-            word::SHELL
-                if self.code(index + 1).is(b':') && self.code(index + 2) == word::LOWER_TRUE =>
-            {
-                let options = self.enclosing(index)?;
-                self.first_argument(self.enclosing(options)?)
             }
             word::SPAWN | word::SPAWN_SYNC | word::EXEC_FILE | word::EXEC_FILE_SYNC => {
                 let arguments = self.arguments(index + 1);
@@ -225,7 +222,7 @@ impl Scan<'_> {
 }
 
 /// Whether a value is a whole command by its name, which a helper is meant to run.
-fn is_command(name: &[u8]) -> bool {
+pub(super) fn is_command(name: &[u8]) -> bool {
     let name = name.to_ascii_lowercase();
     [&b"cmd"[..], b"command", b"commandstring"]
         .iter()

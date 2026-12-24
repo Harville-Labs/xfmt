@@ -66,10 +66,8 @@ impl Linter {
                 }
             }
         });
-        if framework == Framework::Svelte
-            && let Some(scripts) = scripts
-        {
-            check_raw_tags(path, source, &scripts, findings);
+        if let Some(scripts) = scripts {
+            check_raw_tags(path, framework, source, &scripts, findings);
         }
     }
 

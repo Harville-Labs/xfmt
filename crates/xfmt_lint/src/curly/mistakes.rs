@@ -22,6 +22,7 @@ impl Analysis<'_> {
             let is_keyword = || !self.is_member(index) && !self.is_key(index);
             match code {
                 word::CATCH if is_keyword() => self.check_rethrown(index),
+                word::THROW if is_keyword() => self.check_replaced_error(index),
                 word::NEW if self.starts_statement(index) => self.check_forgotten_throw(index),
                 word::EXPECT if self.starts_statement(index) => self.check_matcher(index),
                 _ => {}

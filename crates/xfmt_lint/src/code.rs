@@ -208,7 +208,8 @@ words! {
     REJECT_UNAUTHORIZED "rejectUnauthorized" NODE_TLS "NODE_TLS_REJECT_UNAUTHORIZED"
     INNER_HTML "innerHTML" OUTER_HTML "outerHTML" DANGEROUS_HTML "__html" WRITE "write"
     WRITELN "writeln" INSERT_ADJACENT_HTML "insertAdjacentHTML" RANDOM "random"
-    MATH_OBJECT "Math" MKTEMP "mktemp" TMPNAM "tmpnam" TEMPNAM "tempnam"
+    MATH_OBJECT "Math" MD5 "md5" SHA1 "sha1" MD5_C "MD5" SHA1_C "SHA1" CREATE_HASH "createHash"
+    CREATE_SIGN "createSign" MKTEMP "mktemp" TMPNAM "tmpnam" TEMPNAM "tempnam"
 
     CERT_NONE "CERT_NONE"
     UNWRAP "unwrap" LOCK "lock" CREATE "create" STATIC "static" INCLUDE "include" DEFINE "define"
@@ -221,4 +222,5 @@ words! {
     CONSOLE "console" IMPLEMENTS "implements" EXPECT "expect" SOME "some" EVERY "every" FIND "find" FIND_INDEX "findIndex"
     FUN "fun" FUNC "func" IMPL "impl" IT "it" LOG "log" NULLPTR "nullptr" REQUESTS "requests" TIMEOUT "timeout"
     ALLOW "allow"
+    FETCH "fetch"
 }
