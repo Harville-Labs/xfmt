@@ -54,6 +54,8 @@ const BASE: Syntax = Syntax {
     name: "",
     extensions: &[],
     filenames: &[],
+    beginnings: &[],
+    endings: &[],
     line_comments: &[],
     blocks: &[],
     quotes: &[],
@@ -112,6 +114,16 @@ const fn json(notation: Notation) -> Syntax {
         ..BASE
     }
 }
+
+const TERRAFORM: Syntax = Syntax {
+    name: "Terraform",
+    extensions: &["tf", "tfvars"],
+    line_comments: &["#", "//"],
+    blocks: C_BLOCK,
+    quotes: &[line("\"")],
+    grammar: Grammar::Hcl,
+    ..BASE
+};
 
 const TYPESCRIPT: Syntax = ecmascript(&["ts", "mts", "cts"], Dialect::TypeScript);
 const TSX: Syntax = ecmascript(&["tsx"], Dialect::Tsx);
@@ -221,21 +233,22 @@ pub static LANGUAGES: &[Syntax] = &[
     Syntax {
         name: "Dockerfile",
         trims_whitespace: false,
-        extensions: &["dockerfile"],
+        extensions: &["dockerfile", "Dockerfile", "containerfile", "Containerfile"],
         filenames: &["Dockerfile", "Containerfile"],
+        beginnings: &["Dockerfile.", "Containerfile."],
         line_comments: &["#"],
         quotes: SHELL_QUOTES,
         grammar: Grammar::WordStartComments,
         ..BASE
     },
     Syntax {
-        name: "Terraform",
-        extensions: &["tf", "tfvars", "hcl"],
-        line_comments: &["#", "//"],
-        blocks: C_BLOCK,
-        quotes: &[line("\"")],
-        grammar: Grammar::Hcl,
-        ..BASE
+        endings: &[".tftest.hcl", ".tfmock.hcl", ".tfquery.hcl"],
+        ..TERRAFORM
+    },
+    Syntax {
+        name: "HCL",
+        extensions: &["hcl"],
+        ..TERRAFORM
     },
     Syntax {
         name: "SQL",
@@ -301,6 +314,27 @@ pub static LANGUAGES: &[Syntax] = &[
     },
 ];
 
+/// Extensions of files such as `Dockerfile.j2` and `Dockerfile.dockerignore`, which are templates,
+/// notes or copies.
+const NOT_THE_LANGUAGE: &[&str] = &[
+    "bak",
+    "dockerignore",
+    "erb",
+    "gotmpl",
+    "hbs",
+    "in",
+    "j2",
+    "jinja",
+    "jinja2",
+    "md",
+    "mustache",
+    "orig",
+    "template",
+    "tmpl",
+    "tpl",
+    "txt",
+];
+
 pub fn script(dialect: Dialect) -> &'static Syntax {
     match dialect {
         Dialect::TypeScript => &TYPESCRIPT,
@@ -320,8 +354,17 @@ pub fn shell() -> Option<(usize, &'static Syntax)> {
 pub fn for_path(path: &Path) -> Option<(usize, &'static Syntax)> {
     let name = path.file_name()?.to_str()?;
     let extension = path.extension().and_then(|extension| extension.to_str());
-    LANGUAGES.iter().enumerate().find(|(_, syntax)| {
+    let named = LANGUAGES.iter().enumerate().find(|(_, syntax)| {
         syntax.filenames.contains(&name)
             || extension.is_some_and(|extension| syntax.extensions.contains(&extension))
+            || syntax.endings.iter().any(|ending| name.ends_with(ending))
+    });
+    named.or_else(|| {
+        let is_other = extension.is_none_or(|extension| NOT_THE_LANGUAGE.contains(&extension));
+        let mut languages = LANGUAGES.iter().enumerate().filter(|_| !is_other);
+        languages.find(|(_, syntax)| {
+            let mut beginnings = syntax.beginnings.iter();
+            beginnings.any(|beginning| name.starts_with(beginning))
+        })
     })
 }
