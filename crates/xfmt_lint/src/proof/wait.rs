@@ -7,7 +7,7 @@ use memchr::memmem;
 use super::Reader;
 use crate::{Rule, code::Code};
 
-pub(crate) const FIXED_WAIT: &str = "The test fails when this takes longer, and is slow when it doesn't. Wait for the result itself: check it again and again until a deadline, or let the code signal that it is done.";
+pub(crate) const FIXED_WAIT: &str = "This waits a fixed time and hopes that it is enough. Wait until the result is there, with a time limit, or control the clock.";
 /// How many statements after a wait may do something before the check.
 pub(crate) const STEPS_TO_CHECK: usize = 3;
 

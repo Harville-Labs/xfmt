@@ -37,6 +37,13 @@ const FOREIGN: &[&str] = &[
     "non_snake_case",
     "non_upper_case_globals",
 ];
+/// Parts of a file that binds to another language, or that comes from another project.
+const ORIGINS: &[&str] = &[
+    "#[wasm_bindgen",
+    "extern \"C\"",
+    "opied from ",
+    "mported from ",
+];
 /// Parts of the names of warnings about how a compiler reads C, and not about the code.
 const DIALECTS: &[&str] = &[
     "alignment",
@@ -120,22 +127,22 @@ impl Analysis<'_> {
         item
     }
 
-    /// Whether this is about a whole file with the names of another language, or about a module
+    /// Whether this is about a whole file that binds to another language or was copied, or about a module
     /// that a build script writes.
     fn is_binding(&mut self, attribute: usize, item: usize) -> bool {
         let is_file = self.code(attribute + 1).is(b'!');
         let mut words = (item..item + LONGEST_MODULE_HEADER).map(|at| self.text(at));
         let is_included = words.any(|word| word == "mod") && words.any(|word| word == "include");
-        is_file && self.names_foreign_code() || is_included
+        is_file && self.holds_foreign_code() || is_included
     }
 
-    fn names_foreign_code(&mut self) -> bool {
+    fn holds_foreign_code(&mut self) -> bool {
         let source = self.input.source;
-        let has = |lint: &&str| memmem::find(source, lint.as_bytes()).is_some();
+        let has = |part: &&str| memmem::find(source, part.as_bytes()).is_some();
         *self
             .state
-            .names_foreign_code
-            .get_or_insert_with(|| FOREIGN.iter().any(has))
+            .holds_foreign_code
+            .get_or_insert_with(|| FOREIGN.iter().chain(ORIGINS).any(has))
     }
 
     fn is_built_in_variants(&mut self) -> bool {

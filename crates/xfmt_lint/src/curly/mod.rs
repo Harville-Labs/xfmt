@@ -114,8 +114,8 @@ struct State {
     includes: Vec<directives::Include>,
     /// A `#pragma GCC diagnostic push` was there.
     has_pushed: bool,
-    /// What the lints about names say about this file, once something asked.
-    names_foreign_code: Option<bool>,
+    /// What `suppression` found out about this file, once something asked.
+    holds_foreign_code: Option<bool>,
     is_built_in_variants: Option<bool>,
 }
 

@@ -34,7 +34,7 @@ Every rule is on, and each finding says how to fix the code. To turn a rule off 
 
 `suppression` reports `#[allow(...)]` and `#[expect(...)]` for lints about mistakes, such as `unused_must_use`, `static_mut_refs` and `warnings`, and about code that nothing uses, such as `dead_code` and `unused_imports`. With a reason it stays silent: `#[allow(dead_code, reason = "only Windows uses it")]`.
 
-Lints about style, tests, macros, and bindings to other languages are left alone. So is code that nothing uses if another build may use it, because the crate has `[features]` or the file has a `cfg`.
+Lints about style, tests, macros, bindings to other languages, and files that say where they were copied from are left alone. So is code that nothing uses if another build may use it, because the crate has `[features]` or the file has a `cfg`.
 
 ### Ignored failures
 

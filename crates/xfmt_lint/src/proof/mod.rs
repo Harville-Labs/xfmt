@@ -34,7 +34,7 @@ use crate::{
 };
 
 pub(crate) const SWITCHED_OFF: &str = "This code never runs. Delete it. Git keeps the old version.";
-pub(crate) const TEST_ONLY: &str = "Tests take this branch, so they don't check what users get. Pass in what has to differ, such as a client or a clock.";
+pub(crate) const TEST_ONLY: &str = "This makes the code act differently in a test, so no test covers what users run. Pass in what has to differ, such as a client or a setting.";
 const LONGEST_CALL: usize = 4096;
 const LONGEST_TEST: usize = 1 << 20;
 

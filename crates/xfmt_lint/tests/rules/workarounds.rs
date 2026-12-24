@@ -25,6 +25,8 @@ fn a_rust_attribute_with_a_reason_or_about_style() {
             "#[allow(dead_code)]\nfn a() {}\n\n#[cfg(unix)]\nfn b() {}\n",
             "#[cfg(test)]\nmod tests {\n    #[allow(dead_code)]\n    fn a() {}\n}\n",
             "#![allow(non_camel_case_types)]\n#![allow(dead_code)]\npub type a = u8;\n",
+            "#![allow(clippy::all)]\nextern \"C\" {\n    fn a();\n}\n",
+            "#![allow(warnings)]\n// Copied from another crate.\nfn a() {}\n",
             "#[allow(dead_code)]\nmod a {\n    include!(\"b.rs\");\n}\n",
             "trait A {\n    #[allow(unused_variables)]\n    fn a(&self, b: u8) {}\n}\n",
             "#[allow(unused_must_use)]\nimpl Drop for A {\n    fn drop(&mut self) {}\n}\n",
