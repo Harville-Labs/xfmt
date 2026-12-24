@@ -22,6 +22,9 @@ pub(super) struct Writer<'a> {
     pub(super) follows_oracle: bool,
 }
 
+/// Flux writes one space before its marker each time it updates the image on that line.
+const FLUX_MARKER: &[u8] = b"# {\"$";
+
 /// The comments that share a column, from the first of them.
 #[derive(Debug, Clone, Copy)]
 struct Column {
@@ -51,6 +54,13 @@ impl Writer<'_> {
             let text = event.text(self.source);
             let depth = event.depth as usize;
             let indent = self.columns[depth];
+            if event.kind == Kind::Trailing && text.starts_with(FLUX_MARKER) {
+                self.out.push(b' ');
+                self.out.extend_from_slice(text);
+                column = None;
+                previous = Some(event.kind);
+                continue;
+            }
             if event.kind == Kind::Trailing {
                 write_spaces(self.out, self.comment_gap());
                 if !column.is_some_and(|column| column.has(event, line)) {
