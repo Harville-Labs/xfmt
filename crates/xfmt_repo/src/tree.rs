@@ -83,12 +83,14 @@ impl<'a> Tree<'a> {
     pub(crate) fn may_have(&self, path: &str, suits: impl Fn(&str) -> bool) -> bool {
         let name = name(path);
         let entries = self.entries(parent(path));
-        entries
+        let first = entries.partition_point(|entry| entry.as_str() < name);
+        entries[first..]
             .iter()
-            .any(|entry| entry.strip_prefix(name).is_some_and(&suits))
+            .map_while(|entry| entry.strip_prefix(name))
+            .any(suits)
     }
 
-    /// The names of what is in a folder on the disk.
+    /// The names of what is in a folder on the disk, sorted.
     pub(crate) fn entries(&self, folder: &str) -> Arc<[String]> {
         self.listed.get(folder, || {
             let is_there = self.has_folder(folder) || Path::new(folder).is_dir();
@@ -99,10 +101,12 @@ impl<'a> Tree<'a> {
 
 fn list(folder: &str) -> Vec<String> {
     let entries = fs::read_dir(Path::new(folder)).into_iter().flatten();
-    entries
+    let mut names: Vec<_> = entries
         .flatten()
         .filter_map(|entry| entry.file_name().into_string().ok())
-        .collect()
+        .collect();
+    names.sort_unstable();
+    names
 }
 
 /// Whether what follows a name in a folder is nothing or an extension.
