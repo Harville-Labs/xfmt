@@ -156,7 +156,7 @@ xfmt finds places in the formats that most tools print:
 
 | Format | For example |
 |---|---|
-| `path:line:column: text`, with or without the column | `grep -n`, mypy, SwiftLint, most scripts |
+| `path:line:column: text`, with or without the column | `grep -n`, mypy, ktlint, most scripts |
 | `path(line,column): text` | `tsc` |
 | A message, and `--> path:line:column` below it | ty, rustc, Clippy, cargo-deny |
 | A path, and `line:column text` below it | vue-tsc and other tools with one heading per file |
@@ -213,14 +213,14 @@ Don't run your tests as a check. They run your code, take longer, and would then
 
 ### Repair files
 
-`fix` lets a formatter for a language that xfmt doesn't format, such as Swift, run as part of `xfmt .`:
+`fix` lets a formatter for a language that xfmt doesn't format, such as Kotlin, run as part of `xfmt .`:
 
 ```toml
 [[check]]
-name = "swift-format"
-paths = ["*.swift"]
-run = "swift-format lint --strict --recursive Sources"
-fix = "swift-format format --in-place --recursive Sources"
+name = "ktlint"
+paths = ["*.kt"]
+run = "ktlint --log-level=error"
+fix = "ktlint --format --log-level=none"
 ```
 
 It runs after xfmt has formatted the files, and before `run` reports what is left. Its exit code doesn't matter. `xfmt --check`, `--only`, `--no-scripts` and editors never start it.

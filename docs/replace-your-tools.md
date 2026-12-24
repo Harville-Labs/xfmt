@@ -4,7 +4,7 @@ Use one formatter per language. Two will keep undoing each other's layout, so re
 
 | Tool | Replace it? |
 |---|---|
-| Black, `ruff format`, Prettier, Biome's formatter, rustfmt, clang-format, gofmt, yamlfmt, Taplo | Yes, for [the languages that xfmt formats](languages.md) |
+| Black, `ruff format`, Prettier, Biome's formatter, rustfmt, clang-format, gofmt, swift-format, yamlfmt, Taplo | Yes, for [the languages that xfmt formats](languages.md) |
 | yamllint | Yes |
 | Stylelint with its recommended rules | Mostly. See below. |
 | Flake8, `ruff check` with its default rules | Mostly. See below. |
@@ -13,7 +13,7 @@ Use one formatter per language. Two will keep undoing each other's layout, so re
 | ShellCheck | Mostly. [Compare what xfmt finds](rules.md). |
 | Knip, Vulture, deptry, jscpd | Mostly. [Compare what xfmt finds](rules.md#across-files). |
 | ty, mypy, Pyright, `tsc`, Clippy, `go vet`, cargo-deny | No. They know types or dependencies, and xfmt doesn't, but it can [run them for you](custom-checks.md#run-a-command). |
-| SwiftLint, swift-format | No. xfmt doesn't format Swift. It can [run them, and let them repair files](custom-checks.md#repair-files). |
+| SwiftLint | Partly. [Compare what xfmt finds](rules.md), and [run it as a check](custom-checks.md#run-a-command) for the rest. |
 
 ## Keep the layout you have
 
@@ -27,6 +27,7 @@ xfmt reads no other formatter's settings. To change as few lines as possible, co
 | Biome | `lineWidth`, 80 | `indentWidth`, 2 |
 | rustfmt | `max_width`, 100 | `tab_spaces`, 4 |
 | clang-format | `ColumnLimit`, 80 in most styles | `IndentWidth`, 2 in most styles |
+| swift-format | `lineLength`, 100 | `indentation`, 2 |
 | Taplo | `column_width`, 80 | `indent_string`, two spaces |
 
 Each setting covers the whole repository, apart from Go, which always looks as gofmt writes it. Leave out `indent-width` if your languages differ in the usual way, such as 4 in Python and 2 in TypeScript. If your formatter uses tabs, as Biome does by default, every indented line changes once.

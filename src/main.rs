@@ -160,9 +160,11 @@ fn main() -> ExitCode {
     let arguments = Arguments::parse();
     if arguments.licenses {
         println!(
-            "{}\nThe Go formatter follows gofmt:\n\n{}",
+            "{}\nThe Go formatter follows gofmt:\n\n{}\n\
+            The Swift formatter follows swift-format:\n\n{}",
             XFMT_LICENSE,
-            xfmt_format::GO_LICENSE
+            xfmt_format::GO_LICENSE,
+            xfmt_format::SWIFT_LICENSE
         );
         return ExitCode::from(CLEAN);
     }

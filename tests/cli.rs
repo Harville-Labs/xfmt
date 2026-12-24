@@ -407,9 +407,10 @@ fn limits_come_from_the_config_file() {
 }
 
 #[test]
-fn the_licenses_include_the_notice_that_gofmt_requires() {
+fn the_licenses_include_the_notices_that_gofmt_and_swift_format_require() {
     let (_, stdout, code) = xfmt(&[], &["--licenses"]);
     assert_eq!(code, 0);
     assert!(stdout.contains("MIT License"), "{stdout}");
     assert!(stdout.contains("The Go Authors"), "{stdout}");
+    assert!(stdout.contains("Runtime Library Exception"), "{stdout}");
 }

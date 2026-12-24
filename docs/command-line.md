@@ -16,7 +16,7 @@ xfmt [--check] [--only NAME]... [--skip NAME]... [--base COMMIT] [--safety-comme
 | `--no-scripts` | Skips the commands of [custom checks](custom-checks.md#run-a-command). Use it in a repository you don't trust. |
 | `--no-groups` | Prints every error of a type checker, instead of [one finding for each cause](custom-checks.md#one-finding-for-one-cause). |
 | `--lsp` | Serves an [editor](editors.md). |
-| `--licenses` | Prints the licenses of xfmt and of gofmt, which the Go formatter follows. |
+| `--licenses` | Prints the licenses of xfmt, and of gofmt and swift-format, which the Go and Swift formatters follow. |
 | `--version` | Prints the version. |
 
 ## Exit codes
