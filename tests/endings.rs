@@ -49,7 +49,7 @@ fn every_file_gets_the_ending_that_most_files_have() {
     assert_eq!(xfmt(windows.path(), &["."]).1, 0);
     assert_eq!(read(&windows, "a.py"), "x = 1\r\n");
     assert_eq!(read(&windows, "c.py"), "x = 1\r\ny = 2\r\n");
-    let component = "<script>\r\nf();\r\n</script>\r\n<p>a</p>\r\n";
+    let component = "<script>\r\nf();\r\n</script>\r\n\r\n<p>a</p>\r\n";
     assert_eq!(read(&windows, "d.svelte"), component);
     assert_eq!(read(&windows, "e.lua"), "f()\r\n");
     assert_eq!(xfmt(windows.path(), &["--check", "."]), (String::new(), 0));
