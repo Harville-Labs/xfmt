@@ -1,20 +1,9 @@
-use std::time::{Duration, Instant};
-
 use xfmt_lint::Linter;
 
 use crate::{
-    fixes::fixed,
-    support::{findings, findings_of, lint},
+    support::{findings_of, lint},
+    timing::{finishes, is_fixed_in_time},
 };
-
-const LIMIT: Duration = Duration::from_secs(5);
-
-pub fn finishes(path: &str, source: &str) {
-    let start = Instant::now();
-    findings(path, source);
-    let taken = start.elapsed();
-    assert!(taken < LIMIT, "{path} took {taken:?}: {}", &source[..40]);
-}
 
 #[test]
 fn deep_or_repetitive_python_takes_linear_time_and_no_stack() {
@@ -353,14 +342,6 @@ fn every_prefix_of_a_strict_script_is_read_without_failing() {
             findings_of(&mut linter, path, &source[end..]);
         }
     }
-}
-
-/// Fixes the source and checks that both the edits and what they leave behind are read in time.
-fn is_fixed_in_time(path: &str, source: &str) {
-    let start = Instant::now();
-    fixed(path, source);
-    let taken = start.elapsed();
-    assert!(taken < LIMIT, "{path} took {taken:?}: {}", &source[..40]);
 }
 
 #[test]
