@@ -71,7 +71,7 @@ impl Writer<'_> {
             self.group(Group::Fits, |w| {
                 w.indented(|w| {
                     w.doc.line(true, When::ALWAYS);
-                    w.type_list(heritage.c);
+                    w.comma_list(heritage.c);
                 });
             });
         }
@@ -103,8 +103,8 @@ impl Writer<'_> {
         self.node(heritage.b);
     }
 
-    /// Writes types separated by commas.
-    pub(super) fn type_list(&mut self, first: u32) {
+    /// Writes items separated by commas.
+    pub(super) fn comma_list(&mut self, first: u32) {
         self.list(first, |w, item, child| {
             w.node(item);
             if child.next != NONE {

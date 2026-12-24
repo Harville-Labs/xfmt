@@ -75,6 +75,8 @@ pub(crate) struct Writer<'a> {
     /// The object, function or class at the start of a statement, which needs parentheses there.
     wrapped_head: u32,
     is_test_argument: bool,
+    /// Whether the code stands on lines of its own, which are indented already.
+    is_alone: bool,
     /// Whether the file is JavaScript, not TypeScript.
     is_script: bool,
     has_jsx: bool,
@@ -123,6 +125,7 @@ impl<'a> Writer<'a> {
             place: Place::Elsewhere,
             wrapped_head: NONE,
             is_test_argument: false,
+            is_alone: false,
             is_script: dialect == Dialect::JavaScript,
             has_jsx: dialect == Dialect::Tsx,
             quote: b'"',
@@ -132,6 +135,12 @@ impl<'a> Writer<'a> {
 
     /// Writes code that is not a statement.
     pub(crate) fn fragment(&mut self, id: u32, form: Form) {
+        match form {
+            Form::Parameters | Form::TypeParameters => return self.comma_list(self.get(id).a),
+            Form::Statements => return self.bare_statements(self.get(id)),
+            _ => {}
+        }
+        self.is_alone = form == Form::Action;
         let needs_parentheses = match self.kind(id) {
             Some(Kind::Sequence) => form != Form::Expressions,
             Some(Kind::Assignment) => form == Form::Expression,
@@ -141,6 +150,14 @@ impl<'a> Writer<'a> {
             self.wrapped_head = id;
         }
         self.node(id);
+    }
+
+    fn bare_statements(&mut self, block: &Node) {
+        let only = self.get(block.a);
+        if only.kind == Kind::ExpressionStatement && only.next == NONE {
+            return self.node(only.a);
+        }
+        self.statements(block.a, block.end);
     }
 
     #[inline]

@@ -13,7 +13,7 @@ use xfmt_syntax::Dialect;
 
 pub(crate) use self::{
     embed::{Fragments, Manner},
-    layout::{Doc, Group, Printer, When},
+    layout::{BROKEN, Doc, FLAT, Group, HUG, Id, Printer, When},
     node::Kind,
     parse::Form,
 };

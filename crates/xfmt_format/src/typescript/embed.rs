@@ -105,6 +105,23 @@ impl Fragments {
         Some(root.kind)
     }
 
+    /// What the code in `range` is, if it can be understood.
+    pub(crate) fn kind(&mut self, source: &[u8], range: Range<usize>, form: Form) -> Option<Kind> {
+        let code = self.before.parse(source, range, form).ok()?;
+        Some(code.tree.get(code.first).kind)
+    }
+
+    /// How many items the list in `range` has, if it can be understood.
+    pub(crate) fn count(
+        &mut self,
+        source: &[u8],
+        range: Range<usize>,
+        form: Form,
+    ) -> Option<usize> {
+        let code = self.before.parse(source, range, form).ok()?;
+        Some(code.tree.count(code.tree.get(code.first).a))
+    }
+
     /// Checks that two pieces of code mean the same. Code that is not understood must be equal.
     pub(crate) fn compare(
         &mut self,

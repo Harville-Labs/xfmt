@@ -49,6 +49,7 @@ impl Writer<'_> {
             Some(Kind::JsxExpression) => grandparent_kind == Some(Kind::Attribute),
             Some(Kind::ArrowFunction) => true,
             Some(Kind::For) => true,
+            None => self.is_alone && node.op != Token::BitOr,
             Some(Kind::Conditional) => !matches!(
                 grandparent_kind,
                 Some(Kind::Return | Kind::Throw | Kind::Call | Kind::New)

@@ -260,9 +260,9 @@ impl Writer<'_> {
                     w.word("extends ");
                     let has_several = w.get(node.c).next != NONE;
                     if has_several {
-                        w.indented(|w| w.type_list(node.c));
+                        w.indented(|w| w.comma_list(node.c));
                     } else {
-                        w.type_list(node.c);
+                        w.comma_list(node.c);
                     }
                 });
             });
