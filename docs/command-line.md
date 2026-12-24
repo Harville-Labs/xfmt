@@ -1,7 +1,7 @@
 # Command line
 
 ```sh
-xfmt [--check] [--only NAME]... [--skip NAME]... [--safety-comments] [--no-scripts] [PATHS]...
+xfmt [--check] [--only NAME]... [--skip NAME]... [--safety-comments] [--no-scripts] [--no-groups] [PATHS]...
 ```
 
 `PATHS` are files or folders. Without any, xfmt takes the current folder.
@@ -13,6 +13,7 @@ xfmt [--check] [--only NAME]... [--skip NAME]... [--safety-comments] [--no-scrip
 | `--skip NAME` | Leaves out one custom check, because [another job of your CI](ci.md#jobs-with-their-own-tools) runs it. Repeat it for more. |
 | `--safety-comments` | Keeps `// SAFETY:` comments above `unsafe` Rust code. [The setting](configuration.md#keep-safety-comments) also reaches editors. |
 | `--no-scripts` | Skips the commands of [custom checks](custom-checks.md#run-a-command). Use it in a repository you don't trust. |
+| `--no-groups` | Prints every error of a type checker, instead of [one finding for each cause](custom-checks.md#one-finding-for-one-cause). |
 | `--lsp` | Serves an [editor](editors.md). |
 | `--licenses` | Prints the licenses of xfmt and of gofmt, which the Go formatter follows. |
 | `--version` | Prints the version. |

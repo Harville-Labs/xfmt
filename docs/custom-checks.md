@@ -159,6 +159,7 @@ xfmt finds places in the formats that most tools print:
 | A message, and `--> path:line:column` below it | ty, rustc, Clippy, cargo-deny |
 | A path, and `line:column text` below it | vue-tsc and other tools with one heading per file |
 | A place, and `Error: text` below it | svelte-check |
+| An indented `path:line:column - error: text` | Pyright |
 
 For example, this script reports every SQL file without a number:
 
@@ -178,6 +179,29 @@ exit "$status"
 ```
 
 A command has no `bad` and `good`, so try it on a file that breaks the rule.
+
+### One finding for one cause
+
+One wrong annotation on a shared function can give an error at every call. If a type checker reports three or more errors with the same cause, xfmt prints them as one finding:
+
+```console
+$ xfmt .
+src/rows.py:14:10 types: 13 errors with `width` of `area`, which is declared here, at src/cli.py:11:17, src/cli.py:11:30, src/build.py:15:16 and 10 more (`xfmt --only types --no-groups` lists all): error[invalid-argument-type]: Argument to function `area` is incorrect: Expected `str`, found `Literal[3]`
+```
+
+The number counts every error that the finding stands for. `--no-groups` prints each error on a line of its own. Exceptions and runs on some files work per error, so an error that you don't see otherwise isn't counted either.
+
+| What the errors share | Where the finding stands |
+|---|---|
+| A parameter that the arguments of several calls don't fit, or a call with too many arguments or too few | At the function |
+| A value that one function returns, such as `None` where the code expects a row | At the first error. It names the function and its place. |
+| A field or method that a type of the project doesn't have | At the first error. It names the type and its place. |
+| A module that isn't installed | At the first error |
+| A name that a file uses but doesn't declare | At the first error in each file |
+
+xfmt groups only what it has proof for. The function or type has to be the only one in the project with that name and with the types from the error, unless the checker prints its place, as ty and rustc do. Errors stay separate if the arguments have a name in common, because then that may be the mistake, and if they are only sometimes `None`. A wrong annotation on a field or a variable is never recognized as a cause. If a type doesn't have a field, the type may be fine and the function that returns it too general, so look at both.
+
+It knows the default output of ty, mypy, Pyright, `tsc`, svelte-check, `go vet`, `go build` and `cargo check`. JSON output and `mypy --pretty` aren't grouped, and neither is anything that another tool prints. `go vet` stops at the first type error of each package, so there is rarely something to group. Clippy's own lints are never grouped.
 
 ### What belongs in a check
 

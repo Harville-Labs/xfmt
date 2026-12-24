@@ -13,6 +13,24 @@ pub(crate) struct Place {
     pub(crate) path: PathBuf,
     pub(crate) spot: Spot,
     pub(crate) message: String,
+    /// What rustc and ty say about it below the code.
+    pub(crate) detail: String,
+    /// Where the tool says that the function is declared.
+    pub(crate) declared: Option<(PathBuf, Spot)>,
+}
+
+impl Place {
+    fn is_same(&self, other: &Self) -> bool {
+        (&self.path, self.spot, &self.message) == (&other.path, other.spot, &other.message)
+    }
+
+    /// All that the tool says about it.
+    pub(crate) fn text(&self) -> Cow<'_, str> {
+        if self.detail.is_empty() {
+            return Cow::Borrowed(&self.message);
+        }
+        Cow::Owned(format!("{}: {}", self.message, self.detail))
+    }
 }
 
 /// Reads what linters, type checkers and compilers print. `folder` is where the tool ran.
@@ -23,17 +41,30 @@ pub(crate) fn read(output: &str, root: &Path, folder: &Path) -> Vec<Place> {
     let mut title = None;
     let mut heading: Option<PathBuf> = None;
     let mut lines = output.lines().peekable();
+    let mut excerpt = Excerpt::default();
     while let Some(line) = lines.next() {
         let text = line.trim();
+        if excerpt.place.is_some() && text.starts_with("::: ") {
+            continue;
+        }
+        if let Some(place) = excerpt.place.and_then(|place| places.get_mut(place)) {
+            excerpt.read(line, place, &files);
+        }
         let place = if let Some(place) = ["--> ", "┌─ "]
             .iter()
             .find_map(|arrow| text.strip_prefix(arrow))
         {
-            title.take().and_then(|title| files.arrow(place, title))
+            let place = title.take().and_then(|title| files.arrow(place, title));
+            if let Some(place) = &place {
+                let known = places.iter().position(|known| known.is_same(place));
+                excerpt = Excerpt::of(known.unwrap_or(places.len()));
+            }
+            place
         } else if let Some(mut place) = files
             .colons(line)
             .or_else(|| files.colons(line.split_once(": ")?.1))
             .or_else(|| files.brackets(line))
+            .or_else(|| files.dashes(text))
             .or_else(|| files.quotes(text))
         {
             if place.message.is_empty()
@@ -49,7 +80,7 @@ pub(crate) fn read(output: &str, root: &Path, folder: &Path) -> Vec<Place> {
             heading = files.find(line).or(heading.filter(|_| text.is_empty()));
             None
         };
-        places.extend(place.filter(|place| !places.contains(place)));
+        places.extend(place.filter(|place| !places.iter().any(|known| known.is_same(place))));
     }
     places
 }
@@ -59,6 +90,79 @@ fn is_problem(line: &str) -> bool {
     ["error", "warning", "Error:", "Warn:"]
         .iter()
         .any(|word| line.starts_with(word))
+}
+
+/// The code that rustc and ty print below a place, and the notes that follow it.
+#[derive(Default)]
+struct Excerpt {
+    place: Option<usize>,
+    /// Whether the next arrow points to the declaration of the function.
+    is_declaration: bool,
+    /// The number in front of the last line of code.
+    number: u32,
+}
+
+impl Excerpt {
+    fn of(place: usize) -> Self {
+        Self {
+            place: Some(place),
+            ..Self::default()
+        }
+    }
+
+    fn read(&mut self, line: &str, place: &mut Place, files: &Files) {
+        let text = line.trim_start();
+        if is_problem(line) {
+            self.place = None;
+        } else if text.starts_with("note: ") || text.starts_with("info: ") {
+            self.is_declaration = is_declaration(text);
+        } else if let Some(arrow) = text.strip_prefix("--> ") {
+            if self.is_declaration {
+                let declared = files.colons(arrow);
+                place.declared = declared.map(|declared| (declared.path, declared.spot));
+                self.is_declaration = false;
+            }
+        } else if let Some((number, rest)) = read_number(text)
+            && rest.trim_start().starts_with('|')
+        {
+            self.number = number;
+        } else if let Some(marks) = text.strip_prefix('|') {
+            self.marks(marks, place);
+        }
+    }
+
+    /// Reads a line with marks below the code.
+    fn marks(&self, marks: &str, place: &mut Place) {
+        let Some((_, declared)) = &mut place.declared else {
+            let label = marks.rsplit_once('^').map_or("", |(_, label)| label.trim());
+            let is_type = label.starts_with("expected ") || label.starts_with("Expected ");
+            if place.detail.is_empty() && is_type {
+                label.clone_into(&mut place.detail);
+            }
+            return;
+        };
+        let dash = marks.chars().position(|letter| letter == '-');
+        let is_parameter = marks.contains("Parameter declared here")
+            || marks.contains('^') && marks.trim_end().ends_with('-');
+        let Some(dash) = dash.and_then(|dash| u32::try_from(dash).ok()) else {
+            return;
+        };
+        if is_parameter && self.number >= declared.line {
+            *declared = Spot {
+                line: self.number,
+                column: dash,
+            };
+        }
+    }
+}
+
+/// Whether a note says where the function is that a call doesn't fit.
+fn is_declaration(note: &str) -> bool {
+    let (_, text) = note.split_once(": ").unwrap_or_default();
+    let mut words = text.split(' ');
+    let kinds = ["function", "method", "parameter", "associated", "tuple"];
+    let is_kind = |word: &str| kinds.iter().any(|kind| word.eq_ignore_ascii_case(kind));
+    words.next().is_some_and(is_kind) && text.ends_with(" here")
 }
 
 struct Files<'a> {
@@ -126,6 +230,17 @@ impl<'a> Files<'a> {
         })
     }
 
+    /// Reads `path:line:column - message`, which Pyright prints below the name of the file.
+    fn dashes(&self, text: &str) -> Option<Place> {
+        let (place, message) = text.split_once(" - ")?;
+        let is_problem = ["error: ", "warning: "]
+            .iter()
+            .any(|word| message.starts_with(word));
+        let mut place = self.colons(place).filter(|_| is_problem)?;
+        message.clone_into(&mut place.message);
+        Some(place)
+    }
+
     /// Reads `ERROR "path" line:column "message"`, which svelte-check prints for agents.
     fn quotes(&self, line: &str) -> Option<Place> {
         let (_, rest) = line.split_once(" \"")?;
@@ -157,6 +272,8 @@ fn place(path: PathBuf, spot: Spot, message: &str) -> Option<Place> {
         path,
         spot,
         message,
+        detail: String::new(),
+        declared: None,
     })
 }
 
@@ -270,6 +387,18 @@ mod tests {
             places(agents),
             ["web/src/a.ts:29:27 Empty block https://svelte.dev"]
         );
+    }
+
+    #[test]
+    fn pyright_indents_places_and_ty_adds_a_second_one_to_some() {
+        let output = "ROOT/b.py\n  ROOT/b.py:3:5 - error: \"a\" is not defined (reportX)\n    more\n  \
+                      ROOT/b.py:4:5 - note this\n";
+        assert_eq!(
+            places(output),
+            ["b.py:3:5 error: \"a\" is not defined (reportX)"]
+        );
+        let output = "error[a]: Bad\n  --> ../b.py:3:5\n  |\n  ::: ../b.py:1:2\n";
+        assert_eq!(places(output), ["b.py:3:5 error[a]: Bad"]);
     }
 
     #[test]
