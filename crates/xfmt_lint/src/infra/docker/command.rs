@@ -53,7 +53,7 @@ impl Commands {
         let ignored = shell.failures(script, true).ignored;
         findings.extend(ignored.iter().map(|found| {
             let at = locate(&script[found.offset..]);
-            Finding::new(Rule::IgnoredFailure, at, found.message)
+            Finding::new(found.rule, at, found.message)
         }));
         let is_forgotten = |step: &Step| {
             step.is_simple

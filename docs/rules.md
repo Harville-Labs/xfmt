@@ -1,6 +1,6 @@
 # Rules
 
-Every rule is on, and each finding says how to fix the code. To turn a rule off for some paths, [allow it](configuration.md#allow-a-rule). Rules marked with ✓ have an [automatic fix](fix-differences.md), at least in some cases.
+Every rule is on unless its line names a setting, and each finding says how to fix the code. To turn a rule off for some paths, [allow it](configuration.md#allow-a-rule). Rules marked with ✓ have an [automatic fix](fix-differences.md), at least in some cases.
 
 "TypeScript" also means JavaScript, TSX and JSX, and the scripts in Svelte and Vue files. "All" means every language that xfmt [lints](languages.md).
 
@@ -16,8 +16,13 @@ Every rule is on, and each finding says how to fix the code. To turn a rule off 
 | `parameter-count` | All code languages but shell and Lua | A function with more than seven parameters |
 | `swallowed-error` | Python, TypeScript, C++, Go, Java, Kotlin, C#, Swift | An error that is caught and dropped. In Python, Java, Kotlin and C#, also any error in a longer `try` that is replaced by an empty value such as `None` or `[]`, with no log and no comment. In Swift, also `try? save()` on a line of its own, unless it cleans up, and a `Task` whose error nobody can see |
 | `hidden-failure` | Python, TypeScript, Java, Kotlin, C#, Swift | Any error that is logged as an error and then replaced by an empty value such as `[]`, so that the caller takes a failure for an answer. `None` or `null` counts when the function also returns it for another reason. A comment that explains it, or a name such as `safe_load`, keeps it silent |
-| `broad-catch` | Python | `except:` without the name of an error |
+| `broad-catch` | Python | `except:` without the name of an error, and `except Exception` or `except BaseException` [that goes on as if it had expected the error](#broad-handlers) |
+| `unsafe-assert` | Python, C, C++ | In Python, `assert` outside tests, because `python -O` removes it. This includes one that only tells a type checker what a value is, since an `if` with a `raise` does that too. In C and C++, only an `assert` that changes something, such as `assert(n++ < 4)`, which a release build with `NDEBUG` leaves out |
 | `ignored-failure` | Shell, GitHub Actions, Dockerfiles, `package.json` | A test, linter, build or install [whose failure is dropped](#ignored-failures), as in `npm test \|\| true` |
+| `lost-cause` | Python, TypeScript, Rust, C++, Go, Java, Kotlin, C#, Swift | An error that takes the place of another one and [says nothing about it](#lost-causes). In Python, a new error raised in an `except` without `from error` or `from None`, unless it ends the program, such as `SystemExit` or `typer.Exit`. In TypeScript, a new error in a `catch` without `{ cause: error }` |
+| `unchecked-process` | Python, TypeScript, Rust, Go, Swift | A command whose exit status nobody reads: `subprocess.run(...)` without `check=` when nothing looks at its `returncode`, `Command::new("git").status()?;`, `cmd.Run()` on a line of its own, or `waitUntilExit()` without `terminationStatus`. In Rust, also `output.stdout` without a look at `output.status`. In TypeScript, `spawn` or `spawnSync` from Node.js or Bun, unless the program is `detached`, stopped later with `kill()`, or handed on |
+| `unchecked-response` | TypeScript | `await (await fetch(url)).json()`, or another response that is read before anything looks at `ok` or `status`, so the page of an error is taken for the data. A response that is handed on is fine |
+| `missing-types` | Python, TypeScript | If [`require-types`](configuration.md#types-for-every-function) is set, a function in Python without types for its parameters or its result, and an exported function in TypeScript that doesn't say what it returns |
 | `placeholder` | TypeScript, Rust, C++, Go, Java, Kotlin, C#, Swift | `todo!()`, or an error that says "not implemented" |
 | `debug` | Python, TypeScript, Rust, Go, Swift | `breakpoint()`, `console.log`, `debugger`, `dbg!`, `println(...)` in Go, or `debugPrint(...)` and `dump(...)` in Swift |
 | `skipped-test` | Python, TypeScript, Rust, Go, Swift | A test that is always skipped, `t.Skip()` without a reason in Go, `.disabled()` or `throw XCTSkip()` without one in Swift, or `it.only` |
@@ -35,6 +40,17 @@ Every rule is on, and each finding says how to fix the code. To turn a rule off 
 | `scattered-environment` | Python, TypeScript, Rust, Go, Swift | An environment variable that is read outside a config or settings module, a script, a test or Cargo's `build.rs` |
 | `merge-conflict` | All | Markers that a merge left behind |
 
+### Broad handlers
+
+In Python, `broad-catch` reports `except Exception` and `except BaseException`, also in a tuple, unless the handler does one of these:
+
+- **It raises**, the same error or another one, at least in one of its branches.
+- **It ends the program or the test,** with `sys.exit(...)`, `pytest.fail(...)` or the like.
+- **It hands the error on,** with `future.set_exception(...)`.
+- **It keeps a service running.** The `try` is inside `while True:` or `while not stop.is_set():`, and the handler logs the traceback, with `logger.exception(...)` or `exc_info=True`.
+
+Logging alone is not enough anywhere else. A handler that `swallowed-error` or `hidden-failure` already reports isn't reported again. If a file is such a boundary for another reason, such as a plugin host, [allow the rule](configuration.md#allow-a-rule) there.
+
 ### Suppression in Rust
 
 `suppression` reports `#[allow(...)]` and `#[expect(...)]` for lints about mistakes, such as `unused_must_use`, `static_mut_refs` and `warnings`, and about code that nothing uses, such as `dead_code` and `unused_imports`. With a reason it stays silent: `#[allow(dead_code, reason = "only Windows uses it")]`.
@@ -51,19 +67,38 @@ Lints about style, tests, macros, bindings to other languages, and files that sa
 
 It also reports `git commit --no-verify`, `npm install --force` and `--legacy-peer-deps`, `pip install --break-system-packages` outside a Dockerfile, `--exit-zero`, and `--passWithNoTests`. Commands that may well fail, such as `grep`, `rm` and `docker rm`, are left alone.
 
+### Lost causes
+
+`lost-cause` reports:
+
+- In Go, `fmt.Errorf("read: %v", err)`, which copies the text of an error but not the error. Write `%w`, or `err.Error()` if callers must not depend on it. Also `if err != nil { return errors.New("read failed") }` after a call to a file, a server, a program or a JSON decoder.
+- In Rust, `.map_err(|_| ...)` on the error of a file, a socket, a command, or a parser such as `serde_json`. Errors that only say yes or no, such as those of `parse`, `try_into` and cryptography, are left out.
+- In Swift, a `catch` for every error that throws its own and never mentions `error`, unless it only opens or signs something.
+- In Java, Kotlin, C# and C++, a `catch` that throws a new exception without the caught one. In C++, `e.what()` in the message is enough.
+- In TypeScript, a new error in a `catch` or `.catch(...)` without the old one as its `cause`.
+
+In TypeScript, it leaves these alone, because nothing is lost:
+
+- an error that gets the whole old one, as in `new LoginError(error)`, or its `stack`
+- a `catch` that asks which error it has, as in `if (error instanceof NotFound)`, or that logs or reports it
+- a `try` that only reads a text, such as `JSON.parse(text)` or `new URL(text)`, where the new error says all there is
+- tests
+
 ## Security
 
 | Rule | Languages | What it reports |
 |---|---|---|
-| `shell-injection` | Python, TypeScript, Rust, C, C++, Go, GitHub Actions | A shell command built from a value. In a workflow, `${{ github.event.issue.title }}` or other text that anyone can write, inside `run` or `script` |
+| `shell-injection` | Python, TypeScript, Rust, C, C++, Go, GitHub Actions | A shell command built from a value. In Python, any command that isn't written in the code, also `subprocess.run(command, shell=True)`. In TypeScript, also a value among the arguments of a call with `shell: true`. In a workflow, `${{ github.event.issue.title }}` or other text that anyone can write, inside `run` or `script` |
 | `sql-injection` | Python, TypeScript, Rust, Go | A value put into the text of a query |
-| `dynamic-code` | Python, TypeScript | `eval`, `exec` or `new Function` on text that isn't fixed |
-| `unsafe-load` | Python | A loader that can run code from the file, such as `yaml.load`, or `torch.load` with `weights_only=False` |
+| `dynamic-code` | Python, TypeScript, shell | `eval`, `exec` or `new Function` on text that isn't fixed. In shell, `eval "$command"`, unless the script wrote the text itself, or a program such as `ssh-agent` did |
+| `unsafe-load` | Python | A loader that can run code from the file, such as `yaml.load`, `torch.load` with `weights_only=False`, or `pickle`, `dill` and `marshal`. A file that also saves with the same module may load what it wrote, but not data from the network. `shelve.open(path, "r")` counts too, because it only reads |
 | `unverified-tls` | Python, TypeScript, Rust, C, C++, Go | A connection that doesn't check the certificate |
-| `raw-html` | TypeScript, Svelte | A name, a message or other text put into a page as HTML |
+| `raw-html` | TypeScript, Svelte, Vue | A name, a message or other text put into a page as HTML, with `innerHTML`, `{@html ...}` or `v-html`. A value that is called `html`, `svg` or the like, or that was cleaned, is fine |
 | `secret` | All | A private key, or a key for AWS, GitHub, Anthropic, OpenAI, Slack or Stripe. In a Dockerfile, also a password, token or key in `ENV` or `ARG`, which stays in the image. In Terraform, also one written into a setting or the default of a variable. The message never shows it. |
 | `predictable-file` | Python, C, C++, Go | A temporary file with a name that others can guess |
-| `weak-random` | Python, TypeScript, Go | A password or token made with a predictable generator |
+| `weak-random` | Python, TypeScript, Go, Rust, C, C++ | A password or token made with a predictable generator, such as `math/rand`, `fastrand`, `rand()` or `std::mt19937`. In Python, also one that a function such as `make_password` returns. In TypeScript, also in a function that is called `generateToken` or the like |
+| `weak-hash` | Python, TypeScript, Go, Rust, C, C++, Swift | MD5 or SHA-1 of a password, a token or another secret, or as a signature. It goes by the names. A checksum, a cache key, an HMAC, `usedforsecurity=False` and a question to Have I Been Pwned are fine |
+| `unsafe-extract` | Python, Go | In Python, `extractall` or `extract` on a tar file without `filter=`, unless the project needs [Python 3.14](#the-version-of-python) or newer. In Go, the name of an entry in a tar or zip archive that becomes a path without a check such as `filepath.IsLocal`, or `os.Root` |
 
 All of these but `secret` skip tests, examples and benchmarks.
 
@@ -97,7 +132,7 @@ Each of them leaves alone what it can't be sure of.
 | `untrusted-checkout` | GitHub Actions | A workflow on `pull_request_target` that checks out the code of the pull request, unless an `environment` has to approve it |
 | `unpinned-version` | GitHub Actions, Dockerfiles, Kubernetes manifests, Terraform | An action named by a branch, such as `@main`, an image with `latest` or no tag, or a Terraform module without a version or a `?ref=`. [`pin-by-hash`](configuration.md#pin-by-hash) asks for a hash |
 | `public-access` | Terraform for AWS | A port other than 80 and 443 that is open to the whole internet, or `publicly_accessible = true` |
-| `unverified-download` | Dockerfiles | `ADD` of an address without a `--checksum` |
+| `unverified-download` | Dockerfiles, shell, GitHub Actions, `package.json` | A download that runs before anything looked at it, such as `curl https://example.com/install.sh \| sh`. In Dockerfiles, also `ADD` of an address without a `--checksum` |
 | `interactive-install` | Dockerfiles | `apt-get`, `yum` or `dnf` that would ask whether to go on, because it has no `-y` |
 | `stale-package-list` | Dockerfiles | `apt-get update` in a `RUN` of its own, before an install. The build keeps the old list |
 | `shell-entrypoint` | Dockerfiles | An `ENTRYPOINT` that a shell runs without need, so `CMD` is dropped and signals may not arrive |
@@ -176,6 +211,17 @@ Terraform reads all `.tf` files of a folder together, so xfmt does too, even if 
 | `loop-mutation` | `a.remove(b)` in a loop over `a`, which makes the loop skip items |
 | `loop-closure` | A `lambda` stored in a loop that will only see the loop's last value |
 | `unclosed-file` | `open(...).read()`, which never closes the file |
+| `cached-method` | `@functools.lru_cache` or `@functools.cache` on a method, which keeps every object alive. Static methods, class methods and enums are fine |
+| `loose-zip` | `zip(a, b)` without `strict=`, which drops the rest of the longer one. One argument and endless ones such as `itertools.count()` are fine. For `zip(a, a[1:])`, it suggests `itertools.pairwise` |
+| `old-union` ✓ | `Optional[A]` or `Union[A, B]` in an annotation instead of `A \| None` or `A \| B` |
+
+### The version of Python
+
+Some rules depend on the oldest Python that the code runs on. xfmt reads it from `requires-python` in the nearest `pyproject.toml`, or in the metadata at the top of a script.
+
+- **`loose-zip`** needs 3.10. It also reports if no version is given.
+- **`old-union`** needs 3.10, a `.pyi` file, or `from __future__ import annotations`. With the import and an older Python, it stays silent if the file mentions a library that reads annotations while the program runs, such as Pydantic. It leaves out types in quotes, as in `Optional["A"]`, because `"A" | None` fails, and anything that may not be a class, such as `Optional[threading.Lock]`.
+- **`unsafe-extract`** is silent from 3.14 on, where the safe filter is the default.
 
 ## TypeScript and JavaScript
 

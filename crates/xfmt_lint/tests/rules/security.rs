@@ -22,6 +22,11 @@ fn a_python_shell_command_holds_no_value() {
         &[
             "subprocess.run(\"ls \" + path, shell=True)\n",
             "subprocess.run(\"ls %s\" % path, shell=1)\n",
+            "subprocess.run(a, shell=True, check=True)\n",
+            "subprocess.run(self.command, shell=True)\n",
+            "subprocess.run([\"ls\", path], shell=True)\n",
+            "os.system(f\"{command} 2>&1\")\n",
+            "def f(command):\n    os.system(command)\n",
             "subprocess.run(\"ls {}\".format(path), shell=True, check=True)\n",
             "subprocess.run(\" \".join(command), shell=True)\n",
             "subprocess.run([\"bash\", \"-c\", f\"ls {path}\"])\n",
@@ -34,8 +39,6 @@ fn a_python_shell_command_holds_no_value() {
         SHELL,
         &[
             "subprocess.run([\"ls\", f\"{path}\"])\n",
-            "os.system(f\"{command} 2>&1\")\n",
-            "def getoutput(cmd):\n    cmd = \"cd %s && %s\" % (path, cmd)\n    return os.system(cmd)\n",
             "cmd = \"ls \" + path\ndef getoutput(cmd):\n    pass\n",
             "os.system(\"ls '%s'\" % path.replace(\"'\", \"\"))\n",
             "subprocess.run(f\"ls {path}\")\n",
@@ -43,12 +46,14 @@ fn a_python_shell_command_holds_no_value() {
             "subprocess.run(f\"ls {FOLDER}\", shell=True)\n",
             "subprocess.run(f\"kill {os.getpid()}\", shell=True)\n",
             "subprocess.run(f\"ls {'-l' if long else ''}\", shell=True)\n",
-            "subprocess.run(command, shell=True)\n",
+            "subprocess.run(\"ls -l\", shell=True)\n",
+            "command = \"ls\"\nsubprocess.run(command, shell=True)\n",
+            "subprocess.run(\"a\" if b else \"c\", shell=True)\n",
+            "subprocess.run(shlex.join(command), shell=True)\n",
+            "subprocess.run([\"npm\", \"ci\"], shell=True)\n",
             "tool = \"ls\"\nsubprocess.run(f\"which {tool}\", shell=True)\n",
             "tool = \"/sbin/ls\"\nif mac:\n    tool = \"/usr\" + tool\nos.system(tool)\n",
             "for tool in (\"ls\", \"cat\"):\n    os.system(f\"which {tool}\")\n",
-            "command = f\"ls {a}\"\ndef f(command):\n    os.system(command)\n",
-            "def g(a):\n    command = f\"ls {a}\"\ndef f():\n    os.system(command)\n",
         ],
     );
     assert_silent("tests/test_a.py", SHELL, &["os.system(f\"ls {path}\")\n"]);
@@ -230,6 +235,12 @@ fn a_loader_runs_no_code_from_a_file() {
             "a = np.load(b, allow_pickle=True)\n",
             "a = pickle.loads(request.data)\n",
             "body = requests.get(url).content\na = pickle.loads(body)\n",
+            "a = pickle.load(file)\n",
+            "a = dill.loads(b)\n",
+            "a = marshal.loads(b)\n",
+            "pickle.dump(a, b)\na = marshal.loads(b)\n",
+            "a = shelve.open(b, \"r\")\n",
+            "a = shelve.open(b, flag=\"r\")\n",
         ],
     );
     assert_silent(
@@ -241,6 +252,9 @@ fn a_loader_runs_no_code_from_a_file() {
             "yaml = YAML()\na = yaml.load(b)\n",
             "a = torch.load(b)\n",
             "a = pickle.loads(pickle.dumps(b))\n",
+            "pickle.dump(a, file)\na = pickle.load(file)\n",
+            "a = shelve.open(b)\n",
+            "a = json.load(b)\n",
             "np.savez(b, c, allow_pickle=True)\n",
         ],
     );

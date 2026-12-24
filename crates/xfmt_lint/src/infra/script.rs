@@ -145,7 +145,7 @@ impl Script {
             has_check = failures.has_check;
             findings.extend(failures.ignored.iter().filter_map(|found| {
                 let offset = self.locate(found.offset)?;
-                Some(Finding::new(Rule::IgnoredFailure, offset, found.message))
+                Some(Finding::new(found.rule, offset, found.message))
             }));
         }
         self.text.clear();

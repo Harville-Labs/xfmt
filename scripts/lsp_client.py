@@ -1,5 +1,6 @@
 """An editor for scripts: talks to `xfmt --lsp` and keeps the text the way an editor does."""
 
+import itertools
 import json
 import pathlib
 import re
@@ -55,7 +56,7 @@ class Text:
     def apply(self, edits: list[dict]) -> list[dict]:
         """Applies the edits of one answer. Returns them as changes, to be sent in that order."""
         spans = [(*self.span(edit["range"]), edit) for edit in edits]
-        for (_, end, _), (start, _, _) in zip(spans, spans[1:]):
+        for (_, end, _), (start, _, _) in itertools.pairwise(spans):
             if end > start:
                 raise ValueError("edits overlap or are out of order")
         pieces, at = [], 0

@@ -5,7 +5,9 @@ mod conditions;
 mod errors;
 mod imports;
 mod place;
+mod processes;
 mod references;
+mod security;
 mod tests;
 mod unwraps;
 mod workarounds;
@@ -31,6 +33,8 @@ struct Check<'a> {
     text: Text<'a>,
     tree: &'a Tree,
     place: Place,
+    /// The last function that waited for a process, and whether it ignores how that ended.
+    waits: Option<(Id, bool)>,
     findings: &'a mut Vec<Finding>,
 }
 
@@ -54,6 +58,7 @@ impl Swift {
             text,
             tree,
             place: Place::of(path, source),
+            waits: None,
             findings,
         };
         for id in 0..tree.count() as Id {

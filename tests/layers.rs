@@ -20,6 +20,7 @@ fn check(folder: &Path, paths: &[&str]) -> Vec<String> {
         " core: ",
         " payments: ",
         " import-cycle: ",
+        " missing-types: ",
         " stale-setting: ",
     ];
     let lines = stdout.lines();
@@ -277,6 +278,28 @@ fn cycles_are_reported_when_asked_for_and_only_if_they_run() {
     assert_eq!(found.len(), 1, "{found:?}");
     let expected = "a.py:1:8 import-cycle: This import comes back to this file: b.py, which imports c.py, which imports a.py.";
     assert!(found[0].starts_with(expected), "{found:?}");
+}
+
+#[test]
+fn types_are_required_when_asked_for() {
+    let files = [("a.py", "def f(a):\n    return a\n\n\nf(1)\n")];
+    assert_eq!(check_all("", &files), [""; 0]);
+    let found = check_all("require-types = true\n", &files);
+    let expected = "a.py:1:5 missing-types: `f` has no types for: `a`, what it returns.";
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(found[0].starts_with(expected), "{found:?}");
+}
+
+#[test]
+fn types_of_exported_functions_are_required_when_asked_for() {
+    let files = [("a.ts", "export function f(a: string) {\n  return a;\n}\n")];
+    assert_eq!(check_all("", &files), [""; 0]);
+    let found = check_all("require-types = true\n", &files);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(
+        found[0].starts_with("a.ts:1:17 missing-types: "),
+        "{found:?}"
+    );
 }
 
 #[test]

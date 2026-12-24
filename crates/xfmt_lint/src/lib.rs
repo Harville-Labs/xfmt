@@ -1,5 +1,6 @@
 mod banned;
 mod cases;
+mod causes;
 mod code;
 mod comment;
 mod compiler;
@@ -98,6 +99,8 @@ pub struct Linter {
     pub limits: Limits,
     /// Whether actions and images need a hash, and not only a version.
     pub pins_by_hash: bool,
+    /// Whether every function needs types for its parameters and what it returns.
+    pub requires_types: bool,
     tokens: Tokens,
     python: Python,
     curly: Curly,
@@ -156,7 +159,7 @@ impl Linter {
             let comments = std::mem::take(&mut self.shell.comments);
             self.code(path, syntax, source, &comments, None, findings);
             self.shell.comments = comments;
-            self.shell.check(source, findings);
+            self.shell.check(path, source, findings);
         } else if syntax.name == "YAML" && infra::is_workflow(path) {
             let mut comments = spans.to_vec();
             infra::check_scripts(source, &mut self.shell, &mut comments, findings);
@@ -184,6 +187,7 @@ impl Linter {
                 summary.results.dropped = dropped;
             }
         }
+        security::allow_breach_checks(source, findings);
         self.secrets.check(path, source, findings);
         findings.sort_by_key(|finding| finding.offset);
     }
@@ -210,7 +214,7 @@ impl Linter {
             spans,
             line: &LastLine::default(),
         };
-        shape::check(syntax, source, &self.tokens, findings);
+        shape::check(path, syntax, source, &self.tokens, findings);
         security::check(path, syntax, source, &self.tokens, findings);
         let pins = infra::Pins {
             by_hash: self.pins_by_hash,
@@ -229,8 +233,10 @@ impl Linter {
         workaround::check(path, syntax, source, &self.tokens, project, findings);
         if syntax.name == "Python" {
             self.python.limits = self.limits;
+            self.python.requires_types = self.requires_types;
             self.python.check(path, layout, &mut self.tokens, findings);
         } else {
+            self.curly.requires_types = self.requires_types;
             self.sizes(path, syntax, source, findings);
             let input = Input {
                 path,

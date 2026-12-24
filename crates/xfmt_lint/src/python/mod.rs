@@ -1,3 +1,4 @@
+mod archives;
 mod blocks;
 mod calls;
 mod checks;
@@ -6,6 +7,7 @@ mod definitions;
 mod errors;
 mod expression;
 mod formats;
+mod handlers;
 mod imports;
 mod limits;
 mod literals;
@@ -13,11 +15,15 @@ mod loops;
 mod names;
 mod order;
 mod outline;
+mod processes;
 mod report;
+mod signatures;
 mod sorted;
 mod sorting;
 mod statement;
 mod stdlib;
+mod strict;
+mod unions;
 mod unused;
 
 pub use self::stdlib::is_standard as is_standard_module;
@@ -29,7 +35,7 @@ use crate::{
     fix::{Edit, Fix},
     interner::Interner,
     place::Place,
-    project::Project,
+    project::{Project, oldest_for_script},
     text::Text,
     token::{Token, Tokens},
 };
@@ -43,11 +49,13 @@ use self::{
     literals::Key,
     names::Names,
     outline::Brackets,
+    unions::Unions,
 };
 
 #[derive(Default)]
 pub(crate) struct Python {
     pub(crate) limits: Limits,
+    pub(crate) requires_types: bool,
     names: Names,
     brackets: Brackets,
     frames: Vec<Frame>,
@@ -62,6 +70,7 @@ pub(crate) struct Python {
 
 struct Analysis<'a> {
     limits: Limits,
+    requires_types: bool,
     lines: usize,
     is_test_code: bool,
     /// Whether the name `requests` can be the library, once a call has asked.
@@ -96,6 +105,18 @@ struct Analysis<'a> {
     is_registered: bool,
     closed_try: Option<Guarded>,
     follows_handler: bool,
+    /// Where a handler starts that another rule already reports for hiding every error.
+    hidden_errors: Vec<usize>,
+    /// The oldest minor version of Python 3 that the project runs on, once a rule has asked.
+    oldest_python: Option<Option<u32>>,
+    unions: Unions,
+    /// Whether the file asks if `tarfile` has filters, once a call has asked.
+    asks_for_filters: Option<bool>,
+    imports_functools: bool,
+    /// Which of `run` and `call` are those of `subprocess`.
+    imported_processes: Vec<Code>,
+    /// The decorator above the next function that caches its results.
+    cache: Option<usize>,
 }
 
 impl Python {
@@ -106,6 +127,14 @@ impl Python {
         tokens: &mut Tokens,
         findings: &mut Vec<Finding>,
     ) {
+        let hides =
+            |finding: &&Finding| matches!(finding.rule, Rule::SwallowedError | Rule::HiddenFailure);
+        let mut hidden_errors: Vec<_> = findings
+            .iter()
+            .filter(hides)
+            .map(|finding| finding.offset)
+            .collect();
+        hidden_errors.sort_unstable();
         self.names.clear(tokens.interner.code_count());
         self.brackets.clear(tokens.list.len());
         self.keys.clear();
@@ -117,6 +146,7 @@ impl Python {
         self.blocks.push(Block::module());
         let mut analysis = Analysis {
             limits: self.limits,
+            requires_types: self.requires_types,
             lines: 0,
             is_test_code: Place::of(path).holds_test_code,
             imports_requests: None,
@@ -149,6 +179,13 @@ impl Python {
             is_registered: false,
             closed_try: None,
             follows_handler: false,
+            hidden_errors,
+            oldest_python: None,
+            unions: Unions::default(),
+            asks_for_filters: None,
+            imports_functools: false,
+            imported_processes: Vec::new(),
+            cache: None,
         };
         analysis.run();
     }
@@ -226,6 +263,17 @@ impl Analysis<'_> {
         }
     }
 
+    /// The oldest Python that the file has to run on, as in the 10 of 3.10.
+    fn oldest_python(&mut self) -> Option<u32> {
+        if let Some(known) = self.oldest_python {
+            return known;
+        }
+        let oldest =
+            oldest_for_script(self.source).or_else(|| self.project.oldest_python(self.path));
+        self.oldest_python = Some(oldest);
+        oldest
+    }
+
     fn block(&self) -> &Block {
         &self.blocks[self.blocks.len() - 1]
     }
@@ -236,7 +284,9 @@ impl Analysis<'_> {
 
     fn open_block(&mut self, kind: BlockKind, header: usize) {
         let indent = self.tokens[header].indent(self.source);
-        let block = self.block().child(kind, indent, self.next_block);
+        let block = self
+            .block()
+            .child(kind, indent, self.next_block, self.blocks.len());
         self.next_block += 1;
         self.blocks.push(block);
     }

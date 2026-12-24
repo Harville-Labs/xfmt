@@ -284,11 +284,22 @@ impl Analysis<'_> {
         if next.is(b'(') {
             match code {
                 word::OPEN => self.check_open(index, from),
+                word::ZIP => self.check_zip(index),
+                word::RUN | word::CALL if self.imported_processes.contains(&code) => {
+                    self.check_process(index, index, from);
+                }
                 word::PRINT => self.note_splices(index + 2),
                 _ => {}
             }
         } else if next.is(b'.') && self.block().is_async && !is_deferred {
             self.check_blocking_request(index);
+        }
+        if code == word::SUBPROCESS
+            && next.is(b'.')
+            && matches!(self.code(index + 2), word::RUN | word::CALL)
+            && self.code(index + 3).is(b'(')
+        {
+            self.check_process(index, index + 2, from);
         }
         if code == word::REQUESTS && next.is(b'.') && !self.is_test_code {
             self.check_timeout(index);
@@ -308,6 +319,7 @@ impl Analysis<'_> {
         if !self.code(index + 1).is(b'(') {
             return;
         }
+        self.note_call_in_handler(index);
         let argument = self.code(index + 2);
         let after = self.code(index + 3);
         let is_inspected = self.code(index + 4) == word::AS;
@@ -316,6 +328,7 @@ impl Analysis<'_> {
             && (after.is(b')') || (code == word::ASSERT_RAISES && after.is(b',')));
         match code {
             word::STRIP | word::LSTRIP | word::RSTRIP => self.check_strip(index, code),
+            word::EXTRACT | word::EXTRACTALL => self.check_unpacking(index),
             word::FORMAT => self.check_format_call(index, from),
             word::LOG_DEBUG
             | word::LOG_INFO

@@ -151,7 +151,7 @@ pub(super) fn matters(words: &[&[u8]]) -> bool {
     if rest.iter().any(only_asks) {
         return false;
     }
-    let name = name.rsplit(|&byte| byte == b'/').next().unwrap_or(name);
+    let name = super::base_name(name);
     if CHECKERS.contains(&name) {
         return true;
     }

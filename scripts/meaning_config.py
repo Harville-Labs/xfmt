@@ -15,8 +15,9 @@ from collections.abc import Callable
 try:
     import yaml
     from ruamel.yaml import YAML
+    from ruamel.yaml.error import YAMLError
 except ImportError:
-    yaml = YAML = None
+    yaml = YAML = YAMLError = None
 
 TOML_TOKEN = re.compile(
     r'"""(?:\\.|[^\\])*?"{3,5}|\'\'\'.*?\'{3,5}|"(?:\\.|[^"\\\n])*"|\'[^\'\n]*\''
@@ -128,7 +129,7 @@ def read_ruamel(text: str) -> list:
 def attempt(read: Callable, text: str) -> object:
     try:
         return read(text)
-    except Exception:
+    except (yaml.YAMLError, YAMLError, ValueError, RecursionError):
         return None
 
 

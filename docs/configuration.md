@@ -239,6 +239,21 @@ The name works like the one of a [custom check](custom-checks.md): in `[[allow]]
 
 It is off by default, because most circles do no harm. Libraries such as Flask, Zod and Hono have some, and so do the components of shadcn, which import their own `index.ts`.
 
+## Types for every function
+
+`require-types = true` reports a function in Python that has a parameter without a type, or that returns a value without `->`, and a function that a TypeScript file exports without saying what it returns:
+
+```console
+$ xfmt .
+src/cart.py:4:5 missing-types: `total` has no types for: `prices`, what it returns. Add them, so that a type checker can check every call.
+src/cart.ts:4:17 missing-types: Other files use this function, and nothing says what it returns. Add the type after the parameters: `function load(): Config {`.
+```
+
+- **In Python**, a function that returns nothing needs no `-> None`. `self` and `cls`, and lambdas, are left out.
+- **In TypeScript**, functions with a type on the variable, components in `.tsx` files, and routes of SvelteKit such as `+server.ts` are left out.
+
+Tests are left out too. It is off by default, because a Python project without types would get a finding for nearly every function, and TypeScript works the type out by itself. xfmt only sees whether a type is there. Whether it is right is up to a type checker.
+
 ## Notice weaker checks
 
 An agent that can't fix a failing test may delete it, skip it, or raise a limit. This reports it:

@@ -59,6 +59,9 @@ impl Analysis<'_> {
                 let offset = self.tokens[first].start();
                 self.names.may_use(root, offset);
                 self.bind_alias(at - 1, at + 1, at == first + 1);
+                if at == first + 1 && self.text(first) == "typing" {
+                    self.unions.typing_alias = Some(self.code(at + 1));
+                }
                 at += 2;
             } else {
                 let kind = if at == first + 1 {
@@ -76,6 +79,7 @@ impl Analysis<'_> {
     fn import_from(&mut self, from: usize, end: usize) {
         let is_future = self.code(from) == word::FUTURE;
         let mut at = self.names_start(from, end);
+        self.note_known_names(from, at, end);
         while at < end {
             let code = self.code(at);
             if code.is(b'*') {
@@ -93,6 +97,29 @@ impl Analysis<'_> {
                 self.names.bind(code, at, kind, self.block_id());
             }
             at += 1;
+        }
+    }
+
+    /// Notes names of the standard library that rules look for.
+    fn note_known_names(&mut self, module: usize, names: usize, end: usize) {
+        let codes: Vec<_> = (names..end).map(|at| self.code(at)).collect();
+        let imports = |name: Code| codes.contains(&name);
+        match self.text(module) {
+            "typing" | "typing_extensions" => {
+                self.unions.imports_optional |= imports(word::OPTIONAL);
+                self.unions.imports_union |= imports(word::UNION);
+            }
+            "__future__" => {
+                self.unions.are_annotations_lazy |=
+                    (names..end).any(|at| self.text(at) == "annotations");
+            }
+            "functools" => self.imports_functools = true,
+            "subprocess" => {
+                let processes = [word::RUN, word::CALL];
+                let imported = processes.into_iter().filter(|&name| imports(name));
+                self.imported_processes.extend(imported);
+            }
+            _ => {}
         }
     }
 

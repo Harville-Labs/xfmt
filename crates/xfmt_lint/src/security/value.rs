@@ -165,7 +165,7 @@ impl Scan<'_> {
     }
 
     /// The indentation of the line that holds a token.
-    fn line_indent(&self, index: usize) -> usize {
+    pub(super) fn line_indent(&self, index: usize) -> usize {
         let first = index.saturating_sub(LONGEST_PARAMETERS);
         (first..=index)
             .rev()

@@ -1,4 +1,4 @@
-use crate::support::{assert_rule, lint};
+use crate::support::{assert_only, assert_rule, lint};
 
 fn rule(name: &'static str, line: usize, broken: &str, fine: &str) {
     assert_rule("a.py", name, line, broken, fine);
@@ -100,7 +100,8 @@ fn empty_f_string() {
 
 #[test]
 fn tuple_condition() {
-    rule(
+    assert_only(
+        "a.py",
         "tuple-condition",
         2,
         "x = 1\nassert (x, \"message\")\n",

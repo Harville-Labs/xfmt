@@ -50,7 +50,7 @@ def ask_rustfmt(corpus: pathlib.Path, cache: pathlib.Path) -> None:
                 "--config",
                 "max_width=100",
             ]
-            result = subprocess.run(command, input=text, capture_output=True, cwd="/")
+            result = subprocess.run(command, input=text, capture_output=True, cwd="/", check=False)
             if result.stdout or not text.strip():
                 output.write_bytes(result.stdout)
                 answer = edition

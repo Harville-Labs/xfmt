@@ -13,6 +13,16 @@ const YAML: &str =
     "This YAML loader can run code that the file names. Use `yaml.safe_load(...)` instead.";
 const TORCH: &str = "This checkpoint can run code when it loads. Pass `weights_only=True` and save a `state_dict`, or use `safetensors`.";
 const NUMPY: &str = "This array file can run code when it loads. Drop `allow_pickle=True`, and save plain numbers and text.";
+const UNPICKLED: &str = "Loading this runs any code that someone put into the data. Save it as JSON or in SQLite instead.";
+const PICKLES: &[&[u8]] = &[
+    b"pickle",
+    b"_pickle",
+    b"cPickle",
+    b"pkl",
+    b"dill",
+    b"cloudpickle",
+    b"marshal",
+];
 const PICKLE: &str = "Unpickling data from the network lets the sender run code here. Send JSON and read it with `json.loads(...)`.";
 const FROM_NETWORK: &[&[u8]] = &[
     b"requests.get(",
@@ -38,10 +48,16 @@ impl Scan<'_> {
                 if self.is_in(index, &[b"yaml"]) && self.loads_any_yaml(index + 1) {
                     self.report(Rule::UnsafeLoad, index, YAML);
                 }
-                let pickles: &[&[u8]] = &[b"pickle", b"cPickle", b"dill", b"cloudpickle"];
-                if self.is_in(index, pickles) && self.reads_network(index + 1) {
-                    self.report(Rule::UnsafeLoad, index, PICKLE);
+                if self.is_in(index, PICKLES) && self.code(index + 1).is(b'(') {
+                    if self.reads_network(index + 1) {
+                        self.report(Rule::UnsafeLoad, index, PICKLE);
+                    } else if !self.writes_with(self.text(index - 2)) {
+                        self.report(Rule::UnsafeLoad, index, UNPICKLED);
+                    }
                 }
+            }
+            word::SHELVE if self.opens_to_read(index) => {
+                self.report(Rule::UnsafeLoad, index, UNPICKLED);
             }
             word::UNSAFE_LOAD if self.is_in(index, &[b"yaml"]) => {
                 self.report(Rule::UnsafeLoad, index, YAML);
@@ -90,6 +106,31 @@ impl Scan<'_> {
                 b"yaml.Loader" | b"yaml.UnsafeLoader" | b"yaml.CLoader" | b"yaml.CUnsafeLoader"
             ),
         }
+    }
+
+    /// Whether the file also saves with the module, so that it may well load what it wrote itself.
+    fn writes_with(&mut self, module: &[u8]) -> bool {
+        let (source, tokens) = (self.source, self.tokens);
+        let writers = self.writers.get_or_insert_with(|| {
+            let text = |index: usize| tokens.get(index).map_or(&b""[..], |it| it.text(source));
+            let dumps = |index: usize| matches!(text(index + 2), b"dump" | b"dumps");
+            let modules = PICKLES.iter().copied();
+            let is_used = |module: &&[u8]| {
+                (0..tokens.len()).any(|index| dumps(index) && text(index) == *module)
+            };
+            modules.filter(is_used).collect()
+        });
+        writers.contains(&module)
+    }
+
+    /// Whether this is `shelve.open(path, "r")`, which only reads what something else saved.
+    fn opens_to_read(&self, index: usize) -> bool {
+        self.code(index + 1).is(b'.')
+            && self.code(index + 2) == word::OPEN
+            && self
+                .arguments(index + 3)
+                .iter()
+                .any(|argument| self.literal(argument.value.start) == Some(b"r"))
     }
 
     fn reads_network(&self, open: usize) -> bool {

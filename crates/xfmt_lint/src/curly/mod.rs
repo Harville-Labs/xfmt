@@ -1,7 +1,11 @@
+mod asserts;
 mod branches;
 mod c;
 mod callbacks;
 mod cases;
+mod caught;
+mod causes;
+mod children;
 mod conditions;
 mod directives;
 mod flow;
@@ -10,7 +14,10 @@ mod locals;
 mod loops;
 mod mistakes;
 mod order;
+mod processes;
 mod repeats;
+mod responses;
+mod returns;
 mod rust;
 mod rust_flow;
 mod signatures;
@@ -50,6 +57,7 @@ pub(crate) struct Curly {
     pub(crate) compilers: Compilers,
     pub(crate) test_modules: TestModules,
     pub(crate) variants: Variants,
+    pub(crate) requires_types: bool,
 }
 
 pub(crate) struct Input<'a> {
@@ -85,6 +93,7 @@ struct Analysis<'a> {
     compilers: &'a mut Compilers,
     test_modules: &'a mut TestModules,
     variants: &'a mut Variants,
+    requires_types: bool,
     findings: &'a mut Vec<Finding>,
     language: Language,
     directives: u64,
@@ -100,6 +109,8 @@ struct State {
     /// The tokens before this one are in a test.
     test_end: usize,
     holds_tests: OnceCell<bool>,
+    /// Whether the file imports what starts programs in Node.js, and in Bun.
+    starts_programs: OnceCell<(bool, bool)>,
     /// The braces and the keyword of each open loop.
     loops: Vec<(usize, usize)>,
     last_continue: usize,
@@ -117,6 +128,7 @@ struct State {
     /// What `suppression` found out about this file, once something asked.
     holds_foreign_code: Option<bool>,
     is_built_in_variants: Option<bool>,
+    keeps_asserts: OnceCell<bool>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -166,6 +178,7 @@ impl Curly {
             compilers: &mut self.compilers,
             test_modules: &mut self.test_modules,
             variants: &mut self.variants,
+            requires_types: self.requires_types,
             findings,
             language,
             directives: 0,
@@ -255,6 +268,8 @@ impl Analysis<'_> {
                     self.check_typescript(index, code);
                     self.check_mistakes(index, code);
                     self.check_callbacks(index, code);
+                    self.check_response(index, code);
+                    self.check_child(index, code);
                 }
                 Language::Rust => self.check_rust(index, code),
                 Language::C | Language::Cpp => self.check_c(index, code),

@@ -22,6 +22,7 @@ import warnings
 from collections import Counter
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+UNREADABLE = (SyntaxError, ValueError, RecursionError, MemoryError, tokenize.TokenError)
 
 
 def normalize_docstrings(tree: ast.AST) -> ast.AST:
@@ -56,13 +57,13 @@ def compare(paths: tuple[pathlib.Path, pathlib.Path]) -> str:
     try:
         expected = shape(before)
         expected_comments = comments(before)
-    except Exception:
+    except UNREADABLE:
         return "unparseable"
     try:
         if shape(after) != expected:
             return "meaning changed"
         actual_comments = comments(after)
-    except Exception:
+    except UNREADABLE:
         return "meaning changed"
     if actual_comments == expected_comments:
         return "same"
@@ -103,7 +104,7 @@ def run_xfmt(corpus: pathlib.Path, output: pathlib.Path, files: list[str], style
 
 def changed_lines(work: pathlib.Path, left: str, right: str) -> int:
     command = ["git", "diff", "--no-index", "--numstat", left, right]
-    result = subprocess.run(command, cwd=work, capture_output=True, text=True)
+    result = subprocess.run(command, cwd=work, capture_output=True, text=True, check=False)
     counts = (line.split("\t") for line in result.stdout.splitlines())
     return sum(int(count[1]) for count in counts if count[1] != "-")
 
