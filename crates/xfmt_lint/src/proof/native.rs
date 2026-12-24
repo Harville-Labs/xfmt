@@ -29,6 +29,7 @@ impl Reader<'_> {
                 .then(|| self.rust_test(mark))
                 .flatten()
             {
+                self.check_waits(mark.saturating_sub(2).max(test_end), &body);
                 test_end = body.end;
                 self.check_body(name, name, body);
             }

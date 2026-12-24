@@ -220,4 +220,5 @@ words! {
     LOG_WARNING "warning" LOG_ERROR "error" LOG_CRITICAL "critical" LOG_EXCEPTION "exception"
     CONSOLE "console" IMPLEMENTS "implements" EXPECT "expect" SOME "some" EVERY "every" FIND "find" FIND_INDEX "findIndex"
     FUN "fun" FUNC "func" IMPL "impl" IT "it" LOG "log" NULLPTR "nullptr" REQUESTS "requests" TIMEOUT "timeout"
+    ALLOW "allow"
 }

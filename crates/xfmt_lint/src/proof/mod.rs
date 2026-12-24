@@ -5,13 +5,18 @@ mod checks;
 mod constant;
 mod helpers;
 mod native;
+mod native_wait;
 mod purpose;
 mod python;
 mod script;
+mod wait;
 
 pub(crate) use self::{
     body::{EMPTY, UNCHECKED},
     checks::names_check,
+    native_wait::{
+        FIXED_WAIT, STEPS_TO_CHECK, ends_something, is_about_time, names_tests, only_reads,
+    },
     purpose::only_has_to_finish,
 };
 
@@ -31,6 +36,8 @@ use crate::{
     token::{Token, Tokens, close_within},
 };
 
+pub(crate) const SWITCHED_OFF: &str = "This code never runs. Delete it. Git keeps the old version.";
+pub(crate) const TEST_ONLY: &str = "This makes the code act differently in a test, so no test covers what users run. Pass in what has to differ, such as a client or a setting.";
 const LONGEST_CALL: usize = 4096;
 const LONGEST_TEST: usize = 1 << 20;
 
@@ -53,6 +60,8 @@ struct Reader<'a> {
     is_broken: Cell<bool>,
     /// Whether each word checks something, by its code, for the words asked about so far.
     checks: RefCell<Vec<Option<bool>>>,
+    /// Whether the file has a word for waiting.
+    may_wait: bool,
 }
 
 pub(crate) fn check(
@@ -74,6 +83,7 @@ pub(crate) fn check(
     if !may_test || (language != Language::Rust && !Place::of(path).holds_test_code) {
         return;
     }
+    let may_wait = wait::WAITS.iter().any(|name| tokens.interner.knows(name));
     let tokens = &tokens.list;
     let mut reader = Reader {
         language,
@@ -83,6 +93,7 @@ pub(crate) fn check(
         helpers: None,
         is_broken: Cell::new(false),
         checks: RefCell::default(),
+        may_wait,
     };
     match language {
         Language::Python => reader.python(path),

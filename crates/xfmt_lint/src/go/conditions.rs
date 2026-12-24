@@ -63,6 +63,7 @@ impl Check<'_> {
         else {
             return;
         };
+        self.check_switched_off(id, condition);
         let Some(otherwise) = otherwise else {
             self.check_empty_if(id, condition, body);
             return;

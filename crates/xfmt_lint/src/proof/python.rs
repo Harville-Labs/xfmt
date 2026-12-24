@@ -85,6 +85,7 @@ impl Reader<'_> {
     }
 
     fn check_python_test(&mut self, start: usize, name: usize, body: Range<usize>) {
+        self.check_wait(name, body.clone());
         if self.is_empty(&body) || !self.may_check(body.clone()) {
             let is_exempt = self.decorators(start).any(|at| {
                 let name = self.text(at);

@@ -35,6 +35,7 @@ impl Analysis<'_> {
             word::REALLOC => self.check_realloc(index),
             word::SCANF | word::SSCANF | word::FSCANF => self.check_scanf(index),
             word::CATCH if self.language == Language::Cpp => self.check_catch(index),
+            word::IF => self.check_switched_off(index),
             _ if code.is(b'?') => self.check_ternary(index),
             _ => {}
         }

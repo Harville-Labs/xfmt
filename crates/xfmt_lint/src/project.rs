@@ -74,6 +74,12 @@ impl Project {
         is_owned
     }
 
+    /// Whether the folder of a file is a Python package.
+    pub(crate) fn has_package(&mut self, file: &Path) -> bool {
+        self.enter(file.parent().unwrap_or(Path::new("")));
+        self.folder.package.is_some()
+    }
+
     fn enter(&mut self, folder: &Path) {
         if self.current == folder && !self.folder.root.as_os_str().is_empty() {
             return;

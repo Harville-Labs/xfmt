@@ -64,7 +64,7 @@ impl Interner {
     /// Whether a word was asked for since the last `forget_added`.
     pub(crate) fn knows(&self, word: &[u8]) -> bool {
         let code = self.slots[self.find(self.hash(word))].code;
-        code != Code::NONE && (!code.is_listed() || self.has_seen(|seen| seen == code))
+        code != Code::NONE && (!code.is_listed() || self.seen[(code.0 - FIRST_WORD) as usize])
     }
 
     pub(crate) fn code_count(&self) -> usize {

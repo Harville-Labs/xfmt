@@ -17,6 +17,7 @@ mod security;
 mod sizes;
 mod tests;
 mod values;
+mod workarounds;
 
 use std::{cell::OnceCell, path::Path, rc::Rc};
 
@@ -24,7 +25,9 @@ use memchr::memmem;
 use xfmt_format::go::{At, File, Id, Kind, List, Node};
 
 use self::{names::Names, needs::Needs, paths::Paths};
-use crate::{Finding, Limits, Message, Rule, interner::WordMap, place::Place, summary::Dropped};
+use crate::{
+    Finding, Limits, Message, Rule, interner::WordMap, place::Place, proof, summary::Dropped,
+};
 
 #[derive(Default)]
 pub(crate) struct Go {
@@ -74,9 +77,11 @@ struct Check<'a> {
     names: Rc<Names<'a>>,
     place: Place,
     is_test_file: bool,
+    names_tests: bool,
     traits: OnceCell<Traits>,
     /// The function that holds the current node.
     function: &'a str,
+    function_source: &'a str,
     /// What each name in the current function was last set to.
     values: WordMap<'a, Id>,
     needs: Needs,
@@ -112,8 +117,10 @@ impl Go {
             names,
             place,
             is_test_file: is_test_file(path),
+            names_tests: proof::names_tests(path),
             traits: OnceCell::new(),
             function: "",
+            function_source: "",
             values: WordMap::default(),
             needs: Needs::default(),
             findings,
@@ -166,6 +173,7 @@ impl<'a> Check<'a> {
 
     fn enter(&mut self, declaration: Id, limits: Limits) {
         self.function = "";
+        self.function_source = "";
         self.values.clear();
         self.needs.clear();
         let Node::Method {
@@ -179,6 +187,7 @@ impl<'a> Check<'a> {
         };
         self.function = self.text(name);
         if let Some(body) = body {
+            self.function_source = self.source_of(body);
             self.check_size(name, signature, body, limits);
             if self.is_test_file && receiver.is_none() {
                 self.check_test(name, signature, body);
@@ -211,6 +220,7 @@ impl<'a> Check<'a> {
                 if let Some(call) = self.call(id) {
                     self.note_lone_call(id, &call);
                     self.check_call(id, &call);
+                    self.check_test_branch(id, &call);
                     self.check_printing(id, &call);
                     self.check_commands(&call);
                     self.check_panic(step, &call);

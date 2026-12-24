@@ -325,3 +325,65 @@ fn deep_or_repetitive_css_takes_linear_time_and_no_stack() {
         finishes("a.css", &source);
     }
 }
+
+#[test]
+fn repeated_workarounds_take_linear_time() {
+    let many = 10_000;
+    let waits = "  await sleep(50);\n  expect(a).toBe(0);\n".repeat(many);
+    let open_waits = "  await sleep(50\n".repeat(many);
+    let python_waits = "    time.sleep(1)\n    assert not a\n".repeat(many);
+    for (path, source) in [
+        ("a.test.ts", format!("test('a', () => {{\n{waits}}});\n")),
+        ("a.test.ts", format!("test('a', () => {{\n{open_waits}")),
+        ("test_a.py", format!("def test_a():\n{python_waits}")),
+        ("a.ts", "JSON.parse(a) as { a?: {\n".repeat(many)),
+        (
+            "a.ts",
+            "while (true) { try { return; } catch {\n".repeat(many),
+        ),
+        (
+            "a.ts",
+            "if (process.env.NODE_ENV === 'test') {\n".repeat(many),
+        ),
+        ("a.py", "warnings.filterwarnings(\"ignore\"\n".repeat(many)),
+        ("a.py", "json.dumps = lambda a: a\n".repeat(many)),
+        ("a.py", "sys.path.append(a\n".repeat(many)),
+        (
+            "a.py",
+            "while True:\n try:\n  return a\n except A:\n  pass\n".repeat(many),
+        ),
+        (
+            "a.py",
+            format!("a = {}1\n", "getattr(a, \"b\", None) or ".repeat(many)),
+        ),
+        ("a.py", format!("a = {}", "cast(Any, ".repeat(many))),
+    ] {
+        finishes(path, &source);
+    }
+}
+
+#[test]
+fn many_silenced_lints_or_ignored_failures_take_linear_time() {
+    let many = 30_000;
+    for source in [
+        "#[allow(dead_code)]\n".repeat(many),
+        "#![allow(warnings)]\n".repeat(many),
+        "#[allow(dead_code)]\nfn a() {}\n".repeat(many),
+        format!("#[test]\nfn a() {{\n{}}}\n", "sleep(a);\n".repeat(many)),
+    ] {
+        finishes("a.rs", &source);
+    }
+    for source in [
+        "set +e\nnpm test\n".repeat(many),
+        "npm test && ".repeat(many) + "true\n",
+        "npm test | ".repeat(many) + "cat || true\n",
+        "npm test || true\n".repeat(many),
+    ] {
+        finishes("a.sh", &source);
+    }
+    let sleeps = "time.Sleep(a)\n".repeat(many);
+    finishes(
+        "a_test.go",
+        &format!("package a\n\nfunc TestA(t *testing.T) {{\n{sleeps}}}\n"),
+    );
+}

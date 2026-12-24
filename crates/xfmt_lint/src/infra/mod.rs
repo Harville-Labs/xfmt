@@ -5,12 +5,14 @@ mod docker;
 mod hash;
 mod image;
 mod lines;
+mod package;
 mod script;
 mod sql;
 mod terraform;
 mod workflow;
 
-pub(crate) use script::comments as script_comments;
+pub(crate) use package::check as check_package;
+pub(crate) use script::{check as check_scripts, comments as script_comments};
 pub(crate) use workflow::is_workflow;
 
 use std::path::Path;

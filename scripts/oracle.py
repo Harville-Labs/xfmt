@@ -48,7 +48,7 @@ def comments(source: bytes) -> list[str]:
 
 
 def compare(paths: tuple[pathlib.Path, pathlib.Path]) -> str:
-    warnings.simplefilter("ignore")
+    warnings.simplefilter("ignore", category=SyntaxWarning)
     sys.setrecursionlimit(20_000)
     before, after = (path.read_bytes() for path in paths)
     if before == after:
