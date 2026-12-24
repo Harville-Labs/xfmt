@@ -2,6 +2,8 @@
 
 mod command;
 mod dialect;
+mod downloads;
+mod evaluate;
 mod ignored;
 mod names;
 mod quoting;
@@ -10,13 +12,16 @@ mod structure;
 mod tools;
 mod values;
 
+use std::path::Path;
+
 use xfmt_format::shell::{Kind as TokenKind, Script};
 use xfmt_syntax::{Kind, Span};
 
 pub(crate) use ignored::Failures;
 
 use crate::{
-    Finding, Rule,
+    Finding,
+    place::Place as FilePlace,
     shell::{
         command::{Command, Commands, Form, Link, Place, Word},
         names::Names,
@@ -85,7 +90,7 @@ impl Shell {
     }
 
     /// Checks the script that `read` has read.
-    pub(crate) fn check(&mut self, source: &[u8], findings: &mut Vec<Finding>) {
+    pub(crate) fn check(&mut self, path: &Path, source: &[u8], findings: &mut Vec<Finding>) {
         self.commands.read(&self.script);
         let code = Code {
             source,
@@ -100,10 +105,11 @@ impl Shell {
         values::check(&code, &names, findings);
         structure::check(&code, findings);
         dialect::check(&code, &self.script, findings);
+        if !FilePlace::of(path).holds_test_code {
+            evaluate::check(&code, &names, findings);
+        }
         let ignored = ignored::read(&code, false).ignored.into_iter();
-        findings.extend(
-            ignored.map(|found| Finding::new(Rule::IgnoredFailure, found.offset, found.message)),
-        );
+        findings.extend(ignored.map(|found| Finding::new(found.rule, found.offset, found.message)));
     }
 }
 
@@ -171,6 +177,13 @@ impl<'a> Code<'a> {
                         .any(|text| is_flag(text) || text == b"errexit")
             })
     }
+}
+
+fn base_name(program: &[u8]) -> &[u8] {
+    program
+        .rsplit(|&byte| byte == b'/')
+        .next()
+        .unwrap_or(program)
 }
 
 /// Splits `name=value`, `name+=value` or `name[index]=value`.

@@ -156,7 +156,7 @@ impl Linter {
             let comments = std::mem::take(&mut self.shell.comments);
             self.code(path, syntax, source, &comments, None, findings);
             self.shell.comments = comments;
-            self.shell.check(source, findings);
+            self.shell.check(path, source, findings);
         } else if syntax.name == "YAML" && infra::is_workflow(path) {
             let mut comments = spans.to_vec();
             infra::check_scripts(source, &mut self.shell, &mut comments, findings);

@@ -57,7 +57,7 @@ It also reports `git commit --no-verify`, `npm install --force` and `--legacy-pe
 |---|---|---|
 | `shell-injection` | Python, TypeScript, Rust, C, C++, Go, GitHub Actions | A shell command built from a value. In a workflow, `${{ github.event.issue.title }}` or other text that anyone can write, inside `run` or `script` |
 | `sql-injection` | Python, TypeScript, Rust, Go | A value put into the text of a query |
-| `dynamic-code` | Python, TypeScript | `eval`, `exec` or `new Function` on text that isn't fixed |
+| `dynamic-code` | Python, TypeScript, shell | `eval`, `exec` or `new Function` on text that isn't fixed. In shell, `eval "$command"`, unless the script wrote the text itself, or a program such as `ssh-agent` did |
 | `unsafe-load` | Python | A loader that can run code from the file, such as `yaml.load`, or `torch.load` with `weights_only=False` |
 | `unverified-tls` | Python, TypeScript, Rust, C, C++, Go | A connection that doesn't check the certificate |
 | `raw-html` | TypeScript, Svelte | A name, a message or other text put into a page as HTML |
@@ -97,7 +97,7 @@ Each of them leaves alone what it can't be sure of.
 | `untrusted-checkout` | GitHub Actions | A workflow on `pull_request_target` that checks out the code of the pull request, unless an `environment` has to approve it |
 | `unpinned-version` | GitHub Actions, Dockerfiles, Kubernetes manifests, Terraform | An action named by a branch, such as `@main`, an image with `latest` or no tag, or a Terraform module without a version or a `?ref=`. [`pin-by-hash`](configuration.md#pin-by-hash) asks for a hash |
 | `public-access` | Terraform for AWS | A port other than 80 and 443 that is open to the whole internet, or `publicly_accessible = true` |
-| `unverified-download` | Dockerfiles | `ADD` of an address without a `--checksum` |
+| `unverified-download` | Dockerfiles, shell, GitHub Actions, `package.json` | A download that runs before anything looked at it, such as `curl https://example.com/install.sh \| sh`. In Dockerfiles, also `ADD` of an address without a `--checksum` |
 | `interactive-install` | Dockerfiles | `apt-get`, `yum` or `dnf` that would ask whether to go on, because it has no `-y` |
 | `stale-package-list` | Dockerfiles | `apt-get update` in a `RUN` of its own, before an install. The build keeps the old list |
 | `shell-entrypoint` | Dockerfiles | An `ENTRYPOINT` that a shell runs without need, so `CMD` is dropped and signals may not arrive |

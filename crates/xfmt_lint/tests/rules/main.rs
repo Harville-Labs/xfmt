@@ -26,6 +26,7 @@ mod python_mistakes;
 mod python_names;
 mod python_statements;
 mod rust_mistakes;
+mod scripts_shell;
 mod secrets;
 mod security;
 mod shell;

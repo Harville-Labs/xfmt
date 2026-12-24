@@ -129,6 +129,13 @@ impl<'a> Names<'a> {
         self.list.get(name).is_some_and(|name| name.is_computed)
     }
 
+    /// Whether a variable only ever holds texts that the script spells out.
+    pub(super) fn is_own_text(&self, name: &[u8]) -> bool {
+        self.list
+            .get(name)
+            .is_some_and(|name| !name.is_open || (name.writes > 0 && !name.is_computed))
+    }
+
     /// Whether the script runs from top to bottom and sets a variable only after a place.
     pub(super) fn is_set_after(&self, name: &[u8], place: usize) -> bool {
         self.list.get(name).is_some_and(|name| {

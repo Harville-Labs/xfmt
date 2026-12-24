@@ -1,7 +1,9 @@
 use memchr::memmem;
 
+use crate::Rule;
+
 use super::{
-    Code, Command, Form, Link, Place,
+    Code, Command, Form, Link, Place, downloads,
     tools::{matters, without_wrappers},
 };
 
@@ -30,8 +32,9 @@ const SOME_TESTS: &[&[u8]] = &[
 /// How many commands to look through for the end of a line.
 const LONGEST_LINE: usize = 256;
 
-/// Something in a script that hides a failure.
+/// Something in a script that hides a failure, or that runs what nobody has checked.
 pub(crate) struct Ignored {
+    pub(crate) rule: Rule,
     pub(crate) offset: usize,
     pub(crate) message: &'static str,
 }
@@ -50,12 +53,21 @@ pub(super) fn read(code: &Code, in_image: bool) -> Failures {
         .iter()
         .filter_map(|status| memmem::rfind(code.source, status))
         .max();
-    let mut report = |offset, message| failures.ignored.push(Ignored { offset, message });
+    let mut found = Vec::new();
+    let mut report = |offset, message| {
+        found.push(Ignored {
+            rule: Rule::IgnoredFailure,
+            offset,
+            message,
+        });
+    };
+    let mut downloads = Vec::new();
     for (index, command) in code.commands.iter().enumerate() {
         let words = words(code, command);
         if words.is_empty() {
             continue;
         }
+        downloads.extend(downloads::find(code, index, &words));
         for (word, message) in bad_options(&words, in_image) {
             report(offset(code, word), message);
         }
@@ -70,6 +82,12 @@ pub(super) fn read(code: &Code, in_image: bool) -> Failures {
             report(end, DROPPED);
         }
     }
+    found.extend(downloads.into_iter().map(|offset| Ignored {
+        rule: Rule::UnverifiedDownload,
+        offset,
+        message: downloads::MESSAGE,
+    }));
+    failures.ignored = found;
     failures.ignored.sort_by_key(|found| found.offset);
     failures.ignored.dedup_by_key(|found| found.offset);
     failures
