@@ -13,7 +13,7 @@ Use one formatter per language. Two will keep undoing each other's layout, so re
 | ShellCheck | Mostly. [Compare what xfmt finds](rules.md). |
 | Knip, Vulture, deptry, jscpd | Mostly. [Compare what xfmt finds](rules.md#across-files). |
 | ty, mypy, Pyright, `tsc`, Clippy, `go vet`, cargo-deny | No. They know types or dependencies, and xfmt doesn't, but it can [run them for you](custom-checks.md#run-a-command). |
-| SwiftLint | Partly. [Compare what xfmt finds](rules.md), and [run it as a check](custom-checks.md#run-a-command) for the rest. |
+| SwiftLint, `swift-format lint` | Partly. See below. |
 
 ## Keep the layout you have
 
@@ -48,6 +48,18 @@ xfmt covers most of the mistakes that Ruff reports by default, and some that it 
 If your project selects those, keep `ruff check` and drop `ruff format`. If it uses Ruff's defaults, xfmt with a type checker is enough for most projects.
 
 A `# noqa` comment is a finding in xfmt, because it silences a tool instead of fixing the code. If you keep Ruff, move its exceptions to `per-file-ignores`.
+
+## SwiftLint and swift-format
+
+xfmt covers the SwiftLint rules that find crashes, lost errors and dead conditions: `force_unwrapping`, `force_try`, `force_cast`, `weak_delegate`, `unhandled_throwing_task`, `identical_operands`, `duplicate_conditions`, `first_where`, `last_where`, `contains_over_filter_is_empty` and `empty_xctest_method`. It also sorts imports and limits [the length of files and functions](configuration.md). It lacks these:
+
+| Rules | What xfmt doesn't report |
+|---|---|
+| SwiftLint, on by default | Names, large tuples, the length of types, complexity, `for` with a single `if`, unused parameters of closures, `= nil`, Objective-C attributes that say nothing |
+| SwiftLint, opt-in | Most of it, such as `unused_parameter`, `async_without_await`, `empty_count`, `implicitly_unwrapped_optional` and `unowned_variable_capture` |
+| `swift-format lint` | Names, `;`, parentheses around a condition, block comments, `var a = 1, b = 2`, `Array<Int>` instead of `[Int]`, a type that adds a protocol it doesn't own |
+
+If your project selects those, keep SwiftLint as [a check](custom-checks.md#run-a-command) and drop `swift-format`. A `// swiftlint:disable` comment is a finding in xfmt, because it silences a tool instead of fixing the code.
 
 ## yamllint and yamlfmt
 

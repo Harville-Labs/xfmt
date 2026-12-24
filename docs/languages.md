@@ -8,7 +8,7 @@
 | Zsh, Lua, HTML, XML | Reports comments and long files |
 | Everything else, such as Markdown, Ruby and PHP | Nothing yet |
 
-Some rules also cover Java, Kotlin, Swift, C# and Zig. Others look for unsafe settings in [the files that build and deploy](rules.md#files-that-build-and-deploy) a project: GitHub Actions workflows, Dockerfiles, Kubernetes manifests and Terraform. [The rules](rules.md) name them.
+Some rules also cover Java, Kotlin, C# and Zig. Others look for unsafe settings in [the files that build and deploy](rules.md#files-that-build-and-deploy) a project: GitHub Actions workflows, Dockerfiles, Kubernetes manifests and Terraform. [The rules](rules.md) name them.
 
 Shell means scripts for `sh` and Bash. A file without an extension counts if its first line names `sh`, `bash` or `dash`. Scripts for other shells and templates such as `.sh.tpl` keep their layout.
 

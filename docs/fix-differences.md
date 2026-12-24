@@ -9,6 +9,7 @@ xfmt can't format, get no fixes. A second run never changes anything.
 |---|---|---|
 | `unused-import` | Python, TypeScript, JavaScript, Svelte, Vue | Deletes the name, or the import when nothing is left |
 | `unsorted-imports` | Python, TypeScript, JavaScript, Svelte, Vue | Sorts the imports and joins those from one module |
+| `unsorted-imports` | Swift | Sorts the imports in [the groups of swift-format](swift-differences.md#imports) |
 | `prefer-const` | TypeScript, JavaScript, Svelte, Vue | `let` becomes `const` |
 | `unused-variable` | TypeScript, JavaScript, Svelte, Vue | `catch (e)` becomes `catch` when nothing reads `e` |
 | `empty-f-string` | Python | Drops the `f` |
