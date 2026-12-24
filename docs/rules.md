@@ -32,7 +32,7 @@ Every rule is on, and each finding says how to fix the code. To turn a rule off 
 | `endless-retry` | Python, TypeScript | A loop without a limit that catches an error and tries again at once |
 | `duplicate-version` | Python, TypeScript | `total_v2` or `total_old` next to `total`, or `old_total = new_total`. Libraries, tests and functions with a decorator are exempt. Needs a check of the whole repository |
 | `guessed-attribute` | Python | Three or more `getattr(user, "name", None) or getattr(user, "title", None)` on one object |
-| `scattered-environment` | Python, TypeScript, Rust, Go, Swift | An environment variable that is read outside a config or settings module |
+| `scattered-environment` | Python, TypeScript, Rust, Go, Swift | An environment variable that is read outside a config or settings module, a script, a test or Cargo's `build.rs` |
 | `merge-conflict` | All | Markers that a merge left behind |
 
 ### Suppression in Rust

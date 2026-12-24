@@ -395,3 +395,10 @@ fn a_project_may_ask_for_hashes() {
     );
     assert_eq!(count("Dockerfile", &chosen), 0);
 }
+
+#[test]
+fn a_build_script_reads_what_cargo_tells_it() {
+    let read = "fn a() -> Option<String> {\n    std::env::var(\"CARGO_CFG_TARGET_OS\").ok()\n}\n";
+    assert_fires("a.rs", "scattered-environment", &[read]);
+    assert_silent("build.rs", "scattered-environment", &[read]);
+}
