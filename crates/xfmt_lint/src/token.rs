@@ -49,6 +49,23 @@ impl Token {
     }
 }
 
+/// The bracket that ends the one at `open`, if it is one of the next `most` tokens.
+pub(crate) fn close_within(tokens: &[Token], open: usize, most: usize) -> Option<usize> {
+    let mut depth = 0usize;
+    for (index, token) in tokens.iter().enumerate().skip(open).take(most) {
+        let code = token.code();
+        if code.opens() {
+            depth += 1;
+        } else if code.closes() {
+            depth = depth.checked_sub(1)?;
+            if depth == 0 {
+                return Some(index);
+            }
+        }
+    }
+    None
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Class {
     Space,

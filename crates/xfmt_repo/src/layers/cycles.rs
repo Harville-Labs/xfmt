@@ -88,14 +88,9 @@ fn groups(next: &[Vec<(usize, usize)>]) -> Vec<Vec<usize>> {
                 lowest[caller] = lowest[caller].min(lowest[file]);
             }
             if lowest[file] == order[file] {
-                let mut group = Vec::new();
-                while let Some(member) = open.pop() {
-                    is_open[member] = false;
-                    group.push(member);
-                    if member == file {
-                        break;
-                    }
-                }
+                let first = open.iter().rposition(|&member| member == file);
+                let mut group = open.split_off(first.unwrap_or(0));
+                group.iter().for_each(|&member| is_open[member] = false);
                 if group.len() > 1 {
                     group.sort_unstable();
                     groups.push(group);

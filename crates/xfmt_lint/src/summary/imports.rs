@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use crate::{
     code::{Code, word},
-    token::Token,
+    token::{Token, close_within},
 };
 
 use super::{
@@ -156,7 +156,7 @@ impl<'a> Reader<'a> {
         if !self.code(index).is(b'#') || !self.code(index + 1).is(b'[') {
             return None;
         }
-        let close = self.close_within(index + 1, LONGEST_ATTRIBUTE)?;
+        let close = close_within(self.tokens, index + 1, LONGEST_ATTRIBUTE)?;
         let has = |name: &[u8]| (index + 2..close).any(|at| self.text(at) == name);
         let is_condition = self.code(index + 2) == word::CFG && !has(b"not");
         let is_test = self.code(close - 1) == word::TEST;
@@ -168,7 +168,7 @@ impl<'a> Reader<'a> {
             let code = self.code(at);
             let is_end = code.is_any(b"{;");
             if code.opens() {
-                let close = self.close_within(at, self.tokens.len());
+                let close = close_within(self.tokens, at, self.tokens.len());
                 at = close.unwrap_or(self.tokens.len());
             }
             at += 1;
@@ -177,23 +177,6 @@ impl<'a> Reader<'a> {
             }
         }
         Some(at.min(self.tokens.len()))
-    }
-
-    fn close_within(&self, open: usize, most: usize) -> Option<usize> {
-        let mut depth = 0usize;
-        let end = self.tokens.len().min(open.saturating_add(most));
-        for index in open..end {
-            let code = self.code(index);
-            if code.opens() {
-                depth += 1;
-            } else if code.closes() {
-                depth = depth.checked_sub(1)?;
-                if depth == 0 {
-                    return Some(index);
-                }
-            }
-        }
-        None
     }
 
     /// Notes each path in `use a::{b, c::d};`, and returns the end of the statement.
