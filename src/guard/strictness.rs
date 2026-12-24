@@ -93,6 +93,7 @@ const XFMT: &[Setting] = &[
     ("language/*/limits/parameters", AtMost(Some(7.0))),
     ("pin-by-hash", On(false)),
     ("no-import-cycles", On(false)),
+    ("require-types", On(false)),
     ("no-weakened-checks", On(false)),
     ("safety-comments", Off),
     ("check/*/name", Name),

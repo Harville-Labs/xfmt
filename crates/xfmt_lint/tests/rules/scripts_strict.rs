@@ -1,4 +1,6 @@
-use crate::support::{assert_fires, assert_only, assert_silent};
+use xfmt_lint::Linter;
+
+use crate::support::{assert_fires, assert_only, assert_silent, findings_of};
 
 const CAUSE: &str = "lost-cause";
 const RESPONSE: &str = "unchecked-response";
@@ -258,4 +260,44 @@ fn a_value_becomes_no_html() {
         "<template>\n  <p v-html=\"item.title\"></p>\n</template>\n",
         "<template>\n  <p v-html=\"item.html\"></p>\n  <p v-html=\"clean(item.title)\"></p>\n</template>\n",
     );
+}
+
+#[test]
+fn an_exported_function_says_what_it_returns_if_asked() {
+    let mut linter = Linter::default();
+    linter.requires_types = true;
+    let mut count = |path: &str, source: &str| {
+        let found = findings_of(&mut linter, path, source);
+        let missing = found
+            .iter()
+            .filter(|finding| finding.rule.name() == "missing-types");
+        missing.count()
+    };
+    for source in [
+        "export function f(a: string) {\n  return a;\n}\n",
+        "export default async function () {\n  return 1;\n}\n",
+        "export function f<T extends A<B>>(a: T) {\n  return a;\n}\n",
+        "export const f = (a: string) => a;\n",
+        "export const f = async <T>(a: T) => {\n  return a;\n};\n",
+        "export const f = a => a;\n",
+    ] {
+        assert_eq!(count("a.ts", source), 1, "should fire:\n{source}");
+    }
+    for source in [
+        "export function f(a: string): string {\n  return a;\n}\n",
+        "export function f(a: unknown): asserts a is B {\n  b(a);\n}\n",
+        "export const f = (a: string): string => a;\n",
+        "export const f: F = (a) => a;\n",
+        "export const a = 1;\n",
+        "export const a = b((c) => c);\n",
+        "function f(a: string) {\n  return a;\n}\n",
+        "export { f };\n",
+    ] {
+        assert_eq!(count("a.ts", source), 0, "should stay silent:\n{source}");
+    }
+    let source = "export function View() {\n  return a;\n}\n";
+    for path in ["a.js", "a.test.ts", "a.tsx", "a.d.ts", "+server.ts"] {
+        assert_eq!(count(path, source), 0, "{path}");
+    }
+    assert_silent("a.ts", "missing-types", &[source]);
 }

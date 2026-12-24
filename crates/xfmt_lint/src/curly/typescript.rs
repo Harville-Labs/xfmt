@@ -33,6 +33,7 @@ impl Analysis<'_> {
             word::IMPORT if self.open.is_empty() && self.starts_line(index) => {
                 self.imports.extend(self.read_import(index));
             }
+            word::EXPORT if self.requires_types => self.check_return_type(index),
             word::LOWER_FALSE => self.check_false(index),
             Code::NUMBER if self.text(index) == "0" && self.code(index + 1).is(b')') => {
                 self.check_false(index);

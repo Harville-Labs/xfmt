@@ -200,6 +200,7 @@ Terraform reads all `.tf` files of a folder together, so xfmt does too, even if 
 | `unknown-type` | A `typeof` compared with a type that doesn't exist |
 | `async-executor` | `new Promise(async ...)`, which loses errors |
 | `missing-return` | `a.map(...)` or `a.filter(...)` with a callback that never returns anything |
+| `missing-types` | An exported function that doesn't say what it returns, if [`require-types`](configuration.md#types-for-every-function) is set |
 
 ## Rust
 

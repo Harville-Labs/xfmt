@@ -169,5 +169,6 @@ rules! {
     UncheckedProcess "unchecked-process"
     LostCause "lost-cause"
     WeakHash "weak-hash"
+    MissingTypes "missing-types"
     UncheckedResponse "unchecked-response"
 }

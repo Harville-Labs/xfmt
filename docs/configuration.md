@@ -239,6 +239,17 @@ The name works like the one of a [custom check](custom-checks.md): in `[[allow]]
 
 It is off by default, because most circles do no harm. Libraries such as Flask, Zod and Hono have some, and so do the components of shadcn, which import their own `index.ts`.
 
+## Types for every function
+
+`require-types = true` reports a function that a TypeScript file exports without saying what it returns:
+
+```console
+$ xfmt .
+src/cart.ts:4:17 missing-types: Other files use this function, and nothing says what it returns. Add the type after the parameters: `function load(): Config {`.
+```
+
+Functions with a type on the variable, components in `.tsx` files, routes of SvelteKit such as `+server.ts`, and tests are left out. It is off by default, because TypeScript works the type out by itself. Write it down if a change inside a function should not change its callers unnoticed.
+
 ## Notice weaker checks
 
 An agent that can't fix a failing test may delete it, skip it, or raise a limit. This reports it:

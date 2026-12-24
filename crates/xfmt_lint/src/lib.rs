@@ -98,6 +98,8 @@ pub struct Linter {
     pub limits: Limits,
     /// Whether actions and images need a hash, and not only a version.
     pub pins_by_hash: bool,
+    /// Whether every function needs types for its parameters and what it returns.
+    pub requires_types: bool,
     tokens: Tokens,
     python: Python,
     curly: Curly,
@@ -231,6 +233,7 @@ impl Linter {
             self.python.limits = self.limits;
             self.python.check(path, layout, &mut self.tokens, findings);
         } else {
+            self.curly.requires_types = self.requires_types;
             self.sizes(path, syntax, source, findings);
             let input = Input {
                 path,

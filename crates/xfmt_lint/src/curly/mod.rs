@@ -14,6 +14,7 @@ mod mistakes;
 mod order;
 mod repeats;
 mod responses;
+mod returns;
 mod rust;
 mod rust_flow;
 mod signatures;
@@ -53,6 +54,7 @@ pub(crate) struct Curly {
     pub(crate) compilers: Compilers,
     pub(crate) test_modules: TestModules,
     pub(crate) variants: Variants,
+    pub(crate) requires_types: bool,
 }
 
 pub(crate) struct Input<'a> {
@@ -88,6 +90,7 @@ struct Analysis<'a> {
     compilers: &'a mut Compilers,
     test_modules: &'a mut TestModules,
     variants: &'a mut Variants,
+    requires_types: bool,
     findings: &'a mut Vec<Finding>,
     language: Language,
     directives: u64,
@@ -171,6 +174,7 @@ impl Curly {
             compilers: &mut self.compilers,
             test_modules: &mut self.test_modules,
             variants: &mut self.variants,
+            requires_types: self.requires_types,
             findings,
             language,
             directives: 0,
