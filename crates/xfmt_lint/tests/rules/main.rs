@@ -32,6 +32,8 @@ mod python_statements;
 mod python_strict;
 mod python_unions;
 mod rust_mistakes;
+mod scripts_shell;
+mod scripts_strict;
 mod secrets;
 mod security;
 mod shell;

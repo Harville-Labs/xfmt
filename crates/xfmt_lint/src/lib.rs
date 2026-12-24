@@ -159,7 +159,7 @@ impl Linter {
             let comments = std::mem::take(&mut self.shell.comments);
             self.code(path, syntax, source, &comments, None, findings);
             self.shell.comments = comments;
-            self.shell.check(source, findings);
+            self.shell.check(path, source, findings);
         } else if syntax.name == "YAML" && infra::is_workflow(path) {
             let mut comments = spans.to_vec();
             infra::check_scripts(source, &mut self.shell, &mut comments, findings);
@@ -236,6 +236,7 @@ impl Linter {
             self.python.requires_types = self.requires_types;
             self.python.check(path, layout, &mut self.tokens, findings);
         } else {
+            self.curly.requires_types = self.requires_types;
             self.sizes(path, syntax, source, findings);
             let input = Input {
                 path,

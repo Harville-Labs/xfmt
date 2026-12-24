@@ -1,6 +1,7 @@
 use std::{ops::Range, path::Path, sync::LazyLock};
 
 use memchr::memmem;
+use xfmt_syntax::Framework;
 
 use crate::{
     Finding, Rule,
@@ -12,6 +13,7 @@ use super::{LONGEST_CALL, Language, Scan, pieces::Piece};
 
 const HTML: &str = "This puts a value into the page as HTML, so the value can add a script. Set `textContent`, or clean the HTML first with `DOMPurify.sanitize(...)`.";
 const TAG: &str = "This puts a value into the page as HTML, so the value can add a script. Write `{value}`, or clean the HTML first with `DOMPurify.sanitize(...)`.";
+const ATTRIBUTE: &str = "This puts a value into the page as HTML, so the value can add a script. Write `{{ value }}`, or clean the HTML first with `DOMPurify.sanitize(...)`.";
 const LONGEST_PATH: usize = 128;
 const TEXT: &[&[u8]] = &[
     b"name",
@@ -27,8 +29,29 @@ const TEXT: &[&[u8]] = &[
 ];
 /// Properties that hold text or HTML, so that their name alone is only a guess.
 const BODIES: &[&[u8]] = &[b"body", b"content"];
-const RAW_TAG: &[u8] = b"{@html ";
-static RAW_TAGS: LazyLock<memmem::Finder> = LazyLock::new(|| memmem::Finder::new(RAW_TAG));
+/// Parts of names that say that a value is HTML, or was made safe.
+const MARKUP: &[&[u8]] = &[
+    b"html",
+    b"content",
+    b"svg",
+    b"markup",
+    b"icon",
+    b"css",
+    b"style",
+    b"template",
+    b"sanit",
+    b"safe",
+    b"clean",
+    b"escaped",
+    b"purif",
+    b"null",
+    b"undefined",
+];
+const SVELTE_TAG: &[u8] = b"{@html ";
+const VUE_ATTRIBUTE: &[u8] = b"v-html=\"";
+static SVELTE_TAGS: LazyLock<memmem::Finder> = LazyLock::new(|| memmem::Finder::new(SVELTE_TAG));
+static VUE_ATTRIBUTES: LazyLock<memmem::Finder> =
+    LazyLock::new(|| memmem::Finder::new(VUE_ATTRIBUTE));
 const INPUTS: &[&[u8]] = &[b"input", b"target", b"textarea", b"field"];
 
 impl Scan<'_> {
@@ -36,10 +59,11 @@ impl Scan<'_> {
         if self.language != Language::TypeScript {
             return;
         }
+        let is_unattached = || index > 1 && self.text(index - 2).ends_with(b"template");
         let markup = match code {
             word::INNER_HTML | word::OUTER_HTML if self.previous(index).is(b'.') => {
                 let is_update = self.code(index + 1) == Code::UPDATE;
-                if !is_update && !self.code(index + 1).is(b'=') {
+                if is_unattached() || (!is_update && !self.code(index + 1).is(b'=')) {
                     return;
                 }
                 self.assigned_value(index + 2)
@@ -95,7 +119,8 @@ impl Scan<'_> {
             Some(given.clone())
         };
         let Some(markup) = markup else {
-            return is_plain_text(self.text(given.start));
+            let name = self.text(given.start);
+            return is_plain_text(name) || !names_markup(name);
         };
         if is_plain_text(&self.source[self.bytes(&markup)]) {
             return true;
@@ -117,26 +142,32 @@ impl Scan<'_> {
     }
 }
 
-/// Checks `{@html a.b}` in the markup of a Svelte component, outside its scripts.
+/// Checks `{@html a.b}` in the markup of a Svelte component, or `v-html="a.b"` in that of a Vue
+/// component, outside its scripts.
 pub(crate) fn check_raw_tags(
     path: &Path,
+    framework: Framework,
     source: &[u8],
     scripts: &[Range<usize>],
     findings: &mut Vec<Finding>,
 ) {
-    for start in RAW_TAGS.find_iter(source) {
-        let inner = &source[start + RAW_TAG.len()..];
+    let (tags, close, message) = match framework {
+        Framework::Svelte => (&SVELTE_TAGS, b'}', TAG),
+        Framework::Vue => (&VUE_ATTRIBUTES, b'"', ATTRIBUTE),
+    };
+    for start in tags.find_iter(source) {
+        let inner = &source[start + tags.needle().len()..];
         let length = inner
             .iter()
             .take(LONGEST_PATH)
-            .position(|&byte| byte == b'}');
+            .position(|&byte| byte == close);
         let Some(value) = length.map(|length| &inner[..length]) else {
             continue;
         };
         let is_script = scripts.iter().any(|script| script.contains(&start));
         let is_open = !is_script && value.contains(&b'.') && is_plain_text(value);
         if is_open && !Place::of(path).holds_test_code {
-            findings.push(Finding::new(Rule::RawHtml, start, TAG));
+            findings.push(Finding::new(Rule::RawHtml, start, message));
         }
     }
 }
@@ -149,6 +180,16 @@ fn is_plain_text(expression: &[u8]) -> bool {
     is_text(expression)
         || TEXT.contains(&expression)
         || (is_path(expression) && expression.contains(&b'.') && BODIES.contains(&last))
+}
+
+/// Whether a name says that it holds HTML, or a text that the code itself fixes.
+fn names_markup(name: &[u8]) -> bool {
+    let is_constant = !name.iter().any(u8::is_ascii_lowercase);
+    let name = name.to_ascii_lowercase();
+    is_constant
+        || MARKUP
+            .iter()
+            .any(|part| memmem::find(&name, part).is_some())
 }
 
 fn is_path(expression: &[u8]) -> bool {

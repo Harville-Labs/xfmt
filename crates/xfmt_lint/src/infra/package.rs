@@ -1,6 +1,6 @@
 use xfmt_syntax::{Kind, Span};
 
-use crate::{Finding, Rule, shell::Shell};
+use crate::{Finding, shell::Shell};
 
 /// Checks the commands under `scripts` in a `package.json`.
 pub(crate) fn check(source: &[u8], spans: &[Span], shell: &mut Shell, findings: &mut Vec<Finding>) {
@@ -42,11 +42,9 @@ fn check_command(source: &[u8], span: &Span, shell: &mut Shell, findings: &mut V
         return;
     }
     let ignored = shell.failures(text, false).ignored;
-    findings.extend(ignored.iter().map(|found| {
-        Finding::new(
-            Rule::IgnoredFailure,
-            span.start + 1 + found.offset,
-            found.message,
-        )
-    }));
+    findings.extend(
+        ignored
+            .iter()
+            .map(|found| Finding::new(found.rule, span.start + 1 + found.offset, found.message)),
+    );
 }

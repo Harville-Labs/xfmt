@@ -208,7 +208,8 @@ words! {
     REJECT_UNAUTHORIZED "rejectUnauthorized" NODE_TLS "NODE_TLS_REJECT_UNAUTHORIZED"
     INNER_HTML "innerHTML" OUTER_HTML "outerHTML" DANGEROUS_HTML "__html" WRITE "write"
     WRITELN "writeln" INSERT_ADJACENT_HTML "insertAdjacentHTML" RANDOM "random"
-    MATH_OBJECT "Math" HASHLIB "hashlib" MD5 "md5" SHA1 "sha1" SHELVE "shelve"
+    MATH_OBJECT "Math" HASHLIB "hashlib" MD5 "md5" SHA1 "sha1" SHELVE "shelve" CREATE_HASH "createHash"
+    CREATE_SIGN "createSign"
     MKTEMP "mktemp" TMPNAM "tmpnam" RAND "rand" MERSENNE "mt19937"
     MERSENNE_64 "mt19937_64" FASTRAND "fastrand" SMALL_RNG "SmallRng" MD5_C "MD5" SHA1_C "SHA1"
     MD5_UPDATE "MD5_Update" SHA1_UPDATE "SHA1_Update" COMMON_MD5 "CC_MD5" COMMON_SHA1 "CC_SHA1"
@@ -226,4 +227,5 @@ words! {
     FUN "fun" FUNC "func" IMPL "impl" IT "it" LOG "log" NULLPTR "nullptr" REQUESTS "requests" TIMEOUT "timeout"
     ALLOW "allow" MAP_ERR "map_err" STATUS "status" OUTPUT "output"
     SUBPROCESS "subprocess" EXTRACT "extract" EXTRACTALL "extractall"
+    FETCH "fetch"
 }

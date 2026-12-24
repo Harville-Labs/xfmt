@@ -175,4 +175,5 @@ rules! {
     CachedMethod "cached-method"
     OldUnion "old-union"
     LooseZip "loose-zip"
+    UncheckedResponse "unchecked-response"
 }

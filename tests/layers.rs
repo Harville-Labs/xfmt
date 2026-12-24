@@ -291,6 +291,18 @@ fn types_are_required_when_asked_for() {
 }
 
 #[test]
+fn types_of_exported_functions_are_required_when_asked_for() {
+    let files = [("a.ts", "export function f(a: string) {\n  return a;\n}\n")];
+    assert_eq!(check_all("", &files), [""; 0]);
+    let found = check_all("require-types = true\n", &files);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(
+        found[0].starts_with("a.ts:1:17 missing-types: "),
+        "{found:?}"
+    );
+}
+
+#[test]
 fn a_layer_that_says_nothing_is_a_mistake() {
     for (rest, expected) in [
         ("", "needs `may-import`, `never-import` or `owns`"),

@@ -1,8 +1,10 @@
 use std::time::{Duration, Instant};
 
+use xfmt_lint::Linter;
+
 use crate::{
     fixes::fixed,
-    support::{findings, lint},
+    support::{findings, findings_of, lint},
 };
 
 const LIMIT: Duration = Duration::from_secs(5);
@@ -289,6 +291,66 @@ fn every_prefix_of_a_risky_call_is_read_without_failing() {
                 lint(path, &source[..end]);
                 lint(path, &source[end..]);
             }
+        }
+    }
+}
+
+#[test]
+fn deep_or_repetitive_strict_scripts_take_linear_time_and_no_stack() {
+    let many = 20_000;
+    let node = "import 'child_process'; ";
+    for source in [
+        "try { a() } catch (e) { throw new B(".repeat(many),
+        "try { a() } catch (e) { throw new B('c') } ".repeat(many),
+        format!(
+            "try {{ a() }} catch (e) {{ {} }}",
+            "throw new B('c'); ".repeat(many)
+        ),
+        "a.catch((e) => { throw new B('c') }); ".repeat(many),
+        "const a = await fetch(b); await a.json(); ".repeat(many),
+        "const a = await fetch(b); ".repeat(many),
+        "(await fetch(".repeat(many),
+        "fetch(a).then((r) => ".repeat(many),
+        node.to_owned() + &"spawn(a); ".repeat(many),
+        node.to_owned() + &"const a = spawnSync(b); ".repeat(many),
+        node.to_owned() + &"spawn(".repeat(many),
+        node.to_owned() + &"spawn(a, { shell: true }); ".repeat(many),
+        node.to_owned() + &"spawn('a', [b, { shell: true ".repeat(many),
+        "a = md5(password); ".repeat(many),
+        "a = createHash('md5'); a.update(b); ".repeat(many),
+        "createHash('md5').update(".repeat(many),
+        format!("createHash('md5'){}", ".update(a)".repeat(many)),
+        format!("md5(`{}`)", "${".repeat(many)),
+        "function a() { return Math.random(); ".repeat(many),
+        "a.innerHTML = b; ".repeat(many),
+    ] {
+        finishes("a.ts", &source);
+    }
+    finishes("A.vue", &"<p v-html=\"".repeat(many));
+    finishes("A.vue", &"<p v-html=\"a.name\" />".repeat(many));
+    for source in [
+        "curl a | ".repeat(many) + "sh",
+        "curl a | sh; ".repeat(many),
+        "sh -c \"$(curl ".repeat(many),
+        "eval \"$a\"; ".repeat(many),
+        "a='b'; eval \"$a\"; ".repeat(many),
+        format!("eval \"{}\"", "$a".repeat(many)),
+        format!("eval \"{}\"", "\\$".repeat(many)),
+    ] {
+        finishes("a.sh", &format!("#!/bin/sh\n{source}"));
+    }
+}
+
+#[test]
+fn every_prefix_of_a_strict_script_is_read_without_failing() {
+    let script = "import { spawn } from 'child_process'; try { await a(); } catch (e) { if (e.b) c(e); throw new D(`e ${e}`, { f: e }); } g.catch((e) => { throw new Error('h'); }); const i: J = await fetch(k, { l: 1 }); m(await i.json()); fetch(n).then((o) => o.text()); const p = spawn('q', [r, ...s], { shell: true }); p.stdout.on('t', u); const { v } = spawnSync(w); const token = Math.random(); function hashPassword(x) { return createHash('md5').update(`${x}`).digest(); } y = md5(password); createSign('RSA-SHA1'); z.innerHTML = value; export const a1 = async <T>(b1: T) => b1; export function* c1<T>() {}";
+    let shell = "curl -a b | sudo -u c sh -s -- d; sh -c \"$(curl e)\"; eval \"$(wget f)\"; source <(curl g); h='i'; eval \"$h ${j} \\$k\"; eval set -- \"$l\"";
+    let mut linter = Linter::default();
+    linter.requires_types = true;
+    for (path, source) in [("a.ts", script), ("a.sh", shell)] {
+        for end in 0..source.len() {
+            findings_of(&mut linter, path, &source[..end]);
+            findings_of(&mut linter, path, &source[end..]);
         }
     }
 }

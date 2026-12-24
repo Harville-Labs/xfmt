@@ -7,6 +7,8 @@ mod native;
 mod pieces;
 mod python_hash;
 mod random;
+mod script_hash;
+mod script_shell;
 mod secret;
 mod shell;
 mod sql;
@@ -18,6 +20,7 @@ pub(crate) use markup::check_raw_tags;
 pub(crate) use random::names_credential;
 pub(crate) use sql::{follows_comparison, is_query, names_sql};
 
+use std::cell::OnceCell;
 use std::ops::Range;
 use std::path::Path;
 
@@ -51,6 +54,7 @@ struct Scan<'a> {
     writers: Option<Vec<&'static [u8]>>,
     /// Whether the file takes names out of `hashlib`, once a rule has asked.
     imports_hashlib: Option<bool>,
+    asks_about_breaches: OnceCell<bool>,
 }
 
 /// Reports calls that hand text to something that runs or trusts it. A test only does so with text
@@ -81,6 +85,7 @@ pub(crate) fn check(
         findings,
         writers: None,
         imports_hashlib: None,
+        asks_about_breaches: OnceCell::new(),
     };
     for (index, token) in tokens.iter().enumerate() {
         let code = token.code();
@@ -105,6 +110,7 @@ impl<'a> Scan<'a> {
         self.check_native_random(index, code);
         self.check_hash(index, code);
         self.check_python_hash(index, code);
+        self.check_script_hash(index, code);
     }
 
     fn code(&self, index: usize) -> Code {
