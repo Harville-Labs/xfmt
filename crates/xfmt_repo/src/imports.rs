@@ -184,8 +184,11 @@ impl<'a> Imports<'a> {
                 if target != file {
                     notes.used.push(target);
                 }
-                if link.kind == LinkKind::Module {
+                if matches!(link.kind, LinkKind::Module | LinkKind::Whole) {
                     notes.opened.push(target);
+                }
+                if link.kind == LinkKind::Whole {
+                    notes.whole.push(target);
                 }
                 notes.wanted.extend(names.map(|name| (target, name)));
             } else {

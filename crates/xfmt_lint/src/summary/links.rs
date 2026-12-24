@@ -31,6 +31,8 @@ pub enum Moment {
 pub enum LinkKind {
     /// `import a`, or `import "a"`.
     Module,
+    /// `import * as a from "b"`, where `a` is handed on whole, so that any export can be used.
+    Whole,
     /// `from a import b`, or `import { b } from "a"`.
     Names,
     /// `export * from "a"`, or `from a import *`.

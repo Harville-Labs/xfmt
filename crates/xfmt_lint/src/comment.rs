@@ -49,6 +49,8 @@ const DIRECTIVES: &[&str] = &[
     "/ <reference",
     "renovate:",
     "{\"$",
+    "pragma: no cover",
+    "pragma: no branch",
     "swiftlint:enable",
     "shellcheck source=",
     "shellcheck source-path=",

@@ -162,7 +162,8 @@ fn function_of(handler: &Handler) -> usize {
     let first = handler.at.saturating_sub(LONGEST_FUNCTION);
     let is_outer = |&index: &usize| {
         indent_at(handler, index).is_some_and(|indent| indent < own)
-            && !BLOCKS.contains(&handler.tokens[index].text(handler.source))
+            && (handler.code(index + 1) == word::DEF
+                || !BLOCKS.contains(&handler.tokens[index].text(handler.source)))
     };
     (first..handler.at).rev().find(is_outer).unwrap_or(first)
 }

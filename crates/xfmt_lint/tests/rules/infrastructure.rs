@@ -288,6 +288,8 @@ fn a_comment_that_another_tool_reads_is_no_prose() {
     assert_silent("Dockerfile", "comment", &[renovate]);
     let flux = "image: a/b:1.2.3 # {\"$imagepolicy\": \"flux-system:b\"}\n";
     assert_silent("a.yaml", "comment", &[flux]);
+    let cover = "def a():  # pragma: no cover\n    b()\n";
+    assert_silent("a.py", "comment", &[cover]);
     assert_fires("a.yaml", "comment", &["a: 1 # {braces} are prose\n"]);
     assert_fires("a.py", "suppression", &["f(a)  # nosemgrep: rule\n"]);
     assert_fires("a.toml", "suppression", &["key = \"a\" # gitleaks:allow\n"]);

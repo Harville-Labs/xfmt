@@ -128,3 +128,15 @@ fn many_handlers_take_linear_time() {
     }
     assert!(started.elapsed() < Duration::from_secs(30));
 }
+
+#[test]
+fn an_async_function_ends_where_the_next_one_starts() {
+    let load = "    async def load(self, a):\n        try:\n            return read(a)\n        except Exception:\n            logger.exception(\"a\")\n            return None\n";
+    let find = "    async def find(self, a):\n        if not a:\n            return None\n        return a\n\n";
+    assert_silent("a.py", RULE, &[&format!("class A:\n{find}{load}")]);
+    let both = load.replace(
+        "        try:",
+        "        if not a:\n            return None\n        try:",
+    );
+    assert_fires("a.py", RULE, &[&format!("class A:\n{find}{both}")]);
+}
