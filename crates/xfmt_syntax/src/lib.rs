@@ -75,6 +75,10 @@ pub struct Syntax {
     pub name: &'static str,
     pub extensions: &'static [&'static str],
     pub filenames: &'static [&'static str],
+    /// How the names of its files start, for names whose last part no other language claims.
+    pub beginnings: &'static [&'static str],
+    /// How the names of its files end, for endings with more than one dot.
+    pub endings: &'static [&'static str],
     pub line_comments: &'static [&'static str],
     pub blocks: &'static [Block],
     pub quotes: &'static [Quote],

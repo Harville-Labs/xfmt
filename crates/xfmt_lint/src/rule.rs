@@ -151,4 +151,8 @@ rules! {
     DynamicClass "dynamic-class"
     UnreadAssignment "unread-assignment"
     IneffectiveBreak "ineffective-break"
+    ShellEntrypoint "shell-entrypoint"
+    UnverifiedDownload "unverified-download"
+    InteractiveInstall "interactive-install"
+    StalePackageList "stale-package-list"
 }

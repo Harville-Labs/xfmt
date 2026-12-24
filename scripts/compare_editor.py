@@ -25,6 +25,8 @@ BATCH = 100
 MAX_SIZE = 1_000_000
 EXTENSIONS = set("c cc cpp cxx h hh hpp hxx py pyi rs ts tsx mts cts js jsx mjs cjs".split())
 EXTENSIONS |= set("yaml yml toml svelte vue sh bash json jsonc json5 css go".split())
+EXTENSIONS |= set("tf tfvars hcl dockerfile Dockerfile".split())
+WHOLE_MODULE = {"undefined-name", "redefinition", "unused-variable"}
 FINDING = re.compile(r"\./(.+?):(\d+):(\d+) ([a-z0-9-]+): (.*)")
 WHOLE_REPOSITORY = {
     "copied-code",
@@ -50,8 +52,12 @@ def read(path: pathlib.Path) -> str | None:
         return None
 
 
+def is_known(path: pathlib.Path) -> bool:
+    return path.suffix[1:] in EXTENSIONS or path.name.startswith(("Dockerfile", "Containerfile"))
+
+
 def pick(corpus: pathlib.Path, count: int, seed: int) -> list[pathlib.Path]:
-    files = (path for path in sorted(corpus.rglob("*")) if path.suffix[1:] in EXTENSIONS)
+    files = (path for path in sorted(corpus.rglob("*")) if is_known(path))
     files = [path for path in files if path.is_file() and path.stat().st_size <= MAX_SIZE]
     return random.Random(seed).sample(files, min(count, len(files)))
 
@@ -90,7 +96,8 @@ def command_line(binary: pathlib.Path, folder: pathlib.Path, *flags: str) -> dic
     findings: dict[str, list] = {}
     for line in result.stdout.decode().splitlines():
         name, row, column, rule, message = FINDING.fullmatch(line).groups()
-        if rule not in WHOLE_REPOSITORY and not message.startswith("Not formatted."):
+        is_shared = rule in WHOLE_REPOSITORY or (rule in WHOLE_MODULE and name.endswith(".tf"))
+        if not is_shared and not message.startswith("Not formatted."):
             findings.setdefault(name, []).append((int(row), int(column), rule, message))
     return findings
 

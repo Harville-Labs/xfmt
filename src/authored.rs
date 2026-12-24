@@ -5,6 +5,8 @@ use memchr::memmem;
 
 const SKIPPED_FOLDERS: &[&str] = &[
     ".git",
+    ".terraform",
+    ".terragrunt-cache",
     "migrations",
     "node_modules",
     "vendor",

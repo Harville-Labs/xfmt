@@ -1,6 +1,7 @@
 //! Finds unsafe settings in the files that build and deploy a project.
 
-mod dockerfile;
+mod credential;
+mod docker;
 mod hash;
 mod image;
 mod lines;
@@ -16,7 +17,7 @@ use std::path::Path;
 
 use xfmt_syntax::Syntax;
 
-use crate::{Finding, Rule, token::Token};
+use crate::{Finding, Rule, shell::Shell, token::Token};
 
 /// How an action or an image has to say which one it is.
 #[derive(Clone, Copy)]
@@ -42,15 +43,16 @@ pub(crate) fn check(
     syntax: &Syntax,
     source: &[u8],
     tokens: &[Token],
+    shell: &mut Shell,
     pins: Pins,
     findings: &mut Vec<Finding>,
 ) {
     match syntax.name {
         "YAML" if workflow::is_workflow(path) => workflow::check(source, pins, findings),
         "YAML" => image::check_manifest(path, source, findings),
-        "Dockerfile" => dockerfile::check(source, pins, findings),
+        "Dockerfile" => docker::check(source, pins, shell, findings),
         "SQL" => sql::check(path, source, tokens, findings),
-        "Terraform" => terraform::check(source, tokens, findings),
+        "Terraform" => terraform::check(path, source, tokens, findings),
         _ => {}
     }
 }

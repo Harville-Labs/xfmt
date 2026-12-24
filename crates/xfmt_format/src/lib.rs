@@ -1,7 +1,9 @@
 mod c;
 mod component;
 pub mod css;
+pub mod dockerfile;
 pub mod go;
+pub mod hcl;
 mod json;
 mod mistakes;
 mod python;
@@ -94,6 +96,8 @@ enum Language {
     Component(Box<component::Component>),
     Go(Box<go::Gofmt>),
     Css(Box<css::Document>),
+    Dockerfile(Box<dockerfile::Dockerfile>),
+    Hcl(Box<hcl::Hcl>),
     Json(Box<json::Document>),
     Python(Box<python::Suite>),
     Rust(Box<rust::File>),
@@ -125,8 +129,10 @@ impl Formatter {
             Grammar::EcmaScript(dialect) => {
                 Language::TypeScript(Box::new(typescript::Script::new(dialect)))
             }
+            Grammar::Hcl => Language::Hcl(Box::new(hcl::Hcl::new(syntax.name == "Terraform"))),
             Grammar::Json(notation) => Language::Json(Box::new(json::Document::new(notation))),
             _ if syntax.name == "CSS" => Language::Css(Box::default()),
+            _ if syntax.name == "Dockerfile" => Language::Dockerfile(Box::default()),
             _ if syntax.name == "Go" => Language::Go(Box::default()),
             _ if syntax.name == "Shell" => Language::Shell(Box::default()),
             _ if syntax.name == "TOML" => Language::Toml(Box::default()),
@@ -194,6 +200,8 @@ impl Formatter {
             Language::Component(component) => component.format(source, self.style, out),
             Language::Go(file) => file.format(source, out),
             Language::Css(document) => document.format(source, self.style, out),
+            Language::Dockerfile(file) => file.format(source, self.style, out),
+            Language::Hcl(file) => file.format(source, self.style, out),
             Language::Json(document) => document.format(source, self.style, out),
             Language::Python(suite) => suite.format(&self.scanner, source, spans, self.style, out),
             Language::Rust(file) => file.format(source, self.style, out),
