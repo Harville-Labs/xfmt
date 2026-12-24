@@ -11,6 +11,8 @@ pub(super) enum Meaning {
     Off,
     /// Each entry is an exception.
     Exceptions,
+    /// The key itself is an exception, and its value says why.
+    Exception,
     /// The same, but the last key is a file, which can get another name.
     ExceptionsOfFile,
     /// Each entry is something that gets checked.
@@ -28,7 +30,7 @@ pub(super) enum Meaning {
 }
 
 use Meaning::{
-    AtLeast, AtMost, Demands, Exceptions, ExceptionsOfFile, Fence, Levels, Name, Off, On,
+    AtLeast, AtMost, Demands, Exception, Exceptions, ExceptionsOfFile, Fence, Levels, Name, Off, On,
 };
 
 /// A setting by its keys with `/` in between. `*` stands for any part of a key.
@@ -83,6 +85,12 @@ const XFMT: &[Setting] = &[
     ("override/*/limits/nesting", AtMost(Some(4.0))),
     ("override/*/limits/function-lines", AtMost(Some(100.0))),
     ("override/*/limits/parameters", AtMost(Some(7.0))),
+    ("language/*/allow/*", Exception),
+    ("language/*/limits/component-lines", AtMost(None)),
+    ("language/*/limits/file-lines", AtMost(Some(500.0))),
+    ("language/*/limits/nesting", AtMost(Some(4.0))),
+    ("language/*/limits/function-lines", AtMost(Some(100.0))),
+    ("language/*/limits/parameters", AtMost(Some(7.0))),
     ("pin-by-hash", On(false)),
     ("no-import-cycles", On(false)),
     ("no-weakened-checks", On(false)),

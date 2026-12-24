@@ -1,4 +1,9 @@
-use std::{collections::BTreeSet, num::NonZero, ops::RangeInclusive, sync::Arc};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    num::NonZero,
+    ops::RangeInclusive,
+    sync::Arc,
+};
 
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use serde::{Deserialize, de::IgnoredAny};
@@ -11,6 +16,7 @@ use super::{
     checks::{self, CheckSettings},
     design::Design,
     hints::{self, Hints},
+    languages::{self, LanguageSettings},
     layers::{LayerSettings, Layers},
     mistake::Mistake,
     paths::{Changes, Override, PathSettings},
@@ -43,6 +49,8 @@ struct Settings {
     allow: Vec<AllowSettings>,
     #[serde(default, rename = "override")]
     overrides: Vec<OverrideSettings>,
+    #[serde(default, rename = "language")]
+    languages: BTreeMap<Spanned<String>, LanguageSettings>,
     #[serde(default, rename = "check")]
     checks: Vec<CheckSettings>,
     #[serde(default, rename = "layer")]
@@ -55,7 +63,7 @@ struct Settings {
 
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
-struct LimitSettings {
+pub(super) struct LimitSettings {
     file_lines: Option<NonZero<usize>>,
     component_lines: Option<NonZero<usize>>,
     nesting: Option<NonZero<usize>>,
@@ -160,6 +168,7 @@ pub(crate) fn parse(text: &str) -> Result<Config, Mistake> {
         design: settings.design.read()?,
         layers,
         defaults,
+        languages: languages::read(&settings.languages)?,
         overrides,
         exclude: Some(exclude),
         allowances,
@@ -168,7 +177,7 @@ pub(crate) fn parse(text: &str) -> Result<Config, Mistake> {
     })
 }
 
-fn changes(
+pub(super) fn changes(
     indent_width: Option<&Spanned<i64>>,
     line_width: Option<&Spanned<i64>>,
     limits: &LimitSettings,
@@ -218,7 +227,7 @@ pub(super) fn globs(patterns: &[Spanned<String>]) -> Result<Gitignore, Mistake> 
     })
 }
 
-fn unknown_rule<'a>(name: &str, own: impl Iterator<Item = &'a str>) -> String {
+pub(super) fn unknown_rule<'a>(name: &str, own: impl Iterator<Item = &'a str>) -> String {
     let rules = Rule::ALL.iter().map(|rule| rule.name());
     let names: BTreeSet<_> = rules.chain(own).collect();
     let names: Vec<_> = names.into_iter().collect();

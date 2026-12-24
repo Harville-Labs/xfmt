@@ -331,10 +331,10 @@ fn pass(
                 place: place.as_deref().unwrap_or(path),
                 syntax,
                 scanner: &scanners[index],
-                allowed: &config.allowed_rules(path),
+                allowed: &config.allowed_rules(path, Some(syntax)),
                 checks: &config.checks_of(path, Some(syntax)),
                 keeps_safety_comments: config.keeps_safety_comments,
-                settings: config.settings(path),
+                settings: config.settings(path, Some(syntax)),
                 ending: Some(ending),
             };
             let result = worker.process(&job, formatters[index].as_mut(), mode, votes);

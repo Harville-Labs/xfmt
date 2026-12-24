@@ -203,3 +203,73 @@ fn hashes_and_whole_components_are_checked_on_request() {
     let asked = of("pin-by-hash = true\nlimits = { component-lines = 4 }\n");
     assert_eq!(is_reported(&asked), (true, true), "{asked}");
 }
+
+const LANGUAGES: &str = r#"indent-width = 2
+limits = { file-lines = 1 }
+
+[language.python]
+indent-width = 4
+limits = { file-lines = 9 }
+allow = { comment = "The formulas need words." }
+
+[language.typescript]
+format = false
+
+[language.shell]
+allow = { comment = "Old scripts." }
+
+[[override]]
+paths = ["/short/"]
+limits = { file-lines = 2 }
+"#;
+
+#[test]
+fn a_language_has_settings_and_exceptions_of_its_own() {
+    let python = "def f(a):  # why\n    b = a\n    return b\n";
+    let files = [
+        ("xfmt.toml", LANGUAGES),
+        ("a.py", python),
+        ("short/a.py", python),
+        ("a.go", "package a // why\n"),
+        ("a.js", "f( 1 ) // why\n"),
+        ("run", "#!/bin/sh\n# why\n"),
+    ];
+    let (code, output) = check(&files, &["."]);
+    let lines: Vec<_> = output
+        .lines()
+        .map(|line| line.split(": ").next().unwrap())
+        .collect();
+    let expected = [
+        "./a.go:1:11 comment",
+        "./a.js:1:8 comment",
+        "./run:1:1 file-length",
+        "./short/a.py:1:1 file-length",
+    ];
+    assert_eq!((code, lines), (Some(1), expected.to_vec()), "{output}");
+}
+
+#[test]
+fn a_mistake_in_the_settings_of_a_language_is_explained() {
+    for (settings, expected) in [
+        (
+            "[language.javascript]",
+            "`typescript` also covers JavaScript",
+        ),
+        ("[language.x]", "kotlin, lua, protobuf, python"),
+        ("[language.go]\nindent-width = 2", "Go has no width to set"),
+        ("[language.rust]\nline-width = 9", "from 40 to 320"),
+        (
+            "[language.rust]\nallow = { coment = \"a\" }",
+            "no rule called `coment`",
+        ),
+        (
+            "[language.rust]\nallow = { comment = \" \" }",
+            "needs a reason",
+        ),
+        ("[language.rust]\nexclude = []", "unknown field `exclude`"),
+    ] {
+        let (code, output) = check(&[("xfmt.toml", settings)], &["."]);
+        assert_eq!(code, Some(2), "{settings}");
+        assert!(output.contains(expected), "{settings}: {output}");
+    }
+}

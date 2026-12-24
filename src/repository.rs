@@ -223,7 +223,7 @@ fn lines_by_file(config: &Config, known: &[Known], problems: Vec<xfmt_repo::Prob
         });
     }
     for (file, lines) in &mut found {
-        let allowed = config.allowed_rules(&known[*file].shown);
+        let allowed = config.allowed_rules(&known[*file].shown, None);
         lines.retain(|line| !allowed.iter().any(|rule| rule.name() == line.rule));
     }
     found

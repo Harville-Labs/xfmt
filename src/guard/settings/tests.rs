@@ -28,6 +28,18 @@ fn looser_settings_of_xfmt_are_found() {
     check_both_ways(&[
         (
             "xfmt.toml",
+            "[language.python]\nline-width = 88\n",
+            "[language.python]\nallow = { comment = \"why\" }\n",
+            "2:11 `language.python.allow.comment` is a new exception.",
+        ),
+        (
+            "xfmt.toml",
+            "limits = { nesting = 3 }\n",
+            "limits = { nesting = 3 }\nlanguage.go.limits.nesting = 5\n",
+            "2:20 `language.go.limits.nesting` went from 3 to 5.",
+        ),
+        (
+            "xfmt.toml",
             "",
             "[[allow]]\nrule = \"nesting\"\npaths = [\"/old/\"]\n",
             "3:1 `allow.nesting.paths` now has `/old/`.",
