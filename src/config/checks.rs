@@ -1,4 +1,5 @@
 use std::{
+    collections::HashSet,
     path::{Component, Path, PathBuf},
     time::Duration,
 };
@@ -17,7 +18,7 @@ const TIME_LIMIT: Duration = Duration::from_secs(60);
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 pub(super) struct CheckSettings {
-    name: Spanned<String>,
+    pub(super) name: Spanned<String>,
     message: Option<Spanned<String>>,
     paths: Option<Spanned<Vec<Spanned<String>>>>,
     forbid: Option<Spanned<Texts>>,
@@ -53,20 +54,30 @@ pub(super) fn read(text: &str, settings: &[CheckSettings]) -> Result<Vec<Check>,
     let mut checks: Vec<Check> = Vec::new();
     let mut linter = Linter::default();
     for entry in settings {
-        let name = entry.name.get_ref();
-        let problem = if !is_kebab_case(name) {
-            "has to be in lower case, with `-` between the words".to_owned()
-        } else if name == crate::file::FORMAT || Rule::from_name(name).is_some() {
-            "is the name of a rule in xfmt. Choose another".to_owned()
-        } else if checks.iter().any(|check| check.name == *name) {
-            "is the name of two checks. Give each its own".to_owned()
-        } else {
-            checks.push(entry.read(text, &mut linter)?);
-            continue;
-        };
-        return Err(Mistake::at(&entry.name, format!("`{name}` {problem}.")));
+        checks.push(entry.read(text, &mut linter)?);
     }
     Ok(checks)
+}
+
+/// Fails if checks and layers don't have names of their own.
+pub(super) fn check_names<'a>(
+    names: impl Iterator<Item = &'a Spanned<String>>,
+) -> Result<(), Mistake> {
+    let mut seen = HashSet::new();
+    for spanned in names {
+        let name = spanned.get_ref();
+        let problem = if !is_kebab_case(name) {
+            "has to be in lower case, with `-` between the words"
+        } else if name == crate::file::FORMAT || Rule::from_name(name).is_some() {
+            "is the name of a rule in xfmt. Choose another"
+        } else if !seen.insert(name) {
+            "is the name of two checks. Give each its own"
+        } else {
+            continue;
+        };
+        return Err(Mistake::at(spanned, format!("`{name}` {problem}.")));
+    }
+    Ok(())
 }
 
 fn is_kebab_case(name: &str) -> bool {

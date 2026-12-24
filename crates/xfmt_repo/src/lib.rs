@@ -8,6 +8,7 @@ mod design;
 mod dropped;
 mod hashing;
 mod imports;
+mod layers;
 mod manifest;
 mod parallel;
 mod python;
@@ -24,6 +25,7 @@ use xfmt_lint::{Definition, Rule, Spot, Summary};
 pub use crate::{
     cache::Cache,
     design::{DesignSettings, Styles},
+    layers::{Architecture, Breach, Layer, Modules},
     parallel::{Work, in_parallel},
 };
 use crate::{
@@ -86,6 +88,15 @@ pub struct Surroundings<'a> {
     pub styles: &'a Styles,
     /// The root of the repository, or nothing if there is none.
     pub root: &'a str,
+    pub architecture: &'a Architecture,
+}
+
+/// What a check found.
+#[derive(Debug, Default)]
+pub struct Found {
+    pub problems: Vec<Problem>,
+    /// Imports that a layer of the project's own doesn't allow.
+    pub breaches: Vec<Breach>,
 }
 
 impl Surroundings<'_> {
@@ -99,8 +110,8 @@ impl Surroundings<'_> {
 }
 
 /// Compares the files, which have to be sorted by their paths.
-pub fn check(files: &[Known], surroundings: &Surroundings) -> Vec<Problem> {
-    let (mut problems, mut others) = beside(
+pub fn check(files: &[Known], surroundings: &Surroundings) -> Found {
+    let (mut problems, mut found) = beside(
         || {
             let mut problems = Vec::new();
             copies::check(files, &mut problems);
@@ -108,12 +119,12 @@ pub fn check(files: &[Known], surroundings: &Surroundings) -> Vec<Problem> {
         },
         || check_uses(files, surroundings),
     );
-    problems.append(&mut others);
-    problems
+    problems.append(&mut found.problems);
+    Found { problems, ..found }
 }
 
 /// Finds what is imported but missing, and what is there but not used.
-fn check_uses(files: &[Known], surroundings: &Surroundings) -> Vec<Problem> {
+fn check_uses(files: &[Known], surroundings: &Surroundings) -> Found {
     let mut problems = Vec::new();
     let tree = Tree::new(files);
     let (modules, manifests) = beside(
@@ -144,7 +155,15 @@ fn check_uses(files: &[Known], surroundings: &Surroundings) -> Vec<Problem> {
     let (mut dropped, ()) = beside(|| dropped::check(&tree), compare);
     problems.append(&mut dropped);
     problems.append(&mut terraform::check(&tree));
-    problems
+    let architecture = surroundings.architecture;
+    let breaches = layers::check(
+        &tree,
+        &imports,
+        architecture,
+        surroundings.root,
+        &mut problems,
+    );
+    Found { problems, breaches }
 }
 
 /// The files whose contents a check on a part of a repository needs, and that weren't read. After
@@ -153,7 +172,15 @@ pub fn unread(files: &[Known], surroundings: &Surroundings) -> Vec<usize> {
     let tree = Tree::new(files);
     let manifests = manifests(files, surroundings.view);
     let modules = python::Resolver::new(&tree);
-    let mut unread = Imports::new(&tree, &manifests, modules, surroundings).unread();
+    let imports = Imports::new(&tree, &manifests, modules, surroundings);
+    let mut unread = imports.unread();
+    let architecture = surroundings.architecture;
+    unread.extend(layers::unread(
+        &tree,
+        &imports,
+        architecture,
+        surroundings.root,
+    ));
     unread.extend(dropped::unread(&tree));
     unread.extend(terraform::unread(&tree));
     unread.sort_unstable();

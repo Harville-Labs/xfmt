@@ -182,7 +182,7 @@ fn main() -> ExitCode {
             is_named,
         } = project;
         config.keeps_safety_comments |= arguments.safety_comments;
-        unknown.retain(|name| config.checks().iter().all(|check| check.name != *name));
+        unknown.retain(|name| !config.has_check(name));
         let config = Arc::new(config);
         let nested = Arc::new(Nested::default());
         let mut found = run(&paths, mode, &config, &nested);
@@ -273,7 +273,7 @@ fn pass(
     };
     builder.threads(std::thread::available_parallelism().map_or(1, usize::from));
     builder.build_parallel().run(|| {
-        let mut worker = Worker::of_project(config.root());
+        let mut worker = Worker::of_project(config);
         let mut formatters: Vec<_> = LANGUAGES.iter().map(Formatter::new).collect();
         let scanners = &scanners;
         let mut share = Share {

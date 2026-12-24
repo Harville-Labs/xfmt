@@ -4,12 +4,13 @@ use std::{
     thread,
 };
 
+use ignore::gitignore::Gitignore;
 use xfmt_lint::{Rule, Spot};
-use xfmt_repo::{Known, Surroundings, View};
+use xfmt_repo::{Breach, Found, Known, Surroundings, View};
 
 use crate::{
     Report,
-    config::{self, Config},
+    config::{self, Config, covers},
     design,
     file::Line,
     listing::Listing,
@@ -107,6 +108,7 @@ pub(crate) fn check(report: &mut Report, paths: &[PathBuf], config: &Config) {
     let asks_about_others = known.iter().any(|file| {
         let summary = &file.summary;
         !summary.links.links.is_empty()
+            || !summary.imports.links.is_empty()
             || !summary.results.dropped.is_empty()
             || !summary.terraform.is_empty()
             || design::has_markup(&file.shown)
@@ -130,13 +132,17 @@ pub(crate) fn check(report: &mut Report, paths: &[PathBuf], config: &Config) {
         view: scope.view,
         styles: &styles,
         root: &root,
+        architecture: &config.layers.architecture,
     };
     if let Some(root) = scope.root.as_ref()
         && scope.view == View::Part
     {
-        read_imported(root, &mut known, &surroundings);
+        read_imported(config, root, &mut known, &surroundings);
     }
-    let mut problems = thread::scope(|scope| {
+    let Found {
+        mut problems,
+        breaches,
+    } = thread::scope(|scope| {
         scope.spawn(|| report.lines.sort_by(|left, right| left.0.cmp(&right.0)));
         xfmt_repo::check(&known, &surroundings)
     });
@@ -152,7 +158,25 @@ pub(crate) fn check(report: &mut Report, paths: &[PathBuf], config: &Config) {
         let path = place(&known[problem.file]);
         !config.hints.settle(problem.rule, &problem.subject, &path)
     });
-    add(report, config, &known, problems);
+    let mut found = lines_by_file(config, &known, problems);
+    add_breaches(&mut found, config, &known, breaches, place);
+    add(report, &known, found);
+    if scope.view == View::Repository
+        && !config.layers.notes.is_empty()
+        && let Some(root) = scope.root.as_ref()
+    {
+        let is_there = |globs: &Gitignore| {
+            let mut read = known.iter().map(place);
+            let left_out = skipped.files.iter();
+            let mut left_out = left_out.filter_map(|path| config.relative(path));
+            read.any(|path| covers(globs, &path, false))
+                || left_out.any(|path| covers(globs, &path, false))
+        };
+        let stale = config.layers.stale(root, is_there);
+        report
+            .lines
+            .extend(scope.settings_file().zip(lines_of(stale)));
+    }
     if scope.view == View::Repository && !config.hints.is_empty() {
         let places: Vec<_> = known.iter().map(place).collect();
         let summaries = known.iter().map(|file| &file.summary);
@@ -187,8 +211,10 @@ fn listing_of(root: &Path, earlier: Option<Listing>) -> Option<Listing> {
         .or_else(|| Listing::walk(root, |_, _| {}))
 }
 
-fn add(report: &mut Report, config: &Config, known: &[Known], problems: Vec<xfmt_repo::Problem>) {
-    let mut found: BTreeMap<usize, Vec<Line>> = BTreeMap::new();
+type Lines = BTreeMap<usize, Vec<Line>>;
+
+fn lines_by_file(config: &Config, known: &[Known], problems: Vec<xfmt_repo::Problem>) -> Lines {
+    let mut found = Lines::new();
     for problem in problems {
         found.entry(problem.file).or_default().push(Line {
             spot: problem.spot,
@@ -196,17 +222,42 @@ fn add(report: &mut Report, config: &Config, known: &[Known], problems: Vec<xfmt
             message: problem.message.into(),
         });
     }
-    if found.is_empty() {
-        return;
+    for (file, lines) in &mut found {
+        let allowed = config.allowed_rules(&known[*file].shown);
+        lines.retain(|line| !allowed.iter().any(|rule| rule.name() == line.rule));
     }
+    found
+}
+
+/// Adds what breaks the layers of the project, unless it allows that.
+fn add_breaches(
+    found: &mut Lines,
+    config: &Config,
+    known: &[Known],
+    breaches: Vec<Breach>,
+    place: impl Fn(&Known) -> PathBuf,
+) {
+    for breach in breaches {
+        let note = &config.layers.notes[breach.layer];
+        let path = place(&known[breach.file]);
+        if note.allowed.iter().any(|paths| covers(paths, &path, false)) {
+            continue;
+        }
+        found.entry(breach.file).or_default().push(Line {
+            spot: breach.spot,
+            rule: note.name.clone().into(),
+            message: format!("{} {}", breach.message, note.message).into(),
+        });
+    }
+}
+
+fn add(report: &mut Report, known: &[Known], found: Lines) {
     let sorted = report.lines.len();
     for (file, mut lines) in found {
-        let path = &known[file].shown;
-        let allowed = config.allowed_rules(path);
-        lines.retain(|line| !allowed.iter().any(|rule| rule.name() == line.rule));
         if lines.is_empty() {
             continue;
         }
+        let path = &known[file].shown;
         let after = report.lines[..sorted].partition_point(|(other, _)| other <= path);
         let last = report.lines[..after].last_mut();
         if let Some((_, others)) = last.filter(|(other, _)| other == path) {

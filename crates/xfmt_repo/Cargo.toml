@@ -8,8 +8,10 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+ignore.workspace = true
 memchr.workspace = true
 serde_json.workspace = true
+toml.workspace = true
 xfmt_lint.workspace = true
 xfmt_syntax.workspace = true
 

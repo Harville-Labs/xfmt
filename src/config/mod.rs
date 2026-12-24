@@ -1,6 +1,7 @@
 mod checks;
 mod design;
 mod hints;
+mod layers;
 mod mistake;
 mod paths;
 mod settings;
@@ -17,7 +18,7 @@ use xfmt_lint::Rule;
 use xfmt_repo::DesignSettings;
 use xfmt_syntax::Syntax;
 
-use self::{hints::Hints, paths::Override, settings::parse};
+use self::{hints::Hints, layers::Layers, paths::Override, settings::parse};
 pub(crate) use self::{mistake::Mistake, paths::PathSettings};
 use crate::{authored, check::Check, endings::Ending};
 
@@ -40,6 +41,7 @@ pub(crate) struct Config {
     pub(crate) line_endings: Option<Ending>,
     pub(crate) hints: Hints,
     pub(crate) design: DesignSettings,
+    pub(crate) layers: Layers,
     defaults: PathSettings,
     overrides: Vec<Override>,
     root: Option<PathBuf>,
@@ -151,6 +153,12 @@ impl Config {
 
     pub(crate) fn checks(&self) -> &[Arc<Check>] {
         &self.checks
+    }
+
+    /// Whether a check or a layer has this name.
+    pub(crate) fn has_check(&self, name: &str) -> bool {
+        self.checks.iter().any(|check| check.name == name)
+            || self.layers.notes.iter().any(|layer| layer.name == name)
     }
 
     /// Returns the checks that a file has to pass, and notes that they have a file.

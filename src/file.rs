@@ -15,7 +15,7 @@ use xfmt_syntax::{Scanner, Span, Syntax};
 use crate::{
     authored,
     check::{Check, Kind},
-    config::PathSettings,
+    config::{Config, PathSettings},
     endings::{self, Ending, Places, Votes},
     position::Positions,
     protected, whitespace,
@@ -90,9 +90,12 @@ pub(crate) struct Worker {
 
 impl Worker {
     /// Makes a worker for the project in a folder.
-    pub(crate) fn of_project(root: Option<&Path>) -> Self {
+    pub(crate) fn of_project(config: &Config) -> Self {
+        let root = config.root();
+        let mut linter = root.map(Linter::of_folder).unwrap_or_default();
+        linter.read_imports(!config.layers.architecture.layers.is_empty());
         Self {
-            linter: root.map(Linter::of_folder).unwrap_or_default(),
+            linter,
             ..Self::default()
         }
     }

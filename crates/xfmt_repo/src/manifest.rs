@@ -132,6 +132,17 @@ impl Manifests {
         })
     }
 
+    /// The folder of the package in the repository that an import names, and what follows the name.
+    pub(crate) fn folder_of<'a>(&'a self, from: &'a str) -> Option<(&'a str, &'a str)> {
+        let mut packages = self.packages.iter();
+        packages.find_map(|(folder, package)| {
+            let below = from.strip_prefix(package.name.as_str())?;
+            let is_whole = below.is_empty() || below.starts_with('/');
+            let is_named = is_whole && !package.name.is_empty();
+            is_named.then_some((folder.as_str(), below))
+        })
+    }
+
     /// The file of a package in the repository that an import such as `@acme/ui/styles.css` means.
     pub(crate) fn file_of(&self, from: &str) -> Option<String> {
         let mut packages = self.packages.iter();
