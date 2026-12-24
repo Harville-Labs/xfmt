@@ -8,7 +8,7 @@ Every rule is on, and each finding says how to fix the code. To turn a rule off 
 
 | Rule | Languages | What it reports |
 |---|---|---|
-| `comment` | All | A comment that isn't a license, a doc comment, a link to an issue or RFC, or written for another tool, such as `# renovate:`, the `# v4.2.0` after a pinned action, or the `<!--[if mso]>` blocks that Outlook reads |
+| `comment` | All | A comment that isn't a license, a doc comment, a link to an issue or RFC, or written for another tool, such as `# renovate:`, Flux's `# {"$imagepolicy": ...}`, the `# v4.2.0` after a pinned action, or the `<!--[if mso]>` blocks that Outlook reads |
 | `suppression` | All | A comment that silences a linter or type checker, such as `# noqa` or `@ts-ignore`. In Rust, also `#[allow(dead_code)]` and the like [without a reason](#suppression-in-rust). In C and C++, also `#pragma GCC diagnostic ignored` without a `push` before it. In Python, also `warnings.filterwarnings("ignore")` without a category, a message or a module, outside tests |
 | `file-length` | All but YAML, TOML, JSON, HTML and XML | A file with more than 500 lines |
 | `nesting` | All code languages | More than four levels of nested blocks |
