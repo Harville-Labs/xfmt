@@ -214,7 +214,7 @@ def main() -> None:
     options = parser.parse_args()
     ruff, plain, xfmt = (path.resolve() for path in (options.ruff, options.plain, options.xfmt))
     sys.setrecursionlimit(10_000)
-    warnings.simplefilter("ignore")
+    warnings.simplefilter("ignore", category=SyntaxWarning)
     before = options.work.resolve() / "before"
     after = options.work.resolve() / "after"
     projects = copy_projects(options.corpus, before, SUFFIXES, "pyproject.toml")
