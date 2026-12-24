@@ -231,3 +231,40 @@ fn long_markup_takes_linear_time() {
         assert!(start.elapsed() < Duration::from_secs(10), "{part}");
     }
 }
+
+#[test]
+fn an_element_that_a_class_or_style_puts_in_a_line_gains_no_space() {
+    for source in [
+        "<div class=\"inline\">a</div><div class=\"inline\">b</div>\n",
+        "<div style=\"display: inline\">a</div><div style=\"display: inline\">b</div>\n",
+    ] {
+        stays(source);
+    }
+    let styles = "\n<style>\n.tag {\n  display: inline-block;\n}\n</style>\n";
+    stays(&format!(
+        "<div class=\"tag\">a</div><div class=\"tag\">b</div>\n{styles}"
+    ));
+}
+
+#[test]
+fn space_at_the_end_of_an_element_that_svelte_4_keeps_is_never_added() {
+    let link = format!(
+        "<a href=\"https://example.com/{}\">{{a}}</a>",
+        "x".repeat(80)
+    );
+    let page = |script: &str, rest: &str| {
+        let source = format!("<script>\n{script}\n</script>\n\n<p>b {link}{rest}</p>\n");
+        format_file("a.svelte", &source).unwrap()
+    };
+    assert!(page("export let a;", "{b}").contains("{a}</a\n  >{b}"));
+    for (script, rest) in [
+        ("export let a;", ""),
+        ("export let a;", "<ul></ul>"),
+        ("let { a } = $props();", "{b}"),
+    ] {
+        assert!(
+            page(script, rest).contains("{a}\n  </a>"),
+            "{script} {rest}"
+        );
+    }
+}

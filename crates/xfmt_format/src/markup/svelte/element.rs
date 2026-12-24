@@ -57,20 +57,23 @@ impl Layout<'_> {
             });
         }
         let is_block = self.is_block_element(id);
-        let hugs = |has_space: bool| {
+        let shows_end = self.flow.shows_end(id);
+        let hugs = |has_space: bool, shows: bool| {
             let is_apart = is_block || name == b"svelte:boundary" || children.is_empty();
             let is_exact = is_exact || name == b"title" && !self.is_in_svg(id);
-            !is_apart && is_exact && !has_space || children.is_empty() && !is_block
+            !is_apart && (is_exact || shows) && !has_space || children.is_empty() && !is_block
         };
         let hugs_start = hugs(
             children
                 .first()
                 .is_some_and(|&first| self.starts_with_space(first)),
+            false,
         );
         let hugs_end = hugs(
             children
                 .last()
                 .is_some_and(|&last| self.ends_with_space(last)),
+            shows_end,
         );
         self.attributes(id, |layout| {
             if !(has_line_comment || hugs_start && !is_empty || is_exact) {
@@ -173,7 +176,8 @@ impl Layout<'_> {
             return (Edge::Nothing, Edge::Nothing);
         }
         let (first, last) = (children[0], children[children.len() - 1]);
-        let is_inline = !self.is_block_element(id) && self.is_html_element(id);
+        let is_inline =
+            self.flow.shows_end(id) || !self.is_block_element(id) && self.is_html_element(id);
         let ends_with_space = self.ends_with_space(last);
         if self.is(first, NodeKind::Text)
             && newlines_before(self.text_of(first)) > 0

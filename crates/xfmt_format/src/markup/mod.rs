@@ -115,6 +115,7 @@ impl Component {
             scripts: component.scripts,
             tools: &mut self.tools,
             out,
+            flow: svelte::Flow::default(),
         }
         .write(self.framework, markup)
     }

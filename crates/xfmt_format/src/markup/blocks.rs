@@ -7,6 +7,7 @@ use super::{
     layout::{Layout, Space, switches_off},
     parts::{Part, svelte_parts},
     space::{inline_names, keeping_names},
+    svelte::Flow,
     text::{is_blank, newlines},
     vue::{Names, Page, facts},
 };
@@ -22,6 +23,7 @@ pub(super) struct Blocks<'a, 'b> {
     pub(super) scripts: Vec<Script>,
     pub(super) tools: &'b mut Tools,
     pub(super) out: &'b mut Vec<u8>,
+    pub(super) flow: Flow,
 }
 
 impl Blocks<'_, '_> {
@@ -39,6 +41,7 @@ impl Blocks<'_, '_> {
     fn svelte(&mut self, markup: Markup) -> Result<(), Unformattable> {
         let parts = svelte_parts(self.source, &markup)?;
         let keeping_names = keeping_names(self.source, &markup);
+        self.flow = Flow::of(self.source, &markup);
         let nodes = markup.nodes.clone();
         let mut layout_markup = Some(markup);
         for (part, is_apart) in parts {
@@ -160,6 +163,7 @@ impl Blocks<'_, '_> {
             style: self.style,
             space: Space::Joined,
             keeping_names,
+            flow: &self.flow,
             depth: 0,
             fault: None,
         };

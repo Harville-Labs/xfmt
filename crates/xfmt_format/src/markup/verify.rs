@@ -3,10 +3,10 @@ use std::ops::Range;
 use xfmt_syntax::{Attribute, AttributeKind, Markup, Node, NodeKind};
 
 use super::{
-    elements::{is_block, is_html},
     head::{EachHead, find_word},
     layout::Space,
     space::{keeping_names, space_in},
+    svelte::Flow,
     text::{is_blank, space_after, space_before, trimmed, words},
 };
 use crate::{
@@ -20,6 +20,7 @@ struct Check<'a, 'b> {
     before: File<'a>,
     after: File<'a>,
     keeping_names: Vec<Vec<u8>>,
+    flow: Flow,
     fragments: &'b mut Fragments,
 }
 
@@ -39,6 +40,7 @@ pub(super) fn same_meaning(
         before,
         after,
         keeping_names: keeping_names(before.0, before.1),
+        flow: Flow::of(before.0, before.1),
         fragments,
     };
     check.children(0, 0, Space::Joined)
@@ -56,6 +58,7 @@ impl Check<'_, '_> {
         let (olds, old_end) = items(self.before, old);
         let (news, new_end) = items(self.after, new);
         let start = self.before.1.nodes[old as usize].start;
+        let shows_end = self.flow.shows_end(old);
         if olds.len() != news.len() {
             return Err(changed(start));
         }
@@ -64,7 +67,7 @@ impl Check<'_, '_> {
         let mut follows_block = false;
         for (index, (old, new)) in olds.iter().zip(&news).enumerate() {
             let node = &self.before.1.nodes[old.id as usize];
-            let is_block = self.is_block(node);
+            let is_block = self.is_block(old.id);
             let is_edge = index == 0 && !is_branch;
             let is_free = space != Space::Exact
                 && (is_edge || is_block || follows_block || parent.start == node.start);
@@ -75,17 +78,20 @@ impl Check<'_, '_> {
             self.node(old.id, new.id, space)?;
         }
         if space == Space::Exact && raw_blanks(self.before, old) != raw_blanks(self.after, new)
-            || space != Space::Exact && is_branch && !follows_block && old_end != new_end
+            || space != Space::Exact
+                && (is_branch && !follows_block || shows_end)
+                && old_end != new_end
         {
             return Err(changed(start));
         }
         Ok(())
     }
 
-    fn is_block(&self, node: &Node) -> bool {
+    fn is_block(&self, id: u32) -> bool {
+        let node = &self.before.1.nodes[id as usize];
         let name = &self.before.0[node.name.clone()];
         let is_hoisted = matches!(name, b"script" | b"style" | b"svelte:options");
-        node.kind == NodeKind::Element && (is_hoisted || is_html(name) && is_block(name))
+        node.kind == NodeKind::Element && (is_hoisted || self.flow.is_block(id))
     }
 
     fn node(&mut self, old_id: u32, new_id: u32, space: Space) -> Result<(), Unformattable> {

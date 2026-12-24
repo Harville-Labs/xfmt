@@ -1,7 +1,7 @@
 use xfmt_syntax::NodeKind;
 
 use super::super::{
-    elements::{is_block, is_component, is_html},
+    elements::{is_component, is_html},
     layout::{Layout, Space},
     text::{newlines_after, newlines_before, trimmed, words},
 };
@@ -25,7 +25,7 @@ impl Layout<'_> {
     }
 
     pub(super) fn is_block_element(&self, id: u32) -> bool {
-        self.is_html_element(id) && is_block(self.name_of(id))
+        self.flow.is_block(id)
     }
 
     fn role(&self, id: u32) -> Role {
@@ -36,7 +36,7 @@ impl Layout<'_> {
             NodeKind::Expression => Role::Inline,
             NodeKind::Tag if matches!(name, b"html" | b"render") => Role::Inline,
             NodeKind::Element if is_html(name) => {
-                if is_block(name) {
+                if self.is_block_element(id) {
                     Role::Block
                 } else {
                     Role::Inline

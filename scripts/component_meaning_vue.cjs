@@ -1,6 +1,6 @@
 const common = require("./component_meaning_common.cjs");
 
-const { BLOCKS, code } = common;
+const { BLOCKS, code, inlineNames, isInline } = common;
 const [ELEMENT, TEXT, COMMENT] = [1, 2, 3];
 /** Elements that ignore the space at both ends of their content, and maybe the space around them. */
 const TABLES = ["caption", "col", "colgroup", "table", "tbody", "td", "tfoot", "th", "thead", "tr"];
@@ -9,19 +9,6 @@ const OPEN = ["audio", "button", "meter", "object", "progress", "select", "svg",
 const HIDDEN = new Set(["datalist", "noscript", "template"]);
 const DRAWN_TEXT = new Set(["a", "textPath", "tspan"]);
 const PARSER = { plugins: ["typescript", "jsx"], sourceType: "module", errorRecovery: false };
-
-const isInline = (text) => /(^|[\s:!"'`])(inline|contents)/.test(text);
-
-/** The names that a style sheet puts in a line of text. */
-function inlineNames(css) {
-  const names = [];
-  for (const [, selectors, body] of css.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
-    if (/display:\s*(inline|contents)/.test(body)) {
-      names.push(...selectors.matchAll(/[\w-]+/g).map(([name]) => name));
-    }
-  }
-  return new Set(names);
-}
 
 function look(element) {
   const values = element.props.map((prop) => prop.loc.source).join(" ");

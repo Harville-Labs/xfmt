@@ -3,7 +3,10 @@ use std::ops::Range;
 use memchr::memmem;
 use xfmt_syntax::{Attribute, Markup, Node, NodeKind};
 
-use super::text::{is_blank, is_space, newlines, space_after, space_before, trimmed};
+use super::{
+    svelte::Flow,
+    text::{is_blank, is_space, newlines, space_after, space_before, trimmed},
+};
 use crate::{
     Style, Unformattable, css,
     typescript::{Doc, Form, Fragments, Group, Kind, Manner, When},
@@ -38,6 +41,7 @@ pub(super) struct Layout<'a> {
     pub(super) space: Space,
     /// The elements, and the classes after a `.`, that keep their space because of the styles.
     pub(super) keeping_names: &'a [Vec<u8>],
+    pub(super) flow: &'a Flow,
     pub(super) depth: usize,
     pub(super) fault: Option<Unformattable>,
 }

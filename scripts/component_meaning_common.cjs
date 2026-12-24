@@ -81,6 +81,19 @@ const sheet = (text) =>
 
 const keepsSpace = (value) => /white-?space(-collapse)?(-|:\s*)(pre|break-spaces)/i.test(value);
 
+const isInline = (text) => /(^|[\s:!"'`])(inline|contents)/.test(text);
+
+/** The names that a style sheet puts in a line of text. */
+function inlineNames(css) {
+  const names = [];
+  for (const [, selectors, body] of css.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
+    if (/display:\s*(inline|contents)/.test(body)) {
+      names.push(...selectors.matchAll(/[\w-]+/g).map(([name]) => name));
+    }
+  }
+  return new Set(names);
+}
+
 /** The names that a style sheet gives a `white-space` which keeps it. */
 function keptNames(css) {
   const names = [];
@@ -115,5 +128,5 @@ const dropSpaceAtBlocks = (html) =>
 
 module.exports = {
   ...{ BLOCKS, SPACE, code, comment, dropSpaceAtBlocks, joinSpace, keepsSpace, keptNames },
-  ...{ mapStrings, sheet },
+  ...{ inlineNames, isInline, mapStrings, sheet },
 };

@@ -4,7 +4,16 @@ const { BLOCKS, SPACE, code } = common;
 const EXACT = new Set(["pre", "textarea"]);
 const isText = (node) => node?.type === "Text";
 const isBlank = (node) => isText(node) && /^[ \t\r\n\f]*$/.test(node.data);
-const isBlock = (node) => node?.type === "RegularElement" && BLOCKS.has(node.name);
+
+/** Whether space around a node never shows. */
+function isBlock(node, names) {
+  if (node?.type !== "RegularElement" || !BLOCKS.has(node.name) || names.inline.has(node.name)) {
+    return false;
+  }
+  const text = JSON.stringify(code(node.attributes));
+  const words = text.match(/[\w-]+/g) ?? [];
+  return !common.isInline(text) && !words.some((word) => names.inline.has(word));
+}
 
 /** The attributes that decide whether the space in an element shows. */
 function spaceOf(element, outer, names) {
@@ -13,8 +22,8 @@ function spaceOf(element, outer, names) {
   }
   const text = JSON.stringify(code(element.attributes ?? []));
   const words = new Set(text.match(/[\w-]+/g));
-  const isStyled = common.keepsSpace(text) || names.has(element.name);
-  return isStyled || words.values().some((word) => names.has(word)) ? "styled" : outer;
+  const isStyled = common.keepsSpace(text) || names.kept.has(element.name);
+  return isStyled || words.values().some((word) => names.kept.has(word)) ? "styled" : outer;
 }
 
 /** Applies the compiler's own rules about space to the nodes in an element or block. */
@@ -30,10 +39,10 @@ function children(fragment, space, names) {
         }
         const [previous, next] = [nodes[index - 1], nodes[index + 1]];
         let data = node.data;
-        if (index <= first || isBlock(previous)) {
+        if (index <= first || isBlock(previous, names)) {
           data = data.replace(/^[ \t\r\n]+/, "");
         }
-        if (index >= last || isBlock(next)) {
+        if (index >= last || isBlock(next, names)) {
           data = data.replace(/[ \t\r\n]+$/, "");
         }
         if (previous?.type !== "ExpressionTag") {
@@ -114,7 +123,10 @@ function views(source, load) {
     css: common.sheet(css),
     comments: html,
     codeComments: (root.comments ?? []).map((item) => common.comment(item.value)),
-    markup: children(root.fragment, "joined", common.keptNames(css)),
+    markup: children(root.fragment, "joined", {
+      inline: common.inlineNames(css),
+      kept: common.keptNames(css),
+    }),
   };
 }
 
