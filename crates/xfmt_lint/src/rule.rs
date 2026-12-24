@@ -166,4 +166,9 @@ rules! {
     DuplicateVersion "duplicate-version"
     GuessedAttribute "guessed-attribute"
     IgnoredFailure "ignored-failure"
+    UncheckedProcess "unchecked-process"
+    LostCause "lost-cause"
+    WeakHash "weak-hash"
+    UnsafeExtract "unsafe-extract"
+    UnsafeAssert "unsafe-assert"
 }

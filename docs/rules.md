@@ -18,6 +18,8 @@ Every rule is on, and each finding says how to fix the code. To turn a rule off 
 | `hidden-failure` | Python, TypeScript, Java, Kotlin, C#, Swift | Any error that is logged as an error and then replaced by an empty value such as `[]`, so that the caller takes a failure for an answer. `None` or `null` counts when the function also returns it for another reason. A comment that explains it, or a name such as `safe_load`, keeps it silent |
 | `broad-catch` | Python | `except:` without the name of an error |
 | `ignored-failure` | Shell, GitHub Actions, Dockerfiles, `package.json` | A test, linter, build or install [whose failure is dropped](#ignored-failures), as in `npm test \|\| true` |
+| `lost-cause` | Rust, C++, Go, Java, Kotlin, C#, Swift | An error that takes the place of another one and [says nothing about it](#lost-causes) |
+| `unchecked-process` | Rust, Go, Swift | A command whose exit status nobody reads: `Command::new("git").status()?;`, `cmd.Run()` on a line of its own, or `waitUntilExit()` without `terminationStatus`. In Rust, also `output.stdout` without a look at `output.status` |
 | `placeholder` | TypeScript, Rust, C++, Go, Java, Kotlin, C#, Swift | `todo!()`, or an error that says "not implemented" |
 | `debug` | Python, TypeScript, Rust, Go, Swift | `breakpoint()`, `console.log`, `debugger`, `dbg!`, `println(...)` in Go, or `debugPrint(...)` and `dump(...)` in Swift |
 | `skipped-test` | Python, TypeScript, Rust, Go, Swift | A test that is always skipped, `t.Skip()` without a reason in Go, `.disabled()` or `throw XCTSkip()` without one in Swift, or `it.only` |
@@ -51,6 +53,15 @@ Lints about style, tests, macros, bindings to other languages, and files that sa
 
 It also reports `git commit --no-verify`, `npm install --force` and `--legacy-peer-deps`, `pip install --break-system-packages` outside a Dockerfile, `--exit-zero`, and `--passWithNoTests`. Commands that may well fail, such as `grep`, `rm` and `docker rm`, are left alone.
 
+### Lost causes
+
+`lost-cause` reports:
+
+- In Go, `fmt.Errorf("read: %v", err)`, which copies the text of an error but not the error. Write `%w`, or `err.Error()` if callers must not depend on it. Also `if err != nil { return errors.New("read failed") }` after a call to a file, a server, a program or a JSON decoder.
+- In Rust, `.map_err(|_| ...)` on the error of a file, a socket, a command, or a parser such as `serde_json`. Errors that only say yes or no, such as those of `parse`, `try_into` and cryptography, are left out.
+- In Swift, a `catch` for every error that throws its own and never mentions `error`, unless it only opens or signs something.
+- In Java, Kotlin, C# and C++, a `catch` that throws a new exception without the caught one. In C++, `e.what()` in the message is enough.
+
 ## Security
 
 | Rule | Languages | What it reports |
@@ -63,7 +74,9 @@ It also reports `git commit --no-verify`, `npm install --force` and `--legacy-pe
 | `raw-html` | TypeScript, Svelte | A name, a message or other text put into a page as HTML |
 | `secret` | All | A private key, or a key for AWS, GitHub, Anthropic, OpenAI, Slack or Stripe. In a Dockerfile, also a password, token or key in `ENV` or `ARG`, which stays in the image. In Terraform, also one written into a setting or the default of a variable. The message never shows it. |
 | `predictable-file` | Python, C, C++, Go | A temporary file with a name that others can guess |
-| `weak-random` | Python, TypeScript, Go | A password or token made with a predictable generator |
+| `weak-random` | Python, TypeScript, Go, Rust, C, C++ | A password or token made with a predictable generator, such as `math/rand`, `fastrand`, `rand()` or `std::mt19937` |
+| `weak-hash` | Go, Rust, C, C++, Swift | MD5 or SHA-1 of a password, a token or another secret. In Go, also an RSA signature of such a hash. A checksum, a cache key, an HMAC, and a question to Have I Been Pwned are fine |
+| `unsafe-extract` | Go | The name of an entry in a tar or zip archive that becomes a path without a check such as `filepath.IsLocal`, or `os.Root` |
 
 All of these but `secret` skip tests, examples and benchmarks.
 
@@ -244,6 +257,7 @@ It doesn't report every error that is ignored. It leaves out `Close`, functions 
 | `duplicate-include` | A header that is included twice |
 | `include-guard` | A header without `#pragma once` or a guard |
 | `header-namespace` | `using namespace` in a header |
+| `unsafe-assert` | An `assert` that changes something, such as `assert(n++ < 4)` or `assert(fclose(file) == 0)`, which a release build with `NDEBUG` leaves out |
 | `catch-by-value` | `catch (Error e)` instead of `catch (const Error& e)` |
 
 ## Shell
