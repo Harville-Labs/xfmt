@@ -115,6 +115,10 @@ impl<'a> Names<'a> {
             && self.locked.contains(self.text(self.file.tree.first(of)))
     }
 
+    pub(super) fn imports(&self, path: &str) -> bool {
+        self.packages.values().any(|&imported| imported == path)
+    }
+
     pub(super) fn package(&self, name: &str) -> Option<&'a str> {
         self.packages.get(name).copied()
     }

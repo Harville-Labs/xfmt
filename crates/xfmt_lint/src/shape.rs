@@ -1,8 +1,10 @@
+use std::path::Path;
+
 use memchr::memmem;
 use xfmt_syntax::Syntax;
 
 use crate::{
-    Finding, Rule,
+    Finding, Rule, causes,
     code::{Code, word},
     fallback,
     hidden::Handler,
@@ -21,7 +23,13 @@ pub(crate) fn may_have_conflict(source: &[u8]) -> bool {
     memmem::find(source, b"<<<<<<< ").is_some()
 }
 
-pub(crate) fn check(syntax: &Syntax, source: &[u8], tokens: &Tokens, findings: &mut Vec<Finding>) {
+pub(crate) fn check(
+    path: &Path,
+    syntax: &Syntax,
+    source: &[u8],
+    tokens: &Tokens,
+    findings: &mut Vec<Finding>,
+) {
     let is_wanted = |word| matches!(word, word::EXCEPT | word::CATCH | word::THROW);
     if !tokens.interner.has_seen(is_wanted) && !may_have_conflict(source) {
         return;
@@ -52,9 +60,14 @@ pub(crate) fn check(syntax: &Syntax, source: &[u8], tokens: &Tokens, findings: &
                 let handler = Handler::new(source, tokens, true, index);
                 findings.extend(fallback::check(&handler));
             }
-            word::CATCH if has_catch && syntax.name != "C++" => {
+            word::CATCH if has_catch => {
                 let handler = Handler::new(source, tokens, false, index);
-                findings.extend(fallback::check(&handler));
+                if syntax.name != "C++" {
+                    findings.extend(fallback::check(&handler));
+                }
+                if syntax.name != "TypeScript" {
+                    findings.extend(causes::check(path, syntax, &handler));
+                }
             }
             word::THROW if has_catch && throws_not_implemented(source, rest) => {
                 push(findings, Rule::Placeholder, token.start(), PLACEHOLDER);

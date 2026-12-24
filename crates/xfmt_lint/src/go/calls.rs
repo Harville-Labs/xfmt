@@ -1,13 +1,13 @@
 use xfmt_format::go::{Id, Kind, Node};
 
 use super::{Call, Check};
-use crate::{Rule, security::names_secret};
+use crate::{Rule, security::names_credential};
 
 const DEBUG: &str = "Delete this debugging leftover, or use the project's logger.";
 const TIMEOUT: &str = "This waits forever if the server never answers. Use a client with a timeout: `http.Client{Timeout: 10 * time.Second}`.";
 const CLIENT: &str = "A client without `Timeout` waits forever if the server never answers. Add one: `http.Client{Timeout: 10 * time.Second}`.";
 const FILE: &str = "Another program can create this file first, because its name is fixed. Use `os.CreateTemp` or `os.MkdirTemp`.";
-const RANDOM: &str = "`math/rand` is predictable, so an attacker can guess this secret. Use `crypto/rand`, for example `rand.Text()`.";
+pub(super) const RANDOM: &str = "`math/rand` is predictable, so an attacker can guess this secret. Use `crypto/rand`, for example `rand.Text()`.";
 const DURATION: &str =
     "A plain number counts nanoseconds, so this hardly waits. Say the unit: `10 * time.Second`.";
 
@@ -53,7 +53,7 @@ impl Check<'_> {
                     self.report(Rule::PredictableFile, id, FILE);
                 }
             }
-            ("math/rand" | "math/rand/v2", _) if names_secret(self.function.as_bytes()) => {
+            ("math/rand" | "math/rand/v2", _) if names_credential(self.function.as_bytes()) => {
                 self.report(Rule::WeakRandom, id, RANDOM);
             }
             _ => {}

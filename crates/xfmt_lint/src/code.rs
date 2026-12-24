@@ -208,7 +208,10 @@ words! {
     REJECT_UNAUTHORIZED "rejectUnauthorized" NODE_TLS "NODE_TLS_REJECT_UNAUTHORIZED"
     INNER_HTML "innerHTML" OUTER_HTML "outerHTML" DANGEROUS_HTML "__html" WRITE "write"
     WRITELN "writeln" INSERT_ADJACENT_HTML "insertAdjacentHTML" RANDOM "random"
-    MATH_OBJECT "Math" MKTEMP "mktemp" TMPNAM "tmpnam" TEMPNAM "tempnam"
+    MATH_OBJECT "Math" MKTEMP "mktemp" TMPNAM "tmpnam" RAND "rand" MERSENNE "mt19937"
+    MERSENNE_64 "mt19937_64" FASTRAND "fastrand" SMALL_RNG "SmallRng" MD5_C "MD5" SHA1_C "SHA1"
+    MD5_UPDATE "MD5_Update" SHA1_UPDATE "SHA1_Update" COMMON_MD5 "CC_MD5" COMMON_SHA1 "CC_SHA1"
+    MD5_RUST "Md5" SHA1_RUST "Sha1" MD5_MODULE "md5" TEMPNAM "tempnam"
 
     CERT_NONE "CERT_NONE"
     UNWRAP "unwrap" LOCK "lock" CREATE "create" STATIC "static" INCLUDE "include" DEFINE "define"
@@ -220,5 +223,5 @@ words! {
     LOG_WARNING "warning" LOG_ERROR "error" LOG_CRITICAL "critical" LOG_EXCEPTION "exception"
     CONSOLE "console" IMPLEMENTS "implements" EXPECT "expect" SOME "some" EVERY "every" FIND "find" FIND_INDEX "findIndex"
     FUN "fun" FUNC "func" IMPL "impl" IT "it" LOG "log" NULLPTR "nullptr" REQUESTS "requests" TIMEOUT "timeout"
-    ALLOW "allow"
+    ALLOW "allow" MAP_ERR "map_err" STATUS "status" OUTPUT "output"
 }

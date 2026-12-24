@@ -32,6 +32,7 @@ impl Analysis<'_> {
             {
                 self.report(Rule::HeaderNamespace, index, NAMESPACE);
             }
+            word::ASSERT if self.is_plain_call(index) => self.check_effects_in_assert(index),
             word::REALLOC => self.check_realloc(index),
             word::SCANF | word::SSCANF | word::FSCANF => self.check_scanf(index),
             word::CATCH if self.language == Language::Cpp => self.check_catch(index),

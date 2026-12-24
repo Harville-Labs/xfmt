@@ -1,7 +1,9 @@
+mod asserts;
 mod branches;
 mod c;
 mod callbacks;
 mod cases;
+mod causes;
 mod conditions;
 mod directives;
 mod flow;
@@ -10,6 +12,7 @@ mod locals;
 mod loops;
 mod mistakes;
 mod order;
+mod processes;
 mod repeats;
 mod rust;
 mod rust_flow;
@@ -117,6 +120,7 @@ struct State {
     /// What `suppression` found out about this file, once something asked.
     holds_foreign_code: Option<bool>,
     is_built_in_variants: Option<bool>,
+    keeps_asserts: OnceCell<bool>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

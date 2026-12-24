@@ -59,6 +59,8 @@ impl Analysis<'_> {
             word::LOCK | word::READ | word::WRITE => self.note_guard(index),
             word::IF => self.check_switched_off(index),
             word::CFG => self.check_test_branch(index),
+            word::MAP_ERR => self.check_replaced_error(index),
+            word::STATUS | word::OUTPUT => self.check_process(index, code),
             word::AWAIT => self.check_await(index),
             word::RETURN => self.check_question_mark(index),
             word::CREATE => self.check_truncate(index),
