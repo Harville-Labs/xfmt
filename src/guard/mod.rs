@@ -80,7 +80,9 @@ pub(crate) fn check(report: &mut Report, config: &Config, base: Option<&str>) {
     for (path, weakenings) in found {
         let shown = config.shown(&path).unwrap_or_else(|| path.clone());
         let is_allowed = path != Path::new(FILE_NAME)
-            && config.allowed_rules(&shown).contains(&Rule::WeakenedCheck);
+            && config
+                .allowed_rules(&shown, None)
+                .contains(&Rule::WeakenedCheck);
         if weakenings.is_empty() || is_allowed || excuses.cover(&path) {
             continue;
         }

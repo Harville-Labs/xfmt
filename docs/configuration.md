@@ -1,6 +1,6 @@
 # Configuration
 
-xfmt works without any. Every rule is on, and the layout has two settings: how deep a level is and how wide a line may be.
+xfmt works without any. The defaults are strict because agents write the code: no comments, no silenced checks, no dropped errors. Loosen what doesn't fit your project [for a language](#settings-for-a-language), [for some paths](#settings-for-some-paths) or [everywhere](#allow-a-rule). The layout has two settings: how deep a level is and how wide a line may be.
 
 What you can change goes in `xfmt.toml` at the root of the repository. A mistake in it stops the run before any file changes.
 
@@ -14,6 +14,10 @@ safety-comments = true
 
 [limits]
 file-lines = 800
+
+[language.python]
+line-width = 88
+allow = { comment = "The data team explains formulas in comments." }
 
 [[allow]]
 rule = "comment"
@@ -49,7 +53,7 @@ It is one exact version, not a range, because two versions in a range can disagr
 | `indent-width` | 4 in Python, Rust, C and C++, and 2 in the rest | 1 to 8 |
 | `line-width` | 100 | 40 to 320 |
 
-Both apply to every language that xfmt [formats](languages.md) except Go, and to the code that its automatic fixes write. Without `indent-width`, each language keeps its own default. Setting it gives all of them the same depth. The indentation is always made of spaces.
+Both apply to every language that xfmt [formats](languages.md) except Go, and to the code that its automatic fixes write. Without `indent-width`, each language keeps its own default. Setting it gives all of them the same depth, except those with [a width of their own](#settings-for-a-language). The indentation is always made of spaces.
 
 Go ignores both settings. It gets tabs and no line limit, because that is what gofmt writes and what Go projects check for.
 
@@ -65,6 +69,39 @@ Some things have a depth or width of their own:
 - **Python:** a `from` import with a comment never gets wider than 88 columns when xfmt sorts imports.
 
 Changing `indent-width` moves nearly every line of a repository, so do it in a commit of its own. A Python file with `# fmt: off` inside a block that would have to move stays unformatted, and xfmt says so.
+
+## Settings for a language
+
+A `[language.NAME]` table changes settings for every file of that language:
+
+```toml
+line-width = 100
+
+[language.python]
+line-width = 88
+limits = { file-lines = 800 }
+
+[language.python.allow]
+comment = "The data team explains formulas in comments."
+function-length = "Notebooks become scripts with one long function."
+
+[language.typescript]
+indent-width = 4
+
+[language.css]
+format = false
+```
+
+| Key | What it does |
+|---|---|
+| `allow` | Turns off rules for the language, along with their automatic fixes. Each rule has the reason as its value. |
+| `limits` | Any key of [`[limits]`](#limits) |
+| `indent-width`, `line-width` | [Indentation and line width](#indentation-and-line-width). Go has neither. |
+| `format` | `false` leaves [formatting to another tool](#lint-without-formatting) |
+
+The names are `c`, `cpp`, `csharp`, `css`, `dockerfile`, `go`, `hcl`, `html`, `java`, `json`, `kotlin`, `lua`, `protobuf`, `python`, `rust`, `shell`, `sql`, `svelte`, `swift`, `terraform`, `toml`, `typescript`, `vue`, `yaml`, `zig` and `zsh`. `typescript` also covers JavaScript, TSX and JSX. A Svelte or Vue component goes by its own name, scripts included.
+
+A setting for a language comes before the general one, and [one for its path](#settings-for-some-paths) before both.
 
 ## Settings for some paths
 

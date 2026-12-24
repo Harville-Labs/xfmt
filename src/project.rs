@@ -55,10 +55,10 @@ pub(crate) fn assign(
     let checks = config.checks_of(file, Some(syntax));
     let path = Path::new(".").join(file.strip_prefix(&folder).unwrap_or(file));
     Ok(Some(Assignment {
-        allowed: config.allowed_rules(file),
+        allowed: config.allowed_rules(file, Some(syntax)),
         checks: checks.into_iter().cloned().collect(),
         keeps_safety_comments: config.keeps_safety_comments,
-        settings: config.settings(file),
+        settings: config.settings(file, Some(syntax)),
         folder,
         path,
         language,

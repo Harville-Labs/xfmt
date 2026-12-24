@@ -2,6 +2,7 @@ mod checks;
 mod design;
 mod environment;
 mod hints;
+mod languages;
 mod layers;
 mod mistake;
 mod paths;
@@ -20,7 +21,7 @@ use xfmt_repo::DesignSettings;
 use xfmt_syntax::Syntax;
 
 pub(crate) use self::{environment::base_from_environment, mistake::Mistake, paths::PathSettings};
-use self::{hints::Hints, layers::Layers, paths::Override, settings::parse};
+use self::{hints::Hints, languages::Language, layers::Layers, paths::Override, settings::parse};
 use crate::{authored, check::Check, endings::Ending};
 
 pub(crate) const FILE_NAME: &str = "xfmt.toml";
@@ -46,6 +47,7 @@ pub(crate) struct Config {
     pub(crate) design: DesignSettings,
     pub(crate) layers: Layers,
     defaults: PathSettings,
+    languages: Vec<Language>,
     overrides: Vec<Override>,
     root: Option<PathBuf>,
     targets: Vec<Target>,
@@ -140,18 +142,19 @@ impl Config {
             .is_some_and(|path| covers(exclude, &path, is_folder))
     }
 
-    pub(crate) fn allowed_rules(&self, path: &Path) -> Vec<Rule> {
+    /// Returns the rules that a file may break. Without a syntax, its name tells the language.
+    pub(crate) fn allowed_rules(&self, path: &Path, syntax: Option<&Syntax>) -> Vec<Rule> {
+        let language = languages::of(&self.languages, path, syntax);
+        let mut rules = language.map_or_else(Vec::new, |language| language.allowed.clone());
         if self.allowances.is_empty() {
-            return Vec::new();
+            return rules;
         }
-        let Some(path) = self.relative(path) else {
-            return Vec::new();
-        };
-        self.allowances
-            .iter()
-            .filter(|allowance| covers(&allowance.paths, &path, false))
-            .map(|allowance| allowance.rule)
-            .collect()
+        if let Some(path) = self.relative(path) {
+            let covering = self.allowances.iter();
+            let covering = covering.filter(|allowance| covers(&allowance.paths, &path, false));
+            rules.extend(covering.map(|allowance| allowance.rule));
+        }
+        rules
     }
 
     pub(crate) fn checks(&self) -> &[Arc<Check>] {
@@ -199,10 +202,13 @@ impl Config {
         roots.any(|(target, root)| root.starts_with(target))
     }
 
-    /// Returns the settings of a file. Of several overrides that cover it, the last one wins for
-    /// each key.
-    pub(crate) fn settings(&self, path: &Path) -> PathSettings {
+    /// Returns the settings of a file. Those of its language come before the general ones, and
+    /// those of its path before both. Of several overrides, the last one wins for each key.
+    pub(crate) fn settings(&self, path: &Path, syntax: Option<&Syntax>) -> PathSettings {
         let mut settings = self.defaults;
+        if let Some(language) = languages::of(&self.languages, path, syntax) {
+            language.changes.apply(&mut settings);
+        }
         if !self.overrides.is_empty()
             && let Some(path) = self.relative(path)
         {

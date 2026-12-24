@@ -100,6 +100,10 @@ impl Versions<'_> {
                 let is_on = |value| value == Some(&Setting::Bool(true));
                 (is_on(new) && !is_on(old)).then(|| format!("`{shown}` is on now."))
             }
+            Meaning::Exception => {
+                let is_new = old.is_none() && new.is_some();
+                is_new.then(|| format!("`{shown}` is a new exception."))
+            }
             Meaning::Exceptions => compare_lists(&shown, old, new, true),
             Meaning::ExceptionsOfFile => {
                 let former = if old.is_none() {
