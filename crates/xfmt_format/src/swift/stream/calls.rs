@@ -149,13 +149,13 @@ impl Stream<'_> {
         if count > 0 {
             let items = 1 + usize::from(is_grouped);
             let closing = BreakKind::Close { must_break };
-            let opening = if self.hugs_call(list) {
-                BLOCK.with(0, IGNORED)
+            let (opening, closing) = if self.hugs_call(list) {
+                (BLOCK.with(0, IGNORED), closing.with(0, IGNORED))
             } else {
-                BLOCK.tight()
+                (BLOCK.tight(), closing.tight())
             };
             self.after(open, &[opening, OPEN][..items]);
-            self.before(close, &[closing.tight(), Item::Close][..items]);
+            self.before(close, &[closing, Item::Close][..items]);
         }
         for argument in tree.nodes(list) {
             self.closes(self.punctuation(argument, Kind::Comma), argument);

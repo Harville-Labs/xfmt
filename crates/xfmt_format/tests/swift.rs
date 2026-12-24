@@ -281,6 +281,10 @@ fn a_call_that_is_the_only_argument_shares_its_brackets() {
         source,
         "let image = make(Image(\n  width: width,\n  height: 2\n))\n",
     );
+    formats(
+        "view\n  .fill(\n    Image(\n      width: width,\n      height: 2\n    )\n  )\n  .show()\n",
+        "view\n  .fill(Image(\n    width: width,\n    height: 2\n  ))\n  .show()\n",
+    );
     let style = Style {
         hug: false,
         ..Style::default()
