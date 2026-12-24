@@ -57,6 +57,8 @@ jobs:
 
 The first job runs every check except `types`, so it needs no Python, and a check that you add later runs there without a change to your CI. On your computer, `xfmt .` still runs everything.
 
+Errors with [one cause](custom-checks.md#one-finding-for-one-cause) are one finding here too. To mark every place in the pull request, add `--no-groups` to `args`.
+
 ## GitLab CI
 
 ```yaml
