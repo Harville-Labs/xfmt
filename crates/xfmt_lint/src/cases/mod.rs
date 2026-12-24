@@ -15,7 +15,8 @@ use crate::{
     token::{Token, Tokens, close_within},
 };
 
-const LONGEST_TEST: usize = 1 << 20;
+const STEPS_PER_TOKEN: usize = 64;
+const LONGEST_HEADER: usize = 1000;
 const WORDS_OF_PROSE: usize = 3;
 
 /// Starts of names that check something.
@@ -79,8 +80,9 @@ struct Reader<'a> {
     source: &'a [u8],
     tokens: &'a [Token],
     found: Vec<Found>,
-    /// Whether a bracket never closes, so that nothing after it can be told apart.
-    is_broken: Cell<bool>,
+    /// How many tokens the search for closing brackets may still read. None are left once a
+    /// bracket never closes, as nothing after it can be told apart.
+    steps: Cell<usize>,
 }
 
 impl Cases {
@@ -91,7 +93,7 @@ impl Cases {
             source,
             tokens: &tokens.list,
             found: Vec::new(),
-            is_broken: Cell::new(false),
+            steps: Cell::new(tokens.list.len().saturating_mul(STEPS_PER_TOKEN)),
         };
         match syntax.name {
             "Python" => reader.python(),
@@ -128,18 +130,17 @@ impl<'a> Reader<'a> {
     }
 
     fn close_of(&self, open: usize) -> Option<usize> {
-        if self.is_broken.get() {
-            return None;
-        }
-        let close = close_within(self.tokens, open, LONGEST_TEST);
-        self.is_broken.set(close.is_none());
+        let left = self.steps.get();
+        let close = close_within(self.tokens, open, left);
+        let read = close.map_or(left, |close| close - open);
+        self.steps.set(left - read);
         close
     }
 
     /// The end of the block that opens after a header, such as the one of a function.
     fn end_of_block(&self, header: usize) -> Option<(usize, usize)> {
         let mut at = header;
-        loop {
+        for _ in 0..LONGEST_HEADER {
             let code = self.code(at);
             if code.is(b'{') {
                 return Some((at, self.close_of(at)?));
@@ -149,6 +150,7 @@ impl<'a> Reader<'a> {
             }
             at = if code.opens() { self.close_of(at)? } else { at } + 1;
         }
+        None
     }
 
     /// Whether a statement right in a block is a call like this, and not behind a condition.

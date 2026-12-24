@@ -2,6 +2,7 @@
 
 mod assertions;
 mod c_mistakes;
+mod cases;
 mod component;
 mod css;
 mod custom;
