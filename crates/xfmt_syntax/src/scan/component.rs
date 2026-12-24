@@ -1,10 +1,12 @@
 mod tag;
+mod tree;
 
 use std::ops::Range;
 
 use memchr::{memchr, memchr2, memmem};
 
-use self::tag::Tag;
+pub use self::tree::{Attribute, AttributeKind, Markup, NO_NODE, Node, NodeKind};
+use self::{tag::Tag, tree::Builder};
 use super::{Run, Scanner, Span, Unclosed};
 use crate::{Dialect, Framework, script};
 
@@ -67,15 +69,29 @@ impl ComponentReader {
     }
 
     pub fn read(&self, source: &[u8]) -> Result<Component, Malformed> {
-        self.walk(source, false)
+        self.walk(source, false, None).map(|walk| walk.component)
     }
 
     /// Reads the scripts, and the classes of the elements and the styles too.
     pub fn read_with_classes(&self, source: &[u8]) -> Result<Component, Malformed> {
-        self.walk(source, true)
+        self.walk(source, true, None).map(|walk| walk.component)
     }
 
-    fn walk(&self, source: &[u8], reads_classes: bool) -> Result<Component, Malformed> {
+    /// Reads all of the markup too. Every element needs a closing tag here, unless it can't have
+    /// one.
+    pub fn read_markup(&self, source: &[u8]) -> Result<(Component, Markup), Malformed> {
+        let builder = Builder::new(source.len());
+        let walk = self.walk(source, false, Some(builder))?;
+        let builder = walk.builder.unwrap_or_else(|| Builder::new(source.len()));
+        Ok((walk.component, builder.finish()))
+    }
+
+    fn walk<'a>(
+        &'a self,
+        source: &'a [u8],
+        reads_classes: bool,
+        builder: Option<Builder>,
+    ) -> Result<Walk<'a>, Malformed> {
         let mut walk = Walk {
             framework: self.framework,
             run: Run {
@@ -91,9 +107,10 @@ impl ComponentReader {
             has_closed_interpolation: true,
             reads_classes,
             component: Component::default(),
+            builder,
         };
         walk.run()?;
-        Ok(walk.component)
+        Ok(walk)
     }
 }
 
@@ -113,6 +130,8 @@ struct Walk<'a> {
     has_closed_interpolation: bool,
     reads_classes: bool,
     component: Component,
+    /// Collects the whole tree, if it is wanted.
+    builder: Option<Builder>,
 }
 
 impl<'a> Walk<'a> {
@@ -141,15 +160,18 @@ impl<'a> Walk<'a> {
             reason,
         };
         match self.run.byte(start + 1) {
-            Some(b'!') if self.run.at(start, "<!--") => self
-                .run
-                .find(start + 4, b"-->")
-                .map(|end| end + 3)
-                .ok_or(unclosed("this comment is never closed")),
-            Some(b'!' | b'?') => Ok(self
-                .run
-                .find(start, b">")
-                .map_or(self.source.len(), |end| end + 1)),
+            Some(b'!') if self.run.at(start, "<!--") => {
+                let end = self.run.find(start + 4, b"-->");
+                let end = end.ok_or(unclosed("this comment is never closed"))? + 3;
+                self.leaf(NodeKind::Comment, start, end);
+                Ok(end)
+            }
+            Some(b'!' | b'?') => {
+                let end = self.run.find(start, b">");
+                let end = end.map_or(self.source.len(), |end| end + 1);
+                self.leaf(NodeKind::Declaration, start, end);
+                Ok(end)
+            }
             Some(b'/') if self.starts_name(start + 2) => {
                 let name = self.name(start + 2);
                 let end = self
@@ -157,12 +179,20 @@ impl<'a> Walk<'a> {
                     .find(start, b">")
                     .ok_or(unclosed("this tag has no `>`"))?;
                 if !self.is_void(name) {
-                    self.close(start, name, false)?;
+                    self.close(start, end + 1, name, false)?;
+                } else if self.builder.is_some() {
+                    return Err(unclosed("this closes nothing"));
                 }
                 Ok(end + 1)
             }
             _ if self.starts_name(start + 1) => self.element(start),
             _ => Ok(start + 1),
+        }
+    }
+
+    fn leaf(&mut self, kind: NodeKind, start: usize, end: usize) {
+        if let Some(builder) = &mut self.builder {
+            builder.leaf(kind, start, end);
         }
     }
 
@@ -191,6 +221,7 @@ impl<'a> Walk<'a> {
             after_name,
             has_expressions,
             self.reads_classes,
+            self.builder.is_some(),
         )
         .ok_or(Malformed {
             offset: start,
@@ -206,10 +237,15 @@ impl<'a> Walk<'a> {
             self.component.classes.extend(classes);
         }
         self.component.has_external_markup |= is_root && tag.has_source && name != b"script";
-        if tag.is_closed || self.is_void(name) {
+        let is_void = self.is_void(name);
+        let is_raw = self.is_raw(name, &tag, is_root);
+        if let Some(builder) = &mut self.builder {
+            builder.element(start, start + 1..after_name, tag.clone(), is_void);
+        }
+        if tag.is_closed || is_void {
             return Ok(tag.end);
         }
-        if !self.is_raw(name, &tag, is_root) {
+        if !is_raw {
             self.open.push(Open {
                 name,
                 is_block: false,
@@ -221,6 +257,9 @@ impl<'a> Walk<'a> {
             offset: start,
             reason: "this element is never closed",
         })?;
+        if let Some(builder) = &mut self.builder {
+            builder.raw(end, after);
+        }
         if self.reads_classes && is_root && name == b"style" {
             self.component.styles.push(tag.end..end);
         }
@@ -281,10 +320,25 @@ impl<'a> Walk<'a> {
         })
     }
 
-    fn close(&mut self, start: usize, name: &[u8], is_block: bool) -> Result<(), Malformed> {
+    fn close(
+        &mut self,
+        start: usize,
+        end: usize,
+        name: &[u8],
+        is_block: bool,
+    ) -> Result<(), Malformed> {
         while let Some(open) = self.open.pop() {
             if open.is_block == is_block && open.name.eq_ignore_ascii_case(name) {
+                if let Some(builder) = &mut self.builder {
+                    builder.close(start, end);
+                }
                 return Ok(());
+            }
+            if self.builder.is_some() {
+                return Err(Malformed {
+                    offset: open.start,
+                    reason: "this has no closing tag",
+                });
             }
         }
         Err(Malformed {
@@ -304,19 +358,57 @@ impl<'a> Walk<'a> {
                 reason: "this block has no `}`",
             })?;
             let name = self.source[inner + 1..end].trim_ascii();
-            self.close(start, name, true)?;
+            self.close(start, end + 1, name, true)?;
             return Ok(end + 1);
         }
-        if self.run.byte(inner) == Some(b'#') {
-            let rest = &self.source[inner + 1..];
-            let length = rest.iter().take_while(|byte| byte.is_ascii_alphabetic());
+        let mark = self.run.byte(inner);
+        let name = self.word(inner + 1);
+        if mark == Some(b'#') {
             self.open.push(Open {
-                name: &rest[..length.count()],
+                name: &self.source[name.clone()],
                 is_block: true,
                 start,
             });
         }
-        Ok(self.run.interpolation_end(inner, 1))
+        let end = self.run.interpolation_end(inner, 1);
+        if self.builder.is_some() && self.source.get(end - 1) != Some(&b'}') {
+            return Err(Malformed {
+                offset: start,
+                reason: "this has no `}`",
+            });
+        }
+        let name = match mark {
+            Some(b'#' | b'@') => name,
+            Some(b':') => self.branch_name(name),
+            _ => start + 1..start + 1,
+        };
+        if let Some(builder) = &mut self.builder {
+            match mark {
+                Some(b'#') => builder.block(start, name, end),
+                Some(b':') => builder.branch(start, name, end)?,
+                _ => builder.braced(name, 1, start, end),
+            }
+        }
+        Ok(end)
+    }
+
+    /// The letters from `start` on.
+    fn word(&self, start: usize) -> Range<usize> {
+        let rest = self.source.get(start..).unwrap_or_default();
+        let length = rest.iter().take_while(|byte| byte.is_ascii_alphabetic());
+        start..start + length.count()
+    }
+
+    /// The name of a branch, which is two words for `{:else if a}`.
+    fn branch_name(&self, first: Range<usize>) -> Range<usize> {
+        let rest = &self.source[first.end..];
+        let space = rest.iter().take_while(|byte| byte.is_ascii_whitespace());
+        let second = self.word(first.end + space.count());
+        if &self.source[first.clone()] == b"else" && &self.source[second.clone()] == b"if" {
+            first.start..second.end
+        } else {
+            first
+        }
     }
 
     fn interpolation(&mut self, start: usize) -> usize {
@@ -325,6 +417,9 @@ impl<'a> Walk<'a> {
         }
         let end = self.run.find(start + 2, b"}}");
         self.has_closed_interpolation = end.is_some();
+        if let (Some(end), Some(builder)) = (end, &mut self.builder) {
+            builder.braced(start..start, 2, start, end + 2);
+        }
         end.map_or(start + 1, |end| end + 2)
     }
 }
