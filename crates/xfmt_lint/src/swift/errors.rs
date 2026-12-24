@@ -129,7 +129,7 @@ impl Check<'_> {
         };
         let owner = self.tree.parent(body);
         match (self.tree.kind(body), owner) {
-            (Node::Closure, Some(call)) => self.starts_task(call),
+            (Node::Closure, Some(call)) => self.starts_task(call) && self.is_unused_call(call),
             (Node::CodeBlock, Some(owner)) => match self.tree.kind(owner) {
                 Node::FunctionDecl => !self.returns_value(owner),
                 Node::InitDecl | Node::DeinitDecl | Node::DeferStmt | Node::GuardStmt => true,
@@ -140,6 +140,24 @@ impl Check<'_> {
             },
             _ => false,
         }
+    }
+
+    /// Whether a call is a statement of its own, and not the value that a function returns.
+    fn is_unused_call(&self, call: Id) -> bool {
+        let Some(item) = self.tree.parent(call) else {
+            return false;
+        };
+        if !self.tree.is(item, Node::CodeBlockItem) {
+            return false;
+        }
+        let list = self.tree.parent(item);
+        let is_alone = list.is_some_and(|list| self.tree.nodes(list).nth(1).is_none());
+        let body = list.and_then(|list| self.tree.parent(list));
+        let owner = body.and_then(|body| self.tree.parent(body));
+        !(is_alone
+            && owner.is_some_and(|owner| {
+                self.tree.is(owner, Node::FunctionDecl) && self.returns_value(owner)
+            }))
     }
 
     fn returns_value(&self, function: Id) -> bool {

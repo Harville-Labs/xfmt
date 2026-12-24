@@ -67,6 +67,7 @@ fn dropped_errors_are_reported() {
             "do {\ntry g()\n} catch {}",
             "do {\ntry g()\n} catch let error {}",
             "try? save(a)\nh()",
+            "Task {\ntry? save(a)\n}",
             "if a {\ntry? save(a)\n}",
             "Task {\ntry await g()\n}\nh()",
             "Task {\nlet a = try await g()\nh(a)\n}",
@@ -84,13 +85,22 @@ fn dropped_errors_are_reported() {
             "try? FileManager.default.removeItem(at: a)",
             "try? move(a, b)\nthrow error",
             "let b = a.map { try? load($0) }",
+            "let b = Task { try? load(a) }",
+            "return await Task.detached {\ntry? load(a)\n}.value",
             "Task {\ndo {\ntry await g()\n} catch let error {\nh(error)\n}\n}",
             "Task {\ntry await Task.sleep(for: .seconds(1))\nh()\n}",
             "let task = Task {\ntry await g()\n}",
             "Task {\nlet a = try? await g()\nh(a)\n}",
         ],
     );
-    assert_silent(FILE, rule, &["func a() -> Int? {\n  try? load()\n}\n"]);
+    assert_silent(
+        FILE,
+        rule,
+        &[
+            "func a() -> Int? {\n  try? load()\n}\n",
+            "func a() -> Task<Int?, Never> {\n  Task { try? load() }\n}\n",
+        ],
+    );
 }
 
 #[test]
