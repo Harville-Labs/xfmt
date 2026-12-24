@@ -59,6 +59,10 @@ function children(fragment, space, names) {
 }
 
 function attribute(node, element) {
+  if (node.type === "StyleDirective" && node.value === true) {
+    const expression = { type: "Identifier", name: node.name };
+    return code({ ...node, value: { type: "ExpressionTag", expression } });
+  }
   if (!Array.isArray(node.value)) {
     return code(node);
   }
