@@ -11,11 +11,12 @@ use super::{
     checks::{self, CheckSettings},
     design::Design,
     hints::{self, Hints},
+    layers::{LayerSettings, Layers},
     mistake::Mistake,
     paths::{Changes, Override, PathSettings},
     version,
 };
-use crate::{check::Check, endings::Ending};
+use crate::endings::Ending;
 
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
@@ -44,6 +45,12 @@ struct Settings {
     overrides: Vec<OverrideSettings>,
     #[serde(default, rename = "check")]
     checks: Vec<CheckSettings>,
+    #[serde(default, rename = "layer")]
+    layers: Vec<LayerSettings>,
+    #[serde(default)]
+    no_import_cycles: bool,
+    #[serde(default)]
+    no_weakened_checks: bool,
 }
 
 #[derive(Deserialize, Default)]
@@ -113,14 +120,20 @@ pub(crate) fn parse(text: &str) -> Result<Config, Mistake> {
         })
         .collect::<Result<_, Mistake>>()?;
     let exclude = globs(&settings.exclude)?;
+    let names = settings.checks.iter().map(|check| &check.name);
+    checks::check_names(names.chain(settings.layers.iter().map(|layer| &layer.name)))?;
     let mut checks = checks::read(text, &settings.checks)?;
+    let mut layers = Layers::read(text, &settings.layers, settings.no_import_cycles)?;
     let mut allowances = Vec::new();
     for allow in &settings.allow {
         let name = allow.rule.get_ref();
         let rule = Rule::from_name(name);
         let check = checks.iter().position(|check| check.name == *name);
-        if rule.is_none() && check.is_none() {
-            return Err(Mistake::at(&allow.rule, unknown_rule(name, &checks)));
+        let layer = layers.notes.iter().position(|layer| layer.name == *name);
+        if rule.is_none() && check.is_none() && layer.is_none() {
+            let names = checks.iter().map(|check| &*check.name);
+            let names = names.chain(layers.notes.iter().map(|layer| &*layer.name));
+            return Err(Mistake::at(&allow.rule, unknown_rule(name, names)));
         }
         if allow.reason.get_ref().trim().is_empty() {
             let message = format!("The exception for `{name}` needs a reason.");
@@ -133,15 +146,19 @@ pub(crate) fn parse(text: &str) -> Result<Config, Mistake> {
         let paths = globs(allow.paths.get_ref())?;
         if let Some(check) = check.and_then(|check| checks.get_mut(check)) {
             check.allowed.push(paths);
+        } else if let Some(layer) = layer.and_then(|layer| layers.notes.get_mut(layer)) {
+            layer.allowed.push(paths);
         } else if let Some(rule) = rule {
             allowances.push(Allowance { rule, paths });
         }
     }
     Ok(Config {
         keeps_safety_comments: settings.safety_comments,
+        guards_checks: settings.no_weakened_checks,
         line_endings: settings.line_endings,
         hints: Hints::read(text, &settings.used_elsewhere, &settings.provided_packages)?,
         design: settings.design.read()?,
+        layers,
         defaults,
         overrides,
         exclude: Some(exclude),
@@ -201,11 +218,9 @@ pub(super) fn globs(patterns: &[Spanned<String>]) -> Result<Gitignore, Mistake> 
     })
 }
 
-fn unknown_rule(name: &str, checks: &[Check]) -> String {
+fn unknown_rule<'a>(name: &str, own: impl Iterator<Item = &'a str>) -> String {
     let rules = Rule::ALL.iter().map(|rule| rule.name());
-    let names: BTreeSet<_> = rules
-        .chain(checks.iter().map(|check| &*check.name))
-        .collect();
+    let names: BTreeSet<_> = rules.chain(own).collect();
     let names: Vec<_> = names.into_iter().collect();
     format!(
         "There is no rule called `{name}`. The rules are {}.",

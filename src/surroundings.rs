@@ -16,7 +16,7 @@ use xfmt_lint::{Summary, file_stems, names_in};
 use xfmt_repo::{Cache, Known, Search, Surroundings, Work, in_parallel};
 use xfmt_syntax::{LANGUAGES, Scanner};
 
-use crate::{authored, file::Worker, needles::Needles};
+use crate::{authored, config::Config, file::Worker, needles::Needles};
 
 const LARGEST_TEXT: u64 = 2_000_000;
 /// Lists of packages that a tool writes. They name everything, and use nothing.
@@ -64,14 +64,19 @@ pub(crate) fn add_unread(files: Vec<(PathBuf, usize)>, known: &mut Vec<Known>) {
 }
 
 /// Reads the files that the imports of a run on a part of a repository lead to.
-pub(crate) fn read_imported(root: &Path, known: &mut Vec<Known>, surroundings: &Surroundings) {
+pub(crate) fn read_imported(
+    config: &Config,
+    root: &Path,
+    known: &mut Vec<Known>,
+    surroundings: &Surroundings,
+) {
     loop {
         let missing = xfmt_repo::unread(known, surroundings);
         if missing.is_empty() {
             return;
         }
         let read = in_parallel(missing.len(), Work::Reads, |range| {
-            let mut worker = Worker::default();
+            let mut worker = Worker::of_project(config);
             let sum_up = |&file: &usize| {
                 let Known { path, summary, .. } = &known[file];
                 let mut languages = LANGUAGES.iter();

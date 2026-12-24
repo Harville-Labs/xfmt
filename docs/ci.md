@@ -59,6 +59,21 @@ The first job runs every check except `types`, so it needs no Python, and a chec
 
 Errors with [one cause](custom-checks.md#one-finding-for-one-cause) are one finding here too. To mark every place in the pull request, add `--no-groups` to `args`.
 
+### Weaker checks
+
+[`no-weakened-checks`](configuration.md#notice-weaker-checks) compares a pull request with the branch that it goes into, so the job needs the history:
+
+```yaml
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: Harville-Labs/xfmt@v0.3.0
+        with:
+          args: --base origin/main
+```
+
+Without the history, xfmt says that it compared nothing and passes. With `--base`, that is an error, and removing the setting is reported too. After a push to `main` there is nothing to compare. In GitLab, set `GIT_DEPTH: 0`.
+
 ## GitLab CI
 
 ```yaml
@@ -108,6 +123,8 @@ The full run in CI compares all files [with each other](rules.md#across-files). 
 - **`dead-code` and `unused-file`.** Whether anything uses a function takes all files to tell.
 - **Copies of code in files that the commit doesn't touch.** The hook compares only the files of the commit.
 - **Commands of [custom checks](custom-checks.md#where-checks-run) without `paths`.** The hook runs only those whose `paths` match a file of the commit.
+- **Layers of files that the commit doesn't touch.** The hook checks the [layers](configuration.md#keep-layers-apart) of the files in the commit, and reads what they import to follow the chains. If you add a forbidden import to a helper, the hook passes unless the helper is in the layer itself, and CI reports the files that reach it.
+- **[Weaker checks](#weaker-checks).** The reason for one is in the commit message, which doesn't exist yet when the hook runs.
 - **What a commit breaks elsewhere.** If you delete a function that an untouched file imports, the hook passes, and CI reports `missing-export` in the file that imports it.
 
 Give `xfmt --check` the root of the repository in CI, not a list of changed files.

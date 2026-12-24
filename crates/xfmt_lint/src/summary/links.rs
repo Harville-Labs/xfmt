@@ -11,8 +11,20 @@ pub struct Link {
     pub kind: LinkKind,
     /// Whether the code is ready for the module to be missing, or only a type checker reads it.
     pub is_optional: bool,
+    pub moment: Moment,
     from: (u32, u32),
     wanted: (u32, u32),
+}
+
+/// When the code of an imported module runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Moment {
+    /// While the file that imports it starts.
+    Start,
+    /// When a function asks for it.
+    Later,
+    /// Never, because only a type checker reads the import.
+    Never,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -113,6 +125,7 @@ impl Links {
         kind: LinkKind,
         from: impl IntoIterator<Item = char>,
         is_optional: bool,
+        moment: Moment,
     ) {
         let start = narrow(self.text.len());
         self.text.extend(from);
@@ -121,6 +134,7 @@ impl Links {
             spot,
             kind,
             is_optional,
+            moment,
             from: (start, narrow(self.text.len())),
             wanted: (wanted, wanted),
         });

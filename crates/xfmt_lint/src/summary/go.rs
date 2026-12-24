@@ -61,6 +61,22 @@ pub(super) fn read(script: Script, tokens: &[Token], names: &Names, summary: &mu
     }
 }
 
+/// Hands over each import of a Go file, with where its text starts.
+pub(crate) fn each_import(source: &[u8], tokens: &[Token], mut found: impl FnMut(usize, &str)) {
+    let mut is_import = false;
+    for token in tokens {
+        let code = token.code();
+        if token.starts_line() && code == word::IMPORT {
+            is_import = true;
+        } else if matches!(code, word::FUNC | word::TYPE | word::VAR | word::CONST) {
+            return;
+        } else if is_import && code.is_string() {
+            let text = String::from_utf8_lossy(token.text(source));
+            found(token.start(), text.trim_matches(['"', '`']));
+        }
+    }
+}
+
 fn is_internal(path: &Path) -> bool {
     path.iter().any(|part| part == "internal")
 }

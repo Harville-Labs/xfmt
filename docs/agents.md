@@ -25,6 +25,8 @@ Exceptions live in one file, [`xfmt.toml`](configuration.md), and each has a rea
 /xfmt.toml @your-name
 ```
 
+Turn on [`no-weakened-checks`](configuration.md#notice-weaker-checks) too. It reports a pull request that deletes or skips a test, takes checks out of one, or loosens a setting, unless a commit says why.
+
 ## Turn your own rules into checks
 
 A rule in `AGENTS.md` can be forgotten too. Ask your agent to turn the ones that fit into [custom checks](custom-checks.md#turn-written-rules-into-checks), and review the change to `xfmt.toml`.

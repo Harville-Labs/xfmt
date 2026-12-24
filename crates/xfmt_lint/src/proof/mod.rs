@@ -24,7 +24,7 @@ use crate::{
     Finding, Message, Rule,
     code::{Code, word},
     place::Place,
-    token::{Token, Tokens},
+    token::{Token, Tokens, close_within},
 };
 
 const LONGEST_CALL: usize = 4096;
@@ -122,20 +122,7 @@ impl<'a> Reader<'a> {
     }
 
     fn close_within(&self, open: usize, most: usize) -> Option<usize> {
-        let mut depth = 0usize;
-        let end = self.tokens.len().min(open.saturating_add(most));
-        for index in open..end {
-            let code = self.code(index);
-            if code.opens() {
-                depth += 1;
-            } else if code.closes() {
-                depth = depth.checked_sub(1)?;
-                if depth == 0 {
-                    return Some(index);
-                }
-            }
-        }
-        None
+        close_within(self.tokens, open, most)
     }
 
     /// Splits tokens at the commas that are not inside brackets.

@@ -146,6 +146,8 @@ rules! {
     DeadCode "dead-code"
     UnusedFile "unused-file"
     StaleSetting "stale-setting"
+    ImportCycle "import-cycle"
+    WeakenedCheck "weakened-check"
     RestyledComponent "restyled-component"
     UnknownClass "unknown-class"
     DynamicClass "dynamic-class"

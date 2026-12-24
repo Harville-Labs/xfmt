@@ -596,8 +596,10 @@ dependencies = [
 name = "xfmt_repo"
 version = "0.3.0"
 dependencies = [
+ "ignore",
  "memchr",
  "serde_json",
+ "toml",
  "xfmt_lint",
  "xfmt_syntax",
 ]

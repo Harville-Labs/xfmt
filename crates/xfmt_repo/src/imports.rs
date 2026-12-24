@@ -44,7 +44,7 @@ struct Findings<'a> {
 }
 
 #[derive(Clone)]
-enum Destination {
+pub(crate) enum Destination {
     File(usize),
     Folder(String),
     Nothing,
@@ -199,7 +199,7 @@ impl<'a> Imports<'a> {
         }
     }
 
-    fn destination(&self, file: usize, from: &str) -> Destination {
+    pub(crate) fn destination(&self, file: usize, from: &str) -> Destination {
         let path = &self.tree.files[file].path;
         if is_python(path) {
             self.modules.follow(path, from).into()
@@ -345,7 +345,7 @@ impl<'a> Imports<'a> {
             || (links.exports.is_empty() && is_untyped())
     }
 
-    fn expected_path(&self, file: usize, from: &str, is_python: bool) -> String {
+    pub(crate) fn expected_path(&self, file: usize, from: &str, is_python: bool) -> String {
         let folder = parent(&self.tree.files[file].path);
         if !is_python {
             let aliased = self

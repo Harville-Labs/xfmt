@@ -1,4 +1,5 @@
 mod banned;
+mod cases;
 mod code;
 mod comment;
 mod compiler;
@@ -35,6 +36,7 @@ mod test_module;
 mod text;
 mod token;
 
+pub use cases::{Case, Cases, holds_tests};
 pub use custom::{Forbidden, Place};
 pub use fix::{Edit, Fix, apply};
 pub use limits::Limits;
@@ -43,7 +45,8 @@ pub use rule::Rule;
 pub use safety::allow_safety_comments;
 pub use summary::{
     Address, Callable, Definition, Dropped, Function, Holder, Kind as DefinitionKind, Link,
-    LinkKind, Links, Results, Spot, Summary, Terraform, Wanted, file_stems, name_hash, names_in,
+    LinkKind, Links, Moment, Results, Spot, Summary, Terraform, Wanted, file_stems, name_hash,
+    names_in,
 };
 
 use std::{borrow::Cow, path::Path};
@@ -122,6 +125,11 @@ impl Linter {
         findings: &mut Vec<Finding>,
     ) {
         self.lint_read(path, syntax, source, spans, None, findings);
+    }
+
+    /// Notes in each summary what a Go or Rust file imports too.
+    pub fn read_imports(&mut self, is_wanted: bool) {
+        self.summarizer.reads_imports = is_wanted;
     }
 
     /// Lints a source that a formatter may have read as Go already.
