@@ -14,17 +14,17 @@ Every rule is on, and each finding says how to fix the code. To turn a rule off 
 | `nesting` | All code languages | More than four levels of nested blocks |
 | `function-length` | All code languages but shell and Lua | A function with more than 100 lines of code. Tests, and the parts of a list, a call or markup, don't count. |
 | `parameter-count` | All code languages but shell and Lua | A function with more than seven parameters |
-| `swallowed-error` | Python, TypeScript, C++, Go, Java, Kotlin, C# | An error that is caught and dropped. In Python, Java, Kotlin and C#, also any error in a longer `try` that is replaced by an empty value such as `None` or `[]`, with no log and no comment |
-| `hidden-failure` | Python, TypeScript, Java, Kotlin, C# | Any error that is logged as an error and then replaced by an empty value such as `[]`, so that the caller takes a failure for an answer. `None` or `null` counts when the function also returns it for another reason. A comment that explains it, or a name such as `safe_load`, keeps it silent |
+| `swallowed-error` | Python, TypeScript, C++, Go, Java, Kotlin, C#, Swift | An error that is caught and dropped. In Python, Java, Kotlin and C#, also any error in a longer `try` that is replaced by an empty value such as `None` or `[]`, with no log and no comment. In Swift, also `try? save()` on a line of its own, unless it cleans up, and a `Task` whose error nobody can see |
+| `hidden-failure` | Python, TypeScript, Java, Kotlin, C#, Swift | Any error that is logged as an error and then replaced by an empty value such as `[]`, so that the caller takes a failure for an answer. `None` or `null` counts when the function also returns it for another reason. A comment that explains it, or a name such as `safe_load`, keeps it silent |
 | `broad-catch` | Python | `except:` without the name of an error |
-| `placeholder` | TypeScript, Rust, C++, Go, Java, Kotlin, C# | `todo!()`, or an error that says "not implemented" |
-| `debug` | Python, TypeScript, Rust, Go | `breakpoint()`, `console.log`, `debugger`, `dbg!` or `println(...)` in Go |
-| `skipped-test` | Python, TypeScript, Rust, Go | A test that is always skipped, `t.Skip()` without a reason in Go, or `it.only` |
-| `empty-test` | Python, TypeScript | A test that can't fail: it does nothing, only prints its result, only checks in a `catch` that may never run, or doesn't await its `expect(...).rejects` |
-| `missing-assertion` | Python, TypeScript, Rust, Go | A test that runs code and checks nothing about it. A test that calls a helper which may check is left alone, and so is one whose name or comment says that it only has to finish, such as `exports_without_error` |
-| `constant-assertion` | Python, TypeScript, Rust, C++ | An assertion that is always true, such as `assert True`, `expect(1).toBe(1)` or `len(a) >= 0` |
+| `placeholder` | TypeScript, Rust, C++, Go, Java, Kotlin, C#, Swift | `todo!()`, or an error that says "not implemented" |
+| `debug` | Python, TypeScript, Rust, Go, Swift | `breakpoint()`, `console.log`, `debugger`, `dbg!`, `println(...)` in Go, or `debugPrint(...)` and `dump(...)` in Swift |
+| `skipped-test` | Python, TypeScript, Rust, Go, Swift | A test that is always skipped, `t.Skip()` without a reason in Go, `.disabled()` or `throw XCTSkip()` without one in Swift, or `it.only` |
+| `empty-test` | Python, TypeScript, Swift | A test that can't fail: it does nothing, only prints its result, only checks in a `catch` that may never run, or doesn't await its `expect(...).rejects` |
+| `missing-assertion` | Python, TypeScript, Rust, Go, Swift | A test that runs code and checks nothing about it. A test that calls a helper which may check is left alone, and so is one whose name or comment says that it only has to finish, such as `exports_without_error` |
+| `constant-assertion` | Python, TypeScript, Rust, C++, Swift | An assertion that is always true, such as `assert True`, `expect(1).toBe(1)` or `len(a) >= 0` |
 | `untyped-escape` | TypeScript | `any`, or `as unknown as` |
-| `scattered-environment` | Python, TypeScript, Rust, Go | An environment variable that is read outside a config or settings module |
+| `scattered-environment` | Python, TypeScript, Rust, Go, Swift | An environment variable that is read outside a config or settings module |
 | `merge-conflict` | All | Markers that a merge left behind |
 
 ## Security
@@ -53,7 +53,7 @@ These rules compare the files of a repository with each other.
 | `missing-module` | Python, TypeScript | An import of a file in the project that isn't there | Yes |
 | `missing-export` | Python, TypeScript | An import of a name that the other file doesn't have | Yes |
 | `undeclared-package` | Python, TypeScript | An import of a package that isn't in `package.json`, or in `pyproject.toml` or `requirements.txt` | Yes |
-| `dead-code` | Python, TypeScript, Go | A function, class, type or constant that nothing in the repository uses | No |
+| `dead-code` | Python, TypeScript, Go, Rust | A function, class, type or constant that nothing in the repository uses, and a field of a Go struct that nothing in its package reads | No |
 | `unused-file` | TypeScript, Svelte, Vue | A module or component that nothing imports | No |
 | `stale-setting` | `xfmt.toml` | An entry in [`used-elsewhere` or `provided-packages`](configuration.md#what-xfmt-cant-see) that matches nothing any more, a folder in a [layer](configuration.md#keep-layers-apart) that isn't there, or a [custom check](custom-checks.md) whose `paths` match no file | No |
 | `import-cycle` | Python, TypeScript, Svelte, Vue | Files that import each other in a circle, if [`no-import-cycles`](configuration.md#import-cycles) is set | Yes, among the named files and those that they import |
@@ -64,7 +64,7 @@ Each of them leaves alone what it can't be sure of.
 - **`copied-code`** needs at least three statements or 40 words and symbols, and 60 for a method. It skips tests, constructors, generated code, and folders such as `examples` and `testdata`. It doesn't find a copy with a changed line, or copied code that isn't a whole function.
 - **`missing-module` and `missing-export`** skip files that Git ignores or that have a generated name, because a build may make them. In Python, they also skip an import inside `try`.
 - **`undeclared-package`** knows workspaces, path aliases, `@types`, the packages that a lock file of Python lists, and import names that differ from the package, such as `yaml`. It reads only what is in the repository, so it can't tell a real package from an invented one with the same declaration.
-- **`dead-code`** counts a name as used if any other code, template or configuration mentions it. Mentions in Markdown, CSS and SQL don't count. It skips the public names of a library, entry points such as `[project.scripts]`, and what a framework calls by its name or decorator. In Go, it covers only `main` and `internal` packages. A folder without `.git` or `xfmt.toml` may be part of something larger, so only private names count there.
+- **`dead-code`** counts a name as used if any other code, template or configuration mentions it. Mentions in Markdown, CSS and SQL don't count. It skips the public names of a library, entry points such as `[project.scripts]`, and what a framework calls by its name or decorator. In Go, it covers only `main` and `internal` packages, and fields in lower case. It skips a field with a tag, and a struct that is converted, filled by the order of its fields, or in a package with cgo, `unsafe` or assembly. A field that only gets values counts if the struct is always behind a pointer and nothing compares or prints it whole. In Rust, it covers the `pub` items that the compiler can't judge, in crates with `publish = false`. A folder without `.git` or `xfmt.toml` may be part of something larger, so only private names count there.
 
 ## Files that build and deploy
 
@@ -100,27 +100,29 @@ Terraform reads all `.tf` files of a folder together, so xfmt does too, even if 
 | Rule | Languages | What it reports |
 |---|---|---|
 | `unused-import` ✓ | Python, TypeScript | An import that nothing uses |
-| `unsorted-imports` ✓ | Python, TypeScript | Imports out of order |
+| `unsorted-imports` ✓ | Python, TypeScript, Swift | Imports out of order. In Swift, [the order of swift-format](swift-differences.md#imports) |
 | `unused-variable` ✓ | Python, TypeScript, shell | A name that nothing reads, unless it starts with `_` |
 | `unreachable` | Python, TypeScript, C, C++, Go, shell | Code after a `return`, `raise`, `break` and the like |
-| `duplicate-case` | Python, TypeScript, Rust, C, C++, Go, shell | A condition or a `case` that an earlier branch already has |
-| `same-operands` | Python, TypeScript, Rust, C, C++, Go | `a and a`, or `a.b == a.b` |
-| `identical-branches` | Rust, C, C++, Go | An `if` and its `else` that do the same |
+| `duplicate-case` | Python, TypeScript, Rust, C, C++, Go, shell, Swift | A condition or a `case` that an earlier branch already has |
+| `same-operands` | Python, TypeScript, Rust, C, C++, Go, Swift | `a and a`, or `a.b == a.b` |
+| `identical-branches` | Rust, C, C++, Go, Swift | An `if` and its `else` that do the same |
 | `single-iteration` | Rust, C, C++, Go | A loop that always stops in its first round |
 | `duplicate-key` | Python, YAML, TOML, JSON, CSS | A key set twice in one place, a TOML table defined twice, or a CSS property set twice without being a fallback |
 | `useless-expression` | Python, TypeScript, Go | A line that does nothing, such as `a == b` or `expect(a).toBeNull;`. In Go, a function of the standard library whose result is dropped, such as `strings.TrimSpace(name)` |
 | `useless-catch` | Python, TypeScript | An `except` or `catch` that only raises the error again |
 | `missing-raise` | Python, TypeScript | `ValueError("...")` or `new Error("...")` on its own |
 | `missing-interpolation` | Python, TypeScript | `"no {name}"` in an error or a log line, without the `f` or the backticks |
-| `nan-comparison` | Python, TypeScript, Go | A comparison with NaN, which is never equal to anything |
+| `nan-comparison` | Python, TypeScript, Go, Swift | A comparison with NaN, which is never equal to anything |
 | `blocking-sleep` | Python, Rust | A `sleep` that blocks the thread in `async` code |
-| `needless-bool` | TypeScript, Rust, C, C++, Go | `true` and `false` chosen by a condition that could be used itself |
-| `collapsible-if` | TypeScript, Rust, C, C++ | An `if` in an `if` or `else` that could be one |
-| `empty-block` | TypeScript, C, C++, Go, CSS | An `if` with nothing in it, or with a `;` right after its condition. In CSS, a rule, `@media`, `@supports` or `@container` with nothing in it |
+| `needless-bool` | TypeScript, Rust, C, C++, Go, Swift | `true` and `false` chosen by a condition that could be used itself |
+| `collapsible-if` | TypeScript, Rust, C, C++, Swift | An `if` in an `if` or `else` that could be one |
+| `empty-block` | TypeScript, C, C++, Go, CSS, Swift | An `if` with nothing in it, or with a `;` right after its condition. In CSS, a rule, `@media`, `@supports` or `@container` with nothing in it |
 | `self-assignment` | Python, Go | `a = a` |
 | `format-arguments` | Python, Go, shell | A text with more or fewer placeholders than values. In shell, a value inside the format of `printf`. |
 | `strip-characters` | Python, Go | `a.lstrip("data:")` or `strings.TrimLeft(a, "data:")`, which removes any of those characters |
 | `empty-format` | Rust, Go | `format!` or `fmt.Sprintf` without placeholders |
+| `unwrap` | Rust, Swift | `unwrap()` outside tests. Locks and fixed text are exempt, and `expect("reason")` is fine. In Swift, `a!`, `try!` or `as!` outside tests and previews, except on values written in the source, as in `URL(string: "https://example.com")!`, on `baseAddress!`, and on cells from `dequeueReusableCell` |
+| `filter-next` | Rust, Swift | `.filter(...).next()` instead of `.find(...)`. In Swift, `.filter { ... }` with `.first`, `.last` or `.isEmpty` instead of `.first(where:)`, `.last(where:)` or `.contains(where:)` |
 | `missing-timeout` | Python, Go | `requests.get(...)` without a `timeout`, `http.Get(...)`, or an `http.Client` without a `Timeout`, which wait forever when the server doesn't answer |
 | `missing-where` | SQL | An `UPDATE` or `DELETE` that changes every row, outside migrations, tests and seeds. `WHERE true` says that it is meant |
 | `assignment-in-condition` | TypeScript, C, C++ | `if (a = b)` |
@@ -166,7 +168,6 @@ Terraform reads all `.tf` files of a folder together, so xfmt does too, even if 
 
 | Rule | What it reports |
 |---|---|
-| `unwrap` | `unwrap()` outside tests. Locks and fixed text are exempt, and `expect("reason")` is fine. |
 | `question-mark` | A `match` that does what `?` does |
 | `lock-across-await` | A lock from `std` that is still held at an `.await` |
 | `missing-truncate` | A file opened to be written that keeps the end of its old content |
@@ -175,8 +176,15 @@ Terraform reads all `.tf` files of a folder together, so xfmt does too, even if 
 | `needless-return` ✓ | `return` at the end of a function |
 | `repeated-field` ✓ | `a: a` in a struct |
 | `bool-comparison` | `a == true` |
-| `filter-next` | `.filter(...).next()` instead of `.find(...)` |
 | `nth-zero` | `.nth(0)` instead of `.next()` |
+
+## Swift
+
+| Rule | What it reports |
+|---|---|
+| `retain-cycle` | `var delegate: SomeDelegate?` in a class without `weak` |
+
+Folders and files with names such as `Tests`, `Mocks`, `Examples` or `Benchmarks` count as tests. The compiler already reports unused variables and code that never runs, so xfmt doesn't.
 
 ## Go
 

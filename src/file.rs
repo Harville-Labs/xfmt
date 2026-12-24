@@ -354,7 +354,7 @@ impl Worker {
             job.syntax,
             &self.source,
             &self.spans,
-            formatter.and_then(Formatter::go_file),
+            formatter.and_then(Formatter::parsed),
             &mut self.findings,
         );
         self.summary = self.linter.take_summary();

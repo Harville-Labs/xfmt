@@ -1,6 +1,7 @@
 //! What the rest of a run has to know about a file once the file itself has been read.
 
 mod bindings;
+mod fields;
 mod fingerprint;
 mod go;
 mod imports;
@@ -9,6 +10,7 @@ mod names;
 mod outline;
 mod python;
 mod results;
+mod rust;
 mod script;
 mod terraform;
 
@@ -22,6 +24,7 @@ use crate::{
     token::{Token, Tokens},
 };
 
+pub use self::fields::{Field, Fields};
 pub(crate) use self::go::each_import;
 pub use self::links::{Definition, Kind, Link, LinkKind, Links, Moment, Wanted};
 pub use self::names::{file_stems, name_hash, names_in};
@@ -102,6 +105,7 @@ pub struct Summary {
     pub imports: Links,
     pub results: Results,
     pub terraform: Terraform,
+    pub fields: Fields,
     /// Whether a script lists its own packages in a comment at its top.
     pub has_own_packages: bool,
 }
@@ -116,6 +120,7 @@ impl Summary {
         self.imports.cut();
         self.results.cut();
         self.terraform.cut();
+        self.fields.cut();
         self
     }
 }
@@ -181,7 +186,12 @@ impl Summarizer {
                 python::Reader::new(script, &tokens.list, &self.names, links).read();
             }
             "Terraform" => terraform::read(script, &mut summary.terraform),
-            "Go" => go::read(script, &tokens.list, &self.names, summary),
+            "Go" => {
+                go::read(script, &tokens.list, &self.names, summary);
+                let fields = &mut summary.fields;
+                fields::Reader::new(script, &tokens.list, &self.names, fields).read();
+            }
+            "Rust" => rust::read(script, &tokens.list, &self.names, links),
             _ => {}
         }
         if self.reads_imports {

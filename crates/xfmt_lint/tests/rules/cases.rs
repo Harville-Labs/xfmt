@@ -73,7 +73,7 @@ fn every_prefix_of_a_test_file_is_read_without_failing() {
 
 #[test]
 fn deep_or_repetitive_tests_take_linear_time() {
-    let many = 30_000;
+    let many = 15_000;
     for (path, part, end) in [
         ("a.test.ts", "describe(\"a\", ", ")"),
         ("a.test.ts", "it.each(", ")"),

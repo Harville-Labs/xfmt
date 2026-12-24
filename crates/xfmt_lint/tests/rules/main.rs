@@ -28,6 +28,7 @@ mod secrets;
 mod security;
 mod shell;
 mod support;
+mod swift;
 mod terraform;
 mod typescript;
 mod typescript_imports;

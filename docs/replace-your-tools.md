@@ -4,7 +4,7 @@ Use one formatter per language. Two will keep undoing each other's layout, so re
 
 | Tool | Replace it? |
 |---|---|
-| Black, `ruff format`, Prettier, Biome's formatter, rustfmt, clang-format, gofmt, yamlfmt, Taplo | Yes, for [the languages that xfmt formats](languages.md) |
+| Black, `ruff format`, Prettier, Biome's formatter, rustfmt, clang-format, gofmt, swift-format, yamlfmt, Taplo | Yes, for [the languages that xfmt formats](languages.md) |
 | yamllint | Yes |
 | Stylelint with its recommended rules | Mostly. See below. |
 | Flake8, `ruff check` with its default rules | Mostly. See below. |
@@ -13,7 +13,7 @@ Use one formatter per language. Two will keep undoing each other's layout, so re
 | ShellCheck | Mostly. [Compare what xfmt finds](rules.md). |
 | Knip, Vulture, deptry, jscpd | Mostly. [Compare what xfmt finds](rules.md#across-files). |
 | ty, mypy, Pyright, `tsc`, Clippy, `go vet`, cargo-deny | No. They know types or dependencies, and xfmt doesn't, but it can [run them for you](custom-checks.md#run-a-command). |
-| SwiftLint, swift-format | No. xfmt doesn't format Swift. It can [run them, and let them repair files](custom-checks.md#repair-files). |
+| SwiftLint, `swift-format lint` | Partly. See below. |
 
 ## Keep the layout you have
 
@@ -27,6 +27,7 @@ xfmt reads no other formatter's settings. To change as few lines as possible, co
 | Biome | `lineWidth`, 80 | `indentWidth`, 2 |
 | rustfmt | `max_width`, 100 | `tab_spaces`, 4 |
 | clang-format | `ColumnLimit`, 80 in most styles | `IndentWidth`, 2 in most styles |
+| swift-format | `lineLength`, 100 | `indentation`, 2 |
 | Taplo | `column_width`, 80 | `indent_string`, two spaces |
 
 Each setting covers the whole repository, apart from Go, which always looks as gofmt writes it. Leave out `indent-width` if your languages differ in the usual way, such as 4 in Python and 2 in TypeScript. If your formatter uses tabs, as Biome does by default, every indented line changes once.
@@ -48,6 +49,18 @@ If your project selects those, keep `ruff check` and drop `ruff format`. If it u
 
 A `# noqa` comment is a finding in xfmt, because it silences a tool instead of fixing the code. If you keep Ruff, move its exceptions to `per-file-ignores`.
 
+## SwiftLint and swift-format
+
+xfmt covers the SwiftLint rules that find crashes, lost errors and dead conditions: `force_unwrapping`, `force_try`, `force_cast`, `weak_delegate`, `unhandled_throwing_task`, `identical_operands`, `duplicate_conditions`, `first_where`, `last_where`, `contains_over_filter_is_empty` and `empty_xctest_method`. It also sorts imports and limits [the length of files and functions](configuration.md). It lacks these:
+
+| Rules | What xfmt doesn't report |
+|---|---|
+| SwiftLint, on by default | Names, large tuples, the length of types, complexity, `for` with a single `if`, unused parameters of closures, `= nil`, Objective-C attributes that say nothing |
+| SwiftLint, opt-in | Most of it, such as `unused_parameter`, `async_without_await`, `empty_count`, `implicitly_unwrapped_optional` and `unowned_variable_capture` |
+| `swift-format lint` | Names, `;`, parentheses around a condition, block comments, `var a = 1, b = 2`, `Array<Int>` instead of `[Int]`, a type that adds a protocol it doesn't own |
+
+If your project selects those, keep SwiftLint as [a check](custom-checks.md#run-a-command) and drop `swift-format`. A `// swiftlint:disable` comment is a finding in xfmt, because it silences a tool instead of fixing the code.
+
 ## yamllint and yamlfmt
 
 xfmt fixes most of what yamllint's default rules report, such as indentation, brackets, blank lines and spaces before comments. It reports duplicate keys, unknown aliases and ambiguous booleans.
@@ -64,7 +77,7 @@ xfmt reports many of the mistakes that golangci-lint finds by default, and some 
 |---|---|
 | `errcheck` | Ignored errors of other modules, apart from [the ones that lose data or crash](rules.md#go), and of methods whose receiver has no clear type |
 | `govet` | What needs types, such as a wrong type for `%d` or a lock copied from another file. `go test` runs the most important of these checks. |
-| `unused` | Struct fields that nothing reads, and functions that nothing calls outside `main` and `internal` packages |
+| `unused` | Struct fields that nothing reads if [xfmt can't be sure](rules.md#across-files), and functions that nothing calls outside `main` and `internal` packages |
 | `staticcheck` | What needs types, such as a function that is deprecated |
 
 `go vet` covers some of these. Run it as [a check](custom-checks.md).

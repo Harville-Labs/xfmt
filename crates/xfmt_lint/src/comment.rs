@@ -40,6 +40,7 @@ const DIRECTIVES: &[&str] = &[
     "yaml-language-server:",
     "swift-tools-version",
     "prettier-ignore",
+    "swift-format-ignore",
     "@vue-ignore",
     "@vitest-environment",
     "@__PURE__",

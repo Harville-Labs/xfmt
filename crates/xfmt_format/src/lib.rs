@@ -10,6 +10,7 @@ mod python;
 mod rows;
 mod rust;
 pub mod shell;
+pub mod swift;
 mod toml;
 mod typescript;
 mod yaml;
@@ -23,6 +24,9 @@ use xfmt_syntax::{Grammar, Scanner, Span, Syntax};
 
 /// The license of gofmt, whose algorithm the Go formatter follows.
 pub const GO_LICENSE: &str = include_str!("go/LICENSE");
+
+/// The license of swift-format, whose layout the Swift formatter follows.
+pub const SWIFT_LICENSE: &str = include_str!("swift/LICENSE");
 
 /// Layout choices that a project, or a comparison with another formatter, makes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -102,9 +106,33 @@ enum Language {
     Python(Box<python::Suite>),
     Rust(Box<rust::File>),
     Shell(Box<shell::Shell>),
+    Swift(Box<swift::Formatter>),
     Toml(Box<toml::Document>),
     TypeScript(Box<typescript::Script>),
     Yaml(Box<yaml::Stream>),
+}
+
+/// The syntax of a file that was read to format it.
+#[derive(Clone, Copy)]
+pub enum Parsed<'a> {
+    Go(&'a go::File),
+    Swift(&'a swift::File),
+}
+
+impl<'a> Parsed<'a> {
+    pub fn go(self) -> Option<&'a go::File> {
+        match self {
+            Self::Go(file) => Some(file),
+            Self::Swift(_) => None,
+        }
+    }
+
+    pub fn swift(self) -> Option<&'a swift::File> {
+        match self {
+            Self::Swift(file) => Some(file),
+            Self::Go(_) => None,
+        }
+    }
 }
 
 /// Formats files in one language, reusing its buffers between them.
@@ -135,6 +163,7 @@ impl Formatter {
             _ if syntax.name == "Dockerfile" => Language::Dockerfile(Box::default()),
             _ if syntax.name == "Go" => Language::Go(Box::default()),
             _ if syntax.name == "Shell" => Language::Shell(Box::default()),
+            _ if syntax.name == "Swift" => Language::Swift(Box::default()),
             _ if syntax.name == "TOML" => Language::Toml(Box::default()),
             _ if syntax.name == "YAML" => Language::Yaml(Box::default()),
             _ => return None,
@@ -148,11 +177,15 @@ impl Formatter {
         })
     }
 
-    /// What the last file that was formatted says, if it was Go and the formatter had nothing to
-    /// sort in it. It belongs to the source, not to what was written.
-    pub fn go_file(&self) -> Option<&go::File> {
+    /// What the last file that was formatted says, if a linter can use it as well. It belongs to
+    /// the source, not to what was written.
+    pub fn parsed(&self) -> Option<Parsed<'_>> {
+        if !self.unix_source.is_empty() {
+            return None;
+        }
         match &self.language {
-            Language::Go(file) => file.source(),
+            Language::Go(file) => file.source().map(Parsed::Go),
+            Language::Swift(file) => Some(Parsed::Swift(file.source())),
             _ => None,
         }
     }
@@ -165,6 +198,7 @@ impl Formatter {
         out: &mut Vec<u8>,
     ) -> Result<(), Unformattable> {
         out.clear();
+        self.unix_source.clear();
         if source.len() > u32::MAX as usize / 2 {
             return Err(Unformattable {
                 offset: 0,
@@ -205,6 +239,7 @@ impl Formatter {
             Language::Python(suite) => suite.format(&self.scanner, source, spans, self.style, out),
             Language::Rust(file) => file.format(source, self.style, out),
             Language::Shell(shell) => shell.format(source, self.style, out),
+            Language::Swift(file) => file.format(source, self.style, out),
             Language::Toml(document) => document.format(source, self.style, out),
             Language::TypeScript(script) => script.format(source, self.style, out),
             Language::Yaml(stream) => stream.format(source, self.style, out),

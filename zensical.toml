@@ -28,6 +28,7 @@ nav = [
     { "TypeScript and JavaScript" = "typescript-differences.md" },
     { "Svelte and Vue" = "component-differences.md" },
     { "Rust" = "rust-differences.md" },
+    { "Swift" = "swift-differences.md" },
     { "C and C++" = "c-differences.md" },
     { "Go" = "go-differences.md" },
     { "Shell" = "shell-differences.md" },

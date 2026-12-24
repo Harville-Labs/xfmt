@@ -24,7 +24,7 @@ from lsp_client import Editor, Text
 BATCH = 100
 MAX_SIZE = 1_000_000
 EXTENSIONS = set("c cc cpp cxx h hh hpp hxx py pyi rs ts tsx mts cts js jsx mjs cjs".split())
-EXTENSIONS |= set("yaml yml toml svelte vue sh bash json jsonc json5 css go".split())
+EXTENSIONS |= set("yaml yml toml svelte vue sh bash json jsonc json5 css go swift".split())
 EXTENSIONS |= set("tf tfvars hcl dockerfile Dockerfile".split())
 WHOLE_MODULE = {"undefined-name", "redefinition", "unused-variable"}
 FINDING = re.compile(r"\./(.+?):(\d+):(\d+) ([a-z0-9-]+): (.*)")

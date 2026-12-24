@@ -7,7 +7,8 @@ use crate::{
 
 use super::{Language, Reader};
 
-const EMPTY: &str = "This test does nothing, so it always passes. Write it, or delete it.";
+pub(crate) const EMPTY: &str =
+    "This test does nothing, so it always passes. Write it, or delete it.";
 pub(crate) const UNCHECKED: &str = "This test runs code and checks nothing about it. Check the result. If it only has to finish, say so in the name, as in `exports_without_error`.";
 const PRINTS: &str =
     "This test prints its result and checks nothing. Compare the result with the value you expect.";

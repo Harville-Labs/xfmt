@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use xfmt_lint::{Definition, DefinitionKind, Rule, Spot, name_hash};
 
 use crate::{
-    Known, Problem, Search, Surroundings, View,
+    Known, Problem, Search, Surroundings, View, cargo,
     conventions::{is_called_by_framework, is_entry, is_settings, is_test},
     hashing::Numbers,
     manifest::Manifests,
@@ -109,7 +109,7 @@ impl<'a> Repository<'a> {
                 for definition in &known.summary.links.unused {
                     let is_for_others = definition.is_public
                         && (self.surroundings.view != View::Repository
-                            || is_entry(&known.path)
+                            || (!is_rust(known) && is_entry(&known.path))
                             || *libraries
                                 .entry(crate::tree::parent(&known.path))
                                 .or_insert_with(|| self.is_library(known)));
@@ -155,6 +155,9 @@ impl<'a> Repository<'a> {
     }
 
     fn is_library(&self, known: &Known) -> bool {
+        if is_rust(known) {
+            return cargo::is_library(self.tree, &known.path);
+        }
         if is_test(&known.path) {
             return false;
         }
@@ -247,6 +250,10 @@ fn affixes(name: &str) -> impl Iterator<Item = u32> {
             .filter(|part| part.len() >= SHORTEST_AFFIX && part.len() < name.len())
             .map(|part| name_hash(part.as_bytes()))
     })
+}
+
+fn is_rust(known: &Known) -> bool {
+    known.summary.language == "Rust"
 }
 
 fn is_component(path: &str) -> bool {
