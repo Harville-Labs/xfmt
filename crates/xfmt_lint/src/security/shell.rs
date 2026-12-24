@@ -41,12 +41,17 @@ impl Scan<'_> {
             return;
         };
         let at = command.start;
+        if self.language == Language::Python {
+            if !self.is_fixed_command(&command) {
+                self.report(Rule::ShellInjection, at, PYTHON);
+            }
+            return;
+        }
         let is_built = self
             .built_text(command)
             .is_some_and(|text| self.runs_open_value(&text));
         if is_built {
             let message = match self.language {
-                Language::Python => PYTHON,
                 Language::TypeScript => NODE,
                 _ => RUST,
             };
@@ -70,14 +75,37 @@ impl Scan<'_> {
             let is_joined = self.source[..value.start].ends_with(b"join(");
             !is_joined && is_command(self.source[(*value).clone()].trim_ascii())
         });
-        !is_helper
-            && values.iter().any(|value| {
-                let text = self.source[(*value).clone()].trim_ascii();
-                let assigned = self
-                    .assigned(command.origin, text)
-                    .map_or(&b""[..], |tokens| &self.source[self.bytes(&tokens)]);
-                self.is_open(value, command.origin) && !is_chosen(text) && !is_chosen(assigned)
-            })
+        !is_helper && self.splices_open_value(command)
+    }
+
+    /// Whether all of a command is written in the code of the file, or made safe there.
+    fn is_fixed_command(&self, command: &Range<usize>) -> bool {
+        if !self.code(command.start).is(b'[') {
+            return self.is_fixed_text(command);
+        }
+        let items = self.arguments(command.start);
+        items.iter().all(|item| self.is_fixed_text(&item.value))
+    }
+
+    fn is_fixed_text(&self, text: &Range<usize>) -> bool {
+        !self.is_open(&self.bytes(text), text.start)
+            || self
+                .built_text(text.clone())
+                .is_some_and(|built| !self.splices_open_value(&built))
+    }
+
+    fn splices_open_value(&self, command: &Built) -> bool {
+        let values = command.pieces.iter().take(MOST_RESOLVED);
+        values.into_iter().any(|piece| {
+            let Piece::Value(value) = piece else {
+                return false;
+            };
+            let text = self.source[value.clone()].trim_ascii();
+            let assigned = self
+                .assigned(command.origin, text)
+                .map_or(&b""[..], |tokens| &self.source[self.bytes(&tokens)]);
+            self.is_open(value, command.origin) && !is_chosen(text) && !is_chosen(assigned)
+        })
     }
 
     fn python_command(&self, index: usize, code: Code) -> Option<Range<usize>> {

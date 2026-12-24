@@ -1,15 +1,33 @@
+use std::ops::Range;
+
 use crate::{
     Rule,
     code::{Code, word},
 };
 
-use super::{Language, Scan};
+use super::{Language, Scan, hash::simplified};
 
 const PYTHON: &str = "`random` is predictable, so an attacker can guess this secret. Use `secrets.token_urlsafe()` or `secrets.choice(...)`.";
 const NODE: &str = "`Math.random` is predictable, so an attacker can guess this secret. Use `crypto.randomUUID()` or `crypto.getRandomValues(...)`.";
 const TEMPORARY: &str = "Another program can create this file first, because its name is only a guess. Use `tempfile.NamedTemporaryFile()`, or a path inside `tempfile.mkdtemp()`.";
 const TEMPORARY_C: &str = "Another program can create this file first, because its name is only a guess. Use `mkstemp`, which also opens the file.";
 const FARTHEST_NAME: usize = 40;
+const FARTHEST_FUNCTION: usize = 1024;
+/// Names that only say so where a program makes the value.
+const MADE: &[&str] = &["nonce", "sessionid", "pincode"];
+const ALPHABETS: &[&[u8]] = &[
+    b"ascii_letters",
+    b"ascii_lowercase",
+    b"ascii_uppercase",
+    b"digits",
+    b"hexdigits",
+    b"letters",
+    b"printable",
+    b"punctuation",
+    b"alphabet",
+    b"chars",
+    b"characters",
+];
 const GENERATORS: &[&[u8]] = &[
     b"choice",
     b"choices",
@@ -46,7 +64,7 @@ impl Scan<'_> {
                 if !self.previous(index).is(b'.')
                     && self.code(index + 1).is(b'.')
                     && GENERATORS.contains(&self.text(index + 2))
-                    && self.fills_secret(index)
+                    && (self.fills_secret(index) || self.makes_secret(index))
                 {
                     self.report(Rule::WeakRandom, index, PYTHON);
                 }
@@ -80,6 +98,65 @@ impl Scan<'_> {
             }
             _ => {}
         }
+    }
+
+    /// Whether a line of Python puts characters or numbers together as a secret.
+    fn makes_secret(&self, index: usize) -> bool {
+        let names = [
+            self.filled(index),
+            self.function_around(index).map(|at| at..at + 1),
+        ];
+        let mut names = names.into_iter().flatten().flatten();
+        names.any(|at| {
+            let name = simplified(self.text(at));
+            names_secret(self.text(at))
+                || MADE.iter().any(|secret| name.ends_with(secret))
+                || (name.ends_with("token") && self.picks_characters(index))
+        })
+    }
+
+    /// Whether a call such as `random.choice(...)` picks letters or digits, not words of a text.
+    fn picks_characters(&self, index: usize) -> bool {
+        let is_number =
+            !self.text(index + 2).starts_with(b"choice") && self.text(index + 2) != b"sample";
+        let pool = self.first_argument(index + 3).map(|pool| {
+            let is_characters =
+                |at: usize| self.code(at).is_string() || ALPHABETS.contains(&self.text(at));
+            let assigned =
+                (pool.len() == 1).then(|| self.assigned(pool.start, self.text(pool.start)));
+            let mut tokens = assigned.flatten().into_iter().flatten().chain(pool);
+            tokens.any(is_characters)
+        });
+        is_number || pool == Some(true)
+    }
+
+    /// The name that a line of Python sets, or the key of a dictionary before the value.
+    pub(super) fn filled(&self, index: usize) -> Option<Range<usize>> {
+        let first = index.saturating_sub(FARTHEST_NAME);
+        let start = (first..=index).rev().find(|&at| {
+            self.tokens[at].starts_line() && self.enclosing(at).is_none_or(|open| open < first)
+        });
+        let start = start.unwrap_or(first);
+        for at in (start..index).rev() {
+            if self.code(at) == Code::STRING && self.code(at + 1).is(b':') {
+                return Some(at..at + 1);
+            }
+        }
+        let equals = (start..index).find(|&at| self.code(at).is(b'='))?;
+        let end = (start..equals)
+            .find(|&at| self.code(at).is_any(b":("))
+            .unwrap_or(equals);
+        (end > start).then(|| end - 1..end)
+    }
+
+    /// The name of the function that a line of Python is in.
+    pub(super) fn function_around(&self, index: usize) -> Option<usize> {
+        let indent = self.line_indent(index);
+        let first = index.saturating_sub(FARTHEST_FUNCTION);
+        let keyword = (first..index)
+            .rev()
+            .find(|&at| self.code(at) == word::DEF && self.line_indent(at) < indent)?;
+        Some(keyword + 1)
     }
 
     /// Whether the statement or property that holds this token names a secret.

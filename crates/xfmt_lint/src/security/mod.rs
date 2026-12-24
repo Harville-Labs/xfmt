@@ -1,5 +1,6 @@
 mod call;
 mod evaluate;
+mod hash;
 mod load;
 mod markup;
 mod pieces;
@@ -43,6 +44,10 @@ struct Scan<'a> {
     source: &'a [u8],
     tokens: &'a [Token],
     findings: &'a mut Vec<Finding>,
+    /// The modules with which the file writes objects too, once a rule has asked.
+    writers: Option<Vec<&'static [u8]>>,
+    /// Whether the file takes names out of `hashlib`, once a rule has asked.
+    imports_hashlib: Option<bool>,
 }
 
 /// Reports calls that hand text to something that runs or trusts it. A test only does so with text
@@ -71,6 +76,8 @@ pub(crate) fn check(
         source,
         tokens,
         findings,
+        writers: None,
+        imports_hashlib: None,
     };
     for (index, token) in tokens.iter().enumerate() {
         let code = token.code();
@@ -92,6 +99,7 @@ impl<'a> Scan<'a> {
         self.check_tls(index, code);
         self.check_markup(index, code);
         self.check_random(index, code);
+        self.check_hash(index, code);
     }
 
     fn code(&self, index: usize) -> Code {

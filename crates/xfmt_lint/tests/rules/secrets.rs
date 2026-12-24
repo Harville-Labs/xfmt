@@ -2,6 +2,7 @@ use crate::support::{assert_fires, assert_only, assert_silent, findings};
 
 const FILE: &str = "predictable-file";
 const RANDOM: &str = "weak-random";
+const HASH: &str = "weak-hash";
 const SECRET: &str = "secret";
 
 #[test]
@@ -35,6 +36,20 @@ fn a_secret_is_not_predictable() {
         "password = \"\".join(secrets.choice(letters) for _ in range(12))\n",
     );
     assert_fires(
+        "a.py",
+        RANDOM,
+        &[
+            "token = random.choice(\"abc\")\n",
+            "def f():\n    token = random.randint(0, 9)\n",
+            "self.token = \"\".join(random.choices(string.ascii_letters, k=9))\n",
+            "chars = string.digits\ntoken = \"\".join(random.choice(chars) for _ in b)\n",
+            "password: str = random.choice(b)\n",
+            "a = {\"api_key\": random.getrandbits(64)}\n",
+            "def make_password(n):\n    return \"\".join(random.choice(b) for _ in range(n))\n",
+            "session_id = random.randint(1, 9)\n",
+        ],
+    );
+    assert_fires(
         "a.ts",
         RANDOM,
         &[
@@ -48,6 +63,9 @@ fn a_secret_is_not_predictable() {
         &[
             "token = random.choice(tokens)\n",
             "salty = random.random()\n",
+            "next_token = random.choice(vocabulary)\n",
+            "def count_tokens():\n    return random.randint(1, 9)\n",
+            "a = {\"token\": b, \"seed\": random.random()}\n",
         ],
     );
     assert_silent("a.ts", RANDOM, &["const x = Math.random();\n"]);
@@ -120,4 +138,41 @@ fn a_private_key_is_reported_when_its_body_is_there() {
     assert_silent("a.rs", SECRET, &[&documented]);
     let header = format!("is_key = text.startswith(\"{}\")\n", edge("BEGIN"));
     assert_silent("a.py", SECRET, &[&header]);
+}
+
+#[test]
+fn a_secret_gets_no_broken_hash() {
+    assert_only(
+        "a.py",
+        HASH,
+        2,
+        "import hashlib\na = hashlib.md5(password.encode()).hexdigest()\n",
+        "import hashlib\na = hashlib.sha256(token.encode()).hexdigest()\n",
+    );
+    assert_fires(
+        "a.py",
+        HASH,
+        &[
+            "a = hashlib.sha1(f\"{user}{secret}\".encode())\n",
+            "a = hashlib.new(\"md5\", api_key)\n",
+            "a = hashlib.new(\"SHA1\", self.token)\n",
+            "password_hash = hashlib.md5(a).hexdigest()\n",
+            "signature = hashlib.sha1(a).hexdigest()\n",
+            "def hash_password(a):\n    return hashlib.sha1(a).hexdigest()\n",
+            "from hashlib import md5\na = md5(password)\n",
+        ],
+    );
+    assert_silent(
+        "a.py",
+        HASH,
+        &[
+            "etag = hashlib.md5(body).hexdigest()\n",
+            "a = hashlib.md5(password, usedforsecurity=False)\n",
+            "a = hashlib.new(\"sha256\", password)\n",
+            "a = md5(password)\n",
+            "cache_key = hashlib.sha1(str(arguments).encode())\n",
+            "a = hashlib.md5(tokenize(b))\n",
+        ],
+    );
+    assert_silent("tests/a.py", HASH, &["a = hashlib.md5(password)\n"]);
 }
