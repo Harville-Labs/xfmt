@@ -1,3 +1,5 @@
+//! Finds tests that hope that something is done after a fixed time.
+
 use std::ops::Range;
 
 use crate::{
@@ -5,9 +7,8 @@ use crate::{
     code::{Code, word},
 };
 
-use super::{Language, Reader};
+use super::{FIXED_WAIT, Language, Reader};
 
-const FIXED: &str = "This waits a fixed time and hopes that it is enough. Wait until the result is there, with a time limit, or control the clock.";
 /// The longest wait that only lets other tasks run, in seconds.
 const TURN: f64 = 0.005;
 const LONGEST_PROMISE: usize = 32;
@@ -73,7 +74,7 @@ impl Reader<'_> {
                 && !self.repeats_check(at, end, &body)
                 && !*is_about_time.get_or_insert_with(|| self.is_about_time(title, &body))
             {
-                self.report(Rule::FixedWait, at, FIXED);
+                self.report(Rule::FixedWait, at, FIXED_WAIT);
                 return;
             }
             at += 1;

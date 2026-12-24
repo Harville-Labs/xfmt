@@ -58,6 +58,7 @@ impl Check<'_> {
         let &[conditions, body, ref otherwise @ ..] = nodes.as_slice() else {
             return;
         };
+        self.check_switched_off(id, conditions);
         let is_statement = self.tree.parent_is(id, Node::ExpressionStmt);
         let is_else_if = self.tree.parent_is(id, Node::IfExpr);
         let Some(&otherwise) = otherwise.first() else {

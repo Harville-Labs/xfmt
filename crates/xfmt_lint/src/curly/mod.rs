@@ -1,3 +1,4 @@
+mod branches;
 mod c;
 mod callbacks;
 mod cases;
@@ -13,6 +14,7 @@ mod repeats;
 mod rust;
 mod rust_flow;
 mod signatures;
+mod silenced;
 mod sorting;
 mod typescript;
 mod unused;
@@ -33,6 +35,7 @@ use crate::{
     test_module::TestModules,
     text::Text,
     token::{Token, Tokens},
+    variants::Variants,
 };
 
 const UNPAIRED: u32 = u32::MAX;
@@ -46,6 +49,7 @@ pub(crate) struct Curly {
     imports: Vec<imports::Import>,
     pub(crate) compilers: Compilers,
     pub(crate) test_modules: TestModules,
+    pub(crate) variants: Variants,
 }
 
 pub(crate) struct Input<'a> {
@@ -80,6 +84,7 @@ struct Analysis<'a> {
     imports: &'a mut Vec<imports::Import>,
     compilers: &'a mut Compilers,
     test_modules: &'a mut TestModules,
+    variants: &'a mut Variants,
     findings: &'a mut Vec<Finding>,
     language: Language,
     directives: u64,
@@ -107,6 +112,11 @@ struct State {
     sections: usize,
     open_sections: Vec<usize>,
     includes: Vec<directives::Include>,
+    /// A `#pragma GCC diagnostic push` was there.
+    has_pushed: bool,
+    /// What `suppression` found out about this file, once something asked.
+    holds_foreign_code: Option<bool>,
+    is_built_in_variants: Option<bool>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -155,6 +165,7 @@ impl Curly {
             imports: &mut self.imports,
             compilers: &mut self.compilers,
             test_modules: &mut self.test_modules,
+            variants: &mut self.variants,
             findings,
             language,
             directives: 0,

@@ -5,6 +5,7 @@ mod checks;
 mod constant;
 mod helpers;
 mod native;
+mod native_wait;
 mod purpose;
 mod python;
 mod script;
@@ -13,6 +14,9 @@ mod wait;
 pub(crate) use self::{
     body::{EMPTY, UNCHECKED},
     checks::names_check,
+    native_wait::{
+        FIXED_WAIT, STEPS_TO_CHECK, ends_something, is_about_time, names_tests, only_reads,
+    },
     purpose::only_has_to_finish,
 };
 
@@ -32,6 +36,8 @@ use crate::{
     token::{Token, Tokens, close_within},
 };
 
+pub(crate) const SWITCHED_OFF: &str = "This code never runs. Delete it. Git keeps the old version.";
+pub(crate) const TEST_ONLY: &str = "This makes the code act differently in a test, so no test covers what users run. Pass in what has to differ, such as a client or a setting.";
 const LONGEST_CALL: usize = 4096;
 const LONGEST_TEST: usize = 1 << 20;
 

@@ -107,6 +107,7 @@ impl Check<'_> {
             let before = index.checked_sub(1).map(|index| items[index]);
             self.check_defer(step, statement, &items[index..]);
             self.check_deferred_lock(statement, before);
+            self.check_fixed_wait(step, before, &items[index..]);
             self.check_dropped_errors(statement, items.get(index + 1).copied());
             if matches!(self.tree().node(statement), Node::Labeled { .. }) {
                 has_left = false;

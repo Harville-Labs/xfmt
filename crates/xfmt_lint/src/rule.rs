@@ -165,4 +165,5 @@ rules! {
     EndlessRetry "endless-retry"
     DuplicateVersion "duplicate-version"
     GuessedAttribute "guessed-attribute"
+    IgnoredFailure "ignored-failure"
 }

@@ -45,6 +45,7 @@ impl Analysis<'_> {
             self.report(Rule::SkippedTest, index, IGNORED);
             return;
         }
+        self.check_allowed(index, name);
         let is_test = |code: Code| matches!(code, word::TEST | word::RSTEST | word::BENCH);
         if !is_test(self.code(name)) && self.code(name) != word::CFG {
             return;

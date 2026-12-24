@@ -361,3 +361,29 @@ fn repeated_workarounds_take_linear_time() {
         finishes(path, &source);
     }
 }
+
+#[test]
+fn many_silenced_lints_or_ignored_failures_take_linear_time() {
+    let many = 30_000;
+    for source in [
+        "#[allow(dead_code)]\n".repeat(many),
+        "#![allow(warnings)]\n".repeat(many),
+        "#[allow(dead_code)]\nfn a() {}\n".repeat(many),
+        format!("#[test]\nfn a() {{\n{}}}\n", "sleep(a);\n".repeat(many)),
+    ] {
+        finishes("a.rs", &source);
+    }
+    for source in [
+        "set +e\nnpm test\n".repeat(many),
+        "npm test && ".repeat(many) + "true\n",
+        "npm test | ".repeat(many) + "cat || true\n",
+        "npm test || true\n".repeat(many),
+    ] {
+        finishes("a.sh", &source);
+    }
+    let sleeps = "time.Sleep(a)\n".repeat(many);
+    finishes(
+        "a_test.go",
+        &format!("package a\n\nfunc TestA(t *testing.T) {{\n{sleeps}}}\n"),
+    );
+}

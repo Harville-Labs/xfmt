@@ -5,7 +5,6 @@ use crate::{
 
 use super::{Language, Reader};
 
-const TEST_ONLY: &str = "This makes the code act differently in a test, so no test covers what users run. Pass in what has to differ, such as a client or a setting.";
 /// Variables that only a test runner sets.
 const RUNNERS: &[&[u8]] = &[
     b"PYTEST_CURRENT_TEST",
@@ -43,7 +42,7 @@ impl Reader<'_> {
                     || last.offset < self.tokens[line.min(index)].start()
             });
             if asks && is_new {
-                self.report(Rule::TestOnlyBranch, index, TEST_ONLY);
+                self.report(Rule::TestOnlyBranch, index, crate::proof::TEST_ONLY);
             }
         }
     }

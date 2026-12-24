@@ -36,6 +36,7 @@ mod swift;
 mod test_module;
 mod text;
 mod token;
+mod variants;
 mod workaround;
 
 pub use cases::{Case, Cases, holds_tests};
@@ -117,6 +118,7 @@ impl Linter {
         root.clone_into(&mut linter.python.project.base);
         root.clone_into(&mut linter.curly.compilers.base);
         root.clone_into(&mut linter.curly.test_modules.base);
+        root.clone_into(&mut linter.curly.variants.base);
         linter
     }
 
@@ -157,10 +159,13 @@ impl Linter {
             self.shell.check(source, findings);
         } else if syntax.name == "YAML" && infra::is_workflow(path) {
             let mut comments = spans.to_vec();
-            infra::script_comments(source, &mut self.shell, &mut comments);
+            infra::check_scripts(source, &mut self.shell, &mut comments, findings);
             self.code(path, syntax, source, &comments, None, findings);
         } else {
             self.code(path, syntax, source, spans, None, findings);
+        }
+        if path.file_name().is_some_and(|name| name == "package.json") {
+            infra::check_package(source, spans, &mut self.shell, findings);
         }
         if syntax.name == "Swift" {
             let text = Text {

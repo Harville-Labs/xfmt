@@ -40,6 +40,8 @@ pub(super) enum Place {
     Body,
     If,
     Loop,
+    /// What `while` or `until` does again and again.
+    Repeated,
     Branches,
     Array,
 }
@@ -120,8 +122,16 @@ impl Commands {
             Kind::While | Kind::Until => self.open(Place::Loop),
             Kind::Then | Kind::Do => {
                 self.finish(Link::None);
+                let is_loop = self
+                    .frames
+                    .last()
+                    .is_some_and(|frame| frame.place == Place::Loop);
                 self.close_if(&[Place::If, Place::Loop]);
-                self.open(Place::Body);
+                self.open(if is_loop {
+                    Place::Repeated
+                } else {
+                    Place::Body
+                });
             }
             Kind::Elif => {
                 self.close();

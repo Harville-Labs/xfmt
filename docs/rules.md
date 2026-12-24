@@ -9,7 +9,7 @@ Every rule is on, and each finding says how to fix the code. To turn a rule off 
 | Rule | Languages | What it reports |
 |---|---|---|
 | `comment` | All | A comment that isn't a license, a doc comment, a link to an issue or RFC, or written for another tool, such as `# renovate:`, the `# v4.2.0` after a pinned action, or the `<!--[if mso]>` blocks that Outlook reads |
-| `suppression` | All | A comment that silences a linter or type checker, such as `# noqa` or `@ts-ignore`. In Python, also `warnings.filterwarnings("ignore")` without a category, a message or a module, outside tests |
+| `suppression` | All | A comment that silences a linter or type checker, such as `# noqa` or `@ts-ignore`. In Rust, also `#[allow(dead_code)]` and the like [without a reason](#suppression-in-rust). In C and C++, also `#pragma GCC diagnostic ignored` without a `push` before it. In Python, also `warnings.filterwarnings("ignore")` without a category, a message or a module, outside tests |
 | `file-length` | All but YAML, TOML, JSON, HTML and XML | A file with more than 500 lines |
 | `nesting` | All code languages | More than four levels of nested blocks |
 | `function-length` | All code languages but shell and Lua | A function with more than 100 lines of code. Tests, and the parts of a list, a call or markup, don't count. |
@@ -17,6 +17,7 @@ Every rule is on, and each finding says how to fix the code. To turn a rule off 
 | `swallowed-error` | Python, TypeScript, C++, Go, Java, Kotlin, C#, Swift | An error that is caught and dropped. In Python, Java, Kotlin and C#, also any error in a longer `try` that is replaced by an empty value such as `None` or `[]`, with no log and no comment. In Swift, also `try? save()` on a line of its own, unless it cleans up, and a `Task` whose error nobody can see |
 | `hidden-failure` | Python, TypeScript, Java, Kotlin, C#, Swift | Any error that is logged as an error and then replaced by an empty value such as `[]`, so that the caller takes a failure for an answer. `None` or `null` counts when the function also returns it for another reason. A comment that explains it, or a name such as `safe_load`, keeps it silent |
 | `broad-catch` | Python | `except:` without the name of an error |
+| `ignored-failure` | Shell, GitHub Actions, Dockerfiles, `package.json` | A test, linter, build or install [whose failure is dropped](#ignored-failures), as in `npm test \|\| true` |
 | `placeholder` | TypeScript, Rust, C++, Go, Java, Kotlin, C#, Swift | `todo!()`, or an error that says "not implemented" |
 | `debug` | Python, TypeScript, Rust, Go, Swift | `breakpoint()`, `console.log`, `debugger`, `dbg!`, `println(...)` in Go, or `debugPrint(...)` and `dump(...)` in Swift |
 | `skipped-test` | Python, TypeScript, Rust, Go, Swift | A test that is always skipped, `t.Skip()` without a reason in Go, `.disabled()` or `throw XCTSkip()` without one in Swift, or `it.only` |
@@ -24,8 +25,8 @@ Every rule is on, and each finding says how to fix the code. To turn a rule off 
 | `missing-assertion` | Python, TypeScript, Rust, Go, Swift | A test that runs code and checks nothing about it. A test that calls a helper which may check is left alone, and so is one whose name or comment says that it only has to finish, such as `exports_without_error` |
 | `constant-assertion` | Python, TypeScript, Rust, C++, Swift | An assertion that is always true, such as `assert True`, `expect(1).toBe(1)` or `len(a) >= 0` |
 | `untyped-escape` | Python, TypeScript | `any`, `as unknown as`, or outside data that only claims a type, such as `JSON.parse(text) as User`. In Python, `cast(Any, ...)` |
-| `fixed-wait` | Python, TypeScript | A test that waits a fixed time, such as `sleep(1)`, and then checks a result. A test about time, a loop that polls, and a wait that shows that nothing happens are fine |
-| `test-only-branch` | Python, TypeScript | Code outside tests that asks whether a test runs it, such as `process.env.NODE_ENV === "test"` |
+| `fixed-wait` | Python, TypeScript, Rust, Go, Swift | A test that waits a fixed time, such as `sleep(1)`, and then checks a result. A test about time, a loop that polls, and a wait that shows that nothing happens are fine |
+| `test-only-branch` | Python, TypeScript, Rust, Go, Swift | Code outside tests that asks whether a test runs it, such as `process.env.NODE_ENV === "test"`, `cfg!(test)` or `testing.Testing()` |
 | `patched-module` | Python | A function of an imported module that is replaced outside tests, such as `json.dumps = my_dumps` |
 | `import-path` | Python | A package that adds its own folders to `sys.path` |
 | `endless-retry` | Python, TypeScript | A loop without a limit that catches an error and tries again at once |
@@ -33,6 +34,22 @@ Every rule is on, and each finding says how to fix the code. To turn a rule off 
 | `guessed-attribute` | Python | Three or more `getattr(user, "name", None) or getattr(user, "title", None)` on one object |
 | `scattered-environment` | Python, TypeScript, Rust, Go, Swift | An environment variable that is read outside a config or settings module |
 | `merge-conflict` | All | Markers that a merge left behind |
+
+### Suppression in Rust
+
+`suppression` reports `#[allow(...)]` and `#[expect(...)]` for lints about mistakes, such as `unused_must_use`, `static_mut_refs` and `warnings`, and about code that nothing uses, such as `dead_code` and `unused_imports`. With a reason it stays silent: `#[allow(dead_code, reason = "only Windows uses it")]`.
+
+Lints about style, tests, macros, bindings to other languages, and files that say where they were copied from are left alone. So is code that nothing uses if another build may use it, because the crate has `[features]` or the file has a `cfg`.
+
+### Ignored failures
+
+`ignored-failure` reports, for a command that tests, lints, builds or installs:
+
+- `|| true`, `|| :` or `|| exit 0` after it, unless something else reads its output
+- `set +e` before it, if nothing reads `$?`
+- `continue-on-error: true` on its step, if nothing reads the step's `outcome`
+
+It also reports `git commit --no-verify`, `npm install --force` and `--legacy-peer-deps`, `pip install --break-system-packages` outside a Dockerfile, `--exit-zero`, and `--passWithNoTests`. Commands that may well fail, such as `grep`, `rm` and `docker rm`, are left alone.
 
 ## Security
 
@@ -111,6 +128,7 @@ Terraform reads all `.tf` files of a folder together, so xfmt does too, even if 
 | `unused-variable` ✓ | Python, TypeScript, shell | A name that nothing reads, unless it starts with `_` |
 | `unreachable` | Python, TypeScript, C, C++, Go, shell | Code after a `return`, `raise`, `break` and the like |
 | `duplicate-case` | Python, TypeScript, Rust, C, C++, Go, shell, Swift | A condition or a `case` that an earlier branch already has |
+| `constant-condition` | Python, TypeScript, Rust, C, C++, Go, Swift | Code that is switched off, as in `if false {`, `false && a`, `if (0)` or `#if 0`. In Python, also `if a == "b" or "c":` |
 | `same-operands` | Python, TypeScript, Rust, C, C++, Go, Swift | `a and a`, or `a.b == a.b` |
 | `identical-branches` | Rust, C, C++, Go, Swift | An `if` and its `else` that do the same |
 | `single-iteration` | Rust, C, C++, Go | A loop that always stops in its first round |
@@ -132,7 +150,6 @@ Terraform reads all `.tf` files of a folder together, so xfmt does too, even if 
 | `filter-next` | Rust, Swift | `.filter(...).next()` instead of `.find(...)`. In Swift, `.filter { ... }` with `.first`, `.last` or `.isEmpty` instead of `.first(where:)`, `.last(where:)` or `.contains(where:)` |
 | `missing-timeout` | Python, Go | `requests.get(...)` without a `timeout`, `http.Get(...)`, or an `http.Client` without a `Timeout`, which wait forever when the server doesn't answer |
 | `missing-where` | SQL | An `UPDATE` or `DELETE` that changes every row, outside migrations, tests and seeds. `WHERE true` says that it is meant |
-| `constant-condition` | Python, TypeScript | `if False:`, `if (false)`, `false && a`, or `if a == "b" or "c":` |
 | `assignment-in-condition` | TypeScript, C, C++ | `if (a = b)` |
 
 ## Python

@@ -28,6 +28,7 @@ impl Analysis<'_> {
                 self.state.sections += 1;
                 let section = self.state.sections;
                 self.state.open_sections.push(section);
+                self.check_disabled_section(index);
             }
             word::ELSE | word::ELIF => {
                 self.state.sections += 1;
@@ -38,6 +39,7 @@ impl Analysis<'_> {
             word::ENDIF => {
                 self.state.open_sections.pop();
             }
+            word::PRAGMA => self.check_pragma(index),
             word::INCLUDE => self.note_include(index + 2),
             _ => {}
         }
@@ -79,7 +81,7 @@ impl Analysis<'_> {
         }
     }
 
-    fn end_of_line(&self, start: usize) -> usize {
+    pub(super) fn end_of_line(&self, start: usize) -> usize {
         let mut end = start;
         while end < self.tokens.len() && !self.starts_line(end) {
             end += 1;
