@@ -154,7 +154,7 @@ def versions(tools: pathlib.Path, name: str) -> str:
     for tool in name.split(" + "):
         program = shutil.which(PROGRAMS.get(tool, tool.lower()), path=path)
         asked = "version" if program.endswith("/go") else "--version"
-        text = subprocess.run([program, asked], capture_output=True, text=True).stdout
+        text = subprocess.run([program, asked], capture_output=True, text=True, check=True).stdout
         found.append(f"{tool} {re.search(r'[0-9]+[.][0-9]+[.][0-9]+', text)[0]}")
     return " + ".join(found)
 
@@ -194,7 +194,9 @@ def sample(corpora: list, suffixes: tuple, count: int, folder: pathlib.Path) -> 
 
 
 def environment(folder: pathlib.Path) -> dict[str, str]:
-    sdk = subprocess.run(["xcrun", "--show-sdk-path"], capture_output=True, text=True).stdout
+    sdk = subprocess.run(
+        ["xcrun", "--show-sdk-path"], capture_output=True, text=True, check=True
+    ).stdout
     target = str(folder.parent / "target")
     return {**os.environ, "CARGO_TARGET_DIR": target, "SDKROOT": sdk.strip(), "GOPROXY": "off"}
 
@@ -235,7 +237,13 @@ def module(source: pathlib.Path, folder: pathlib.Path) -> None:
         text = file.read_text()
         if "`" not in text and "/*" not in text:
             file.write_text(re.sub(r"(?m)^\t+", "", text))
-    subprocess.run(["go", "vet", "./..."], cwd=folder, env=environment(folder), capture_output=True)
+    subprocess.run(
+        ["go", "vet", "./..."],
+        cwd=folder,
+        env=environment(folder),
+        capture_output=True,
+        check=False,
+    )
 
 
 def copy(source: pathlib.Path, target: pathlib.Path) -> None:
@@ -327,7 +335,7 @@ def main() -> None:
     options = parser.parse_args()
     saved = json.loads(RESULTS.read_text()) if RESULTS.exists() else {"languages": {}}
     chip = subprocess.run(
-        ["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True
+        ["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True, check=True
     )
     saved["machine"] = f"{chip.stdout.strip()}, {os.cpu_count()} cores"
     saved["date"] = datetime.date.today().isoformat()
