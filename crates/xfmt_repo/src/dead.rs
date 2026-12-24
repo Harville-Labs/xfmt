@@ -154,7 +154,7 @@ impl<'a> Repository<'a> {
         candidates
     }
 
-    fn is_library(&self, known: &Known) -> bool {
+    pub(crate) fn is_library(&self, known: &Known) -> bool {
         if is_rust(known) {
             return cargo::is_library(self.tree, &known.path);
         }

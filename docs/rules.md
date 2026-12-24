@@ -9,7 +9,7 @@ Every rule is on, and each finding says how to fix the code. To turn a rule off 
 | Rule | Languages | What it reports |
 |---|---|---|
 | `comment` | All | A comment that isn't a license, a doc comment, a link to an issue or RFC, or written for another tool, such as `# renovate:`, the `# v4.2.0` after a pinned action, or the `<!--[if mso]>` blocks that Outlook reads |
-| `suppression` | All | A comment that silences a linter or type checker, such as `# noqa` or `@ts-ignore` |
+| `suppression` | All | A comment that silences a linter or type checker, such as `# noqa` or `@ts-ignore`. In Python, also `warnings.filterwarnings("ignore")` without a category, a message or a module, outside tests |
 | `file-length` | All but YAML, TOML, JSON, HTML and XML | A file with more than 500 lines |
 | `nesting` | All code languages | More than four levels of nested blocks |
 | `function-length` | All code languages but shell and Lua | A function with more than 100 lines of code. Tests, and the parts of a list, a call or markup, don't count. |
@@ -23,7 +23,14 @@ Every rule is on, and each finding says how to fix the code. To turn a rule off 
 | `empty-test` | Python, TypeScript, Swift | A test that can't fail: it does nothing, only prints its result, only checks in a `catch` that may never run, or doesn't await its `expect(...).rejects` |
 | `missing-assertion` | Python, TypeScript, Rust, Go, Swift | A test that runs code and checks nothing about it. A test that calls a helper which may check is left alone, and so is one whose name or comment says that it only has to finish, such as `exports_without_error` |
 | `constant-assertion` | Python, TypeScript, Rust, C++, Swift | An assertion that is always true, such as `assert True`, `expect(1).toBe(1)` or `len(a) >= 0` |
-| `untyped-escape` | TypeScript | `any`, or `as unknown as` |
+| `untyped-escape` | Python, TypeScript | `any`, `as unknown as`, or outside data that only claims a type, such as `JSON.parse(text) as User`. In Python, `cast(Any, ...)` |
+| `fixed-wait` | Python, TypeScript | A test that waits a fixed time, such as `sleep(1)`, and then checks a result. A test about time, a loop that polls, and a wait that shows that nothing happens are fine |
+| `test-only-branch` | Python, TypeScript | Code outside tests that asks whether a test runs it, such as `process.env.NODE_ENV === "test"` |
+| `patched-module` | Python | A function of an imported module that is replaced outside tests, such as `json.dumps = my_dumps` |
+| `import-path` | Python | A package that adds its own folders to `sys.path` |
+| `endless-retry` | Python, TypeScript | A loop without a limit that catches an error and tries again at once |
+| `duplicate-version` | Python, TypeScript | `total_v2` or `total_old` next to `total`, or `old_total = new_total`. Libraries, tests and functions with a decorator are exempt. Needs a check of the whole repository |
+| `guessed-attribute` | Python | Three or more `getattr(user, "name", None) or getattr(user, "title", None)` on one object |
 | `scattered-environment` | Python, TypeScript, Rust, Go, Swift | An environment variable that is read outside a config or settings module |
 | `merge-conflict` | All | Markers that a merge left behind |
 
@@ -125,6 +132,7 @@ Terraform reads all `.tf` files of a folder together, so xfmt does too, even if 
 | `filter-next` | Rust, Swift | `.filter(...).next()` instead of `.find(...)`. In Swift, `.filter { ... }` with `.first`, `.last` or `.isEmpty` instead of `.first(where:)`, `.last(where:)` or `.contains(where:)` |
 | `missing-timeout` | Python, Go | `requests.get(...)` without a `timeout`, `http.Get(...)`, or an `http.Client` without a `Timeout`, which wait forever when the server doesn't answer |
 | `missing-where` | SQL | An `UPDATE` or `DELETE` that changes every row, outside migrations, tests and seeds. `WHERE true` says that it is meant |
+| `constant-condition` | Python, TypeScript | `if False:`, `if (false)`, `false && a`, or `if a == "b" or "c":` |
 | `assignment-in-condition` | TypeScript, C, C++ | `if (a = b)` |
 
 ## Python
@@ -141,7 +149,6 @@ Terraform reads all `.tf` files of a folder together, so xfmt does too, even if 
 | `negated-operator` ✓ | `not a in b` |
 | `empty-f-string` ✓ | An f-string without placeholders |
 | `tuple-condition` | `assert (a, "message")`, which is always true |
-| `constant-condition` | `if False:`, or `if a == "b" or "c":` |
 | `finally-exit` | A `return` in `finally`, which discards the error |
 | `raise-not-implemented` | `raise NotImplemented` |
 | `raised-text` | `raise "text"`, which fails with a `TypeError` |

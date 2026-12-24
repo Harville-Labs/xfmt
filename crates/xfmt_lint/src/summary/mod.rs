@@ -13,6 +13,7 @@ mod results;
 mod rust;
 mod script;
 mod terraform;
+mod versions;
 
 use std::{ops::Range, path::Path};
 
@@ -30,6 +31,7 @@ pub use self::links::{Definition, Kind, Link, LinkKind, Links, Moment, Wanted};
 pub use self::names::{file_stems, name_hash, names_in};
 pub use self::results::{Callable, Dropped, Holder, Results};
 pub use self::terraform::{Address, Terraform};
+pub use self::versions::Version;
 use self::{
     fingerprint::Fingerprints,
     names::Names,
@@ -106,6 +108,8 @@ pub struct Summary {
     pub results: Results,
     pub terraform: Terraform,
     pub fields: Fields,
+    /// The functions of a script that are there in more than one version.
+    pub versions: Vec<Version>,
     /// Whether a script lists its own packages in a comment at its top.
     pub has_own_packages: bool,
 }
@@ -121,6 +125,7 @@ impl Summary {
         self.results.cut();
         self.terraform.cut();
         self.fields.cut();
+        cut(&mut self.versions);
         self
     }
 }
@@ -193,6 +198,11 @@ impl Summarizer {
             }
             "Rust" => rust::read(script, &tokens.list, &self.names, links),
             _ => {}
+        }
+        let has_versions =
+            self.names.may_have_versions && matches!(script.syntax.name, "Python" | "TypeScript");
+        if has_versions {
+            summary.versions = versions::read(script, &tokens.list);
         }
         if self.reads_imports {
             summary.imports = imports::read(script, &tokens.list);

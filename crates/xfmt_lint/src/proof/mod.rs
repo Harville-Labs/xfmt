@@ -8,6 +8,7 @@ mod native;
 mod purpose;
 mod python;
 mod script;
+mod wait;
 
 pub(crate) use self::{
     body::{EMPTY, UNCHECKED},
@@ -53,6 +54,8 @@ struct Reader<'a> {
     is_broken: Cell<bool>,
     /// Whether each word checks something, by its code, for the words asked about so far.
     checks: RefCell<Vec<Option<bool>>>,
+    /// Whether the file has a word for waiting.
+    may_wait: bool,
 }
 
 pub(crate) fn check(
@@ -74,6 +77,7 @@ pub(crate) fn check(
     if !may_test || (language != Language::Rust && !Place::of(path).holds_test_code) {
         return;
     }
+    let may_wait = wait::WAITS.iter().any(|name| tokens.interner.knows(name));
     let tokens = &tokens.list;
     let mut reader = Reader {
         language,
@@ -83,6 +87,7 @@ pub(crate) fn check(
         helpers: None,
         is_broken: Cell::new(false),
         checks: RefCell::default(),
+        may_wait,
     };
     match language {
         Language::Python => reader.python(path),

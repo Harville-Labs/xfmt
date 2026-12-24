@@ -33,3 +33,5 @@ mod terraform;
 mod typescript;
 mod typescript_imports;
 mod typescript_mistakes;
+mod wait;
+mod workaround;

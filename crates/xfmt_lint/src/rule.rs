@@ -158,4 +158,11 @@ rules! {
     InteractiveInstall "interactive-install"
     StalePackageList "stale-package-list"
     RetainCycle "retain-cycle"
+    FixedWait "fixed-wait"
+    TestOnlyBranch "test-only-branch"
+    PatchedModule "patched-module"
+    ImportPath "import-path"
+    EndlessRetry "endless-retry"
+    DuplicateVersion "duplicate-version"
+    GuessedAttribute "guessed-attribute"
 }

@@ -1,5 +1,6 @@
 use memchr::{memchr, memchr2};
 
+use super::versions::is_version;
 use crate::{
     code::Code,
     interner::stable_hash,
@@ -40,12 +41,15 @@ pub(super) struct Names {
     list: Vec<Name>,
     /// The files that strings could mean.
     pub(super) files: Vec<u32>,
+    /// Whether any of the words can be the name of a version, such as `total_v2`.
+    pub(super) may_have_versions: bool,
 }
 
 impl Names {
     pub(super) fn read(&mut self, source: &[u8], tokens: &mut Tokens, is_python: bool) {
         self.list.clear();
         self.files.clear();
+        self.may_have_versions = false;
         self.list
             .resize(tokens.interner.code_count(), Name::default());
         let Tokens { list, interner, .. } = tokens;
@@ -90,6 +94,7 @@ impl Names {
         if name.count == 0 {
             name.first = token;
             name.hash = stable_hash(text);
+            self.may_have_versions |= is_version(text);
             name.is_self = matches!(text, b"self" | b"this" | b"cls");
         }
         name.count += 1;

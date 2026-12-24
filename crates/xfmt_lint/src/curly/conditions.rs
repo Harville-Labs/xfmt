@@ -17,6 +17,8 @@ const NEEDLESS: &str =
     "Use the condition itself, or its negation, instead of choosing between `true` and `false`.";
 const TERNARY: &str = "Use the condition itself instead of choosing between `true` and `false`. Write `!!` or `!` in front if it needs converting.";
 
+const SWITCHED_OFF: &str = "This condition never changes. Fix it, or keep only the code that runs.";
+
 pub(super) struct Branch {
     pub(super) body: usize,
     close: usize,
@@ -35,6 +37,22 @@ impl Analysis<'_> {
             self.report(Rule::EmptyBlock, close + 1, SEMICOLON);
         }
         self.check_empty(index, close + 1);
+    }
+
+    /// Checks `if (false)` and `false && a`, which switch code off by hand.
+    pub(super) fn check_switched_off(&mut self, index: usize) {
+        let before = self.previous(index);
+        let is_whole = before.is(b'(')
+            && self.code(index + 1).is(b')')
+            && index > 1
+            && self.code(index - 2) == word::IF
+            && !self.previous(index - 2).is(b'.');
+        let is_first = self.code(index + 1).is(b'&')
+            && self.code(index + 2).is(b'&')
+            && (before.is_any(b"({[=,;?") || before == word::RETURN || before == Code::ARROW);
+        if (is_whole || is_first) && !self.is_test(index) {
+            self.report(Rule::ConstantCondition, index, SWITCHED_OFF);
+        }
     }
 
     pub(super) fn check_empty(&mut self, index: usize, open: usize) {

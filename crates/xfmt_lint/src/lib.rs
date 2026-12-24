@@ -36,6 +36,7 @@ mod swift;
 mod test_module;
 mod text;
 mod token;
+mod workaround;
 
 pub use cases::{Case, Cases, holds_tests};
 pub use custom::{Forbidden, Place};
@@ -47,7 +48,7 @@ pub use safety::allow_safety_comments;
 pub use summary::{
     Address, Callable, Definition, Dropped, Field, Fields, Function, Holder,
     Kind as DefinitionKind, Link, LinkKind, Links, Moment, Results, Spot, Summary, Terraform,
-    Wanted, file_stems, name_hash, names_in,
+    Version, Wanted, file_stems, name_hash, names_in,
 };
 
 use std::{borrow::Cow, path::Path};
@@ -219,6 +220,8 @@ impl Linter {
             findings,
         );
         proof::check(path, syntax, source, &self.tokens, findings);
+        let project = &mut self.python.project;
+        workaround::check(path, syntax, source, &self.tokens, project, findings);
         if syntax.name == "Python" {
             self.python.limits = self.limits;
             self.python.check(path, layout, &mut self.tokens, findings);

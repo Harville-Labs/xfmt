@@ -67,6 +67,7 @@ impl Reader<'_> {
             return;
         };
         let body = open + 1..close;
+        self.check_wait(title, body.clone());
         if self.uses_test_context(open, body.clone()) {
             return;
         }

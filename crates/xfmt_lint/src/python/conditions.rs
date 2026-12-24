@@ -38,6 +38,8 @@ impl Analysis<'_> {
                 self.report(Rule::ConstantCondition, at + 1, CONSTANT);
                 return;
             }
+        } else if self.code(at + 1) == word::FALSE && self.code(at + 2) == word::AND {
+            self.report(Rule::ConstantCondition, at + 1, CONSTANT);
         } else if outline.is_combined {
             self.check_literal_operand(at + 1, end);
         }

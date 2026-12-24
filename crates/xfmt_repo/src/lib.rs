@@ -19,6 +19,7 @@ mod script;
 mod terraform;
 mod tree;
 mod uses;
+mod versions;
 
 use std::path::PathBuf;
 
@@ -154,6 +155,9 @@ fn check_uses(files: &[Known], surroundings: &Surroundings) -> Found {
             surroundings,
         };
         repository.check(&mut problems);
+        if surroundings.view == View::Repository {
+            versions::check(&repository, &mut problems);
+        }
         fields::check(&tree, surroundings.narrow, &mut problems);
     };
     let (mut dropped, ()) = beside(|| dropped::check(&tree), compare);
@@ -205,7 +209,9 @@ fn manifests(files: &[Known], view: View) -> Manifests {
                 || file.summary.language != "Go"
                 || (definition.is_public && view == View::Repository)
         };
-        !links.links.is_empty() || links.unused.iter().any(asks_who_uses)
+        !links.links.is_empty()
+            || !file.summary.versions.is_empty()
+            || links.unused.iter().any(asks_who_uses)
     });
     Manifests::around_all(linked.map(|file| file.path.as_str()))
 }
