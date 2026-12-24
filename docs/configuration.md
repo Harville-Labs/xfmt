@@ -202,6 +202,43 @@ The name works like the one of a [custom check](custom-checks.md): in `[[allow]]
 
 It is off by default, because most circles do no harm. Libraries such as Flask, Zod and Hono have some, and so do the components of shadcn, which import their own `index.ts`.
 
+## Notice weaker checks
+
+An agent that can't fix a failing test may delete it, skip it, or raise a limit. This reports it:
+
+```toml
+no-weakened-checks = true
+```
+
+```console
+$ xfmt .
+tests/test_cart.py:1:1 weakened-check: The test `test_total_of_two` is gone. Undo it, or put `Weakened-check: tests/test_cart.py REASON` in a commit message.
+tests/test_user.py:14:5 weakened-check: The test `test_login` lost 2 checks. Undo it, or put `Weakened-check: tests/test_user.py REASON` in a commit message.
+xfmt.toml:9:1 weakened-check: `limits.file-lines` went from 500 to 900. Undo it, or put `Weakened-check: xfmt.toml REASON` in a commit message.
+```
+
+xfmt compares your files with the commit where the branch starts, and reports:
+
+- **Tests that are gone**, are skipped now, or have fewer checks than before. It reads pytest, unittest, Vitest, Jest, Bun, `go test`, Rust, XCTest, Swift Testing and [xpt](https://github.com/Harville-Labs/xpt).
+- **Settings of xfmt that let more through**: a new `[[allow]]`, `exclude` or exception, a higher limit, or a `[[check]]` or `[[layer]]` that is gone or covers less.
+- **Settings of other checkers that let more through**, in `tsconfig.json`, `biome.json`, `pyproject.toml` (mypy, Pyright, ty, Ruff and coverage), `pyrightconfig.json`, `ty.toml`, `ruff.toml`, `clippy.toml`, and the lints in `Cargo.toml`.
+
+It stays silent if a test got another name, moved, was split, or became part of a parametrized one, and if the code that it tested is gone too. A skip with a condition, such as `skipif`, is fine as well.
+
+**If the change is meant**, say so in the message of any commit of the branch. The line names the file or a folder, and needs a reason:
+
+```text
+test: drop the tests of the old export
+
+Weakened-check: tests/export/ The new exporter has its own tests.
+```
+
+The reason stays with the change and doesn't cover the next one, as an entry in `xfmt.toml` would. xfmt can't tell whether it is a good reason, so read these lines in review.
+
+**The start of the branch** is the commit that it shares with the target of the pull request in GitHub Actions and GitLab CI, and elsewhere with the default branch: `origin/HEAD`, `origin/main`, `origin/master`, `main` or `master`. `--base` names another one, and turns the rule on without the setting. If there is none, xfmt says so on standard error and goes on. In CI, [fetch the history](ci.md#weaker-checks).
+
+It is off by default, because it needs Git and a history, and because some changes that it reports are right. A rewritten test that shares little with the old one looks like a deleted test. It doesn't look at CI workflows, at settings in JavaScript or TypeScript files, or at a check whose expected value changed.
+
 ## What xfmt can't see
 
 `dead-code` and `undeclared-package` know only the repository. If something outside it matters, say so:

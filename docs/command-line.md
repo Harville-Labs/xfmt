@@ -1,7 +1,7 @@
 # Command line
 
 ```sh
-xfmt [--check] [--only NAME]... [--skip NAME]... [--safety-comments] [--no-scripts] [--no-groups] [PATHS]...
+xfmt [--check] [--only NAME]... [--skip NAME]... [--base COMMIT] [--safety-comments] [--no-scripts] [--no-groups] [PATHS]...
 ```
 
 `PATHS` are files or folders. Without any, xfmt takes the current folder.
@@ -11,6 +11,7 @@ xfmt [--check] [--only NAME]... [--skip NAME]... [--safety-comments] [--no-scrip
 | `--check` | Changes nothing, and reports unformatted files as findings. Use it in CI. |
 | `--only NAME` | Reports only one [rule](rules.md) or [custom check](custom-checks.md#one-check-at-a-time), and changes nothing. Repeat it for more. |
 | `--skip NAME` | Leaves out one custom check, because [another job of your CI](ci.md#jobs-with-their-own-tools) runs it. Repeat it for more. |
+| `--base COMMIT` | Reports [checks that got weaker](configuration.md#notice-weaker-checks) since the branch left this branch or commit, such as `origin/main`. |
 | `--safety-comments` | Keeps `// SAFETY:` comments above `unsafe` Rust code. [The setting](configuration.md#keep-safety-comments) also reaches editors. |
 | `--no-scripts` | Skips the commands of [custom checks](custom-checks.md#run-a-command). Use it in a repository you don't trust. |
 | `--no-groups` | Prints every error of a type checker, instead of [one finding for each cause](custom-checks.md#one-finding-for-one-cause). |

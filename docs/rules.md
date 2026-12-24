@@ -57,6 +57,7 @@ These rules compare the files of a repository with each other.
 | `unused-file` | TypeScript, Svelte, Vue | A module or component that nothing imports | No |
 | `stale-setting` | `xfmt.toml` | An entry in [`used-elsewhere` or `provided-packages`](configuration.md#what-xfmt-cant-see) that matches nothing any more, a folder in a [layer](configuration.md#keep-layers-apart) that isn't there, or a [custom check](custom-checks.md) whose `paths` match no file | No |
 | `import-cycle` | Python, TypeScript, Svelte, Vue | Files that import each other in a circle, if [`no-import-cycles`](configuration.md#import-cycles) is set | Yes, among the named files and those that they import |
+| `weakened-check` | Tests, `xfmt.toml`, and the settings of type checkers and linters | A test that is gone, skipped, or has fewer checks than where the branch starts, or a setting that lets more through, if [`no-weakened-checks`](configuration.md#notice-weaker-checks) is set | No |
 
 Each of them leaves alone what it can't be sure of.
 
