@@ -266,7 +266,8 @@ impl<'a> Reader<'a> {
 
     fn names_assertion(&self, at: usize) -> bool {
         let name = self.text(at).to_ascii_lowercase();
-        ASSERTIONS.iter().any(|start| name.starts_with(start))
+        let is_awaited_later = name.starts_with(b"expectation");
+        !is_awaited_later && ASSERTIONS.iter().any(|start| name.starts_with(start))
     }
 
     fn end_of_line(&self, start: usize) -> usize {

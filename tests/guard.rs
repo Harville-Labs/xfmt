@@ -268,6 +268,19 @@ fn a_lost_assertion_is_reported_in_every_language() {
 }
 
 #[test]
+fn the_expectations_that_xctest_waits_for_are_no_checks() {
+    let before = "final class ATests: XCTestCase {\n    func testRuns() {\n        let done = self.expectation(description: \"a\")\n        XCTAssertEqual(run(done), 1)\n    }\n}\n";
+    let after = before.replace(
+        "        let done = self.expectation(description: \"a\")\n",
+        "",
+    );
+    assert_eq!(
+        compare(&[("ATests.swift", before)], &[("ATests.swift", &after)]),
+        [""; 0]
+    );
+}
+
+#[test]
 fn turning_the_rule_off_is_reported_with_base() {
     let folder = branch(&[ASKED]);
     write(folder.path(), &[("xfmt.toml", "")]);
