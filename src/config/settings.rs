@@ -58,6 +58,8 @@ struct Settings {
     #[serde(default)]
     no_import_cycles: bool,
     #[serde(default)]
+    require_types: bool,
+    #[serde(default)]
     no_weakened_checks: bool,
 }
 
@@ -100,6 +102,7 @@ pub(crate) fn parse(text: &str) -> Result<Config, Mistake> {
     )?;
     let mut defaults = PathSettings {
         pins_by_hash: settings.pin_by_hash,
+        requires_types: settings.require_types,
         ..PathSettings::default()
     };
     top.apply(&mut defaults);

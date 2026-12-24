@@ -349,6 +349,7 @@ impl Worker {
     fn lint_read(&mut self, job: &Job, formatter: Option<&Formatter>) {
         self.linter.limits = job.settings.limits;
         self.linter.pins_by_hash = job.settings.pins_by_hash;
+        self.linter.requires_types = job.settings.requires_types;
         self.linter.lint_read(
             job.place,
             job.syntax,

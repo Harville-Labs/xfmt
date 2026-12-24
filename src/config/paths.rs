@@ -10,6 +10,7 @@ pub(crate) struct PathSettings {
     pub(crate) style: Style,
     pub(crate) limits: Limits,
     pub(crate) pins_by_hash: bool,
+    pub(crate) requires_types: bool,
 }
 
 impl Default for PathSettings {
@@ -19,6 +20,7 @@ impl Default for PathSettings {
             style: Style::default(),
             limits: Limits::default(),
             pins_by_hash: false,
+            requires_types: false,
         }
     }
 }
