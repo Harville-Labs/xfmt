@@ -125,6 +125,9 @@ impl<'a> Repository<'a> {
         let names: Numbers = found.iter().map(|(_, found)| found.name).collect();
         let mentions = self.count(&names);
         found.retain(|&(file, definition)| {
+            if definition.is_public && self.uses.has_whole(file) {
+                return false;
+            }
             !mentions.contains(&definition.name)
                 || (definition.is_public
                     && tree.summary(file).language == "TypeScript"

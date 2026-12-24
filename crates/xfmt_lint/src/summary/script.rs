@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use crate::{
     code::{Code, word},
     interner::stable_hash,
@@ -43,6 +45,8 @@ pub(super) struct Reader<'a> {
     definition: Option<(usize, Kind, bool)>,
     /// Whether the statement is `export const a = 1, b = 2`.
     exports_list: bool,
+    /// The names of `import * as a`, with the place of the import in the links.
+    namespaces: HashMap<Code, usize>,
 }
 
 impl<'a> Reader<'a> {
@@ -62,6 +66,7 @@ impl<'a> Reader<'a> {
             guarded: Vec::new(),
             definition: None,
             exports_list: false,
+            namespaces: HashMap::new(),
         }
     }
 
@@ -99,6 +104,21 @@ impl<'a> Reader<'a> {
         }
         self.finish_definition(self.tokens.len());
         self.links.exports.sort_unstable();
+        self.mark_whole_namespaces();
+    }
+
+    fn mark_whole_namespaces(&mut self) {
+        if self.namespaces.is_empty() {
+            return;
+        }
+        for index in 0..self.tokens.len() {
+            let is_whole = !self.code(index + 1).is(b'.')
+                && !self.before(index).is(b'.')
+                && self.before(index) != word::AS;
+            if is_whole && let Some(&link) = self.namespaces.get(&self.code(index)) {
+                self.links.links[link].kind = LinkKind::Whole;
+            }
+        }
     }
 
     fn code(&self, index: usize) -> Code {
@@ -222,6 +242,7 @@ impl<'a> Reader<'a> {
         let mut at = start;
         let mut braces = None;
         let mut kind = LinkKind::Module;
+        let mut namespace = None;
         if self.code(at).is(b'{') {
             let close = (at..self.tokens.len()).find(|&index| self.code(index).is(b'}'))?;
             braces = Some((at + 1, close));
@@ -229,6 +250,7 @@ impl<'a> Reader<'a> {
         } else if self.code(at).is(b'*') {
             at += 1;
             if self.code(at) == word::AS {
+                namespace = Some(self.code(at + 1)).filter(|name| name.is_word());
                 at += 2;
             } else {
                 kind = LinkKind::Everything;
@@ -256,6 +278,9 @@ impl<'a> Reader<'a> {
         } else {
             Moment::Start
         };
+        if let Some(name) = namespace.filter(|_| default.is_none()) {
+            self.namespaces.insert(name, self.links.links.len());
+        }
         self.add(at, kind, from, moment);
         if let Some(default) = default {
             let spot = self.spots.locate(self.tokens[default].start());
