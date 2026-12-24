@@ -226,7 +226,8 @@ impl<'a> Words<'a> {
         let merged: HashSet<u32> = added.iter().copied().flatten().copied().collect();
         let is_elsewhere = |check: &Vec<u32>| {
             let mut others = fresh.iter().flat_map(|case| checks(case));
-            check.iter().all(|word| merged.contains(word))
+            let kept = check.iter().filter(|word| merged.contains(word));
+            kept.count() * 3 >= check.len() * 2
                 || others.any(|other| count_shared(other, check) * 3 >= check.len() * 2)
                 || self.is_about_gone_code(check, &self.tests)
         };

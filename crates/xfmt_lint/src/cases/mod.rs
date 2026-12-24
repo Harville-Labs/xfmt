@@ -17,6 +17,8 @@ use crate::{
 
 const STEPS_PER_TOKEN: usize = 64;
 const LONGEST_HEADER: usize = 1000;
+/// Stands for any sentence.
+const PROSE: &[u8] = b"\"\"";
 const WORDS_OF_PROSE: usize = 3;
 
 /// Starts of names that check something.
@@ -200,6 +202,7 @@ impl<'a> Reader<'a> {
             let text = self.text(at);
             if code.is_string() {
                 if is_prose(text) {
+                    words.push(name_hash(PROSE));
                     continue;
                 }
                 words.extend(names_in(text).map(name_hash));

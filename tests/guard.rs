@@ -243,6 +243,12 @@ fn a_lost_assertion_is_reported_in_every_language() {
             "a_test.go:3:6 The test `TestRun` lost 1 check.",
         ),
         (
+            "b_test.go",
+            "package b\n\nfunc TestRun(t *testing.T) {\n\tif Run() {\n\t\tt.Fatal(\"it should not have run\")\n\t}\n\tif Stop() {\n\t\tt.Fatal(\"it should not have stopped\")\n\t}\n}\n",
+            "\tif Stop() {\n\t\tt.Fatal(\"it should not have stopped\")\n\t}\n",
+            "b_test.go:3:6 The test `TestRun` lost 1 check.",
+        ),
+        (
             "a.rs",
             "#[test]\nfn runs() {\n    assert_eq!(run(), 1);\n    assert!(stop());\n}\n",
             "    assert!(stop());\n",
