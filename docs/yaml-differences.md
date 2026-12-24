@@ -13,6 +13,9 @@ replicas: 3  # one for each node
 
 Reason: yamllint asks for two by default, so Prettier's single space fails its `comments` rule.
 
+Flux's markers, such as `# {"$imagepolicy": ...}`, keep one space, because Flux writes them that way
+each time it updates an image.
+
 ## No spaces inside braces
 
 ```yaml

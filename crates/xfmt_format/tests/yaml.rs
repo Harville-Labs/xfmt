@@ -124,6 +124,17 @@ fn comments_lined_up_on_purpose_stay_lined_up() {
 }
 
 #[test]
+fn a_flux_marker_has_the_single_space_that_flux_writes() {
+    let marker = r#"# {"$imagepolicy": "flux-system:a"}"#;
+    let written = format!("image: a:1 {marker}\nb: 2  # c\n");
+    formats(&format!("image: a:1   {marker}\nb: 2 # c\n"), &written);
+    stays(&written);
+    stays(&format!(
+        "- image: a:1 {marker}\n- image: long:22 {marker}\n"
+    ));
+}
+
+#[test]
 fn a_collection_in_brackets_breaks_only_when_it_is_too_long() {
     formats(
         "a: [ 1,2 ,3 ]\nb: {x: 1,y: [ ]}\nc: [\n  1\n]\n",
