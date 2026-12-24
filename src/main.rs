@@ -5,6 +5,7 @@ mod config;
 mod design;
 mod endings;
 mod file;
+mod guard;
 mod listing;
 mod lsp;
 mod needles;
@@ -71,6 +72,9 @@ struct Arguments {
     /// Leave out this custom check, because another job of your CI runs it. Repeat it for more
     #[arg(long, value_name = "NAME", conflicts_with = "only")]
     skip: Vec<String>,
+    /// Report checks that got weaker since this branch or commit, such as `origin/main`
+    #[arg(long, value_name = "COMMIT")]
+    base: Option<String>,
     /// Don't run the commands that `xfmt.toml` lists as checks, for code you don't trust
     #[arg(long)]
     no_scripts: bool,
@@ -81,7 +85,7 @@ struct Arguments {
     #[arg(long)]
     licenses: bool,
     /// Serve an editor over stdin and stdout with the Language Server Protocol
-    #[arg(long, conflicts_with_all = ["paths", "check", "safety_comments", "no_scripts", "no_groups", "only", "skip"])]
+    #[arg(long, conflicts_with_all = ["paths", "check", "safety_comments", "no_scripts", "no_groups", "only", "skip", "base"])]
     lsp: bool,
 }
 
@@ -118,6 +122,17 @@ impl Report {
             lines.retain(|line| is_wanted(&line.rule));
         }
         self.lines.retain(|(_, lines)| !lines.is_empty());
+    }
+
+    /// Adds findings to those that the run already has for the same file.
+    fn add(&mut self, path: PathBuf, mut lines: Vec<Line>) {
+        let known = self.lines.iter_mut().find(|(other, _)| *other == path);
+        if let Some((_, known)) = known {
+            known.append(&mut lines);
+            known.sort_by_key(|line| (line.rule != file::FORMAT, line.spot));
+        } else {
+            self.lines.push((path, lines));
+        }
     }
 }
 
@@ -189,6 +204,11 @@ fn main() -> ExitCode {
         let strays = nested.take_strays();
         if strays.is_empty() {
             found.skipped.append(&mut nested.take_skipped());
+            let base = arguments.base.as_deref();
+            let compares = config.guards_checks || base.is_some();
+            if is_named && compares && is_wanted(Rule::WeakenedCheck.name()) {
+                guard::check(&mut found, &config, base);
+            }
             repository::check(&mut found, &paths, &config);
             let runs_scripts = is_named && !arguments.no_scripts;
             if runs_scripts && mode == Mode::Write {

@@ -1,5 +1,6 @@
 mod checks;
 mod design;
+mod environment;
 mod hints;
 mod layers;
 mod mistake;
@@ -18,8 +19,8 @@ use xfmt_lint::Rule;
 use xfmt_repo::DesignSettings;
 use xfmt_syntax::Syntax;
 
+pub(crate) use self::{environment::base_from_environment, mistake::Mistake, paths::PathSettings};
 use self::{hints::Hints, layers::Layers, paths::Override, settings::parse};
-pub(crate) use self::{mistake::Mistake, paths::PathSettings};
 use crate::{authored, check::Check, endings::Ending};
 
 pub(crate) const FILE_NAME: &str = "xfmt.toml";
@@ -38,6 +39,8 @@ struct Target {
 #[derive(Default)]
 pub(crate) struct Config {
     pub(crate) keeps_safety_comments: bool,
+    /// Whether to compare a branch with where it starts.
+    pub(crate) guards_checks: bool,
     pub(crate) line_endings: Option<Ending>,
     pub(crate) hints: Hints,
     pub(crate) design: DesignSettings,

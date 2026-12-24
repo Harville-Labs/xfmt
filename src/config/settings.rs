@@ -49,6 +49,8 @@ struct Settings {
     layers: Vec<LayerSettings>,
     #[serde(default)]
     no_import_cycles: bool,
+    #[serde(default)]
+    no_weakened_checks: bool,
 }
 
 #[derive(Deserialize, Default)]
@@ -152,6 +154,7 @@ pub(crate) fn parse(text: &str) -> Result<Config, Mistake> {
     }
     Ok(Config {
         keeps_safety_comments: settings.safety_comments,
+        guards_checks: settings.no_weakened_checks,
         line_endings: settings.line_endings,
         hints: Hints::read(text, &settings.used_elsewhere, &settings.provided_packages)?,
         design: settings.design.read()?,
