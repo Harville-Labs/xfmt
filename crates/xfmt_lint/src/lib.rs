@@ -1,4 +1,5 @@
 mod banned;
+mod cases;
 mod code;
 mod comment;
 mod compiler;
@@ -35,6 +36,7 @@ mod test_module;
 mod text;
 mod token;
 
+pub use cases::{Case, Cases, holds_tests};
 pub use custom::{Forbidden, Place};
 pub use fix::{Edit, Fix, apply};
 pub use limits::Limits;

@@ -308,7 +308,12 @@ fn aliases_in(settings: &Value, folder: &str) -> Vec<Alias> {
 
 fn read_settings(path: &str) -> Option<Value> {
     let text = read(path)?;
-    serde_json::from_str(&without_comments(&text)).ok()
+    read_json(&text)
+}
+
+/// Reads JSON that can have comments and trailing commas.
+pub fn read_json(text: &str) -> Option<Value> {
+    serde_json::from_str(&without_comments(text)).ok()
 }
 
 /// Turns JSON with comments and trailing commas into plain JSON.

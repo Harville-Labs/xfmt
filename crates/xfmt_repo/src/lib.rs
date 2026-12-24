@@ -26,6 +26,7 @@ pub use crate::{
     cache::Cache,
     design::{DesignSettings, Styles},
     layers::{Architecture, Breach, Layer, Modules},
+    manifest::read_json,
     parallel::{Work, in_parallel},
 };
 use crate::{
