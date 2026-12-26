@@ -31,6 +31,7 @@ nav = [
     { "Swift" = "swift-differences.md" },
     { "C and C++" = "c-differences.md" },
     { "Go" = "go-differences.md" },
+    { "Luau and Lua" = "luau-differences.md" },
     { "Shell" = "shell-differences.md" },
     { "YAML" = "yaml-differences.md" },
     { "TOML" = "toml-differences.md" },

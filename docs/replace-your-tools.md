@@ -4,7 +4,7 @@ Use one formatter per language. Two will keep undoing each other's layout, so re
 
 | Tool | Replace it? |
 |---|---|
-| Black, `ruff format`, Prettier, Biome's formatter, rustfmt, clang-format, gofmt, swift-format, yamlfmt, Taplo | Yes, for [the languages that xfmt formats](languages.md) |
+| Black, `ruff format`, Prettier, Biome's formatter, rustfmt, clang-format, gofmt, swift-format, StyLua, yamlfmt, Taplo | Yes, for [the languages that xfmt formats](languages.md) |
 | yamllint | Yes |
 | Stylelint with its recommended rules | Mostly. See below. |
 | Flake8, `ruff check` with its default rules | Mostly. See below. |
@@ -14,6 +14,7 @@ Use one formatter per language. Two will keep undoing each other's layout, so re
 | Knip, Vulture, deptry, jscpd | Mostly. [Compare what xfmt finds](rules.md#across-files). |
 | ty, mypy, Pyright, `tsc`, Clippy, `go vet`, cargo-deny | No. They know types or dependencies, and xfmt doesn't, but it can [run them for you](custom-checks.md#run-a-command). |
 | SwiftLint, `swift-format lint` | Partly. See below. |
+| Selene | Mostly. See below. |
 
 ## Keep the layout you have
 
@@ -28,6 +29,7 @@ xfmt reads no other formatter's settings. To change as few lines as possible, co
 | rustfmt | `max_width`, 100 | `tab_spaces`, 4 |
 | clang-format | `ColumnLimit`, 80 in most styles | `IndentWidth`, 2 in most styles |
 | swift-format | `lineLength`, 100 | `indentation`, 2 |
+| StyLua | `column_width`, 120 | `indent_width`, 4 |
 | Taplo | `column_width`, 80 | `indent_string`, two spaces |
 
 Each setting covers the whole repository, apart from Go, which always looks as gofmt writes it. Leave out `indent-width` if your languages differ in the usual way, such as 4 in Python and 2 in TypeScript. If your formatter uses tabs, as Biome does by default, every indented line changes once.
@@ -60,6 +62,18 @@ xfmt covers the SwiftLint rules that find crashes, lost errors and dead conditio
 | `swift-format lint` | Names, `;`, parentheses around a condition, block comments, `var a = 1, b = 2`, `Array<Int>` instead of `[Int]`, a type that adds a protocol it doesn't own |
 
 If your project selects those, keep SwiftLint as [a check](custom-checks.md#run-a-command) and drop `swift-format`. A `// swiftlint:disable` comment is a finding in xfmt, because it silences a tool instead of fixing the code.
+
+## StyLua and Selene
+
+xfmt [formats Luau](luau-differences.md) and reports most of the mistakes that Selene finds: names that nothing uses or declares, globals by accident, keys set twice, empty and repeated branches, formats that get the wrong number of values, and the old `wait`, `spawn` and `delay`. It doesn't know the functions of Roblox, so it lacks these:
+
+| Selene's rules | What xfmt doesn't report |
+|---|---|
+| `incorrect_standard_library_use`, `mismatched_arg_count` | A call with the wrong number or type of arguments. `luau-analyze` and `luau-lsp` find these. |
+| `roblox_*` | `Color3.new(255, 0, 0)` and the like |
+| `shadowing`, `multiple_statements`, `global_usage`, `manual_table_clone` | Everything |
+
+xfmt doesn't read `selene.toml`. It keeps comments such as `-- selene: allow(...)`, which do nothing once Selene is gone. Delete them.
 
 ## yamllint and yamlfmt
 

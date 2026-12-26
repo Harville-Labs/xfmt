@@ -8,13 +8,13 @@ Every rule is on unless its line names a setting, and each finding says how to f
 
 | Rule | Languages | What it reports |
 |---|---|---|
-| `comment` | All | A comment that isn't a license, a doc comment, a link to an issue or RFC, or written for another tool, such as `# renovate:`, `# pragma: no cover`, Flux's `# {"$imagepolicy": ...}`, the `# v4.2.0` after a pinned action, or the `<!--[if mso]>` blocks that Outlook reads |
+| `comment` | All | A comment that isn't a license, a doc comment, a link to an issue or RFC, or written for another tool, such as `# renovate:`, `# pragma: no cover`, the `--!strict`, `-- stylua:` and `-- selene:` of Luau, Flux's `# {"$imagepolicy": ...}`, the `# v4.2.0` after a pinned action, or the `<!--[if mso]>` blocks that Outlook reads |
 | `suppression` | All | A comment that silences a linter or type checker, such as `# noqa` or `@ts-ignore`. In Rust, also `#[allow(dead_code)]` and the like [without a reason](#suppression-in-rust). In C and C++, also `#pragma GCC diagnostic ignored` without a `push` before it. In Python, also `warnings.filterwarnings("ignore")` without a category, a message or a module, outside tests |
 | `file-length` | All but YAML, TOML, JSON, HTML and XML | A file with more than 500 lines |
 | `nesting` | All code languages | More than four levels of nested blocks |
-| `function-length` | All code languages but shell and Lua | A function with more than 100 lines of code. Tests, and the parts of a list, a call or markup, don't count. |
-| `parameter-count` | All code languages but shell and Lua | A function with more than seven parameters |
-| `swallowed-error` | Python, TypeScript, C++, Go, Java, Kotlin, C#, Swift | An error that is caught and dropped. In Python, Java, Kotlin and C#, also any error in a longer `try` that is replaced by an empty value such as `None` or `[]`, with no log and no comment. In Swift, also `try? save()` on a line of its own, unless it cleans up, and a `Task` whose error nobody can see |
+| `function-length` | All code languages but shell | A function with more than 100 lines of code. Tests, and the parts of a list, a call or markup, don't count. |
+| `parameter-count` | All code languages but shell | A function with more than seven parameters |
+| `swallowed-error` | Python, TypeScript, C++, Go, Java, Kotlin, C#, Swift, Luau | An error that is caught and dropped. In Python, Java, Kotlin and C#, also any error in a longer `try` that is replaced by an empty value such as `None` or `[]`, with no log and no comment. In Swift, also `try? save()` on a line of its own, unless it cleans up, and a `Task` whose error nobody can see In Luau, `pcall(...)` on a line of its own, unless it only cleans up or a comment says why. |
 | `hidden-failure` | Python, TypeScript, Java, Kotlin, C#, Swift | Any error that is logged as an error and then replaced by an empty value such as `[]`, so that the caller takes a failure for an answer. `None` or `null` counts when the function also returns it for another reason. A comment that explains it, or a name such as `safe_load`, keeps it silent |
 | `broad-catch` | Python | `except:` without the name of an error, and `except Exception` or `except BaseException` [that goes on as if it had expected the error](#broad-handlers) |
 | `unsafe-assert` | Python, C, C++ | In Python, `assert` outside tests, because `python -O` removes it. This includes one that only tells a type checker what a value is, since an `if` with a `raise` does that too. In C and C++, only an `assert` that changes something, such as `assert(n++ < 4)`, which a release build with `NDEBUG` leaves out |
@@ -25,11 +25,11 @@ Every rule is on unless its line names a setting, and each finding says how to f
 | `missing-types` | Python, TypeScript | If [`require-types`](configuration.md#types-for-every-function) is set, a function in Python without types for its parameters or its result, and an exported function in TypeScript that doesn't say what it returns |
 | `placeholder` | TypeScript, Rust, C++, Go, Java, Kotlin, C#, Swift | `todo!()`, or an error that says "not implemented" |
 | `debug` | Python, TypeScript, Rust, Go, Swift | `breakpoint()`, `console.log`, `debugger`, `dbg!`, `println(...)` in Go, or `debugPrint(...)` and `dump(...)` in Swift |
-| `skipped-test` | Python, TypeScript, Rust, Go, Swift | A test that is always skipped, `t.Skip()` without a reason in Go, `.disabled()` or `throw XCTSkip()` without one in Swift, or `it.only` |
-| `empty-test` | Python, TypeScript, Swift | A test that can't fail: it does nothing, only prints its result, only checks in a `catch` that may never run, or doesn't await its `expect(...).rejects` |
+| `skipped-test` | Python, TypeScript, Rust, Go, Swift, Luau | A test that is always skipped, `t.Skip()` without a reason in Go, `.disabled()` or `throw XCTSkip()` without one in Swift, or `it.only`. In Luau, also `it.skip`, `itSKIP`, `xit` and `itFOCUS`. |
+| `empty-test` | Python, TypeScript, Swift, Luau | A test that can't fail: it does nothing, only prints its result, only checks in a `catch` that may never run, or doesn't await its `expect(...).rejects` |
 | `missing-assertion` | Python, TypeScript, Rust, Go, Swift | A test that runs code and checks nothing about it. A test that calls a helper which may check is left alone, and so is one whose name or comment says that it only has to finish, such as `exports_without_error` |
 | `constant-assertion` | Python, TypeScript, Rust, C++, Swift | An assertion that is always true, such as `assert True`, `expect(1).toBe(1)` or `len(a) >= 0` |
-| `untyped-escape` | Python, TypeScript | `any`, `as unknown as`, or outside data that only claims a type, such as `JSON.parse(text) as User`. In Python, `cast(Any, ...)` |
+| `untyped-escape` | Python, TypeScript, Luau | `any`, `as unknown as`, or outside data that only claims a type, such as `JSON.parse(text) as User`. In Python, `cast(Any, ...)`. In Luau, only a cast, as in `a :: any` |
 | `fixed-wait` | Python, TypeScript, Rust, Go, Swift | A test that waits a fixed time, such as `sleep(1)`, and then checks a result. A test about time, a loop that polls, and a wait that shows that nothing happens are fine |
 | `test-only-branch` | Python, TypeScript, Rust, Go, Swift | Code outside tests that asks whether a test runs it, such as `process.env.NODE_ENV === "test"`, `cfg!(test)` or `testing.Testing()` |
 | `patched-module` | Python | A function of an imported module that is replaced outside tests, such as `json.dumps = my_dumps` |
@@ -90,7 +90,7 @@ In TypeScript, it leaves these alone, because nothing is lost:
 |---|---|---|
 | `shell-injection` | Python, TypeScript, Rust, C, C++, Go, GitHub Actions | A shell command built from a value. In Python, any command that isn't written in the code, also `subprocess.run(command, shell=True)`. In TypeScript, also a value among the arguments of a call with `shell: true`. In a workflow, `${{ github.event.issue.title }}` or other text that anyone can write, inside `run` or `script` |
 | `sql-injection` | Python, TypeScript, Rust, Go | A value put into the text of a query |
-| `dynamic-code` | Python, TypeScript, shell | `eval`, `exec` or `new Function` on text that isn't fixed. In shell, `eval "$command"`, unless the script wrote the text itself, or a program such as `ssh-agent` did |
+| `dynamic-code` | Python, TypeScript, shell, Luau | `eval`, `exec` or `new Function` on text that isn't fixed. In shell, `eval "$command"`, unless the script wrote the text itself, or a program such as `ssh-agent` did. In Luau, `loadstring` |
 | `unsafe-load` | Python | A loader that can run code from the file, such as `yaml.load`, `torch.load` with `weights_only=False`, or `pickle`, `dill` and `marshal`. A file that also saves with the same module may load what it wrote, but not data from the network. `shelve.open(path, "r")` counts too, because it only reads |
 | `unverified-tls` | Python, TypeScript, Rust, C, C++, Go | A connection that doesn't check the certificate |
 | `raw-html` | TypeScript, Svelte, Vue | A name, a message or other text put into a page as HTML, with `innerHTML`, `{@html ...}` or `v-html`. A value that is called `html`, `svg` or the like, or that was cleaned, is fine |
@@ -108,7 +108,7 @@ These rules compare the files of a repository with each other.
 
 | Rule | Languages | What it reports | Runs on [named files](ci.md#what-the-hook-leaves-to-ci) |
 |---|---|---|---|
-| `copied-code` | All code languages with functions but Lua | A function that does the same as another one, even if its variables have other names. The finding names the other place. | Compares the named files only |
+| `copied-code` | All code languages with functions | A function that does the same as another one, even if its variables have other names. The finding names the other place. | Compares the named files only |
 | `missing-module` | Python, TypeScript | An import of a file in the project that isn't there | Yes |
 | `missing-export` | Python, TypeScript | An import of a name that the other file doesn't have | Yes |
 | `undeclared-package` | Python, TypeScript | An import of a package that isn't in `package.json`, or in `pyproject.toml` or `requirements.txt` | Yes |
@@ -160,14 +160,14 @@ Terraform reads all `.tf` files of a folder together, so xfmt does too, even if 
 |---|---|---|
 | `unused-import` ✓ | Python, TypeScript | An import that nothing uses |
 | `unsorted-imports` ✓ | Python, TypeScript, Swift | Imports out of order. In Swift, [the order of swift-format](swift-differences.md#imports) |
-| `unused-variable` ✓ | Python, TypeScript, shell | A name that nothing reads, unless it starts with `_` |
-| `unreachable` | Python, TypeScript, C, C++, Go, shell | Code after a `return`, `raise`, `break` and the like |
-| `duplicate-case` | Python, TypeScript, Rust, C, C++, Go, shell, Swift | A condition or a `case` that an earlier branch already has |
-| `constant-condition` | Python, TypeScript, Rust, C, C++, Go, Swift | Code that is switched off, as in `if false {`, `false && a`, `if (0)` or `#if 0`. In Python, also `if a == "b" or "c":` |
-| `same-operands` | Python, TypeScript, Rust, C, C++, Go, Swift | `a and a`, or `a.b == a.b` |
-| `identical-branches` | Rust, C, C++, Go, Swift | An `if` and its `else` that do the same |
+| `unused-variable` ✓ | Python, TypeScript, shell, Luau | A name that nothing reads, unless it starts with `_` |
+| `unreachable` | Python, TypeScript, C, C++, Go, shell, Luau | Code after a `return`, `raise`, `break` and the like |
+| `duplicate-case` | Python, TypeScript, Rust, C, C++, Go, shell, Swift, Luau | A condition or a `case` that an earlier branch already has |
+| `constant-condition` | Python, TypeScript, Rust, C, C++, Go, Swift, Luau | Code that is switched off, as in `if false {`, `false && a`, `if (0)` or `#if 0`. In Python, also `if a == "b" or "c":` |
+| `same-operands` | Python, TypeScript, Rust, C, C++, Go, Swift, Luau | `a and a`, or `a.b == a.b` |
+| `identical-branches` | Rust, C, C++, Go, Swift, Luau | An `if` and its `else` that do the same |
 | `single-iteration` | Rust, C, C++, Go | A loop that always stops in its first round |
-| `duplicate-key` | Python, YAML, TOML, JSON, CSS | A key set twice in one place, a TOML table defined twice, or a CSS property set twice without being a fallback |
+| `duplicate-key` | Python, YAML, TOML, JSON, CSS, Luau | A key set twice in one place, a TOML table defined twice, or a CSS property set twice without being a fallback |
 | `useless-expression` | Python, TypeScript, Go | A line that does nothing, such as `a == b` or `expect(a).toBeNull;`. In Go, a function of the standard library whose result is dropped, such as `strings.TrimSpace(name)` |
 | `useless-catch` | Python, TypeScript | An `except` or `catch` that only raises the error again |
 | `missing-raise` | Python, TypeScript | `ValueError("...")` or `new Error("...")` on its own |
@@ -176,9 +176,9 @@ Terraform reads all `.tf` files of a folder together, so xfmt does too, even if 
 | `blocking-sleep` | Python, Rust | A `sleep` that blocks the thread in `async` code |
 | `needless-bool` | TypeScript, Rust, C, C++, Go, Swift | `true` and `false` chosen by a condition that could be used itself |
 | `collapsible-if` | TypeScript, Rust, C, C++, Swift | An `if` in an `if` or `else` that could be one |
-| `empty-block` | TypeScript, C, C++, Go, CSS, Swift | An `if` with nothing in it, or with a `;` right after its condition. In CSS, a rule, `@media`, `@supports` or `@container` with nothing in it |
-| `self-assignment` | Python, Go | `a = a` |
-| `format-arguments` | Python, Go, shell | A text with more or fewer placeholders than values. In shell, a value inside the format of `printf`. |
+| `empty-block` | TypeScript, C, C++, Go, CSS, Swift, Luau | An `if` with nothing in it, or with a `;` right after its condition. In CSS, a rule, `@media`, `@supports` or `@container` with nothing in it |
+| `self-assignment` | Python, Go, Luau | `a = a` |
+| `format-arguments` | Python, Go, shell, Luau | A text with more or fewer placeholders than values. In shell, a value inside the format of `printf`. |
 | `strip-characters` | Python, Go | `a.lstrip("data:")` or `strings.TrimLeft(a, "data:")`, which removes any of those characters |
 | `empty-format` | Rust, Go | `format!` or `fmt.Sprintf` without placeholders |
 | `unwrap` | Rust, Swift | `unwrap()` outside tests. Locks and fixed text are exempt, and `expect("reason")` is fine. In Swift, `a!`, `try!` or `as!` outside tests and previews, except on values written in the source, as in `URL(string: "https://example.com")!`, on `baseAddress!`, and on cells from `dequeueReusableCell` |
@@ -255,6 +255,23 @@ Some rules depend on the oldest Python that the code runs on. xfmt reads it from
 | `retain-cycle` | `var delegate: SomeDelegate?` in a class without `weak` |
 
 Folders and files with names such as `Tests`, `Mocks`, `Examples` or `Benchmarks` count as tests. The compiler already reports unused variables and code that never runs, so xfmt doesn't.
+
+## Luau
+
+| Rule | What it reports |
+|---|---|
+| `implicit-global` | `count = 1` or `function save()` for a name that has no `local`, which makes a global |
+| `deprecated-call` | `wait`, `spawn` and `delay` instead of `task.wait`, `task.spawn` and `task.delay` |
+
+Both cover `.luau` files only, and so does `undefined-name`, which reports a name that is neither declared nor part of Luau or Roblox. In a test, the names of TestEZ and Jest count as well. If your program gets other names from outside, list them where Luau's own tools look for them, in `.luaurc`:
+
+```json
+{ "globals": ["store"] }
+```
+
+`undefined-name` and `implicit-global` skip a file that calls `getfenv` or `setfenv`. `unused-variable` leaves out parameters, the names of a `for` loop, a name before one that is used, and `local task = nil`, which keeps a file from using `task`. In `.lua` files, the other rules apply as in Luau.
+
+The documentation that `---` and `--[=[` start is no `comment`.
 
 ## Go
 
