@@ -1,6 +1,6 @@
 # Luau layout
 
-xfmt lays out Luau much like `StyLua` 2.7 does with spaces and 100 columns. It writes calls with parentheses, prefers double quotes, and keeps the blank lines and open tables that you chose. Of the lines in 2,743 files from open source projects, 98% come out the same, apart from the differences below.
+xfmt lays out Luau much like `StyLua` 2.7 does with spaces and 100 columns. It writes calls with parentheses, prefers double quotes, and keeps the blank lines and open tables that you chose. Of 2,743 files from real projects, 98% of the lines come out the same, apart from the shared brackets below.
 
 Luau here means `.luau` files. `.lua` files get the same layout, whether they hold Luau or Lua 5.1 to 5.4.
 
