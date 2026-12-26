@@ -5,7 +5,7 @@ use crate::{
     token::Token,
 };
 
-use super::{Script, code_at};
+use super::{Script, code_at, lua};
 
 /// A function inside more functions than this is only part of the ones around it.
 const DEEPEST_FUNCTION: usize = 4;
@@ -70,6 +70,11 @@ impl Outline {
         let style = match script.syntax.name {
             "Python" => {
                 self.read_python(script.source, tokens);
+                return;
+            }
+            "Luau" | "Lua" => {
+                lua::read(script.source, tokens, DEEPEST_FUNCTION, &mut self.bodies);
+                self.bodies.retain(|body| body.end > body.start);
                 return;
             }
             "Rust" | "Zig" => Style::Keyword(word::FN),

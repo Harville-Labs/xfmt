@@ -2,7 +2,7 @@ use std::sync::LazyLock;
 
 use aho_corasick::packed::Searcher;
 use memchr::{memchr, memmem::Finder};
-use xfmt_syntax::Syntax;
+use xfmt_syntax::{Grammar, Syntax};
 
 use crate::Rule;
 
@@ -71,6 +71,9 @@ pub(crate) fn judge(
     offset: usize,
 ) -> Option<(Rule, &'static str)> {
     let body = body(syntax, text);
+    if matches!(syntax.grammar, Grammar::Lua(_)) && is_kept_in_lua(text, body) {
+        return None;
+    }
     if silences(body) {
         return Some((Rule::Suppression, SUPPRESSION));
     }
@@ -138,6 +141,16 @@ fn is_doc(text: &str) -> bool {
     let is_line_doc = text.starts_with("///") && !text.starts_with("////");
     let is_block_doc = text.starts_with("/**") && !text.starts_with("/***") && text != "/**/";
     is_line_doc || is_block_doc || text.starts_with("//!")
+}
+
+/// Whether a tool reads a comment in Luau: a mode such as `--!strict`, a setting of `StyLua` or
+/// Selene, or the text of `---` and `--[=[`, which becomes documentation.
+fn is_kept_in_lua(text: &str, body: &str) -> bool {
+    let is_line_doc = text.starts_with("---") && !text.starts_with("----");
+    let is_setting = ["!", "selene:", "stylua:"]
+        .iter()
+        .any(|start| body.starts_with(start));
+    is_line_doc || is_setting || text.starts_with("--[=[")
 }
 
 fn links_a_constraint(body: &str) -> bool {

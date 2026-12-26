@@ -54,6 +54,8 @@ impl Fingerprints {
             self.bound[index] = self.functions;
         });
         let has_receiver = language == "Go" && code_at(tokens, body.name - 1).is(b')');
+        let is_lua_value =
+            matches!(language, "Luau" | "Lua") && code_at(tokens, body.name + 1).is(b'=');
         let mut uses_self = has_receiver;
         let mut found = 0;
         let mut shape = 0;
@@ -93,6 +95,7 @@ impl Fingerprints {
             let name = names.of(code);
             uses_self |= name.is_self;
             let calls_itself = !has_receiver
+                && !is_lua_value
                 && code == tokens[body.name].code()
                 && !self.is_bound(code)
                 && !code_at(tokens, index - 1).is(b'.');
@@ -149,10 +152,11 @@ enum Role {
 
 fn role(script: &Script, tokens: &[Token], body: &Body, uses_self: bool) -> Role {
     let name = &tokens[body.name];
-    if matches!(
-        name.text(script.source),
-        b"__init__" | b"constructor" | b"init"
-    ) {
+    let is_lua = matches!(script.syntax.name, "Luau" | "Lua");
+    let name_text = name.text(script.source);
+    if matches!(name_text, b"__init__" | b"constructor" | b"init")
+        || (is_lua && name_text == b"new")
+    {
         return Role::Constructor;
     }
     match class_before(tokens, body.name) {
@@ -180,9 +184,12 @@ fn is_variable(tokens: &[Token], index: usize, depth: usize, language: &str) -> 
     let after = code_at(tokens, index + 1);
     let follows_colons = before.is(b':') && index > 1 && code_at(tokens, index - 2).is(b':');
     let precedes_colons = after.is(b':') && code_at(tokens, index + 2).is(b':');
-    let is_member =
-        before.is(b'.') || (before == Code::ARROW && matches!(language, "C" | "C++" | "Rust"));
+    let is_lua = matches!(language, "Luau" | "Lua");
+    let is_member = before.is(b'.')
+        || (is_lua && before.is(b':'))
+        || (before == Code::ARROW && matches!(language, "C" | "C++" | "Rust"));
     let is_key = (after.is(b':') && before.is_any(b"{,"))
+        || (is_lua && after.is(b'=') && before.is_any(b"{,;"))
         || (language == "Python" && depth > 0 && after.is(b'=') && before.is_any(b"(,"));
     let is_called = after.is(b'!') || before == word::NEW;
     !(is_member || follows_colons || precedes_colons || is_key || is_called)

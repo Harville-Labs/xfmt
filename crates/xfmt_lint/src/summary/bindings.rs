@@ -5,7 +5,7 @@ use crate::{
     token::Token,
 };
 
-use super::{code_at, outline::Body};
+use super::{code_at, lua, outline::Body};
 
 const LONGEST_PATTERN: usize = 48;
 
@@ -38,6 +38,7 @@ impl Binder<'_> {
             "Python" => Self::python,
             "TypeScript" => Self::script,
             "Go" => Self::go,
+            "Luau" | "Lua" => Self::lua,
             "Rust" | "Swift" | "Kotlin" | "Zig" => Self::keyword,
             _ => Self::native,
         };
@@ -141,6 +142,10 @@ impl Binder<'_> {
                 at -= 2;
             }
         }
+    }
+
+    fn lua(&self, index: usize, _: Code, bind: &mut impl FnMut(Code)) {
+        lua::bind(self.source, self.tokens, index, bind);
     }
 
     fn keyword(&self, index: usize, code: Code, bind: &mut impl FnMut(Code)) {
