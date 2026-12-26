@@ -165,7 +165,10 @@ impl Writer<'_> {
         while let Some(comment) = self.pending().filter(|comment| comment.start < close) {
             if self.starts_line {
                 self.own_comment();
-            } else if self.place(comment) == Place::Inline && !self.has_line_suffix {
+            } else if self.place(comment) == Place::Inline
+                && !self.has_line_suffix
+                && !self.doc.has_suffix()
+            {
                 self.space();
                 self.own_comment();
             } else {

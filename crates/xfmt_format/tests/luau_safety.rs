@@ -99,6 +99,14 @@ fn a_block_comment_after_a_line_comment_gets_its_own_line() {
 }
 
 #[test]
+fn comments_on_two_lines_before_a_then_keep_their_order() {
+    formats(
+        "if a--[[ b ]]\n--[[ c ]]then d() end\n",
+        "if\n    a --[[ b ]]\n    --[[ c ]]\nthen\n    d()\nend\n",
+    );
+}
+
+#[test]
 fn files_with_mistakes_are_left_alone() {
     refuses("local a = 1\nf(\n", 3, "a value should stand here");
     refuses("local a = \"b\n", 1, "never ends");

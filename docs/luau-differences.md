@@ -52,6 +52,7 @@ For a few files, StyLua changes its own result when it runs again. xfmt goes str
 - The statement or field after `-- stylua: ignore`, and the code between `-- stylua: ignore start` and `-- stylua: ignore end`.
 - Files with `declare`, which describe a program to the type checker.
 - Files that aren't valid Luau or Lua, such as those in the dialect of FiveM, and `class` blocks, which Luau doesn't accept yet.
+- `.lua` files with the type arguments of Luau, as in `f<<number>>(1)`. In Lua, `<<` is an operator.
 - Files where two braces open a value in a text, as in `` `{{1}}` ``. Luau rejects those too.
 - Code that is nested more than 180 levels deep.
 
