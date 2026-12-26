@@ -255,7 +255,7 @@ fn a_mistake_in_the_settings_of_a_language_is_explained() {
             "[language.javascript]",
             "`typescript` also covers JavaScript",
         ),
-        ("[language.x]", "kotlin, lua, protobuf, python"),
+        ("[language.x]", "kotlin, lua, luau, protobuf, python"),
         ("[language.go]\nindent-width = 2", "Go has no width to set"),
         ("[language.rust]\nline-width = 9", "from 40 to 320"),
         (

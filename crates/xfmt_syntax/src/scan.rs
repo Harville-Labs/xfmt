@@ -1,5 +1,6 @@
 pub(crate) mod component;
 mod jsx;
+mod lua;
 mod yaml;
 
 use memchr::{memchr, memchr2, memchr3, memmem};
@@ -69,6 +70,9 @@ impl Scanner {
                     end,
                 });
             });
+        }
+        if matches!(self.syntax.grammar, Grammar::Lua(_)) {
+            return lua::scan(source, visit);
         }
         let mut run = Run {
             scanner: self,

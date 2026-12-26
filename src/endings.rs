@@ -111,8 +111,8 @@ pub(crate) fn make_unix(syntax: &Syntax, source: &mut Vec<u8>) -> bool {
 /// reach the program as they are in the file.
 pub(crate) fn are_part_of_a_string(syntax: &Syntax, source: &[u8], spans: &[Span]) -> bool {
     match syntax.name {
-        "Python" | "TypeScript" | "Rust" | "Java" | "Kotlin" | "Lua" | "YAML" | "TOML" | "HTML"
-        | "XML" | "CSS" | "JSON" | "Svelte" | "Vue" | "Shell" | "Zsh" | "Go" => false,
+        "Python" | "TypeScript" | "Rust" | "Java" | "Kotlin" | "Lua" | "Luau" | "YAML" | "TOML"
+        | "HTML" | "XML" | "CSS" | "JSON" | "Svelte" | "Vue" | "Shell" | "Zsh" | "Go" => false,
         "Dockerfile" | "HCL" | "Terraform" => memmem::find(source, b"<<").is_some(),
         _ => spans.iter().any(|span| {
             span.kind == Kind::String && memchr(b'\n', &source[span.start..span.end]).is_some()
