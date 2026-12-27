@@ -6,6 +6,7 @@ mod fingerprint;
 mod go;
 mod imports;
 mod links;
+mod lua;
 mod names;
 mod outline;
 mod python;

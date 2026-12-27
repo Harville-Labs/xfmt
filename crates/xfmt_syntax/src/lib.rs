@@ -23,6 +23,8 @@ pub enum Grammar {
     EcmaScript(Dialect),
     Component(Framework),
     Json(Notation),
+    /// Lua, where `[[` and `[=[` start a text, and Luau, where backticks do too.
+    Lua(LuaDialect),
 }
 
 impl Grammar {
@@ -57,6 +59,14 @@ pub enum Notation {
     Json5,
     /// A manifest that package managers rewrite, always with one value on each line.
     Manifest,
+}
+
+/// Which language a file with the syntax of Lua is in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LuaDialect {
+    /// Lua 5.1 to 5.4 and LuaJIT, or Luau, which many projects keep in `.lua` files.
+    Lua,
+    Luau,
 }
 
 #[derive(Debug)]

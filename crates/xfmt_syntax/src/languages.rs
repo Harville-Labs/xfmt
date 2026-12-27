@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::{Block, Dialect, Framework, Grammar, Notation, Quote, Syntax};
+use crate::{Block, Dialect, Framework, Grammar, LuaDialect, Notation, Quote, Syntax};
 
 const fn line(delimiter: &'static str) -> Quote {
     Quote {
@@ -122,6 +122,17 @@ const TERRAFORM: Syntax = Syntax {
     blocks: C_BLOCK,
     quotes: &[line("\"")],
     grammar: Grammar::Hcl,
+    ..BASE
+};
+
+const LUAU: Syntax = Syntax {
+    name: "Luau",
+    extensions: &["luau"],
+    line_comments: &["--"],
+    blocks: &[block("--[[", "]]")],
+    quotes: C_QUOTES,
+    grammar: Grammar::Lua(LuaDialect::Luau),
+    trims_whitespace: false,
     ..BASE
 };
 
@@ -260,13 +271,11 @@ pub static LANGUAGES: &[Syntax] = &[
     },
     Syntax {
         name: "Lua",
-        trims_whitespace: false,
         extensions: &["lua"],
-        line_comments: &["--"],
-        blocks: &[block("--[[", "]]")],
-        quotes: C_QUOTES,
-        ..BASE
+        grammar: Grammar::Lua(LuaDialect::Lua),
+        ..LUAU
     },
+    LUAU,
     Syntax {
         name: "HTML",
         line_limit_applies: false,

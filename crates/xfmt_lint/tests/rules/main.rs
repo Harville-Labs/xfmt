@@ -21,6 +21,8 @@ mod hostile_strict;
 mod ignored_failures;
 mod infrastructure;
 mod limits;
+mod luau;
+mod luau_names;
 mod native;
 mod native_workarounds;
 mod processes;

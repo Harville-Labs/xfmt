@@ -15,7 +15,7 @@ src/report.py:31:22 comment: Delete this comment. If the code needs it, rename, 
 web/src/user.ts:8:21 untyped-escape: Use the real type. For outside data, parse `unknown` with a schema.
 ```
 
-- **One tool for the repository.** Python, TypeScript, JavaScript, Rust, C, C++, Go, shell, YAML, TOML, JSON and CSS get a full formatter and linter. [Other languages](languages.md) get less.
+- **One tool for the repository.** Python, TypeScript, JavaScript, Rust, C, C++, Go, Luau, shell, YAML, TOML, JSON and CSS get a full formatter and linter. [Other languages](languages.md) get less.
 - **Fast.** It formats and lints 1,500 formatted Python files in 49 ms. [See the benchmark](speed.md).
 - **Strict from the start.** The [rules](rules.md) catch bugs, security mistakes, and the shortcuts agents take: swallowed errors, `any`, skipped tests, leftover debugging, and comments that restate the code.
 - **Yours too.** Write your team's own rules as [custom checks](custom-checks.md), or let an agent turn your `AGENTS.md` into them.

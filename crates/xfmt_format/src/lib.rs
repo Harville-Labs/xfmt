@@ -4,6 +4,7 @@ pub mod dockerfile;
 pub mod go;
 pub mod hcl;
 mod json;
+pub mod luau;
 mod markup;
 mod mistakes;
 mod python;
@@ -86,10 +87,13 @@ impl fmt::Display for Unformattable {
 const TEMPLATE: &str = "it is a template, which cannot be read until something fills it in";
 
 impl Unformattable {
-    /// Whether nobody needs to fix the file, because it is a template, such as a Helm chart, or is
-    /// written for a shell that has no layout rules.
+    /// Whether nobody needs to fix the file, because it is a template, such as a Helm chart, is written
+    /// for a shell that has no layout rules, or only declares types.
     pub fn is_intended(&self) -> bool {
-        matches!(self.reason, TEMPLATE | shell::TEMPLATE | shell::OTHER_SHELL)
+        matches!(
+            self.reason,
+            TEMPLATE | shell::TEMPLATE | shell::OTHER_SHELL | luau::DECLARATIONS
+        )
     }
 }
 
@@ -103,6 +107,7 @@ enum Language {
     Dockerfile(Box<dockerfile::Dockerfile>),
     Hcl(Box<hcl::Hcl>),
     Json(Box<json::Document>),
+    Luau(Box<luau::Formatter>),
     Python(Box<python::Suite>),
     Rust(Box<rust::File>),
     Shell(Box<shell::Shell>),
@@ -116,6 +121,7 @@ enum Language {
 #[derive(Clone, Copy)]
 pub enum Parsed<'a> {
     Go(&'a go::File),
+    Luau(&'a luau::File),
     Swift(&'a swift::File),
 }
 
@@ -123,14 +129,21 @@ impl<'a> Parsed<'a> {
     pub fn go(self) -> Option<&'a go::File> {
         match self {
             Self::Go(file) => Some(file),
-            Self::Swift(_) => None,
+            _ => None,
         }
     }
 
     pub fn swift(self) -> Option<&'a swift::File> {
         match self {
             Self::Swift(file) => Some(file),
-            Self::Go(_) => None,
+            _ => None,
+        }
+    }
+
+    pub fn luau(self) -> Option<&'a luau::File> {
+        match self {
+            Self::Luau(file) => Some(file),
+            _ => None,
         }
     }
 }
@@ -159,6 +172,7 @@ impl Formatter {
             }
             Grammar::Hcl => Language::Hcl(Box::new(hcl::Hcl::new(syntax.name == "Terraform"))),
             Grammar::Json(notation) => Language::Json(Box::new(json::Document::new(notation))),
+            Grammar::Lua(dialect) => Language::Luau(Box::new(luau::Formatter::new(dialect))),
             _ if syntax.name == "CSS" => Language::Css(Box::default()),
             _ if syntax.name == "Dockerfile" => Language::Dockerfile(Box::default()),
             _ if syntax.name == "Go" => Language::Go(Box::default()),
@@ -185,6 +199,7 @@ impl Formatter {
         }
         match &self.language {
             Language::Go(file) => file.source().map(Parsed::Go),
+            Language::Luau(file) => Some(Parsed::Luau(file.source())),
             Language::Swift(file) => Some(Parsed::Swift(file.source())),
             _ => None,
         }
@@ -236,6 +251,7 @@ impl Formatter {
             Language::Dockerfile(file) => file.format(source, self.style, out),
             Language::Hcl(file) => file.format(source, self.style, out),
             Language::Json(document) => document.format(source, self.style, out),
+            Language::Luau(file) => file.format(source, self.style, out),
             Language::Python(suite) => suite.format(&self.scanner, source, spans, self.style, out),
             Language::Rust(file) => file.format(source, self.style, out),
             Language::Shell(shell) => shell.format(source, self.style, out),

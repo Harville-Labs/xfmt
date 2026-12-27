@@ -50,7 +50,7 @@ It is one exact version, not a range, because two versions in a range can disagr
 
 | Key | Default | Allowed |
 |---|---|---|
-| `indent-width` | 4 in Python, Rust, C and C++, and 2 in the rest | 1 to 8 |
+| `indent-width` | 4 in Python, Rust, C, C++, Luau and Lua, and 2 in the rest | 1 to 8 |
 | `line-width` | 100 | 40 to 320 |
 
 Both apply to every language that xfmt [formats](languages.md) except Go, and to the code that its automatic fixes write. Without `indent-width`, each language keeps its own default. Setting it gives all of them the same depth, except those with [a width of their own](#settings-for-a-language). The indentation is always made of spaces.
@@ -99,7 +99,7 @@ format = false
 | `indent-width`, `line-width` | [Indentation and line width](#indentation-and-line-width). Go has neither. |
 | `format` | `false` leaves [formatting to another tool](#lint-without-formatting) |
 
-The names are `c`, `cpp`, `csharp`, `css`, `dockerfile`, `go`, `hcl`, `html`, `java`, `json`, `kotlin`, `lua`, `protobuf`, `python`, `rust`, `shell`, `sql`, `svelte`, `swift`, `terraform`, `toml`, `typescript`, `vue`, `yaml`, `zig` and `zsh`. `typescript` also covers JavaScript, TSX and JSX. A Svelte or Vue component goes by its own name, scripts included.
+The names are `c`, `cpp`, `csharp`, `css`, `dockerfile`, `go`, `hcl`, `html`, `java`, `json`, `kotlin`, `lua`, `luau`, `protobuf`, `python`, `rust`, `shell`, `sql`, `svelte`, `swift`, `terraform`, `toml`, `typescript`, `vue`, `yaml`, `zig` and `zsh`. `typescript` also covers JavaScript, TSX and JSX. A Svelte or Vue component goes by its own name, scripts included.
 
 A setting for a language comes before the general one, and [one for its path](#settings-for-some-paths) before both.
 

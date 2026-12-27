@@ -92,13 +92,31 @@ fn an_apostrophe_in_jsx_text_does_not_hide_a_later_comment() {
 }
 
 #[test]
+fn luau_has_long_brackets_and_values_in_backtick_strings() {
+    let source = "#!/usr/bin/env lune\nlocal a = [==[ -- no ]] ]==] -- one\n--[=[ two\n]] ]=]\n\
+        local b = `-- no {f({ x = 1 } --[[ three ]])} \\{ -- no` -- four\n\
+        local c = '\\z\n  -- no' -- five\nt[a[1]] = 2 -- six\n";
+    let expected = [
+        "#!/usr/bin/env lune",
+        "-- one",
+        "--[=[ two\n]] ]=]",
+        "--[[ three ]]",
+        "-- four",
+        "-- five",
+        "-- six",
+    ];
+    assert_eq!(comments("a.luau", source), expected);
+    assert_eq!(comments("a.lua", source), expected);
+}
+
+#[test]
 fn hostile_input_scans_in_linear_time() {
     let fragments = [
         "f\"{", "`${", "'", "\"", "'\\", "'\\\"\\", "/*", "r#\"", "R\"(", "R\"", "/[", "=/", "1'",
-        "#", "\\", "{", "f\"{x:{",
+        "#", "\\", "{", "f\"{x:{", "`{", "--[[\n", "[=[", "\"\\",
     ];
     for file in [
-        "a.py", "a.rs", "a.cpp", "a.ts", "a.sh", "a.sql", "a.lua", "a.html",
+        "a.py", "a.rs", "a.cpp", "a.ts", "a.sh", "a.sql", "a.luau", "a.html",
     ] {
         for fragment in fragments {
             comments(file, fragment);

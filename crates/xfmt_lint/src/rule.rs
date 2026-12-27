@@ -176,4 +176,6 @@ rules! {
     OldUnion "old-union"
     LooseZip "loose-zip"
     UncheckedResponse "unchecked-response"
+    ImplicitGlobal "implicit-global"
+    DeprecatedCall "deprecated-call"
 }

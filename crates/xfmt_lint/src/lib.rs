@@ -19,6 +19,7 @@ mod hidden;
 mod infra;
 mod interner;
 mod limits;
+mod luau;
 mod natural;
 mod nesting;
 mod place;
@@ -63,6 +64,7 @@ use crate::{
     component::{Scripts, Surroundings},
     curly::{Curly, Input},
     go::Go,
+    luau::Luau,
     python::Python,
     security::Secrets,
     shell::Shell,
@@ -105,6 +107,7 @@ pub struct Linter {
     python: Python,
     curly: Curly,
     go: Go,
+    luau: Luau,
     mistakes: MistakeFinder,
     scripts: Scripts,
     secrets: Secrets,
@@ -118,6 +121,7 @@ impl Linter {
     /// Makes a linter for the files in a folder. The rules go by the path of a file from there.
     pub fn of_folder(root: &Path) -> Self {
         let mut linter = Self::default();
+        root.clone_into(&mut linter.luau.settings.base);
         root.clone_into(&mut linter.python.project.base);
         root.clone_into(&mut linter.curly.compilers.base);
         root.clone_into(&mut linter.curly.test_modules.base);
@@ -179,6 +183,16 @@ impl Linter {
             let file = parsed.and_then(Parsed::swift);
             self.swift.check(path, text, file, findings);
             fix::keep_marked_code(&text, findings);
+        }
+        if let Grammar::Lua(dialect) = syntax.grammar {
+            let text = Text {
+                source,
+                spans,
+                line: &LastLine::default(),
+            };
+            let file = parsed.and_then(Parsed::luau);
+            let limits = self.limits;
+            self.luau.check(path, text, dialect, file, limits, findings);
         }
         if syntax.name == "Go" {
             let file = parsed.and_then(Parsed::go);
