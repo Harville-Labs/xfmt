@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: Harville-Labs/xfmt@v0.7.0
+      - uses: Harville-Labs/xfmt@v0.7.1
 ```
 
 The action downloads the xfmt release of the same version, compares its checksum, and runs `xfmt --check`. Findings show up on the changed lines of a pull request. GitHub shows at most ten of them per step, and the log has them all.
@@ -41,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: Harville-Labs/xfmt@v0.7.0
+      - uses: Harville-Labs/xfmt@v0.7.1
         with:
           args: --skip types
 
@@ -50,7 +50,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
-      - uses: Harville-Labs/xfmt@v0.7.0
+      - uses: Harville-Labs/xfmt@v0.7.1
         with:
           args: --only types
 ```
@@ -67,7 +67,7 @@ Errors with [one cause](custom-checks.md#one-finding-for-one-cause) are one find
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: Harville-Labs/xfmt@v0.7.0
+      - uses: Harville-Labs/xfmt@v0.7.1
         with:
           args: --base origin/main
 ```
@@ -80,7 +80,7 @@ Without the history, xfmt says that it compared nothing and passes. With `--base
 xfmt:
   image: alpine:3
   variables:
-    XFMT_VERSION: v0.7.0
+    XFMT_VERSION: v0.7.1
   before_script:
     - apk add --no-cache curl
     - curl -fsSL "https://github.com/Harville-Labs/xfmt/releases/download/$XFMT_VERSION/xfmt-x86_64-unknown-linux-musl.tar.gz" | tar -xz -C /usr/local/bin
@@ -95,14 +95,14 @@ The same three commands work in any other system. Name a version instead of `lat
 ```yaml
 repos:
   - repo: https://github.com/Harville-Labs/xfmt
-    rev: v0.7.0
+    rev: v0.7.1
     hooks:
       - id: xfmt
 ```
 
 The hook formats the files that the commit modifies, and fails the commit if it changed anything or found a problem. Stage the changes and commit again. It checks each of these files as a whole, so old findings in them count too. A renamed file counts as modified. Files that the commit doesn't touch never block it. `xfmt-check` is the same hook without the formatting.
 
-The first run on each computer compiles xfmt, which needs Rust and takes about a minute. If xfmt is already installed, this hook skips that:
+The first run on each computer downloads the `xfmt-py` wheel of the same version from PyPI, so it needs no Rust. To use the xfmt that is already installed instead, write the hook yourself:
 
 ```yaml
 repos:
@@ -115,6 +115,24 @@ repos:
         types: [text]
         require_serial: true
 ```
+
+## Python projects
+
+If `xfmt-py` is in the development dependencies, the hook and CI can run the version in `uv.lock`, so there is only one place to upgrade:
+
+```yaml
+repos:
+  - repo: local
+    hooks:
+      - id: xfmt
+        name: xfmt
+        entry: uv run --locked xfmt
+        language: system
+        types: [text]
+        require_serial: true
+```
+
+In CI, run `uv run --locked xfmt --check .` after `astral-sh/setup-uv`. The [action](#github-actions) is the better choice if you want findings on the changed lines of a pull request.
 
 ## What the hook leaves to CI
 

@@ -2,6 +2,17 @@
 
 Agents copy what they see and take the shortest path that passes. xfmt makes the shortest path the right one: every finding says how to fix the code, and there is no comment that silences a rule.
 
+## Have an agent set it up
+
+Give your agent this:
+
+```markdown
+Set up xfmt in this repository.
+1. In a Python project, run `uv add --dev xfmt-py` and call it with `uv run xfmt`. Anywhere else, run `uv tool install xfmt-py` and call it with `xfmt`. Don't install the PyPI package `xfmt`, which is a different tool.
+2. Add the pre-commit hook and the CI job from https://harville-labs.github.io/xfmt/ci/.
+3. Follow https://harville-labs.github.io/xfmt/#adopt-it-in-an-existing-repository.
+```
+
 ## Tell the agent
 
 Add this to `AGENTS.md`, `CLAUDE.md`, or whichever file your agent reads:

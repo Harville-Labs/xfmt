@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "xfmt-pre-commit"
+version = "0"
+description = "What pre-commit installs for the hooks of this repository. The xfmt-py package is built from python/."
+dependencies = ["xfmt-py==0.7.1"]
+
+[tool.setuptools]
+packages = []

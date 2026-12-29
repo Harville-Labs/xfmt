@@ -5,7 +5,7 @@ xfmt works without any. The defaults are strict because agents write the code: n
 What you can change goes in `xfmt.toml` at the root of the repository. A mistake in it stops the run before any file changes.
 
 ```toml
-required-version = "0.7.0"
+required-version = "0.7.1"
 indent-width = 2
 line-width = 120
 exclude = ["generated/", "vendor/**/*.css"]
@@ -39,7 +39,7 @@ Every run uses the `xfmt.toml` next to `.git`, in any folder, for any paths, and
 A new version of xfmt can add rules and change the layout. With `required-version`, everyone on the team gets the same result:
 
 ```toml
-required-version = "0.7.0"
+required-version = "0.7.1"
 ```
 
 Any other version stops with exit code 2, says which one the repository needs, and links to it. An editor shows the same message in `xfmt.toml` and doesn't format.

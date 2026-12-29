@@ -23,6 +23,20 @@ web/src/user.ts:8:21 untyped-escape: Use the real type. For outside data, parse 
 
 ## Install
 
+=== "Python project"
+
+    ```sh
+    uv add --dev xfmt-py
+    uv run xfmt .
+    ```
+
+=== "Any project, with uv"
+
+    ```sh
+    uv tool install xfmt-py
+    xfmt .
+    ```
+
 === "Mac with Apple silicon"
 
     ```sh
@@ -57,7 +71,13 @@ web/src/user.ts:8:21 untyped-escape: Use the real type. For outside data, parse 
     cargo install xfmt --locked
     ```
 
-`~/.local/bin` has to be on your `PATH`. The Linux downloads need no libraries, so they also run in Alpine containers. Windows isn't tested yet, so it has no download.
+!!! warning "The PyPI package is `xfmt-py`"
+
+    The command is `xfmt`, but the PyPI package called `xfmt` is a different tool.
+
+If you installed xfmt from a download before, add `--force` to `uv tool install` to replace it. To run it once without installing it, use `uvx --from xfmt-py xfmt .`. In a Python project, `uv.lock` gives everyone the same version, and [the hook and CI](ci.md#python-projects) can use it too.
+
+For the downloads, `~/.local/bin` has to be on your `PATH`. The Linux builds need no libraries, so they also run in Alpine containers. Windows isn't tested yet, so it has no build.
 
 ## Adopt it in an existing repository
 

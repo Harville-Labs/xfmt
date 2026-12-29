@@ -15,3 +15,10 @@ fn the_rules_page_lists_every_rule_once() {
     assert_eq!(listed.iter().copied().collect::<BTreeSet<_>>(), names);
     assert_eq!(listed.len(), names.len());
 }
+
+#[test]
+fn the_pre_commit_hook_installs_the_wheel_of_this_version() {
+    let package = include_str!("../pyproject.toml");
+    let wheel = format!("\"xfmt-py=={}\"", env!("CARGO_PKG_VERSION"));
+    assert!(package.contains(&wheel), "Set {wheel} in pyproject.toml.");
+}

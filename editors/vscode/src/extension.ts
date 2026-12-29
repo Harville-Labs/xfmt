@@ -11,7 +11,7 @@ import {
 import { LanguageClient } from "vscode-languageclient/node";
 import { probe } from "./server.ts";
 
-const INSTALL = "cargo install --git https://github.com/Harville-Labs/xfmt xfmt";
+const INSTALL = "uv tool install --upgrade --force xfmt-py";
 
 let client: LanguageClient | undefined;
 let latest = Promise.resolve();

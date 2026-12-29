@@ -1,0 +1,20 @@
+[build-system]
+requires = ["maturin>=1.17,<2"]
+build-backend = "maturin"
+
+[project]
+name = "xfmt-py"
+description = "One command that formats and lints a whole repository, built for code written by agents."
+readme = "../README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.8"
+dynamic = ["version"]
+
+[project.urls]
+Documentation = "https://harville-labs.github.io/xfmt/"
+Repository = "https://github.com/Harville-Labs/xfmt"
+
+[tool.maturin]
+bindings = "bin"
+manifest-path = "../Cargo.toml"
