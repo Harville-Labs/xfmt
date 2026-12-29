@@ -16,7 +16,25 @@ It formats files in place, fixes what is safe to fix, and prints only the findin
 
 ## Install
 
-Set `target` for your computer, then download the latest release into a folder on your `PATH`:
+In a Python project, add it to the development dependencies, next to tools such as ty:
+
+```sh
+uv add --dev xfmt-py
+uv run xfmt .
+```
+
+Anywhere else, install it for your user:
+
+```sh
+uv tool install xfmt-py
+xfmt .
+```
+
+The PyPI package is `xfmt-py`, and the command is `xfmt`. The PyPI package called `xfmt` is a different tool.
+
+It has a ready-made program for macOS and for Linux, on Intel, AMD and Arm. If you installed xfmt from a download before, add `--force` to replace it. To run it once without installing it, use `uvx --from xfmt-py xfmt .`.
+
+Without uv, set `target` for your computer, then download the latest release into a folder on your `PATH`:
 
 ```sh
 target=aarch64-apple-darwin
@@ -41,18 +59,18 @@ cargo install xfmt --locked
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: Harville-Labs/xfmt@v0.7.0
+- uses: Harville-Labs/xfmt@v0.7.1
 ```
 
 ## Speed
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/benchmark-dark.svg">
-  <img alt="Bar chart of how many times faster xfmt is at linting and formatting than Ruff, Black with Flake8, oxfmt with oxlint, Biome, Prettier with ESLint, rustfmt with Clippy, clang-format with clang-tidy, yamlfmt and Prettier with yamllint, Taplo, Tombi, gofmt with golangci-lint, Stylelint with oxfmt or Prettier, and shfmt with ShellCheck. The numbers are on the speed page of the documentation." src="docs/benchmark-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Harville-Labs/xfmt/main/docs/benchmark-dark.svg">
+  <img alt="Bar chart of how many times faster xfmt is at linting and formatting than Ruff, Black with Flake8, oxfmt with oxlint, Biome, Prettier with ESLint, rustfmt with Clippy, clang-format with clang-tidy, yamlfmt and Prettier with yamllint, Taplo, Tombi, gofmt with golangci-lint, Stylelint with oxfmt or Prettier, and shfmt with ShellCheck. The numbers are on the speed page of the documentation." src="https://raw.githubusercontent.com/Harville-Labs/xfmt/main/docs/benchmark-light.svg">
 </picture>
 
 [The times and how they were measured](https://harville-labs.github.io/xfmt/speed/)
 
 ## License
 
-[MIT](LICENSE)
+[MIT](https://github.com/Harville-Labs/xfmt/blob/main/LICENSE)
