@@ -46,9 +46,24 @@ Errors about xfmt itself go to standard error. The order of the findings is the 
 ## Files xfmt leaves alone
 
 - Files that `.gitignore` or `.ignore` excludes, and what `xfmt.toml` excludes.
-- Everything in folders called `migrations`, `node_modules`, `vendor`, `third_party`, `.terraform` or `.terragrunt-cache`.
+- Everything in the [folders of other tools](#folders-of-other-tools), even if no `.gitignore` lists them.
 - Generated files, known by their name (`.gen.`, `.generated.`, `_pb2.`, `.pb.`) or by a header such as `DO NOT EDIT`.
 - Lockfiles, and YAML, TOML and JSON files encrypted with SOPS.
 - [Minified CSS](css-differences.md#what-xfmt-never-rewrites), and [JSON files over 1 MB](json-differences.md#what-xfmt-never-rewrites).
 
 This also holds for files that you name one by one, as pre-commit does.
+
+### Folders of other tools
+
+| Kind | Folders |
+|---|---|
+| Dependencies | `node_modules`, `bower_components`, `.pnpm-store`, `.yarn`, `vendor`, `third_party`, `site-packages`, `.venv`, `venv`, `.pixi`, `Pods` |
+| Web builds | `dist`, `.svelte-kit`, `.next`, `.nuxt`, `.output`, `.astro`, `.angular`, `.vite`, `.turbo`, `.parcel-cache`, `.docusaurus`, `.expo`, `.vercel`, `.netlify`, `.wrangler` |
+| Python | `__pycache__`, `.tox`, `.nox`, `.eggs`, `.mypy_cache`, `.pytest_cache`, `.ruff_cache`, `.hypothesis`, `.ipynb_checkpoints`, `htmlcov` |
+| Native builds | `.build`, `DerivedData`, `.gradle` |
+| Infrastructure | `.terraform`, `.terragrunt-cache`, `.aws-sam`, `.serverless`, `cdk.out` |
+| Other | `migrations`, `.git`, `.hg`, `.jj`, `.svn`, `.direnv`, `.idea`, `.nyc_output` |
+| `env` | Only if it is a Python environment, which has a `pyvenv.cfg` |
+| `target` | Only if Cargo made it, which leaves a `CACHEDIR.TAG` |
+
+Folders such as `build`, `out` and `coverage` can hold code that people wrote, so xfmt checks them. If a tool fills them, list them in `.gitignore`, or in [`exclude`](configuration.md#exclude-files) if you commit them.

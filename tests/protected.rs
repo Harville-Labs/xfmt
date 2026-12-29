@@ -1,8 +1,12 @@
 #![allow(clippy::unwrap_used)]
 
-use std::{fs, process::Command};
+mod support;
+
+use std::{fs, path::Path, process::Command};
 
 use tempfile::TempDir;
+
+use self::support::folder;
 
 /// Runs xfmt on one file. Returns what it printed, and the file afterwards.
 fn xfmt(name: &str, contents: &str) -> (String, String) {
@@ -153,4 +157,49 @@ fn generated_files_are_known_by_their_name_or_their_header() {
     let (printed, after) = xfmt("a.ts", &format!("// Do not edit the order.\n{messy}"));
     assert!(printed.contains("comment:"), "{printed}");
     assert!(after.contains("export const a = 1;"), "{after}");
+}
+
+fn findings_in(root: &Path, arguments: &[&str]) -> String {
+    let output = Command::new(env!("CARGO_BIN_EXE_xfmt"))
+        .arg("--check")
+        .args(arguments)
+        .current_dir(root)
+        .output()
+        .unwrap();
+    String::from_utf8(output.stdout).unwrap()
+}
+
+#[test]
+fn folders_that_tools_fill_are_left_alone_without_a_gitignore() {
+    for name in [
+        "web/node_modules/left-pad",
+        "web/.svelte-kit/generated",
+        "web/.next/server",
+        "web/dist",
+        ".venv/lib/python3.13/site-packages/a",
+        "venv/lib",
+        "__pycache__",
+        "ios/Pods/A",
+    ] {
+        let file = format!("{name}/a.py");
+        let project = folder(&[(".git/HEAD", ""), (&file, "x = {  1 }\n")]);
+        for path in [".", file.as_str()] {
+            assert_eq!(findings_in(project.path(), &[path]), "", "{file} by {path}");
+        }
+    }
+}
+
+#[test]
+fn an_ambiguous_folder_is_left_alone_only_with_the_marker_of_its_tool() {
+    for (name, marker) in [("env", "pyvenv.cfg"), ("target", "CACHEDIR.TAG")] {
+        let file = format!("infra/{name}/deep/a.py");
+        let marker = format!("infra/{name}/{marker}");
+        let ours = folder(&[(".git/HEAD", ""), (&file, "x = {  1 }\n")]);
+        let theirs = folder(&[(".git/HEAD", ""), (&file, "x = {  1 }\n"), (&marker, "")]);
+        for path in [".", file.as_str()] {
+            let found = findings_in(ours.path(), &[path]);
+            assert!(found.contains(" format: "), "{file} by {path}: {found}");
+            assert_eq!(findings_in(theirs.path(), &[path]), "", "{file} by {path}");
+        }
+    }
 }
