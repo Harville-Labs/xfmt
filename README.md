@@ -6,7 +6,7 @@ One command that formats and lints a whole repository, built for code written by
 xfmt ./path
 ```
 
-It formats files in place, fixes what is safe to fix, and prints only the findings that are left. No output means the code is clean.
+It formats files in place, fixes what is safe to fix, and prints only the findings that are left. In a terminal it shows the code of each one. Agents and CI get one line for each, and no output if the code is clean.
 
 **[Read the documentation](https://harville-labs.github.io/xfmt/)**
 

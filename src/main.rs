@@ -9,12 +9,14 @@ mod guard;
 mod listing;
 mod lsp;
 mod needles;
+mod output;
 mod places;
 mod position;
 mod print;
 mod project;
 mod projects;
 mod protected;
+mod readable;
 mod repository;
 mod scripts;
 mod select;
@@ -41,6 +43,7 @@ use crate::{
     endings::{Ending, Votes},
     file::{Job, Line, Mode, Worker},
     listing::Listing,
+    output::Output,
     projects::{Nested, Project, Projects},
     surroundings::Skipped,
 };
@@ -81,11 +84,14 @@ struct Arguments {
     /// Print each error of a type checker, even if many have one cause
     #[arg(long)]
     no_groups: bool,
+    /// How to print the findings. Without it, a terminal gets `human`, and the rest `plain`
+    #[arg(long, value_name = "STYLE")]
+    output: Option<Output>,
     /// Print the licenses of xfmt and of the code it builds on
     #[arg(long)]
     licenses: bool,
     /// Serve an editor over stdin and stdout with the Language Server Protocol
-    #[arg(long, conflicts_with_all = ["paths", "check", "safety_comments", "no_scripts", "no_groups", "only", "skip", "base"])]
+    #[arg(long, conflicts_with_all = ["paths", "check", "safety_comments", "no_scripts", "no_groups", "only", "skip", "base", "output"])]
     lsp: bool,
 }
 
@@ -241,7 +247,8 @@ fn main() -> ExitCode {
     report.lines.sort_by(|left, right| left.0.cmp(&right.0));
     report.errors.sort();
     let mut stdout = io::stdout().lock();
-    let printed = print::print(&report.lines, &mut stdout);
+    let output = arguments.output.unwrap_or_else(Output::for_reader);
+    let printed = output.print(&report.lines, &mut stdout);
     for error in &report.errors {
         eprintln!("xfmt: {error}");
     }

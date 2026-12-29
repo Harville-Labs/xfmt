@@ -9,6 +9,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+annotate-snippets.workspace = true
 clap.workspace = true
 ignore.workspace = true
 lsp-server.workspace = true
@@ -41,6 +42,7 @@ repository = "https://github.com/Harville-Labs/xfmt"
 
 [workspace.dependencies]
 aho-corasick = "1.1.5"
+annotate-snippets = "0.12.18"
 clap = { version = "4", default-features = false, features = [
   "std",
   "derive",

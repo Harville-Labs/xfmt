@@ -1,7 +1,7 @@
 # Command line
 
 ```sh
-xfmt [--check] [--only NAME]... [--skip NAME]... [--base COMMIT] [--safety-comments] [--no-scripts] [--no-groups] [PATHS]...
+xfmt [--check] [--only NAME]... [--skip NAME]... [--base COMMIT] [--safety-comments] [--no-scripts] [--no-groups] [--output STYLE] [PATHS]...
 ```
 
 `PATHS` are files or folders. Without any, xfmt takes the current folder.
@@ -15,6 +15,7 @@ xfmt [--check] [--only NAME]... [--skip NAME]... [--base COMMIT] [--safety-comme
 | `--safety-comments` | Keeps `// SAFETY:` comments above `unsafe` Rust code. [The setting](configuration.md#keep-safety-comments) also reaches editors. |
 | `--no-scripts` | Skips the commands of [custom checks](custom-checks.md#run-a-command). Use it in a repository you don't trust. |
 | `--no-groups` | Prints every error of a type checker, instead of [one finding for each cause](custom-checks.md#one-finding-for-one-cause). |
+| `--output STYLE` | Prints for people (`human`) or for agents and programs (`plain`). [Without it, xfmt chooses](#output). |
 | `--lsp` | Serves an [editor](editors.md). |
 | `--licenses` | Prints the licenses of xfmt, and of gofmt and swift-format, which the Go and Swift formatters follow. |
 | `--version` | Prints the version. |
@@ -31,11 +32,26 @@ A run that formats files but finds nothing else exits with 0. With `--check`, an
 
 ## Output
 
-Each finding is one line on standard output:
+In a terminal, xfmt shows the code of each finding and counts them:
+
+```console
+$ xfmt .
+swallowed-error: This hides the error. Handle the case you expect, or let the error propagate.
+ --> ./src/report.py:14:5
+   |
+14 |     except Exception:
+   |     ^^^^^^
+
+xfmt has 1 finding in 1 file.
+```
+
+Everywhere else, each finding is one line on standard output, and no output means that the code is clean:
 
 ```text
 path:line:column rule: What is wrong, and how to fix it.
 ```
+
+Coding agents, CI and scripts get these lines without asking for them, because they read the output through a pipe. An agent that runs xfmt in a terminal gets them too. xfmt knows it by a variable that the agent sets: `AI_AGENT`, `ANTIGRAVITY_AGENT`, `CLAUDECODE`, `CODEX_CI`, `COPILOT_CLI`, `CURSOR_AGENT`, `GEMINI_CLI` or `OPENCODE`. To choose yourself, use `--output human` or `--output plain`. `NO_COLOR` turns off the colors.
 
 Errors about xfmt itself go to standard error. The order of the findings is the same in every run.
 
