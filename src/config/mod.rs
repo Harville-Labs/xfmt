@@ -20,7 +20,11 @@ use xfmt_lint::Rule;
 use xfmt_repo::DesignSettings;
 use xfmt_syntax::Syntax;
 
-pub(crate) use self::{environment::base_from_environment, mistake::Mistake, paths::PathSettings};
+pub(crate) use self::{
+    environment::{base_from_environment, read as read_variable},
+    mistake::Mistake,
+    paths::PathSettings,
+};
 use self::{hints::Hints, languages::Language, layers::Layers, paths::Override, settings::parse};
 use crate::{authored, check::Check, endings::Ending};
 

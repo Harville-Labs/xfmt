@@ -6,7 +6,7 @@ One command that formats and lints a whole repository, built for code written by
 xfmt ./path
 ```
 
-It formats every file it knows in place, fixes what is safe to fix, and prints what is left. No output means the code is clean.
+It formats every file it knows in place, fixes what is safe to fix, and prints what is left. An agent gets one line for each finding, and no output if the code is clean. [In a terminal](command-line.md#output), you also see the code.
 
 ```console
 $ xfmt .
