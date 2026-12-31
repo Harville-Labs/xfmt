@@ -26,6 +26,7 @@ mod luau;
 mod luau_names;
 mod native;
 mod native_workarounds;
+mod pipelines;
 mod processes;
 mod proof;
 mod python_imports;
