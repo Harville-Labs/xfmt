@@ -1,19 +1,18 @@
 use memchr::memmem;
-use xfmt_syntax::Span;
+use xfmt_syntax::{Kind, Scanner, Span, Syntax};
 
-use crate::{Finding, Rule, shell::Shell};
+use crate::{Finding, Rule, comment, shell::Shell};
 
-use super::lines::{Line, indent, lines};
+use super::{
+    embedded::language_of_shebang,
+    lines::{Line, indent, lines},
+};
 
 const CONTINUED: &str =
     "The job stays green when this step fails. Fix what fails, and delete this line.";
 
-/// Adds the comments in the shell scripts of a workflow to those of the YAML around them.
-pub(crate) fn comments(source: &[u8], shell: &mut Shell, spans: &mut Vec<Span>) {
-    check(source, shell, spans, &mut Vec::new());
-}
-
-/// Does the same, and reports the steps that hide a failure.
+/// Adds the comments in the shell scripts of a workflow to those of the YAML around them, and
+/// reports the steps that hide a failure.
 pub(crate) fn check(
     source: &[u8],
     shell: &mut Shell,
@@ -93,7 +92,7 @@ impl Step {
 
 /// The text of a script without its indentation.
 #[derive(Default)]
-struct Script {
+pub(super) struct Script {
     text: Vec<u8>,
     indent: Option<usize>,
     /// Where each line starts in the text, and in the file.
@@ -105,7 +104,7 @@ struct Script {
 }
 
 impl Script {
-    fn push(&mut self, start: usize, line: &[u8]) {
+    pub(super) fn push(&mut self, start: usize, line: &[u8]) {
         let is_blank = line.trim_ascii().is_empty();
         let depth = if is_blank {
             indent(line).min(self.indent.unwrap_or(0))
@@ -133,13 +132,7 @@ impl Script {
         hide_expressions(&mut self.text);
         if !self.text.is_empty() && shell.read(&self.text) {
             if !self.is_line && !self.is_folded {
-                spans.extend(shell.comments.iter().filter_map(|comment| {
-                    Some(Span {
-                        kind: comment.kind,
-                        start: self.locate(comment.start)?,
-                        end: self.locate(comment.start)? + comment.end - comment.start,
-                    })
-                }));
+                spans.extend(shell.comments.iter().filter_map(|span| self.place(*span)));
             }
             let failures = shell.failures(&self.text, false);
             has_check = failures.has_check;
@@ -148,12 +141,50 @@ impl Script {
                 Some(Finding::new(found.rule, offset, found.message))
             }));
         }
+        self.clear();
+        has_check
+    }
+
+    /// Adds the comments of a text in any language, or in the one that its first line names.
+    pub(super) fn read(
+        &mut self,
+        language: Option<&'static Syntax>,
+        shell: &mut Shell,
+        spans: &mut Vec<Span>,
+    ) {
+        let Some(syntax) = language_of_shebang(&self.text).or(language) else {
+            self.clear();
+            return;
+        };
+        let mut found = Vec::new();
+        if syntax.name == "Shell" {
+            if shell.read(&self.text) {
+                found.extend_from_slice(&shell.comments);
+            }
+        } else {
+            Scanner::new(syntax).scan(&self.text, |span| found.push(span));
+        }
+        let own = comment::after_license(&self.text, &found);
+        let comments = own.iter().filter(|span| span.kind != Kind::String);
+        spans.extend(comments.filter_map(|span| self.place(*span)));
+        self.clear();
+    }
+
+    fn clear(&mut self) {
         self.text.clear();
         self.lines.clear();
         self.indent = None;
         self.is_line = false;
         self.is_folded = false;
-        has_check
+    }
+
+    fn place(&self, span: Span) -> Option<Span> {
+        let start = self.locate(span.start)?;
+        Some(Span {
+            kind: span.kind,
+            start,
+            end: start + span.end - span.start,
+        })
     }
 
     /// Where a place in the text is in the file.

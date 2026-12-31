@@ -10,6 +10,7 @@ mod css;
 mod custom;
 mod data;
 mod docker;
+mod embedded;
 mod fallback;
 mod fixes;
 mod go;

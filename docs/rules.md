@@ -8,7 +8,7 @@ Every rule is on unless its line names a setting, and each finding says how to f
 
 | Rule | Languages | What it reports |
 |---|---|---|
-| `comment` | All | A comment that isn't a license, a doc comment, a link to an issue or RFC, or written for another tool, such as `# renovate:`, `# pragma: no cover`, the `--!strict`, `-- stylua:` and `-- selene:` of Luau, Flux's `# {"$imagepolicy": ...}`, the `# v4.2.0` after a pinned action, or the `<!--[if mso]>` blocks that Outlook reads |
+| `comment` | All | A comment that isn't a license, a doc comment, a link to an issue or RFC, or written for another tool, such as `# renovate:`, `# pragma: no cover`, the `--!strict`, `-- stylua:` and `-- selene:` of Luau, Flux's `# {"$imagepolicy": ...}`, the `# v4.2.0` after a pinned action, or the `<!--[if mso]>` blocks that Outlook reads. [YAML files](#comments-inside-yaml) can hold comments of other languages too |
 | `suppression` | All | A comment that silences a linter or type checker, such as `# noqa` or `@ts-ignore`. In Rust, also `#[allow(dead_code)]` and the like [without a reason](#suppression-in-rust). In C and C++, also `#pragma GCC diagnostic ignored` without a `push` before it. In Python, also `warnings.filterwarnings("ignore")` without a category, a message or a module, outside tests |
 | `file-length` | All but YAML, TOML, JSON, HTML and XML | A file with more than 500 lines |
 | `nesting` | All code languages | More than four levels of nested blocks |
@@ -56,6 +56,18 @@ Logging alone is not enough anywhere else. A handler that `swallowed-error` or `
 `suppression` reports `#[allow(...)]` and `#[expect(...)]` for lints about mistakes, such as `unused_must_use`, `static_mut_refs` and `warnings`, and about code that nothing uses, such as `dead_code` and `unused_imports`. With a reason it stays silent: `#[allow(dead_code, reason = "only Windows uses it")]`.
 
 Lints about style, tests, macros, bindings to other languages, and files that say where they were copied from are left alone. So is code that nothing uses if another build may use it, because the crate has `[features]` or the file has a `cfg`.
+
+### Comments inside YAML
+
+A `|` block in a YAML file is often a script or a whole file. `comment` and `suppression` read its comments too when it is:
+
+- `run` in GitHub Actions
+- `script`, `before_script`, `after_script`, or a shared list of commands in GitLab CI
+- the text after `sh -c`, `bash -c` or `python3 -c` in a Kubernetes manifest or a Compose file
+- a file in a `ConfigMap`, whose key ends in a file name that xfmt knows, such as `run.sh: |` or `app.yaml: |`
+- any text that starts with a `#!` line for a shell or Python
+
+Other blocks, such as a `description`, are left alone.
 
 ### Ignored failures
 

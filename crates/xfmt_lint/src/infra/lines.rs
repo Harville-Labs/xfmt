@@ -62,7 +62,7 @@ impl<'a> Line<'a> {
     }
 }
 
-fn without_comment(value: &[u8]) -> &[u8] {
+pub(super) fn without_comment(value: &[u8]) -> &[u8] {
     let comment = memchr_iter(b'#', value)
         .find(|&at| at > 0 && value[at - 1] == b' ')
         .unwrap_or(value.len());
