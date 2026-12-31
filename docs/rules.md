@@ -18,7 +18,7 @@ Every rule is on unless its line names a setting, and each finding says how to f
 | `hidden-failure` | Python, TypeScript, Java, Kotlin, C#, Swift | Any error that is logged as an error and then replaced by an empty value such as `[]`, so that the caller takes a failure for an answer. `None` or `null` counts when the function also returns it for another reason. A comment that explains it, or a name such as `safe_load`, keeps it silent |
 | `broad-catch` | Python | `except:` without the name of an error, and `except Exception` or `except BaseException` [that goes on as if it had expected the error](#broad-handlers) |
 | `unsafe-assert` | Python, C, C++ | In Python, `assert` outside tests, because `python -O` removes it. This includes one that only tells a type checker what a value is, since an `if` with a `raise` does that too. In C and C++, only an `assert` that changes something, such as `assert(n++ < 4)`, which a release build with `NDEBUG` leaves out |
-| `ignored-failure` | Shell, GitHub Actions, Dockerfiles, `package.json` | A test, linter, build or install [whose failure is dropped](#ignored-failures), as in `npm test \|\| true` |
+| `ignored-failure` | Shell, GitHub Actions, GitLab CI, Dockerfiles, `package.json` | A test, linter, build or install [whose failure is dropped](#ignored-failures), as in `npm test \|\| true` |
 | `lost-cause` | Python, TypeScript, Rust, C++, Go, Java, Kotlin, C#, Swift | An error that takes the place of another one and [says nothing about it](#lost-causes). In Python, a new error raised in an `except` without `from error` or `from None`, unless it ends the program, such as `SystemExit` or `typer.Exit`. In TypeScript, a new error in a `catch` without `{ cause: error }` |
 | `unchecked-process` | Python, TypeScript, Rust, Go, Swift | A command whose exit status nobody reads: `subprocess.run(...)` without `check=` when nothing looks at its `returncode`, `Command::new("git").status()?;`, `cmd.Run()` on a line of its own, or `waitUntilExit()` without `terminationStatus`. In Rust, also `output.stdout` without a look at `output.status`. In TypeScript, `spawn` or `spawnSync` from Node.js or Bun, unless the program is `detached`, stopped later with `kill()`, or handed on |
 | `unchecked-response` | TypeScript | `await (await fetch(url)).json()`, or another response that is read before anything looks at `ok` or `status`, so the page of an error is taken for the data. A response that is handed on is fine |
@@ -62,7 +62,7 @@ Lints about style, tests, macros, bindings to other languages, and files that sa
 A `|` block in a YAML file is often a script or a whole file. `comment` and `suppression` read its comments too when it is:
 
 - `run` in GitHub Actions
-- `script`, `before_script`, `after_script`, or a shared list of commands in GitLab CI
+- `script`, `before_script`, `after_script`, or a shared list of commands in GitLab CI, also `script` in a step of `run`
 - the text after `sh -c`, `bash -c` or `python3 -c` in a Kubernetes manifest or a Compose file
 - a file in a `ConfigMap`, whose key ends in a file name that xfmt knows, such as `run.sh: |` or `app.yaml: |`
 - any text that starts with a `#!` line for a shell or Python
@@ -144,7 +144,7 @@ Each of them leaves alone what it can't be sure of.
 | `untrusted-checkout` | GitHub Actions | A workflow on `pull_request_target` that checks out the code of the pull request, unless an `environment` has to approve it |
 | `unpinned-version` | GitHub Actions, Dockerfiles, Kubernetes manifests, Terraform | An action named by a branch, such as `@main`, an image with `latest` or no tag, or a Terraform module without a version or a `?ref=`. [`pin-by-hash`](configuration.md#pin-by-hash) asks for a hash |
 | `public-access` | Terraform for AWS | A port other than 80 and 443 that is open to the whole internet, or `publicly_accessible = true` |
-| `unverified-download` | Dockerfiles, shell, GitHub Actions, `package.json` | A download that runs before anything looked at it, such as `curl https://example.com/install.sh \| sh`. In Dockerfiles, also `ADD` of an address without a `--checksum` |
+| `unverified-download` | Dockerfiles, shell, GitHub Actions, GitLab CI, `package.json` | A download that runs before anything looked at it, such as `curl https://example.com/install.sh \| sh`. In Dockerfiles, also `ADD` of an address without a `--checksum` |
 | `interactive-install` | Dockerfiles | `apt-get`, `yum` or `dnf` that would ask whether to go on, because it has no `-y` |
 | `stale-package-list` | Dockerfiles | `apt-get update` in a `RUN` of its own, before an install. The build keeps the old list |
 | `shell-entrypoint` | Dockerfiles | An `ENTRYPOINT` that a shell runs without need, so `CMD` is dropped and signals may not arrive |
@@ -337,6 +337,17 @@ It doesn't report every error that is ignored. It leaves out `Close`, functions 
 `undefined-name` reports a variable that a script never sets if its name is one letter away from one that it does set. A script that reads other files with `.` or `eval` is left alone.
 
 `unquoted-variable` skips variables that the script only sets to plain words or numbers, and names that sound like a list, such as `flags`.
+
+### Scripts in GitHub Actions and GitLab CI
+
+The shell rules also check the scripts of a pipeline:
+
+- In GitHub Actions, `run`, unless `shell` names something other than `bash` or `sh`.
+- In GitLab CI, `script`, `before_script` and `after_script`. The items of a list run in one shell, so xfmt reads them as one script. In the steps of [`run`](https://docs.gitlab.com/ci/functions/), only `script` is shell, so `func`, `step` and their `inputs` are left alone.
+
+xfmt knows a GitLab CI file by its name, such as `build.gitlab-ci.yml`, by the folder `.gitlab`, or by keys such as `stage` and `before_script` next to a `script`. It leaves out scripts that look like PowerShell, and commands that `!reference` or an alias brings in. `${{ ... }}` and `$[[ ... ]]` count as plain text.
+
+Rules about a whole program, such as `unused-variable`, `unchecked-cd` and `undefined-name`, need a `#!` line, so they don't apply there.
 
 ## YAML
 

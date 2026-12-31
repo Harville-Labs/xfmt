@@ -3,6 +3,7 @@
 mod credential;
 mod docker;
 mod embedded;
+mod gitlab;
 mod hash;
 mod image;
 mod lines;
@@ -49,7 +50,7 @@ pub(crate) fn embedded_comments(
     spans: &mut Vec<Span>,
 ) {
     if workflow::is_workflow(path) {
-        script::check(source, shell, spans, &mut Vec::new());
+        script::check(path, source, shell, spans, &mut Vec::new());
     } else {
         embedded::comments(path, source, shell, spans);
     }
@@ -66,7 +67,12 @@ pub(crate) fn check(
 ) {
     match syntax.name {
         "YAML" if workflow::is_workflow(path) => workflow::check(source, pins, findings),
-        "YAML" => image::check_manifest(path, source, findings),
+        "YAML" => {
+            image::check_manifest(path, source, findings);
+            if gitlab::is_pipeline(path, source) {
+                gitlab::check(path, source, shell, findings);
+            }
+        }
         "Dockerfile" => docker::check(source, pins, shell, findings),
         "SQL" => sql::check(path, source, tokens, findings),
         "Terraform" => terraform::check(path, source, tokens, findings),

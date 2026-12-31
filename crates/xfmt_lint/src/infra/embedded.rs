@@ -6,14 +6,12 @@ use xfmt_syntax::{Grammar, Span, Syntax, for_path, shell as shell_syntax};
 use crate::shell::Shell;
 
 use super::{
-    lines::{indent, lines, without_comment},
+    gitlab,
+    lines::{indent, key_and_value, lines, unquoted, without_anchor, without_comment},
     script::Script,
 };
 
 const SHELLS: &[&str] = &["sh", "ash", "bash", "dash", "zsh"];
-
-/// The keys of a GitLab CI job whose value is a shell script.
-const SCRIPTS: &[&[u8]] = &[b"script", b"before_script", b"after_script"];
 
 /// Adds the comments in the `|` blocks of a YAML file that hold a script or a file.
 pub(super) fn comments(path: &Path, source: &[u8], shell: &mut Shell, spans: &mut Vec<Span>) {
@@ -22,7 +20,7 @@ pub(super) fn comments(path: &Path, source: &[u8], shell: &mut Shell, spans: &mu
     }
     let known = spans.len();
     let mut place = Place {
-        is_gitlab: is_gitlab(path),
+        is_gitlab: gitlab::is_pipeline(path, source),
         ..Place::default()
     };
     let mut block: Option<Block> = None;
@@ -43,13 +41,6 @@ pub(super) fn comments(path: &Path, source: &[u8], shell: &mut Shell, spans: &mu
     if spans.len() > known {
         spans.sort_by_key(|span| span.start);
     }
-}
-
-fn is_gitlab(path: &Path) -> bool {
-    let name = path.file_name().and_then(|name| name.to_str());
-    let is_named = name
-        .is_some_and(|name| name.ends_with(".gitlab-ci.yml") || name.ends_with(".gitlab-ci.yaml"));
-    is_named || path.iter().any(|folder| folder == ".gitlab")
 }
 
 struct Block {
@@ -88,7 +79,11 @@ impl<'a> Place<'a> {
         }
         let dash = dash?;
         if is_block(rest) {
-            let is_script = self.is_gitlab || SCRIPTS.contains(&self.list);
+            let is_script = if self.is_gitlab {
+                gitlab::holds_commands(self.list)
+            } else {
+                self.list.ends_with(b"script")
+            };
             let language = self.runs.take().or_else(|| shell_if(is_script));
             return Some(Block {
                 indent: dash,
@@ -106,7 +101,7 @@ impl<'a> Place<'a> {
         }
         self.item = b"";
         if is_block(value) {
-            let is_script = self.is_gitlab && SCRIPTS.contains(&key);
+            let is_script = self.is_gitlab && gitlab::holds_commands(key);
             return Some(Block {
                 indent: column,
                 language: shell_if(is_script).or_else(|| language_of_file(key)),
@@ -168,35 +163,10 @@ fn language_of_file(name: &[u8]) -> Option<&'static Syntax> {
     is_read_alone.then_some(syntax)
 }
 
-fn key_and_value(text: &[u8]) -> Option<(&[u8], &[u8])> {
-    let colon = memchr(b':', text)?;
-    let value = &text[colon + 1..];
-    if !value.is_empty() && !value.starts_with(b" ") {
-        return None;
-    }
-    let key = unquoted(text[..colon].trim_ascii_end());
-    let is_name = |byte: &u8| byte.is_ascii_alphanumeric() || b"_-./".contains(byte);
-    let is_key = !key.is_empty() && key.iter().all(is_name);
-    is_key.then_some((key, value.trim_ascii()))
-}
-
-fn unquoted(text: &[u8]) -> &[u8] {
-    let inside = |quote: &[u8]| text.strip_prefix(quote)?.strip_suffix(quote);
-    inside(b"\"").or_else(|| inside(b"'")).unwrap_or(text)
-}
-
 /// Whether the lines below are text whose line ends count. In a `>` block, a `#` can take the
 /// lines after it too, so its comments aren't read.
 fn is_block(value: &[u8]) -> bool {
     let is_option = |byte: &u8| matches!(byte, b'+' | b'-') || byte.is_ascii_digit();
     let options = without_anchor(value).strip_prefix(b"|");
     options.is_some_and(|options| options.iter().all(is_option))
-}
-
-fn without_anchor(value: &[u8]) -> &[u8] {
-    if !value.starts_with(b"&") {
-        return value;
-    }
-    let end = memchr(b' ', value).unwrap_or(value.len());
-    value[end..].trim_ascii_start()
 }

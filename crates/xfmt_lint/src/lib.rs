@@ -166,7 +166,7 @@ impl Linter {
             self.shell.check(path, source, findings);
         } else if syntax.name == "YAML" && infra::is_workflow(path) {
             let mut comments = spans.to_vec();
-            infra::check_scripts(source, &mut self.shell, &mut comments, findings);
+            infra::check_scripts(path, source, &mut self.shell, &mut comments, findings);
             self.code(path, syntax, source, &comments, None, findings);
         } else if syntax.name == "YAML" {
             let mut comments = spans.to_vec();

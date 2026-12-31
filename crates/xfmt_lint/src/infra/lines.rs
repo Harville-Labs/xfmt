@@ -55,10 +55,7 @@ impl<'a> Line<'a> {
 
     /// The value without quotes around it.
     pub(super) fn plain(&self) -> &'a [u8] {
-        let quote = |byte: &u8| matches!(byte, b'"' | b'\'');
-        let start = usize::from(self.value.first().is_some_and(quote));
-        let end = self.value.len() - usize::from(self.value.last().is_some_and(quote));
-        self.value.get(start..end).unwrap_or_default()
+        unquoted(self.value)
     }
 }
 
@@ -67,4 +64,29 @@ pub(super) fn without_comment(value: &[u8]) -> &[u8] {
         .find(|&at| at > 0 && value[at - 1] == b' ')
         .unwrap_or(value.len());
     value[..comment].trim_ascii_end()
+}
+
+pub(super) fn key_and_value(text: &[u8]) -> Option<(&[u8], &[u8])> {
+    let colon = memchr(b':', text)?;
+    let value = &text[colon + 1..];
+    if !value.is_empty() && !value.starts_with(b" ") {
+        return None;
+    }
+    let key = unquoted(text[..colon].trim_ascii_end());
+    let is_name = |byte: &u8| byte.is_ascii_alphanumeric() || b"_-./".contains(byte);
+    let is_key = !key.is_empty() && key.iter().all(is_name);
+    is_key.then_some((key, value.trim_ascii()))
+}
+
+pub(super) fn unquoted(text: &[u8]) -> &[u8] {
+    let inside = |quote: &[u8]| text.strip_prefix(quote)?.strip_suffix(quote);
+    inside(b"\"").or_else(|| inside(b"'")).unwrap_or(text)
+}
+
+pub(super) fn without_anchor(value: &[u8]) -> &[u8] {
+    if !value.starts_with(b"&") {
+        return value;
+    }
+    let end = memchr(b' ', value).unwrap_or(value.len());
+    value[end..].trim_ascii_start()
 }
