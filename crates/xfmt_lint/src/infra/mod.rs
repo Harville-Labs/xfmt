@@ -2,6 +2,7 @@
 
 mod credential;
 mod docker;
+mod embedded;
 mod hash;
 mod image;
 mod lines;
@@ -12,12 +13,12 @@ mod terraform;
 mod workflow;
 
 pub(crate) use package::check as check_package;
-pub(crate) use script::{check as check_scripts, comments as script_comments};
+pub(crate) use script::check as check_scripts;
 pub(crate) use workflow::is_workflow;
 
 use std::path::Path;
 
-use xfmt_syntax::Syntax;
+use xfmt_syntax::{Span, Syntax};
 
 use crate::{Finding, Rule, shell::Shell, token::Token};
 
@@ -37,6 +38,20 @@ impl Pins {
             return;
         };
         findings.push(Finding::new(Rule::UnpinnedVersion, offset, message));
+    }
+}
+
+/// Adds the comments of the scripts and files inside a YAML file to those of the YAML itself.
+pub(crate) fn embedded_comments(
+    path: &Path,
+    source: &[u8],
+    shell: &mut Shell,
+    spans: &mut Vec<Span>,
+) {
+    if workflow::is_workflow(path) {
+        script::check(source, shell, spans, &mut Vec::new());
+    } else {
+        embedded::comments(path, source, shell, spans);
     }
 }
 

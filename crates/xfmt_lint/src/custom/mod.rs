@@ -207,9 +207,9 @@ impl Linter {
         if patterns.peek().is_none() {
             return;
         }
-        if syntax.name == "YAML" && infra::is_workflow(path) {
+        if syntax.name == "YAML" {
             let mut spans = spans.to_vec();
-            infra::script_comments(source, &mut self.shell, &mut spans);
+            infra::embedded_comments(path, source, &mut self.shell, &mut spans);
             self.tokens.read(syntax, source, &spans);
         } else {
             self.tokens.read(syntax, source, spans);

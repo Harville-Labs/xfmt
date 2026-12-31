@@ -2,7 +2,7 @@ use std::sync::LazyLock;
 
 use aho_corasick::packed::Searcher;
 use memchr::{memchr, memmem::Finder};
-use xfmt_syntax::{Grammar, Syntax};
+use xfmt_syntax::{Grammar, Kind, Span, Syntax};
 
 use crate::Rule;
 
@@ -81,10 +81,7 @@ pub(crate) fn judge(
     let is_directive = DIRECTIVES
         .iter()
         .any(|directive| body.starts_with(directive));
-    let is_license = in_header && {
-        let lower = body.to_ascii_lowercase();
-        LICENSE_MARKERS.iter().any(|marker| lower.contains(marker))
-    };
+    let is_license = in_header && names_a_license(body);
     let is_pin = syntax.name == "YAML" && is_version(body);
     let kept = is_shebang
         || is_pin
@@ -94,6 +91,28 @@ pub(crate) fn judge(
         || is_doc(text)
         || links_a_constraint(body);
     (!kept).then_some((Rule::Comment, COMMENT))
+}
+
+fn names_a_license(text: &str) -> bool {
+    let lower = text.to_ascii_lowercase();
+    LICENSE_MARKERS.iter().any(|marker| lower.contains(marker))
+}
+
+/// The spans of a text without the comments about its license at the start.
+pub(crate) fn after_license<'a>(source: &[u8], spans: &'a [Span]) -> &'a [Span] {
+    let mut end = 0;
+    let header = spans.iter().take_while(|span| {
+        let is_next = source[end..span.start].iter().all(u8::is_ascii_whitespace);
+        end = span.end;
+        is_next && span.kind != Kind::String
+    });
+    let is_license =
+        |span: &Span| names_a_license(&String::from_utf8_lossy(&source[span.start..span.end]));
+    let last = header
+        .enumerate()
+        .filter(|(_, span)| is_license(span))
+        .last();
+    &spans[last.map_or(0, |(index, _)| index + 1)..]
 }
 
 /// Whether an HTML comment is one of the `<!--[if mso]>` blocks that Outlook runs as markup.

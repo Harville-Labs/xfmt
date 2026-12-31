@@ -168,6 +168,10 @@ impl Linter {
             let mut comments = spans.to_vec();
             infra::check_scripts(source, &mut self.shell, &mut comments, findings);
             self.code(path, syntax, source, &comments, None, findings);
+        } else if syntax.name == "YAML" {
+            let mut comments = spans.to_vec();
+            infra::embedded_comments(path, source, &mut self.shell, &mut comments);
+            self.code(path, syntax, source, &comments, None, findings);
         } else {
             self.code(path, syntax, source, spans, None, findings);
         }
