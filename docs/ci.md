@@ -134,6 +134,20 @@ repos:
 
 In CI, run `uv run --locked xfmt --check .` after `astral-sh/setup-uv`. The [action](#github-actions) is the better choice if you want findings on the changed lines of a pull request.
 
+## Stay on the latest version
+
+A new version can add rules, so let a pull request bring it in rather than a build that you didn't touch. With [Renovate](https://docs.renovatebot.com/), add this preset to `extends`:
+
+```json
+{
+  "extends": ["config:recommended", "github>Harville-Labs/xfmt//renovate/default"]
+}
+```
+
+Each release then gets one pull request that changes `required-version` in `xfmt.toml`, the GitHub action, the `rev` of the pre-commit hook, and `xfmt-py`. It merges itself when all checks pass. If the new version finds something, it stays open until you fix that. It only merges itself if CI runs on pull requests, and if your branch rules let Renovate merge without a review.
+
+If another bot updates the rest, or nothing does, use `github>Harville-Labs/xfmt//renovate/only` alone. It updates xfmt and nothing else. Tell Dependabot to `ignore` `Harville-Labs/xfmt`, because it can't change `xfmt.toml`.
+
 ## What the hook leaves to CI
 
 The full run in CI compares all files [with each other](rules.md#across-files). The hook sees only the files of the commit, so it leaves this to CI:

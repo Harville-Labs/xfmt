@@ -1,0 +1,35 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Updates xfmt everywhere a repository pins it, in one pull request that merges itself when all checks pass.",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The version that xfmt.toml requires",
+      "managerFilePatterns": ["/(^|/)xfmt\\.toml$/"],
+      "matchStrings": ["required-version = \"(?<currentValue>[0-9.]+)\""],
+      "depNameTemplate": "Harville-Labs/xfmt",
+      "datasourceTemplate": "github-tags",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "The pre-commit hook",
+      "managerFilePatterns": ["/(^|/)\\.pre-commit-config\\.ya?ml$/"],
+      "matchStrings": [
+        "repo: https://github\\.com/(?<depName>Harville-Labs/xfmt)\\s+rev: (?<currentValue>v[0-9.]+)"
+      ],
+      "datasourceTemplate": "github-tags"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "xfmt stops unless xfmt.toml names its own version, so all pins move together. A release needs some time to build after its tag.",
+      "matchPackageNames": ["/^harville-labs/xfmt$/i", "xfmt-py"],
+      "groupName": "xfmt",
+      "minimumReleaseAge": "3 hours",
+      "automerge": true,
+      "automergeType": "pr",
+      "platformAutomerge": false
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Updates xfmt and nothing else, for a repository that has another bot, or none, for the rest.",
+  "extends": ["github>Harville-Labs/xfmt//renovate/default"],
+  "enabledManagers": ["custom.regex", "github-actions", "pep621"],
+  "packageRules": [
+    {
+      "matchPackageNames": ["!/^harville-labs/xfmt$/i", "!xfmt-py"],
+      "enabled": false
+    }
+  ]
+}

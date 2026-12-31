@@ -44,7 +44,7 @@ required-version = "0.9.0"
 
 Any other version stops with exit code 2, says which one the repository needs, and links to it. An editor shows the same message in `xfmt.toml` and doesn't format.
 
-It is one exact version, not a range, because two versions in a range can disagree about the same file. To upgrade, change it in one commit together with the version in [CI](ci.md) and the pre-commit hook, and with what the new version changes in your files. Versions before 0.2.0 don't know this key and stop with `unknown field`.
+It is one exact version, not a range, because two versions in a range can disagree about the same file. To upgrade, [let Renovate do it](ci.md#stay-on-the-latest-version), or change it in one commit together with the version in [CI](ci.md) and the pre-commit hook, and with what the new version changes in your files. Versions before 0.2.0 don't know this key and stop with `unknown field`.
 
 ## Indentation and line width
 
