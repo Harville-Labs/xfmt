@@ -17,6 +17,8 @@ use crate::config::FILE_NAME;
 /// What names an entry in a list of tables.
 const NAMES: &[&str] = &["name", "rule", "module", "paths"];
 const STRICT: &str = "compilerOptions/strict";
+/// Settings that a file in a subfolder takes from those around it.
+const LIMITS: &str = "limits/";
 const EXTENDS: &str = "extends";
 /// Settings of Ruff that used to be one level higher.
 const RUFF_BEFORE_LINT: &[&str] = &[
@@ -46,20 +48,32 @@ pub(super) fn knows(path: &Path) -> bool {
     kind(path).is_some()
 }
 
-pub(super) fn check(change: &Change) -> Vec<Weakening> {
-    let (Some(kind), Some(old)) = (kind(&change.path), &change.old) else {
+/// Compares the settings in a file. `outer` are the `xfmt.toml` files around it, if it is one too.
+pub(super) fn check(change: &Change, outer: &[String]) -> Vec<Weakening> {
+    let Some(kind) = kind(&change.path) else {
         return Vec::new();
     };
-    let is_own = change.path == Path::new(FILE_NAME);
+    let is_own = change.path.ends_with(FILE_NAME);
+    let is_inner = is_own && change.path != Path::new(FILE_NAME);
+    let nothing = Vec::new();
+    let Some(old) = change.old.as_ref().or(is_inner.then_some(&nothing)) else {
+        return Vec::new();
+    };
     let text = match &change.new {
         Some(new) => String::from_utf8_lossy(new).into_owned(),
         None if is_own => String::new(),
         None => return Vec::new(),
     };
     let read = |text: &str| settings(text, kind.notation);
-    let (Some(old), Some(new)) = (read(&String::from_utf8_lossy(old)), read(&text)) else {
+    let (Some(mut old), Some(mut new)) = (read(&String::from_utf8_lossy(old)), read(&text)) else {
         return Vec::new();
     };
+    for (key, limit) in outer.iter().filter_map(|text| read(text)).flatten() {
+        if key.starts_with(LIMITS) {
+            old.entry(key.clone()).or_insert_with(|| limit.clone());
+            new.entry(key).or_insert(limit);
+        }
+    }
     let versions = Versions {
         kind: &kind,
         old: &old,

@@ -211,7 +211,7 @@ pub(super) fn kind(path: &Path) -> Option<Kind> {
             .extension()
             .is_some_and(|extension| extension == "json");
     let (notation, settings) = match name {
-        _ if path == Path::new(crate::config::FILE_NAME) => (Notation::Toml, XFMT),
+        crate::config::FILE_NAME => (Notation::Toml, XFMT),
         _ if is_typescript => (Notation::Json, TYPESCRIPT),
         "pyproject.toml" => (Notation::Toml, PYPROJECT),
         "ruff.toml" | ".ruff.toml" => (Notation::Toml, RUFF),

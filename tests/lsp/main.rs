@@ -158,10 +158,10 @@ fn open_settings_are_checked_as_they_are_typed() {
 }
 
 #[test]
-fn settings_below_the_root_are_shown_in_their_own_file() {
+fn a_mistake_in_a_subfolder_is_shown_in_its_own_file() {
     let files = [
         (".git/HEAD", ""),
-        ("web/xfmt.toml", ""),
+        ("web/xfmt.toml", "pin-by-hash = true\n"),
         ("web/a.py", MESSY),
     ];
     let mut editor = Editor::start(&files);
@@ -170,12 +170,14 @@ fn settings_below_the_root_are_shown_in_their_own_file() {
     assert!(editor.problems("web/a.py").is_empty());
     let failure = editor.format("web/a.py").unwrap_err();
     assert!(
-        failure.message.contains("at its root"),
+        failure.message.contains("holds for the whole repository"),
         "{}",
         failure.message
     );
-    editor.open("web/xfmt.toml", "");
+    editor.open("web/xfmt.toml", "pin-by-hash = true\n");
     assert_eq!(editor.problems("web/xfmt.toml"), ["0:0 configuration"]);
+    editor.change("web/xfmt.toml", 2, &json!([{ "text": "exclude = []\n" }]));
+    assert!(editor.problems("web/xfmt.toml").is_empty());
 }
 
 #[test]

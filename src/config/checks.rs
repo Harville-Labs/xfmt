@@ -130,7 +130,6 @@ impl CheckSettings {
             message: message.to_owned(),
             spot: spot_of(text, &self.name),
             paths: paths.transpose()?,
-            allowed: Vec::new(),
             kind,
             has_file: false.into(),
         })

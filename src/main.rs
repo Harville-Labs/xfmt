@@ -209,8 +209,8 @@ fn main() -> ExitCode {
         let config = Arc::new(config);
         let nested = Arc::new(Nested::default());
         let mut found = run(&paths, mode, &config, &nested);
-        let strays = nested.take_strays();
-        if strays.is_empty() {
+        let mistakes = nested.take_mistakes();
+        if mistakes.is_empty() {
             found.skipped.append(&mut nested.take_skipped());
             let base = arguments.base.as_deref();
             let compares = config.guards_checks || base.is_some();
@@ -232,10 +232,12 @@ fn main() -> ExitCode {
         } else {
             found.lines.clear();
         }
-        let strays = strays.iter().map(|folder| config.stray(folder));
         let failed = nested.take_projects().into_iter();
         let failed = failed.filter_map(|folder| projects.add(folder).err());
-        let errors = strays.chain(failed).map(|error| error.to_string());
+        let errors = mistakes
+            .into_iter()
+            .chain(failed)
+            .map(|error| error.to_string());
         found.errors.extend(errors);
         report.take_from(&mut found);
     }
@@ -321,7 +323,7 @@ fn pass(
                     return WalkState::Continue;
                 }
             };
-            if nested.has_stray() {
+            if nested.has_mistake() {
                 return WalkState::Continue;
             }
             let path = entry.path();

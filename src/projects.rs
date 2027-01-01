@@ -72,27 +72,27 @@ fn root(path: &Path) -> Result<Option<PathBuf>, ConfigError> {
 #[derive(Default)]
 pub(crate) struct Nested {
     projects: Mutex<BTreeSet<PathBuf>>,
-    strays: Mutex<BTreeSet<PathBuf>>,
-    has_stray: AtomicBool,
+    /// What is wrong in the settings of subfolders.
+    mistakes: Mutex<Vec<ConfigError>>,
+    has_mistake: AtomicBool,
     skipped: Mutex<Skipped>,
 }
 
 impl Nested {
-    /// Whether the walk has to stay out of a folder, because it is another project or has an
-    /// `xfmt.toml` that doesn't belong there.
+    /// Whether the walk has to stay out of a folder, because it is another project or there is a
+    /// mistake in its `xfmt.toml`.
     pub(crate) fn claims(&self, folder: &Path, config: &Config) -> bool {
-        let has_settings = || folder.join(config::FILE_NAME).is_file();
-        let found = if folder.join(".git").exists() {
-            &self.projects
-        } else if !has_settings() {
+        let is_project = folder.join(".git").exists()
+            || config.root().is_none() && folder.join(config::FILE_NAME).is_file();
+        if is_project {
+            lock(&self.projects).insert(folder.to_owned());
+            return true;
+        }
+        let Err(mistake) = config.check_folder(folder) else {
             return false;
-        } else if config.root().is_some() {
-            self.has_stray.store(true, Ordering::Relaxed);
-            &self.strays
-        } else {
-            &self.projects
         };
-        lock(found).insert(folder.to_owned());
+        lock(&self.mistakes).push(mistake);
+        self.has_mistake.store(true, Ordering::Relaxed);
         true
     }
 
@@ -105,16 +105,16 @@ impl Nested {
         std::mem::take(&mut lock(&self.skipped))
     }
 
-    pub(crate) fn has_stray(&self) -> bool {
-        self.has_stray.load(Ordering::Relaxed)
+    pub(crate) fn has_mistake(&self) -> bool {
+        self.has_mistake.load(Ordering::Relaxed)
     }
 
     pub(crate) fn take_projects(&self) -> BTreeSet<PathBuf> {
         std::mem::take(&mut lock(&self.projects))
     }
 
-    pub(crate) fn take_strays(&self) -> BTreeSet<PathBuf> {
-        std::mem::take(&mut lock(&self.strays))
+    pub(crate) fn take_mistakes(&self) -> Vec<ConfigError> {
+        std::mem::take(&mut lock(&self.mistakes))
     }
 }
 

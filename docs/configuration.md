@@ -2,7 +2,7 @@
 
 xfmt works without any. The defaults are strict because agents write the code: no comments, no silenced checks, no dropped errors. Loosen what doesn't fit your project [for a language](#settings-for-a-language), [for some paths](#settings-for-some-paths) or [everywhere](#allow-a-rule). The layout has two settings: how deep a level is and how wide a line may be.
 
-What you can change goes in `xfmt.toml` at the root of the repository. A mistake in it stops the run before any file changes.
+What you can change goes in `xfmt.toml` at the root of the repository, and if you like, [in its folders](#one-file-or-one-per-folder). A mistake in it stops the run before any file changes.
 
 ```toml
 required-version = "0.9.0"
@@ -25,11 +25,30 @@ paths = ["docs/examples/**"]
 reason = "The examples teach through their comments."
 ```
 
-## One file per repository
+## One file, or one per folder
 
-Every run uses the `xfmt.toml` next to `.git`, in any folder, for any paths, and in the editor. So a file always gets the same settings.
+The `xfmt.toml` next to `.git` holds for the whole repository. It counts in every run, in any folder, for any paths, and in the editor. So a file always gets the same settings.
 
-- **An `xfmt.toml` further down** stops the run with exit code 2, and xfmt says where its settings belong. A run on other files doesn't notice it.
+You can keep everything there, with [`[[allow]]`](#allow-a-rule) and [`[[override]]`](#settings-for-some-paths) for some paths. Or you can put what concerns one folder into an `xfmt.toml` in that folder. Both do the same, and you can mix them:
+
+```toml
+# web/xfmt.toml
+line-width = 120
+
+[[allow]]
+rule = "comment"
+paths = ["/examples/"]
+reason = "The examples teach through their comments."
+```
+
+- **Paths** start at the folder of their file. `/examples/` is `web/examples/` here.
+- **Exceptions add up.** A file may break a rule if any `xfmt.toml` above it allows that. The same goes for `exclude`.
+- **The closest file wins** for widths, limits and `format`, key by key. What it doesn't set comes from the files further out. It also comes before a `[language.NAME]` or an `[[override]]` further out.
+- **These keys work in a subfolder:** `allow`, `exclude`, `indent-width`, `language`, `limits`, `line-width` and `override`. An `[[allow]]` can also name a [check](#add-your-own-checks) or a [layer](#keep-layers-apart) from the root. All other keys hold for the whole repository, so they belong at the root.
+- **A mistake** in a subfolder stops the run with exit code 2 and leaves the files of that folder alone. A run on files elsewhere doesn't notice it.
+
+Where a repository starts:
+
 - **A repository inside another**, such as a submodule or a worktree, has its own settings. A run on the outer one also goes through the inner one, unless Git ignores it or `exclude` lists it.
 - **Paths from several repositories** in one run each get the settings of their own.
 - **Without a `.git`**, the root is the outermost folder with an `xfmt.toml`.
@@ -272,7 +291,7 @@ xfmt.toml:9:1 weakened-check: `limits.file-lines` went from 500 to 900. Undo it,
 xfmt compares your files with the commit where the branch starts, and reports:
 
 - **Tests that are gone**, are skipped now, or have fewer checks than before. It reads pytest, unittest, Vitest, Jest, Bun, `go test`, Rust, XCTest, Swift Testing and [xpt](https://github.com/Harville-Labs/xpt).
-- **Settings of xfmt that let more through**: a new `[[allow]]`, `exclude` or exception, a higher limit, or a `[[check]]` or `[[layer]]` that is gone or covers less.
+- **Settings of xfmt that let more through**: a new `[[allow]]`, `exclude` or exception, a higher limit, or a `[[check]]` or `[[layer]]` that is gone or covers less. In a subfolder, a new `xfmt.toml` counts too, and so does an exception that moved there from the root.
 - **Settings of other checkers that let more through**, in `tsconfig.json`, `biome.json`, `pyproject.toml` (mypy, Pyright, ty, Ruff and coverage), `pyrightconfig.json`, `ty.toml`, `ruff.toml`, `clippy.toml`, and the lints in `Cargo.toml`.
 
 It stays silent if a test got another name, moved, was split, or became part of a parametrized one, and if the code that it tested is gone too. A skip with a condition, such as `skipif`, is fine as well.
@@ -367,7 +386,6 @@ Renovate and Dependabot can update both.
 | Fixed | Value |
 |---|---|
 | Indentation character | Spaces. There is no setting for tabs. Go alone has them, as gofmt writes them. |
-| Settings in subfolders | One `xfmt.toml` per repository, with [`[[override]]`](#settings-for-some-paths) for some paths. |
 | How much a finding counts | Every finding fails the run. There are no warnings, and no comment silences one line. |
 | Everything else about the layout, such as quotes, trailing commas and where a line breaks | One style for each language |
 

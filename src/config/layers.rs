@@ -34,8 +34,6 @@ pub(crate) struct Layers {
 pub(crate) struct Note {
     pub(crate) name: String,
     pub(crate) message: String,
-    /// Files that may break it.
-    pub(crate) allowed: Vec<Gitignore>,
 }
 
 struct Folder {
@@ -107,7 +105,6 @@ impl Layers {
         self.notes.push(Note {
             name: name.clone(),
             message: entry.message.get_ref().trim().to_owned(),
-            allowed: Vec::new(),
         });
         let others = [may_import, never_import, owns].into_iter().flatten();
         let others = others.flat_map(|list| list.get_ref());
