@@ -19,8 +19,6 @@ pub(crate) struct Check {
     /// Where it is in the settings.
     pub(crate) spot: Spot,
     pub(crate) paths: Option<Gitignore>,
-    /// Files that may break it.
-    pub(crate) allowed: Vec<Gitignore>,
     pub(crate) kind: Kind,
     /// Whether the run came across a file that its paths match.
     pub(crate) has_file: AtomicBool,
@@ -72,16 +70,12 @@ impl Check {
         if !self.has_file() {
             self.has_file.store(true, Ordering::Relaxed);
         }
-        matches!(self.kind, Kind::Code(_)) && !self.allows(path)
+        matches!(self.kind, Kind::Code(_))
     }
 
     pub(crate) fn is_about(&self, path: &Path) -> bool {
         let paths = self.paths.as_ref();
         paths.is_some_and(|paths| covers(paths, path, false))
-    }
-
-    pub(crate) fn allows(&self, path: &Path) -> bool {
-        self.allowed.iter().any(|paths| covers(paths, path, false))
     }
 
     pub(crate) fn has_file(&self) -> bool {

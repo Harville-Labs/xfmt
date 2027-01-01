@@ -7,7 +7,7 @@ fn weakened(path: &str, old: &str, new: &str) -> Vec<String> {
         old: Some(old.into()),
         new: Some(new.into()),
     };
-    let found = check(&change).into_iter();
+    let found = check(&change, &[]).into_iter();
     let found = found.map(|weakening| {
         let spot = weakening.spot;
         format!("{}:{} {}", spot.line, spot.column, weakening.message)

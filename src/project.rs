@@ -41,7 +41,7 @@ pub(crate) fn assign(
     };
     let targets = [folder];
     let config = Arc::new(Config::load(&targets)?);
-    config.reject_strays_above(file)?;
+    config.check_above(file)?;
     let [folder] = targets;
     let language = if file.exists() {
         find(&folder, file, &config)

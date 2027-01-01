@@ -1,8 +1,6 @@
-use std::{fmt, ops::Range, path::Path};
+use std::{fmt, ops::Range};
 
 use toml::Spanned;
-
-use super::FILE_NAME;
 
 /// What is wrong in an `xfmt.toml`, and where.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -22,15 +20,8 @@ impl Mistake {
         }
     }
 
-    /// An `xfmt.toml` in a folder of a project that has its settings at the root.
-    pub(crate) fn stray(folder: &Path, root: &Path) -> Self {
-        let below = folder.strip_prefix(root).unwrap_or(folder).display();
-        let file = root.join(FILE_NAME);
-        let message = format!(
-            "A repository has one {FILE_NAME}, at its root. Move these settings into {}, below an \
-             `[[override]]` with `paths = [\"/{below}/\"]`, and delete this file.",
-            file.display()
-        );
+    /// A problem with the file as a whole.
+    pub(crate) fn whole(message: String) -> Self {
         Self {
             range: 0..0,
             message,

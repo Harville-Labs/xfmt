@@ -69,7 +69,7 @@ pub(crate) fn check(report: &mut Report, config: &Config, base: Option<&str>) {
     };
     let mut found = Found::new();
     for change in &changes {
-        let weakenings = settings::check(change);
+        let weakenings = settings::check(change, &outer_settings(root, &change.path));
         found
             .entry(change.path.clone())
             .or_default()
@@ -79,7 +79,7 @@ pub(crate) fn check(report: &mut Report, config: &Config, base: Option<&str>) {
     tests::check(&files(&changes), &mentions, &mut found);
     for (path, weakenings) in found {
         let shown = config.shown(&path).unwrap_or_else(|| path.clone());
-        let is_allowed = path != Path::new(FILE_NAME)
+        let is_allowed = !path.ends_with(FILE_NAME)
             && config
                 .allowed_rules(&shown, None)
                 .contains(&Rule::WeakenedCheck);
@@ -105,11 +105,16 @@ fn changes(root: &Path, base: &Base, config: &Config) -> Option<Vec<Change>> {
     let mut entries = base.entries()?;
     entries.retain(|entry| {
         let path = root.join(&entry.path);
+        let is_settings = entry.path.ends_with(FILE_NAME);
+        let counted = if is_settings {
+            entry.path.parent()
+        } else {
+            Some(entry.path.as_path())
+        };
+        let shown = counted.and_then(|counted| config.shown(counted));
         let is_own = entry.path == Path::new(FILE_NAME)
             || !(authored::is_inside_skipped_folder(&entry.path)
-                || config
-                    .shown(&entry.path)
-                    .is_some_and(|shown| config.excludes(&shown, false)));
+                || shown.is_some_and(|shown| config.excludes(&shown, is_settings)));
         is_own && !path.is_dir() && (reads_tests(&entry.path) || settings::knows(&entry.path))
     });
     let old = base.read(&entries)?;
@@ -119,6 +124,16 @@ fn changes(root: &Path, base: &Base, config: &Config) -> Option<Vec<Change>> {
         old,
     });
     Some(changes.collect())
+}
+
+/// Reads the `xfmt.toml` files in the folders around the one at a path, the closest first.
+fn outer_settings(root: &Path, path: &Path) -> Vec<String> {
+    if !path.ends_with(FILE_NAME) {
+        return Vec::new();
+    }
+    let folders = path.ancestors().skip(2);
+    let texts = folders.map(|folder| fs::read_to_string(root.join(folder).join(FILE_NAME)));
+    texts.flatten().collect()
 }
 
 fn reads_tests(path: &Path) -> bool {

@@ -2,7 +2,7 @@
 
 `xfmt --lsp` serves any editor that speaks the Language Server Protocol, over stdin and stdout. It needs no settings of its own.
 
-A file gets the settings at the [root of its repository](configuration.md#one-file-per-repository). The result is what `xfmt .` gives there, with two differences:
+A file gets the settings of its repository, [from the root and from its folders](configuration.md#one-file-or-one-per-folder). The result is what `xfmt .` gives there, with two differences:
 
 - xfmt doesn't report a text that is only unformatted, because formatting it is one key away.
 - It leaves out the rules that [compare files](rules.md#across-files). Run `xfmt .` for those.

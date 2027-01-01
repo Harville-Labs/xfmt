@@ -2,6 +2,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     num::NonZero,
     ops::RangeInclusive,
+    path::Path,
     sync::Arc,
 };
 
@@ -12,17 +13,29 @@ use xfmt_format::Style;
 use xfmt_lint::Rule;
 
 use super::{
-    Allowance, Config,
+    Config,
     checks::{self, CheckSettings},
     design::Design,
     hints::{self, Hints},
     languages::{self, LanguageSettings},
     layers::{LayerSettings, Layers},
     mistake::Mistake,
+    part::{Allowance, Allowed, OwnNames, Part},
     paths::{Changes, Override, PathSettings},
     version,
 };
 use crate::endings::Ending;
+
+/// The keys that an `xfmt.toml` in a subfolder can have.
+const INNER_KEYS: &[&str] = &[
+    "allow",
+    "exclude",
+    "indent-width",
+    "language",
+    "limits",
+    "line-width",
+    "override",
+];
 
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
@@ -92,60 +105,104 @@ struct AllowSettings {
     reason: Spanned<String>,
 }
 
-pub(crate) fn parse(text: &str) -> Result<Config, Mistake> {
+/// Reads the `xfmt.toml` at the root.
+pub(super) fn parse(text: &str) -> Result<Config, Mistake> {
     version::check(text)?;
     let settings: Settings = toml::from_str(text).map_err(Mistake::from)?;
-    let top = changes(
-        settings.indent_width.as_ref(),
-        settings.line_width.as_ref(),
-        &settings.limits,
-    )?;
-    let mut defaults = PathSettings {
-        pins_by_hash: settings.pin_by_hash,
-        requires_types: settings.require_types,
-        ..PathSettings::default()
-    };
-    top.apply(&mut defaults);
-    let overrides = settings
-        .overrides
-        .iter()
-        .map(|entry| {
-            let changes = Changes {
-                formats: entry.format,
-                ..changes(
-                    entry.indent_width.as_ref(),
-                    entry.line_width.as_ref(),
-                    &entry.limits,
-                )?
-            };
-            let problem = if entry.paths.get_ref().is_empty() {
-                "An `[[override]]` needs at least one path."
-            } else if changes == Changes::default() {
-                "An `[[override]]` needs a setting to change: `format`, `indent-width`, \
-                 `line-width` or `limits`."
-            } else {
-                let paths = globs(entry.paths.get_ref())?;
-                return Ok(Override { paths, changes });
-            };
-            Err(Mistake::at(&entry.paths, problem.to_owned()))
-        })
-        .collect::<Result<_, Mistake>>()?;
-    let exclude = globs(&settings.exclude)?;
     let names = settings.checks.iter().map(|check| &check.name);
     checks::check_names(names.chain(settings.layers.iter().map(|layer| &layer.name)))?;
-    let mut checks = checks::read(text, &settings.checks)?;
-    let mut layers = Layers::read(text, &settings.layers, settings.no_import_cycles)?;
-    let mut allowances = Vec::new();
-    for allow in &settings.allow {
+    let checks = checks::read(text, &settings.checks)?;
+    let layers = Layers::read(text, &settings.layers, settings.no_import_cycles)?;
+    let checks: Vec<_> = checks.into_iter().map(Arc::new).collect();
+    let names = checks.iter().map(|check| check.name.clone());
+    let names = names.chain(layers.notes.iter().map(|layer| layer.name.clone()));
+    let names = names.collect();
+    Ok(Config {
+        keeps_safety_comments: settings.safety_comments,
+        guards_checks: settings.no_weakened_checks,
+        line_endings: settings.line_endings,
+        hints: Hints::read(text, &settings.used_elsewhere, &settings.provided_packages)?,
+        part: part(&settings, &names)?,
+        design: settings.design.read()?,
+        layers,
+        defaults: PathSettings {
+            pins_by_hash: settings.pin_by_hash,
+            requires_types: settings.require_types,
+            ..PathSettings::default()
+        },
+        names,
+        checks,
+        ..Config::default()
+    })
+}
+
+/// Reads an `xfmt.toml` in a subfolder. `names` are those of the checks and layers of the project.
+pub(super) fn parse_inner(text: &str, names: &OwnNames, root: &Path) -> Result<Part, Mistake> {
+    let settings: Settings = toml::from_str(text).map_err(Mistake::from)?;
+    let keys: BTreeMap<Spanned<String>, IgnoredAny> =
+        toml::from_str(text).map_err(Mistake::from)?;
+    let mut keys = keys.keys();
+    if let Some(key) = keys.find(|key| !INNER_KEYS.contains(&key.get_ref().as_str())) {
+        let message = format!(
+            "`{}` holds for the whole repository. Move it to {}.",
+            key.get_ref(),
+            root.display()
+        );
+        return Err(Mistake::at(key, message));
+    }
+    part(&settings, names)
+}
+
+/// Reads the settings that can differ from folder to folder.
+fn part(settings: &Settings, names: &OwnNames) -> Result<Part, Mistake> {
+    Ok(Part {
+        changes: changes(
+            settings.indent_width.as_ref(),
+            settings.line_width.as_ref(),
+            &settings.limits,
+        )?,
+        languages: languages::read(&settings.languages)?,
+        overrides: overrides(&settings.overrides)?,
+        exclude: Some(globs(&settings.exclude)?),
+        allowances: allowances(&settings.allow, names)?,
+    })
+}
+
+fn overrides(entries: &[OverrideSettings]) -> Result<Vec<Override>, Mistake> {
+    let overrides = entries.iter().map(|entry| {
+        let changes = Changes {
+            formats: entry.format,
+            ..changes(
+                entry.indent_width.as_ref(),
+                entry.line_width.as_ref(),
+                &entry.limits,
+            )?
+        };
+        let problem = if entry.paths.get_ref().is_empty() {
+            "An `[[override]]` needs at least one path."
+        } else if changes == Changes::default() {
+            "An `[[override]]` needs a setting to change: `format`, `indent-width`, `line-width` \
+             or `limits`."
+        } else {
+            let paths = globs(entry.paths.get_ref())?;
+            return Ok(Override { paths, changes });
+        };
+        Err(Mistake::at(&entry.paths, problem.to_owned()))
+    });
+    overrides.collect()
+}
+
+fn allowances(entries: &[AllowSettings], names: &OwnNames) -> Result<Vec<Allowance>, Mistake> {
+    let allowances = entries.iter().map(|allow| {
         let name = allow.rule.get_ref();
-        let rule = Rule::from_name(name);
-        let check = checks.iter().position(|check| check.name == *name);
-        let layer = layers.notes.iter().position(|layer| layer.name == *name);
-        if rule.is_none() && check.is_none() && layer.is_none() {
-            let names = checks.iter().map(|check| &*check.name);
-            let names = names.chain(layers.notes.iter().map(|layer| &*layer.name));
-            return Err(Mistake::at(&allow.rule, unknown_rule(name, names)));
-        }
+        let rule = match Rule::from_name(name) {
+            Some(rule) => Allowed::Rule(rule),
+            None if names.contains(name) => Allowed::Own(name.clone()),
+            None => {
+                let names = names.iter().map(String::as_str);
+                return Err(Mistake::at(&allow.rule, unknown_rule(name, names)));
+            }
+        };
         if allow.reason.get_ref().trim().is_empty() {
             let message = format!("The exception for `{name}` needs a reason.");
             return Err(Mistake::at(&allow.reason, message));
@@ -155,29 +212,9 @@ pub(crate) fn parse(text: &str) -> Result<Config, Mistake> {
             return Err(Mistake::at(&allow.paths, message));
         }
         let paths = globs(allow.paths.get_ref())?;
-        if let Some(check) = check.and_then(|check| checks.get_mut(check)) {
-            check.allowed.push(paths);
-        } else if let Some(layer) = layer.and_then(|layer| layers.notes.get_mut(layer)) {
-            layer.allowed.push(paths);
-        } else if let Some(rule) = rule {
-            allowances.push(Allowance { rule, paths });
-        }
-    }
-    Ok(Config {
-        keeps_safety_comments: settings.safety_comments,
-        guards_checks: settings.no_weakened_checks,
-        line_endings: settings.line_endings,
-        hints: Hints::read(text, &settings.used_elsewhere, &settings.provided_packages)?,
-        design: settings.design.read()?,
-        layers,
-        defaults,
-        languages: languages::read(&settings.languages)?,
-        overrides,
-        exclude: Some(exclude),
-        allowances,
-        checks: checks.into_iter().map(Arc::new).collect(),
-        ..Config::default()
-    })
+        Ok(Allowance { rule, paths })
+    });
+    allowances.collect()
 }
 
 pub(super) fn changes(
@@ -223,11 +260,9 @@ pub(super) fn globs(patterns: &[Spanned<String>]) -> Result<Gitignore, Mistake> 
             .add_line(None, pattern.get_ref())
             .map_err(|error| Mistake::at(pattern, error.to_string()))?;
     }
-    builder.build().map_err(|error| Mistake {
-        range: 0..0,
-        message: error.to_string(),
-        excerpt: None,
-    })
+    builder
+        .build()
+        .map_err(|error| Mistake::whole(error.to_string()))
 }
 
 pub(super) fn unknown_rule<'a>(name: &str, own: impl Iterator<Item = &'a str>) -> String {

@@ -2,9 +2,11 @@ mod checks;
 mod design;
 mod environment;
 mod hints;
+mod inner;
 mod languages;
 mod layers;
 mod mistake;
+mod part;
 mod paths;
 mod settings;
 mod version;
@@ -25,22 +27,23 @@ pub(crate) use self::{
     mistake::Mistake,
     paths::PathSettings,
 };
-use self::{hints::Hints, languages::Language, layers::Layers, paths::Override, settings::parse};
-use crate::{authored, check::Check, endings::Ending};
+use self::{
+    hints::Hints,
+    inner::{Chain, Inner},
+    layers::Layers,
+    part::{OwnNames, Part},
+    settings::{parse, parse_inner},
+};
+use crate::{check::Check, endings::Ending};
 
 pub(crate) const FILE_NAME: &str = "xfmt.toml";
-
-struct Allowance {
-    rule: Rule,
-    paths: Gitignore,
-}
 
 struct Target {
     given: PathBuf,
     resolved: PathBuf,
 }
 
-/// The exceptions a project makes, from the `xfmt.toml` at its root.
+/// The exceptions a project makes, from the `xfmt.toml` at its root and those in its subfolders.
 #[derive(Default)]
 pub(crate) struct Config {
     pub(crate) keeps_safety_comments: bool,
@@ -51,12 +54,12 @@ pub(crate) struct Config {
     pub(crate) design: DesignSettings,
     pub(crate) layers: Layers,
     defaults: PathSettings,
-    languages: Vec<Language>,
-    overrides: Vec<Override>,
+    /// What the file at the root says about the files of the project.
+    part: Part,
+    inner: Inner,
+    names: OwnNames,
     root: Option<PathBuf>,
     targets: Vec<Target>,
-    exclude: Option<Gitignore>,
-    allowances: Vec<Allowance>,
     checks: Vec<Arc<Check>>,
 }
 
@@ -104,7 +107,7 @@ impl Config {
         config.root = Some(root);
         config.targets = targets;
         for target in &config.targets {
-            config.reject_strays_above(&target.resolved)?;
+            config.check_above(&target.resolved)?;
         }
         Ok(config)
     }
@@ -113,52 +116,65 @@ impl Config {
         self.root.as_deref()
     }
 
-    /// Fails if a resolved path is below an `xfmt.toml` that isn't the project's.
-    pub(crate) fn reject_strays_above(&self, path: &Path) -> Result<(), ConfigError> {
-        let Some(root) = &self.root else {
-            return Ok(());
+    /// Fails if there is a mistake in an `xfmt.toml` between the root and a resolved path.
+    pub(crate) fn check_above(&self, path: &Path) -> Result<(), ConfigError> {
+        let below = self.root.as_ref();
+        let below = below.and_then(|root| path.strip_prefix(root).ok());
+        let folder = if path.is_dir() {
+            below
+        } else {
+            below.and_then(Path::parent)
         };
-        let mut folders = path.ancestors().take_while(|folder| folder != root);
-        let stray = folders.find(|folder| {
-            let file = folder.join(FILE_NAME);
-            let below = folder.strip_prefix(root).unwrap_or(folder);
-            let is_excluded = || {
-                let exclude = self.exclude.as_ref();
-                exclude.is_some_and(|exclude| covers(exclude, below, true))
-            };
-            file.is_file() && !is_excluded() && !authored::is_inside_skipped_folder(&file)
-        });
-        stray.map_or(Ok(()), |folder| Err(self.stray(folder)))
+        folder.map_or(Ok(()), |folder| self.chain(folder).result())
     }
 
-    /// Returns what to say about a folder with an `xfmt.toml` that isn't the project's.
-    pub(crate) fn stray(&self, folder: &Path) -> ConfigError {
-        let folder = resolve(folder).unwrap_or_else(|_| folder.to_owned());
-        let root = self.root.as_deref().unwrap_or(Path::new("/"));
-        ConfigError::Invalid(folder.join(FILE_NAME), Mistake::stray(&folder, root))
+    /// Fails if there is a mistake in the `xfmt.toml` of a folder that the run came across.
+    pub(crate) fn check_folder(&self, folder: &Path) -> Result<(), ConfigError> {
+        let folder = self.relative(folder);
+        folder.map_or(Ok(()), |folder| self.chain(&folder).result())
+    }
+
+    /// Returns what the files below the root say about a folder, which is a path from there.
+    fn chain(&self, folder: &Path) -> Arc<Chain> {
+        let root = self.root.as_ref();
+        root.map(|root| self.inner.of(folder, root, &self.part, &self.names))
+            .unwrap_or_default()
+    }
+
+    /// Returns what the files below the root say about a path from there.
+    fn chain_above(&self, path: Option<&Path>) -> Arc<Chain> {
+        let folder = path.and_then(Path::parent);
+        folder.map(|folder| self.chain(folder)).unwrap_or_default()
     }
 
     pub(crate) fn excludes(&self, path: &Path, is_folder: bool) -> bool {
-        let Some(exclude) = &self.exclude else {
-            return false;
-        };
-        self.relative(path)
-            .is_some_and(|path| covers(exclude, &path, is_folder))
+        self.relative(path).is_some_and(|path| {
+            self.part.excludes(&path, is_folder)
+                || self.chain_above(Some(&path)).excludes(&path, is_folder)
+        })
     }
 
     /// Returns the rules that a file may break. Without a syntax, its name tells the language.
-    pub(crate) fn allowed_rules(&self, path: &Path, syntax: Option<&Syntax>) -> Vec<Rule> {
-        let language = languages::of(&self.languages, path, syntax);
-        let mut rules = language.map_or_else(Vec::new, |language| language.allowed.clone());
-        if self.allowances.is_empty() {
-            return rules;
-        }
-        if let Some(path) = self.relative(path) {
-            let covering = self.allowances.iter();
-            let covering = covering.filter(|allowance| covers(&allowance.paths, &path, false));
-            rules.extend(covering.map(|allowance| allowance.rule));
+    pub(crate) fn allowed_rules(&self, file: &Path, syntax: Option<&Syntax>) -> Vec<Rule> {
+        let path = self.relative(file);
+        let path = path.as_deref();
+        let mut rules = self.part.allowed_rules(file, syntax, path);
+        for (folder, part) in &self.chain_above(path).parts {
+            let path = path.and_then(|path| path.strip_prefix(folder).ok());
+            rules.append(&mut part.allowed_rules(file, syntax, path));
         }
         rules
+    }
+
+    /// Whether a file, by its path from the root, may break a check or a layer of the project.
+    pub(crate) fn allows_own(&self, name: &str, path: &Path) -> bool {
+        let chain = self.chain_above(Some(path));
+        let mut inner = chain.parts.iter();
+        self.part.allows_own(name, path)
+            || inner.any(|(folder, part)| {
+                let path = path.strip_prefix(folder);
+                path.is_ok_and(|path| part.allows_own(name, path))
+            })
     }
 
     pub(crate) fn checks(&self) -> &[Arc<Check>] {
@@ -167,8 +183,7 @@ impl Config {
 
     /// Whether a check or a layer has this name.
     pub(crate) fn has_check(&self, name: &str) -> bool {
-        self.checks.iter().any(|check| check.name == name)
-            || self.layers.notes.iter().any(|layer| layer.name == name)
+        self.names.contains(name)
     }
 
     /// Returns the checks that a file has to pass, and notes that they have a file.
@@ -182,7 +197,8 @@ impl Config {
         let checks = self
             .checks
             .iter()
-            .filter(|check| check.applies_to(&path, syntax));
+            .filter(|check| check.applies_to(&path, syntax))
+            .filter(|check| !self.allows_own(&check.name, &path));
         checks.collect()
     }
 
@@ -207,20 +223,16 @@ impl Config {
     }
 
     /// Returns the settings of a file. Those of its language come before the general ones, and
-    /// those of its path before both. Of several overrides, the last one wins for each key.
-    pub(crate) fn settings(&self, path: &Path, syntax: Option<&Syntax>) -> PathSettings {
+    /// those of its path before both. Of several overrides, the last one wins for each key, and
+    /// an `xfmt.toml` closer to the file wins over those further out.
+    pub(crate) fn settings(&self, file: &Path, syntax: Option<&Syntax>) -> PathSettings {
         let mut settings = self.defaults;
-        if let Some(language) = languages::of(&self.languages, path, syntax) {
-            language.changes.apply(&mut settings);
-        }
-        if !self.overrides.is_empty()
-            && let Some(path) = self.relative(path)
-        {
-            for entry in &self.overrides {
-                if covers(&entry.paths, &path, false) {
-                    entry.changes.apply(&mut settings);
-                }
-            }
+        let path = self.relative(file);
+        let path = path.as_deref();
+        self.part.apply(&mut settings, file, syntax, path);
+        for (folder, part) in &self.chain_above(path).parts {
+            let path = path.and_then(|path| path.strip_prefix(folder).ok());
+            part.apply(&mut settings, file, syntax, path);
         }
         settings
     }
@@ -240,7 +252,10 @@ impl Config {
 pub(crate) fn mistake_in(file: &Path, text: &str) -> Option<Mistake> {
     let folder = file.parent()?;
     match project_root(folder) {
-        Some(root) if root != folder => Some(Mistake::stray(folder, root)),
+        Some(root) if root != folder => {
+            let names = Config::load(&[root.to_owned()]).ok()?.names;
+            parse_inner(text, &names, &root.join(FILE_NAME)).err()
+        }
         _ => parse(text).err(),
     }
 }

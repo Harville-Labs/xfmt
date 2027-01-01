@@ -209,7 +209,9 @@ fn note_places(
     mut places: Vec<Place>,
     groups: bool,
 ) {
-    places.retain(|place| !check.allows(&place.path) && config.shown(&place.path).is_some());
+    places.retain(|place| {
+        !config.allows_own(&check.name, &place.path) && config.shown(&place.path).is_some()
+    });
     let mut add = |path: &Path, spot, message: &str| {
         let message = format!("{} {message}", check.message);
         let line = line(check, spot, message.trim().to_owned());
@@ -228,7 +230,7 @@ fn note_places(
         let first = &group.errors[0];
         let declared = group.declared.as_ref();
         let cause = declared.filter(|(path, _)| {
-            group.is_callee && !check.allows(path) && config.shown(path).is_some()
+            group.is_callee && !config.allows_own(&check.name, path) && config.shown(path).is_some()
         });
         let (path, spot) = cause.map_or((&first.path, first.spot), |(path, spot)| (path, *spot));
         add(path, spot, &explain(group, cause.is_some(), config, check));

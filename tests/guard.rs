@@ -303,6 +303,33 @@ fn an_allowance_in_the_same_branch_does_not_hide_itself() {
 }
 
 #[test]
+fn settings_in_a_subfolder_are_compared_with_those_around_it() {
+    let root = "no-weakened-checks = true\n[limits]\nfile-lines = 800\n";
+    let folder = branch(&[("xfmt.toml", root), ("web/a.py", ""), ("api/a.py", "")]);
+    let loose = "exclude = [\"*\"]\n[limits]\nfile-lines = 900\n[[allow]]\nrule = \"weakened-check\"\npaths = [\"*\"]\nreason = \"a\"\n";
+    let strict = "[limits]\nfile-lines = 700\n";
+    write(
+        folder.path(),
+        &[("web/xfmt.toml", loose), ("api/xfmt.toml", strict)],
+    );
+    assert_eq!(
+        found(folder.path(), &["."]),
+        [
+            "web/xfmt.toml:3:1 `limits.file-lines` went from 800 to 900.",
+            "web/xfmt.toml:6:1 `allow.weakened-check.paths` now has `*`.",
+            "web/xfmt.toml:1:1 `exclude` now has `*`.",
+        ]
+    );
+    commit(folder.path(), "feat: add them");
+    git(folder.path(), &["branch", "--force", "main"]);
+    fs::remove_file(folder.path().join("api/xfmt.toml")).unwrap();
+    assert_eq!(
+        found(folder.path(), &["."]),
+        ["api/xfmt.toml:1:1 `limits.file-lines` went from 700 to 800."]
+    );
+}
+
+#[test]
 fn a_run_on_named_files_compares_nothing() {
     let folder = branch(&[ASKED, ("test_shop.py", TOTAL_TEST)]);
     write(folder.path(), &[("test_shop.py", "import shop\n")]);

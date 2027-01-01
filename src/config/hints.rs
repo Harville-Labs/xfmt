@@ -90,7 +90,7 @@ impl Hints {
     pub(crate) fn stale(&self, files: &[(&Path, &Summary)]) -> Vec<(Spot, String)> {
         let code = files.iter().copied();
         let files: Vec<_> = code
-            .filter(|(path, _)| *path != Path::new(FILE_NAME))
+            .filter(|(path, _)| !path.ends_with(FILE_NAME))
             .collect();
         let used = self.used.iter().filter_map(|entry| {
             let (is_found, message) = match &entry.value {

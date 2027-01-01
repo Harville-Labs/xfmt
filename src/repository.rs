@@ -240,7 +240,7 @@ fn add_breaches(
     for breach in breaches {
         let note = &config.layers.notes[breach.layer];
         let path = place(&known[breach.file]);
-        if note.allowed.iter().any(|paths| covers(paths, &path, false)) {
+        if config.allows_own(&note.name, &path) {
             continue;
         }
         found.entry(breach.file).or_default().push(Line {
