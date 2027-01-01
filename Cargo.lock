@@ -556,7 +556,7 @@ checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
 
 [[package]]
 name = "xfmt"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "annotate-snippets",
  "clap",
@@ -578,7 +578,7 @@ dependencies = [
 
 [[package]]
 name = "xfmt_format"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "memchr",
  "xfmt_layout",
@@ -587,7 +587,7 @@ dependencies = [
 
 [[package]]
 name = "xfmt_layout"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "memchr",
  "unicode-width",
@@ -595,7 +595,7 @@ dependencies = [
 
 [[package]]
 name = "xfmt_lint"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "aho-corasick",
  "memchr",
@@ -607,7 +607,7 @@ dependencies = [
 
 [[package]]
 name = "xfmt_repo"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "ignore",
  "memchr",
@@ -619,7 +619,7 @@ dependencies = [
 
 [[package]]
 name = "xfmt_syntax"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "memchr",
 ]
